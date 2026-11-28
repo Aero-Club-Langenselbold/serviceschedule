@@ -55,11 +55,11 @@ export function storeLoginMode(mode: LoginMode) {
 /** The areas of the kiosk mode (start page tiles and header navigation); `label`/`hint` are i18n keys. */
 export const KIOSK_DESTINATIONS = [
   { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists' },
+  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch' },
   { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance' },
   { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects' },
   { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule' },
-  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory' },
-  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.maintenance.winch', hint: 'kiosk.hints.winch' }
+  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory' }
 ] as const
 
 /** The destination a path belongs to: the longest matching one (an aircraft board belongs to the maintenance overview). */

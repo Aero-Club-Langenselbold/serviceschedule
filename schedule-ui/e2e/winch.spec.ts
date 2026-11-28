@@ -15,16 +15,31 @@ const dismissToasts = async (page: Page) => {
 const pinFields = (page: Page) => page.locator('[data-kiosk-pin] input[data-slot="base"]')
 
 test.describe('Windenbuch', () => {
-  test('ist über das Wartungsmenü erreichbar, die Einstellungen nur für Wartungs-Admins', async ({ page, loginAs }) => {
+  test('ist über das Menü „Betrieb“ erreichbar, nicht mehr über „Wartung“', async ({ page, loginAs }) => {
     test.skip(isMobile(page), 'auf kleinen Bildschirmen steht der Eintrag direkt im ausgeklappten Menü')
     await loginAs('user')
     await page.goto('/')
     await openNavigation(page)
     await page.getByRole('navigation').getByRole('button', { name: 'Wartung' }).click()
+    await expect(page.getByRole('link', { name: 'Mängelbuch' }).locator('visible=true')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Windenbuch', exact: true }).locator('visible=true')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('navigation').getByRole('button', { name: 'Betrieb' }).click()
     await expect(page.getByRole('link', { name: 'Windenbuch-Einstellungen' })).toHaveCount(0)
     await page.getByRole('link', { name: 'Windenbuch', exact: true }).locator('visible=true').first().click()
     await expectPath(page, '/maintenance/winch')
     await expect(page.getByRole('heading', { name: 'Windenbuch', exact: true })).toBeVisible()
+  })
+
+  test('zeigt Wartungs-Admins die Einstellungen im Menü „Betrieb“', async ({ page, loginAs }) => {
+    test.skip(isMobile(page), 'auf kleinen Bildschirmen steht der Eintrag direkt im ausgeklappten Menü')
+    await loginAs('admin')
+    await page.goto('/')
+    await openNavigation(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Betrieb' }).click()
+    await page.getByRole('link', { name: 'Windenbuch-Einstellungen' }).locator('visible=true').first().click()
+    await expectPath(page, '/maintenance/winch/settings')
   })
 
   test('ein Windenfahrer erfasst Vorfälle, Fotos und Bemerkungen für heute', async ({ page, api, loginAs }) => {

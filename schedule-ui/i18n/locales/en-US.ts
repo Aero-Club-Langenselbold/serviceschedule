@@ -131,14 +131,14 @@ export default defineI18nLocale(async locale => {
           templates: 'Task templates',
           schedule: 'Workshop schedule',
           inventory: 'Inventory',
-          defects: 'Defect book',
-          winch: 'Winch book',
-          winchSettings: 'Winch book settings'
+          defects: 'Defect book'
         },
         operations: {
           menu: 'Operations',
           checklists: 'Checklists',
-          archive: 'Checklist archive'
+          archive: 'Checklist archive',
+          winch: 'Winch book',
+          winchSettings: 'Winch book settings'
         },
         alarms: {
           menu: 'Alarm system',
