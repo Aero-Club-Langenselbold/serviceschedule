@@ -117,12 +117,12 @@
             <UButton v-if="canManage && !rejecting" color="neutral" variant="outline" icon="i-lucide-ban" :label="$t('maintenance.defect.reject')" @click="startRejecting" />
             <UButton v-if="defect.status === 'OPEN'" color="neutral" variant="outline" icon="i-lucide-play" :label="$t('maintenance.defect.start')" :loading="busy" @click="setStatus('IN_PROGRESS')" />
             <UButton v-else color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="$t('maintenance.defect.reopen')" :loading="busy" @click="setStatus('OPEN')" />
-            <UButton icon="i-lucide-check" :label="$t('maintenance.defect.markDone')" :loading="busy" @click="setStatus('DONE')" />
+            <UButton icon="i-lucide-check" :label="$t('maintenance.defect.markDone')" :loading="busy" @click="finish(setStatus('DONE'))" />
           </template>
           <template v-else>
             <!-- a rejection is taken back by maintenance administrators only -->
             <UButton v-if="canManage || defect.status !== 'REJECTED'" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="$t('maintenance.defect.reopen')" :loading="busy" @click="setStatus('OPEN')" />
-            <UButton v-if="canManage" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.defect.sign')" :loading="busy" @click="send('/sign', 'POST')" />
+            <UButton v-if="canManage" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.defect.sign')" :loading="busy" @click="finish(send('/sign', 'POST'))" />
           </template>
         </div>
       </div>
@@ -216,6 +216,13 @@ const send = async (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: obje
 
 const setStatus = (status: DefectStatus, comment?: string) => send('/status', 'PUT', { status, comment: comment ?? null })
 
+/** Closing (done, rejected) and signing off end the work on the defect, so the dialog closes once it succeeded. */
+const finish = async (action: Promise<boolean>) => {
+  if (await action) {
+    open.value = false
+  }
+}
+
 const startRejecting = () => {
   rejectReason.value = ''
   rejecting.value = true
@@ -224,6 +231,7 @@ const startRejecting = () => {
 const reject = async () => {
   if (await setStatus('REJECTED', rejectReason.value)) {
     rejecting.value = false
+    open.value = false
   }
 }
 

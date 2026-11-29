@@ -14,6 +14,7 @@ const mountDetail = async (defectId: string, username = 'testuser') => {
 const body = () => document.body
 const button = (label: string) => [...body().querySelectorAll('button')].find(candidate => candidate.textContent?.trim() === label) as HTMLButtonElement | undefined
 const status = () => body().querySelector('[data-defect-status]')?.textContent?.trim()
+const closed = (wrapper: { emitted: (event: string) => unknown[][] | undefined }) => (wrapper.emitted('update:open') ?? []).some(args => args[0] === false)
 
 it ('Lets every member work on an open defect, but not reject or sign it off', async () => {
   const wrapper = await mountDetail('d1')
@@ -24,10 +25,20 @@ it ('Lets every member work on an open defect, but not reject or sign it off', a
   // assignment and comments in the activity
   expect(body().querySelector('[data-activity]')?.textContent).toContain('assigned testuser')
 
+  // closing the defect ends the work on it, the dialog closes
   button('Report as done')!.click()
   await flushPromises()
-  await vi.waitFor(() => expect(status()).toBe('Done'))
+  await vi.waitFor(() => expect(closed(wrapper)).toBe(true))
   expect(wrapper.emitted('changed')).toBeTruthy()
+  wrapper.unmount()
+})
+
+it ('Stays open when work on a defect starts', async () => {
+  const wrapper = await mountDetail('d1')
+  button('Start working')!.click()
+  await flushPromises()
+  await vi.waitFor(() => expect(status()).toBe('In progress'))
+  expect(closed(wrapper)).toBe(false)
   wrapper.unmount()
 })
 
@@ -45,10 +56,10 @@ it ('Lets maintenance administrators reject a defect with a reason', async () =>
   await vi.waitFor(() => expect(submit.disabled).toBe(false))
   submit.click()
 
-  await vi.waitFor(() => expect(status()).toBe('Rejected'))
-  expect(body().querySelector('[data-event="REJECTED"]')?.textContent).toContain('Nur ein Schmutzfleck')
-  // administrators take the rejection back
-  expect(button('Reopen')).toBeDefined()
+  await vi.waitFor(() => expect(closed(wrapper)).toBe(true))
+  expect(wrapper.emitted('changed')).toBeTruthy()
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  expect(calls.some(call => call.url === '/maintenance/defects/d1/status' && call.options.body.status === 'REJECTED' && call.options.body.comment === 'Nur ein Schmutzfleck')).toBe(true)
   wrapper.unmount()
 })
 
@@ -60,9 +71,8 @@ it ('Lets only maintenance administrators sign off a done defect', async () => {
 
   const admin = await mountDetail('d3', 'testmaintenanceadmin')
   button('Sign off')!.click()
-  await vi.waitFor(() => expect(status()).toBe('Signed off'))
-  expect(body().textContent).toContain('Signed off defects are locked')
-  expect(button('Withdraw sign-off')).toBeDefined()
+  await vi.waitFor(() => expect(closed(admin)).toBe(true))
+  expect(admin.emitted('changed')).toBeTruthy()
   admin.unmount()
 })
 
