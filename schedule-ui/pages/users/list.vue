@@ -16,6 +16,7 @@ import type { UserOverview } from '~/types/user'
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
+const ConfirmationDialog = resolveComponent('ConfirmationDialog')
 
 const { t } = useI18n()
 const toast = useToast()
@@ -73,6 +74,26 @@ const toggleRole = async (row: UserOverview, role: string, granted: boolean) => 
   toast.add({ title: t('users.roleSuccess'), icon: 'i-lucide-circle-check', color: 'primary' })
 }
 
+// Administrators cannot be deleted (take the role away first), neither can one's own account; the backend refuses both.
+const isDeletable = (row: UserOverview) => !row.roles.includes('ROLE_ADMIN') && row.username !== user.value?.username
+
+// The user is anonymised in the backend: whatever they recorded keeps their name, they can no longer sign in.
+const deleteUser = async (row: UserOverview) => {
+  savingUsers[row.id] = true
+  const { error } = await useAPI(`/user/${row.id}`, { method: 'DELETE' })
+  savingUsers[row.id] = false
+
+  if (error.value) {
+    toast.add({ title: t('users.deleteError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  if (listData.value) {
+    listData.value.content = listData.value.content.filter(existing => existing.id !== row.id)
+    listData.value.totalElements = Math.max(0, listData.value.totalElements - 1)
+  }
+  toast.add({ title: t('users.deleteSuccess'), icon: 'i-lucide-circle-check', color: 'primary' })
+}
+
 const startImpersonation = async (row: UserOverview) => {
   try {
     await impersonate(row.id)
@@ -128,14 +149,36 @@ const columns = computed<TableColumn<UserOverview>[]>(() => [
     }))
   }, {
     id: 'actions',
-    cell: ({ row }) => h('div', { class: 'flex justify-end' }, [
+    cell: ({ row }) => h('div', { class: 'flex flex-wrap justify-end gap-2' }, [
       h(UButton, {
         color: 'neutral',
         variant: 'outline',
         icon: 'i-lucide-venetian-mask',
         disabled: !isImpersonable(row.original),
         onClick: () => startImpersonation(row.original)
-      }, () => t('users.impersonate'))
+      }, () => t('users.impersonate')),
+      isDeletable(row.original)
+        ? h('span', { 'data-delete-user': row.original.id }, [h(ConfirmationDialog, {
+            variant: 'outline',
+            color: 'error',
+            icon: 'i-lucide-user-x',
+            loading: savingUsers[row.original.id],
+            buttonLabel: t('users.delete'),
+            buttonClass: '',
+            tooltip: t('users.delete'),
+            modalTitle: t('users.deleteConfirm', { username: row.original.fullname ?? row.original.username }),
+            confirmLabel: t('common.delete'),
+            abortLabel: t('common.cancel'),
+            onConfirm: () => deleteUser(row.original)
+          })])
+        : h(UButton, {
+            color: 'error',
+            variant: 'outline',
+            icon: 'i-lucide-user-x',
+            disabled: true,
+            title: t('users.notDeletable'),
+            'data-delete-disabled': row.original.id
+          }, () => t('users.delete'))
     ])
   }
 ])

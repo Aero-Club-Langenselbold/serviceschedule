@@ -1,6 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ConfirmationDialog from '~/components/confirmationDialog.vue'
 import UsersList from '~/pages/users/list.vue'
 
 const mockNavigateTo = vi.hoisted(() => vi.fn())
@@ -8,13 +9,14 @@ mockNuxtImport('navigateTo', () => mockNavigateTo)
 
 describe('Users Page', () => {
     const mountPage = async () => {
-        const wrapper = await mountSuspended(UsersList)
+        const wrapper = await mountSuspended(UsersList, { global: { stubs: { ConfirmationDialog: true } } })
         await flushPromises()
         return wrapper
     }
 
     beforeEach(async () => {
         mockNavigateTo.mockClear()
+        ;(globalThis as any).__apiCalls = []
         await useUserStore().login({ username: 'testadmin', password: 'password' })
     })
 
@@ -139,5 +141,28 @@ describe('Users Page', () => {
 
         expect(useUserStore().isImpersonating).toBe(true)
         expect(mockNavigateTo).toHaveBeenCalledWith('/')
+    })
+
+    it('offers to delete members but neither administrators nor oneself', async () => {
+        const wrapper = await mountPage()
+        const annaRow = wrapper.findAll('tr').find(row => row.text().includes('anna@example.org'))!
+        const adminRow = wrapper.findAll('tr').find(row => row.text().includes('testadmin'))!
+        expect(annaRow.find('[data-delete-user="u1"] confirmation-dialog-stub').exists()).toBe(true)
+        expect(adminRow.find('[data-delete-user]').exists()).toBe(false)
+        expect(adminRow.find('[data-delete-disabled="u2"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('deletes a user after the confirmation and removes the row', async () => {
+        const wrapper = await mountPage()
+        const dialog = wrapper.findAllComponents(ConfirmationDialog).find(candidate => candidate.props('modalTitle')?.includes('Albers, Anna'))!
+        expect(dialog.props('modalTitle')).toContain('are kept with their name')
+
+        await dialog.props('onConfirm')()
+        await flushPromises()
+
+        const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+        expect(calls.some(call => call.url === '/user/u1' && call.options.method === 'DELETE')).toBe(true)
+        expect(wrapper.html()).not.toContain('anna@example.org')
+        expect(wrapper.html()).toContain('testadmin')
     })
 })

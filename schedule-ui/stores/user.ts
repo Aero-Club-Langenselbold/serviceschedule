@@ -21,6 +21,13 @@ export class KioskLoginError extends Error {
     }
 }
 
+/** Thrown by login; 'noParticipant' when the Vereinsflieger account is not linked to a participant (403). */
+export class LoginError extends Error {
+    constructor(readonly reason: 'invalid' | 'noParticipant') {
+        super(`Login failed: ${reason}`)
+    }
+}
+
 export const useUserStore = defineStore('user', () => {
     const user = ref<User | null>(null)
     const session = ref<Session | null>(null)
@@ -67,7 +74,7 @@ export const useUserStore = defineStore('user', () => {
         const response = await useAPI('/auth/signin', { method: 'POST', body: credentials })
 
         if (response.error?.value) {
-            throw new Error('Invalid credentials')
+            throw new LoginError(response.error.value.statusCode === 403 ? 'noParticipant' : 'invalid')
         }
 
         storeAuthentication(response.data.value as User & Session)

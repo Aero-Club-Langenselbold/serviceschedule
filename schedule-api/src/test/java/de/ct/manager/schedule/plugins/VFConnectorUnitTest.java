@@ -1,6 +1,8 @@
 package de.ct.manager.schedule.plugins;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -20,10 +22,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
+import org.mockito.ArgumentCaptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.authentication.LoginRequest;
+import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
 import de.ct.manager.schedule.plugins.vf.VFRequestTokenResponse;
 import de.ct.manager.schedule.plugins.vf.VFResponse;
@@ -31,6 +37,7 @@ import de.ct.manager.schedule.plugins.vf.VFUserResponse;
 import de.ct.manager.schedule.security.JacksonConfig;
 import de.ct.manager.schedule.user.Role;
 import de.ct.manager.schedule.user.RoleRepository;
+import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 
@@ -48,12 +55,15 @@ public class VFConnectorUnitTest {
     @Mock
     private RoleRepository roleRepository;
 
+    @Mock
+    private ParticipantRepository participantRepository;
+
     private VFConnector vfConnector;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        vfConnector = new VFConnector(restTemplate, VF_API_URL, "4711", userRepository, roleRepository);
+        vfConnector = new VFConnector(restTemplate, VF_API_URL, "4711", userRepository, roleRepository, participantRepository);
         objectMapper = new JacksonConfig().objectMapper();
     }
 
@@ -74,11 +84,12 @@ public class VFConnectorUnitTest {
         verify(restTemplate, times(1)).getForObject(VF_API_URL + "/auth/accesstoken", VFRequestTokenResponse.class);
     }
 
-    @Test
-    void testSignInSuccess() throws Exception {
+    private static final String VF_EMAIL = "max.powers@worlddominationtour.com";
+
+    /** Mocks a successful sign in at Vereinsflieger for the user of request_user_response.json. */
+    private void mockVereinsfliegerSignIn() throws Exception {
         Path tokenPath = Paths.get("src/test/resources/plugins/vf/request_token_response.json");
-        String mockTokenResponseJson = Files.readString(tokenPath);
-        VFRequestTokenResponse mockTokenResponse = objectMapper.readValue(mockTokenResponseJson, VFRequestTokenResponse.class);
+        VFRequestTokenResponse mockTokenResponse = objectMapper.readValue(Files.readString(tokenPath), VFRequestTokenResponse.class);
         when(restTemplate.getForObject(VF_API_URL + "/auth/accesstoken", VFRequestTokenResponse.class)).thenReturn(mockTokenResponse);
 
         VFResponse mockResponse = new VFResponse();
@@ -86,23 +97,89 @@ public class VFConnectorUnitTest {
         when(restTemplate.postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class))).thenReturn(mockResponse);
 
         Path userPath = Paths.get("src/test/resources/plugins/vf/request_user_response.json");
-        String mockUserResponseJson = Files.readString(userPath);
-        VFUserResponse mockUserResponse = objectMapper.readValue(mockUserResponseJson, VFUserResponse.class);
+        VFUserResponse mockUserResponse = objectMapper.readValue(Files.readString(userPath), VFUserResponse.class);
         when(restTemplate.postForObject(eq(VF_API_URL + "/auth/getuser"), any(), eq(VFUserResponse.class))).thenReturn(mockUserResponse);
 
         Role defaultRole = new Role();
         defaultRole.setName(UserRole.ROLE_USER);
         when(roleRepository.findByName(UserRole.ROLE_USER)).thenReturn(java.util.Optional.of(defaultRole));
-        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+    }
 
+    private static LoginRequest loginRequest() {
         LoginRequest lr = new LoginRequest();
         lr.setUsername("testuser");
         lr.setPassword("testpassword");
-        Authentication auth = vfConnector.signIn(lr);
+        return lr;
+    }
 
-        assertEquals("max.powers@worlddominationtour.com", ((UserDetails) auth.getPrincipal()).getUsername());
+    private static Participant participant() {
+        Participant participant = new Participant();
+        participant.setFirstname("Max");
+        participant.setLastname("Powers");
+        participant.setEmail(VF_EMAIL);
+        return participant;
+    }
+
+    private static User existingUser(UserRole role) {
+        Role r = new Role();
+        r.setName(role);
+        User user = new User(VF_EMAIL, "x");
+        user.getRoles().add(r);
+        return user;
+    }
+
+    @Test
+    void testSignInSuccess() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+
+        Authentication auth = vfConnector.signIn(loginRequest());
+
+        assertEquals(VF_EMAIL, ((UserDetails) auth.getPrincipal()).getUsername());
         verify(restTemplate, times(1)).getForObject(VF_API_URL + "/auth/accesstoken", VFRequestTokenResponse.class);
         verify(restTemplate, times(1)).postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class));
         verify(restTemplate, times(1)).postForObject(eq(VF_API_URL + "/auth/getuser"), any(), eq(VFUserResponse.class));
+
+        // the new account remembers the participant name
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertEquals(VF_EMAIL, saved.getValue().getUsername());
+        assertEquals("Powers, Max", saved.getValue().getDisplayName());
+    }
+
+    @Test
+    void testSignInWithoutParticipantIsRefusedAndCreatesNoAccount() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> vfConnector.signIn(loginRequest()));
+
+        assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void testSignInOfAnExistingMemberWithoutParticipantIsRefused() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(existingUser(UserRole.ROLE_USER)));
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> vfConnector.signIn(loginRequest()));
+
+        assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
+    }
+
+    @Test
+    void testAdministratorsSignInWithoutParticipant() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(existingUser(UserRole.ROLE_ADMIN)));
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
+
+        Authentication auth = vfConnector.signIn(loginRequest());
+
+        assertEquals(VF_EMAIL, ((UserDetails) auth.getPrincipal()).getUsername());
+        verify(userRepository, never()).save(any());
     }
 }

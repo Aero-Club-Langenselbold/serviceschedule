@@ -48,7 +48,7 @@ const columns = computed<TableColumn<WinchDaySummary>[]>(() => [
   }, {
     accessorKey: 'drivers',
     header: t('winch.drivers'),
-    cell: ({ row }) => row.original.drivers.map(driver => driver.name).join(', ') || '–'
+    cell: ({ row }) => row.original.drivers.map(driver => driver.name ?? t('common.unknownUser')).join(', ') || '–'
   }, {
     accessorKey: 'incidents',
     header: t('winch.history.incidents'),

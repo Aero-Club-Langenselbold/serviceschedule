@@ -120,6 +120,16 @@ Backend package `operations` (`OperationsChecklistService`, API under `/api/v1/o
 - `POST /checklists/{id}/submit` (all items checked, else `409`) sets `SUBMITTED` and notifies users holding `PERMISSION_OPERATIONS_MANAGE` explicitly (not administrators, not the submitter; `NotificationType.CHECKLIST_SUBMITTED`). Operations admins `approve` (`SUBMITTED → APPROVED`, marks the others' notifications read) and `reopen` today's checklist (deletes unread notifications).
 - Archive `GET /operations/checklists` (operations admins, paged, filters `aircraftId`, `kind`, `status`, `from`, `to`, `search`). Members read checklists of today only (`403` otherwise). Responses carry `editable`/`submittable`/`approvable`/`reopenable`.
 
+## Users, participants and deletion
+
+Migration `V3.12__user_deletion.sql`. A user is linked to a participant by e-mail (compared ignoring case in `UserService#linkedParticipant` and at the VF sign in; name resolution elsewhere matches exactly).
+
+- VF sign in (`VFConnector#signIn`) refuses members without participant with `403` (no account is created); administrators get in anyway. INACTIVE participants count as linked. The login page shows `error.noParticipant`.
+- Users are **never removed from `auth_user`**: deleting anonymises the row (`UserService#anonymize`: username `<id without dashes>@deleted.invalid`, random password, PIN/roles/rights/notifications removed, `deleted_at` set) and keeps `display_name`, the last known participant name. Everything referencing the user keeps the reference. Deleted users are excluded from the users page, `findUser`, assignable users; they may stay assigned to a defect but cannot be assigned anew.
+- `DELETE /user/{id}` (administrators; not oneself, not other administrators → `400`; users with participant may be deleted). `UserCleanupJob` (`schedule.user-cleanup.cron`, default 03:30 in `schedule.calendar.timezone`, `-` disables) deletes every non-admin user without participant and refreshes `display_name` of the others.
+- Names: participant name, else `User#fallbackName()` (`display_name`, else username; `null` for a deleted user without name). `Person.name` can therefore be `null`; the UI shows `common.unknownUser` (or the module's `unknownUser`).
+- Deleting a participant (`ParticipantService#deleteParticipant`) keeps plan entries and requests: `participant_id`/`author` become `null`, `plan_entry.participant_name`/`request.author_name` keep the name (FKs `ON DELETE SET NULL`); availabilities are deleted. The plan editor shows such entries with the sentinel id `removed:<entryId>` and saves them back unchanged; statistics skip them, PDF/CSV print the name or "Unbekannter Benutzer".
+
 ## Personal settings
 
 `pages/profile.vue`, opened from the username in the account menu. `GET /user/me/settings`, `PUT /user/me/kiosk-pin` (`{ pin }`, exactly 6 digits, else `400`), `DELETE /user/me/kiosk-pin`. The PIN is BCrypt hashed (`auth_user.kiosk_pin`, `V3.9__kiosk_pin.sql`, `@NotAudited`) and never returned, only `kioskPinSet`; `UserService#matchesKioskPin` checks it.

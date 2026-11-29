@@ -15,6 +15,9 @@ public interface ParticipantRepository extends JpaRepository<Participant, String
 
     List<Participant> findAllByEmailIn(Collection<String> emails);
 
+    /** The participant linked to a user; the e-mail address is compared ignoring case. */
+    Optional<Participant> findFirstByEmailIgnoreCase(String email);
+
     @Query("SELECT p FROM Participant p WHERE "
             + "LOWER(p.firstname) LIKE LOWER(CONCAT('%', :search, '%')) OR "
             + "LOWER(p.lastname) LIKE LOWER(CONCAT('%', :search, '%')) OR "

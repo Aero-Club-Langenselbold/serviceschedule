@@ -56,7 +56,7 @@
           <li v-for="item in task.checklist" :key="item.id" class="px-3 py-2.5">
             <UCheckbox
               :model-value="item.done" :disabled="locked || busy" :label="item.text"
-              :description="item.done && item.doneBy ? `${item.doneBy.name} · ${formatWhen(item.doneAt)}` : undefined"
+              :description="item.done && item.doneBy ? `${item.doneBy.name ?? $t('common.unknownUser')} · ${formatWhen(item.doneAt)}` : undefined"
               :ui="{ label: item.done ? 'text-muted line-through' : '' }"
               @update:model-value="(value: boolean | 'indeterminate') => toggle(item.id, value === true)"
             />
@@ -102,7 +102,7 @@
     <template v-if="task" #footer>
       <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
         <p class="text-sm text-muted sm:mr-auto">
-          <template v-if="task.status === 'DONE' && task.doneBy">{{ $t('maintenance.task.doneBy', { name: task.doneBy.name, date: formatWhen(task.doneAt) }) }}</template>
+          <template v-if="task.status === 'DONE' && task.doneBy">{{ $t('maintenance.task.doneBy', { name: task.doneBy.name ?? $t('common.unknownUser'), date: formatWhen(task.doneAt) }) }}</template>
         </p>
         <div class="flex flex-col-reverse gap-3 sm:flex-row">
           <template v-if="locked">

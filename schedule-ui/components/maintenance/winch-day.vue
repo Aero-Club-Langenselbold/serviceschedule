@@ -7,7 +7,7 @@
       </div>
       <p class="mt-2 text-sm" data-drivers>
         <span class="text-muted">{{ $t('winch.drivers') }}:</span>
-        <span class="ml-1 font-medium text-highlighted">{{ detail.drivers.length ? detail.drivers.map(driver => driver.name).join(', ') : $t('winch.noDrivers') }}</span>
+        <span class="ml-1 font-medium text-highlighted">{{ detail.drivers.length ? detail.drivers.map(driver => driver.name ?? $t('common.unknownUser')).join(', ') : $t('winch.noDrivers') }}</span>
       </p>
       <p v-if="detail.editable" class="mt-1 text-xs text-muted">{{ $t('winch.recordHint') }}</p>
     </div>

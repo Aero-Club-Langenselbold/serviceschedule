@@ -92,3 +92,12 @@ it ('Closes when the defect does not exist anymore', async () => {
   await vi.waitFor(() => expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]))
   wrapper.unmount()
 })
+
+it ('Shows deleted users whose name is unknown as unknown user', async () => {
+  const wrapper = await mountDetail('d-deleted', 'testmaintenanceadmin')
+  const text = body().textContent ?? ''
+  expect(text).toContain('Unknown user')
+  expect(text).not.toContain('null')
+  wrapper.unmount()
+})
+

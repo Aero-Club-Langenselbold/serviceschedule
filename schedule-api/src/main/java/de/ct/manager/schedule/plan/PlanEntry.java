@@ -8,6 +8,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -38,12 +41,23 @@ public class PlanEntry extends AbstractPersistentEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private Participant participant;
+
+    /** Name of the participant once they were removed (participant is null then). */
+    @Column(name = "participant_name", length = 110)
+    private String participantName;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "plan_id")
     private Plan plan;
+
+    /** Participant name for exports: the participant, else the name kept on removal, else null. */
+    @JsonIgnore
+    public String getDisplayName() {
+        return participant != null ? participant.getFullname() : participantName;
+    }
 
     public LocalDate getDate() {
         return startTime.toLocalDate();
@@ -55,7 +69,7 @@ public class PlanEntry extends AbstractPersistentEntity {
             "\r\n\tstartTime=" + startTime +
             "\r\n\tendTime=" + endTime +
             "\r\n\tservice=" + service.getServicename() +
-            "\r\n\tparticipant=" + participant.getEmail() +
+            "\r\n\tparticipant=" + (participant != null ? participant.getEmail() : participantName) +
             "\r\n}";
     }
 }

@@ -24,12 +24,15 @@ public class RequestService {
     }
 
     public Request createOrUpdateRequest(Request request) {
+        // the name is only kept by the backend, when the author's participant is removed
+        request.setAuthorName(null);
         if (request.getId() == null || request.getId().isEmpty()) {
             request.setId(UUID.randomUUID().toString());
         } else {
             Request existingRequest = requestRepository.findById(request.getId()).orElse(null);
             if (existingRequest != null) {
                 request.setAuthor(existingRequest.getAuthor());
+                request.setAuthorName(existingRequest.getAuthorName());
                 request.setCreatedAt(existingRequest.getCreatedAt());
             }
         }

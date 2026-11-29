@@ -12,17 +12,24 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     Optional<User> findByUsername(String username);
 
+    /** Users that were not deleted (deleted ones stay as anonymised rows, see {@link User#getDeletedAt()}). */
+    List<User> findAllByDeletedAtIsNull();
+
+    Page<User> findAllByDeletedAtIsNull(Pageable pageable);
+
+    Optional<User> findByIdAndDeletedAtIsNull(String id);
+
     /** Users granted the right explicitly; administrators hold every right through the hierarchy and are not included. */
     @Query("SELECT u FROM User u WHERE :permission MEMBER OF u.permissions")
     List<User> findAllWithPermission(UserPermission permission);
 
     boolean existsByUsername(String username);
 
-    @Query("SELECT u FROM User u WHERE "
+    @Query("SELECT u FROM User u WHERE u.deletedAt IS NULL AND ("
             + "LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) OR "
             + "u.username IN (SELECT p.email FROM Participant p WHERE "
             + "LOWER(p.firstname) LIKE LOWER(CONCAT('%', :search, '%')) OR "
-            + "LOWER(p.lastname) LIKE LOWER(CONCAT('%', :search, '%')))")
+            + "LOWER(p.lastname) LIKE LOWER(CONCAT('%', :search, '%'))))")
     Page<User> findAll(Pageable pageable, String search);
 
 }

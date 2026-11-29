@@ -88,8 +88,8 @@
                 <span v-if="task.noteCount" class="inline-flex items-center gap-1" :title="$t('maintenance.board.notes', task.noteCount)"><UIcon name="i-lucide-message-square" class="size-3.5" />{{ task.noteCount }}</span>
               </span>
               <span v-if="task.status === 'DONE'" class="space-y-0.5 text-xs">
-                <span v-if="task.doneBy" class="block text-muted">{{ $t('maintenance.task.doneBy', { name: task.doneBy.name, date: formatWhen(task.doneAt) }) }}</span>
-                <span v-if="task.signedAt" class="flex items-center gap-1 text-success"><UIcon name="i-lucide-shield-check" class="size-3.5" />{{ $t('maintenance.task.signedBy', { name: task.signedBy?.name ?? '', date: formatWhen(task.signedAt) }) }}</span>
+                <span v-if="task.doneBy" class="block text-muted">{{ $t('maintenance.task.doneBy', { name: task.doneBy.name ?? $t('common.unknownUser'), date: formatWhen(task.doneAt) }) }}</span>
+                <span v-if="task.signedAt" class="flex items-center gap-1 text-success"><UIcon name="i-lucide-shield-check" class="size-3.5" />{{ $t('maintenance.task.signedBy', { name: task.signedBy?.name ?? $t('common.unknownUser'), date: formatWhen(task.signedAt) }) }}</span>
                 <span v-else class="flex items-center gap-1 font-medium text-warning"><UIcon name="i-lucide-clock" class="size-3.5" />{{ $t('maintenance.board.notSigned') }}</span>
               </span>
             </div>

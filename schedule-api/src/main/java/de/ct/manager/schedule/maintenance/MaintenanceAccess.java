@@ -80,7 +80,8 @@ public class MaintenanceAccess {
         }
 
         public Person of(User user) {
-            return user == null ? null : new Person(user.getId(), fullnames.getOrDefault(user.getUsername(), user.getUsername()));
+            // name null: a deleted user whose name is unknown, the UI shows "unknown user"
+            return user == null ? null : new Person(user.getId(), fullnames.getOrDefault(user.getUsername(), user.fallbackName()));
         }
     }
 

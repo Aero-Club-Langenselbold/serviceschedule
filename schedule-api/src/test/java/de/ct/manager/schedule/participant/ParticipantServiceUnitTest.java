@@ -24,6 +24,10 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import de.ct.manager.schedule.plan.PlanEntryRepository;
+import de.ct.manager.schedule.request.RequestRepository;
+import de.ct.manager.schedule.user.User;
+import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 
 @ExtendWith(SpringExtension.class)
@@ -34,6 +38,15 @@ class ParticipantServiceUnitTest {
 
     @Mock
     ServiceRepository serviceRepository;
+
+    @Mock
+    PlanEntryRepository planEntryRepository;
+
+    @Mock
+    RequestRepository requestRepository;
+
+    @Mock
+    UserRepository userRepository;
 
     @InjectMocks
     ParticipantService participantService;
@@ -90,13 +103,22 @@ class ParticipantServiceUnitTest {
         participant.setFirstname("Donald");
         participant.setLastname("Duck");
 
+        participant.setEmail("donald@duck.de");
+        User user = new User("donald@duck.de", "x");
+
         when(participantRepository.findById("1")).thenReturn(Optional.of(participant));
         when(participantRepository.findById("0")).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("donald@duck.de")).thenReturn(Optional.of(user));
 
         participantService.deleteParticipant("1");
         participantService.deleteParticipant("0");
 
-        Assertions.assertThatNoException();
+        // plan entries and requests keep the name, so does the linked user
+        Mockito.verify(planEntryRepository).detachParticipant(participant, "Duck, Donald");
+        Mockito.verify(requestRepository).detachAuthor(participant, "Duck, Donald");
+        Assertions.assertThat(user.getDisplayName()).isEqualTo("Duck, Donald");
+        Mockito.verify(userRepository).save(user);
+        Mockito.verify(participantRepository, Mockito.times(1)).delete(participant);
     }
 
     @Test

@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { KioskLoginError } from '~/stores/user'
+import { KioskLoginError, LoginError } from '~/stores/user'
 import type { LoginMode } from '~/composables/useKiosk'
 
 const { t } = useI18n()
@@ -123,7 +123,7 @@ const onSubmit = async () => {
   .catch((error) => {
     // Log the error
     console.error('Login error:', error)
-    loginError.value = t('error.credentials')
+    loginError.value = error instanceof LoginError && error.reason === 'noParticipant' ? t('error.noParticipant') : t('error.credentials')
   })
   working.value = false
 }

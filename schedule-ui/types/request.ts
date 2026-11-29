@@ -8,6 +8,8 @@ type Request = {
     type: 'BUG' | 'FEATURE' | undefined
     status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'REJECTED'
     author: Participant | undefined | null
+    /** Name of the author once their participant was removed (author is null then). */
+    authorName?: string | null
 }
 
 export type { Request }

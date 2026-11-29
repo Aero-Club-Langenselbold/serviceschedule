@@ -4,6 +4,9 @@ import java.util.Date;
 
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,7 +40,12 @@ public class Request extends AbstractPersistentEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private Participant author;
+
+    /** Name of the author once the participant was removed (author is null then). */
+    @Column(name = "author_name", length = 110)
+    private String authorName;
 
     @Column
     private Date createdAt = new Date();

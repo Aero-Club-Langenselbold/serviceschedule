@@ -208,7 +208,9 @@ public class PlanService {
     public List<PlanStatistics> getPlanStatistics(String planId) {
         Plan plan = planRepository.findById(planId).orElseThrow();
 
+        // entries of removed participants (participant null) are not counted, the statistics serve the planning
         Map<Participant, Map<String, Long>> participantServiceAssignments = plan.getEntries().stream()
+            .filter(entry -> entry.getParticipant() != null)
             .collect(
                 Collectors.groupingBy(PlanEntry::getParticipant, Collectors.groupingBy(entry -> entry.getService().getId(), Collectors.counting()))
             );
@@ -276,7 +278,7 @@ public class PlanService {
                     if (matchingEntries != null) {
                         StringBuilder participantNames = new StringBuilder();
                         for (PlanEntry e : matchingEntries) {
-                            participantNames.append(e.getParticipant().getLastname() + ", " + e.getParticipant().getFirstname() + "\r\n");
+                            participantNames.append(exportName(e) + "\r\n");
                         }
                         Cell c = new Cell();
                         c.setKeepTogether(true);
@@ -334,7 +336,7 @@ public class PlanService {
 
             // Add participants' names
             for (int i = 0; i < entries.size(); i++) {
-                csvBuilder.append(entries.get(i).getParticipant().getFullname());
+                csvBuilder.append(exportName(entries.get(i)));
                 csvBuilder.append(csvSeparator);
             }
 
@@ -427,6 +429,14 @@ public class PlanService {
             : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
+    /** Exports are German only; an entry of a removed participant keeps their name, else it is unknown. */
+    private static String exportName(PlanEntry entry) {
+        String name = entry.getDisplayName();
+        return name != null ? name : UNKNOWN_PARTICIPANT;
+    }
+
+    static final String UNKNOWN_PARTICIPANT = "Unbekannter Benutzer";
+
     @Transactional
     public List<PlanEntry> updatePlanEntry(String planId, List<PlanEntry> planEntries) {
         Plan plan = planRepository.findById(planId).orElseThrow();
@@ -448,6 +458,10 @@ public class PlanService {
         planEntries.forEach(planEntry -> {
             planEntry.setId(UUID.randomUUID().toString());
             planEntry.setPlan(plan);
+            // an entry keeps the name only while it has no participant (it belonged to one that was removed)
+            if (planEntry.getParticipant() != null) {
+                planEntry.setParticipantName(null);
+            }
 
             plan.getEntries().add(planEntry);
             newEntries.add(planEntry);

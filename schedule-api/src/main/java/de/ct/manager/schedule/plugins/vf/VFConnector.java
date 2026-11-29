@@ -16,8 +16,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.authentication.LoginRequest;
+import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.Role;
 import de.ct.manager.schedule.user.RoleRepository;
 import de.ct.manager.schedule.user.User;
@@ -41,14 +44,17 @@ public class VFConnector {
     private String apiKey;
     private UserRepository userRepository;
     private RoleRepository roleRepository;
+    private ParticipantRepository participantRepository;
     private CircuitBreaker circuitBreaker;
 
-    public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, @Value("${vf.api.key}") String apiKey, UserRepository userRepository, RoleRepository roleRepository) {
+    public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, @Value("${vf.api.key}") String apiKey, UserRepository userRepository, RoleRepository roleRepository,
+            ParticipantRepository participantRepository) {
         this.restTemplate = restTemplate;
         this.apiUrl = apiUrl;
         this.apiKey = apiKey;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.participantRepository = participantRepository;
 
         // Configure the Circuit Breaker
         CircuitBreakerConfig config = CircuitBreakerConfig.custom()
@@ -133,6 +139,13 @@ public class VFConnector {
         if (userResponse != null && userResponse.getEmail() != null) {
             // save user to db and return user authentication
             Optional<User> user = userRepository.findByUsername(userResponse.getEmail());
+            Optional<Participant> participant = participantRepository.findFirstByEmailIgnoreCase(userResponse.getEmail());
+            boolean admin = user.map(existing -> existing.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN)).orElse(false);
+            // Only members with a participant may use the app; administrators are let in anyway so nobody locks them out.
+            if (participant.isEmpty() && !admin) {
+                log.warn("VF signin refused for user {}: no participant linked", userResponse.getEmail());
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No participant linked to this account");
+            }
             List<GrantedAuthority> authorities;
             if (!user.isPresent()) {
                 log.info("VF user {} not found locally — creating new account", userResponse.getEmail());
@@ -142,6 +155,7 @@ public class VFConnector {
                 User newUser = new User();
                 newUser.setUsername(userResponse.getEmail());
                 newUser.setPassword(userResponse.getEmail());
+                newUser.setDisplayName(participant.map(Participant::getFullname).orElse(null));
                 newUser.getRoles().add(defaultRole);
                 userRepository.save(newUser);
                 authorities = List.of(new SimpleGrantedAuthority(UserRole.ROLE_USER.name()));

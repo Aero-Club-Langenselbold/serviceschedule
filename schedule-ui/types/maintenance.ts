@@ -5,10 +5,13 @@ type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
 type TaskHistoryAction = 'CREATED' | 'UPDATED' | 'STARTED' | 'RESET' | 'FINISHED' | 'REOPENED' | 'SIGNED' | 'UNSIGNED' | 'NOTE_ADDED' | 'NOTE_DELETED'
 
-/** A user as the API names them: participant name if known, otherwise the username. */
+/**
+ * A user as the API names them: participant name if known, otherwise the last known name or the username;
+ * null for a deleted user whose name is unknown (shown as "unknown user").
+ */
 type Person = {
     id: string
-    name: string
+    name: string | null
 }
 
 type Aircraft = {

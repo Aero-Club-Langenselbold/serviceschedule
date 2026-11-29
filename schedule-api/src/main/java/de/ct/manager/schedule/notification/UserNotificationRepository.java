@@ -26,6 +26,10 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     List<UserNotification> findAllByUserAndReadAtIsNull(User user);
 
     @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.user = :user")
+    void deleteAllOfUser(User user);
+
+    @Modifying
     @Query("DELETE FROM UserNotification n WHERE n.defect = :defect AND n.user = :user AND n.readAt IS NULL")
     void deleteUnreadByDefectAndUser(MaintenanceDefect defect, User user);
 

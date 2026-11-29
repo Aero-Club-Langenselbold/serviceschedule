@@ -53,7 +53,7 @@ const users = ref<Person[]>([])
 const saving = ref(false)
 
 const aircraftItems = computed(() => (props.aircraft ?? []).map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
-const userItems = computed(() => users.value.map(user => ({ label: user.name, value: user.id })))
+const userItems = computed(() => users.value.map(user => ({ label: user.name ?? '', value: user.id })))
 const targetAircraft = computed(() => props.aircraftId ?? chosenAircraft.value)
 const canSave = computed(() => !!form.value.title.trim() && (!!props.defect || !!targetAircraft.value))
 

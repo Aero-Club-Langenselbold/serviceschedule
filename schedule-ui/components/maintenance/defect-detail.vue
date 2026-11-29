@@ -26,7 +26,7 @@
           <div class="rounded-lg border border-default p-3">
             <dt class="text-xs text-muted">{{ $t('maintenance.defect.assignees') }}</dt>
             <dd class="font-medium text-highlighted" data-assignees>
-              {{ defect.assignees.length ? defect.assignees.map(person => person.name).join(', ') : $t('maintenance.defect.unassigned') }}
+              {{ defect.assignees.length ? defect.assignees.map(person => person.name ?? $t('common.unknownUser')).join(', ') : $t('maintenance.defect.unassigned') }}
             </dd>
           </div>
           <div class="rounded-lg border border-default p-3">
@@ -106,7 +106,7 @@
     <template v-if="defect" #footer>
       <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
         <p class="text-sm text-muted sm:mr-auto">
-          <template v-if="defect.doneBy && !locked">{{ $t(defect.status === 'REJECTED' ? 'maintenance.defect.rejectedBy' : 'maintenance.defect.doneBy', { name: defect.doneBy.name, date: formatWhen(defect.doneAt) }) }}</template>
+          <template v-if="defect.doneBy && !locked">{{ $t(defect.status === 'REJECTED' ? 'maintenance.defect.rejectedBy' : 'maintenance.defect.doneBy', { name: defect.doneBy.name ?? $t('common.unknownUser'), date: formatWhen(defect.doneAt) }) }}</template>
         </p>
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
           <template v-if="locked">

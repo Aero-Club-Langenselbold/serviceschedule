@@ -43,7 +43,7 @@
           <span v-if="defect.description" class="line-clamp-2 text-sm text-muted">{{ defect.description }}</span>
           <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             <span class="inline-flex items-center gap-1 font-medium text-default"><UIcon name="i-lucide-plane" class="size-3.5" />{{ defect.aircraftLabel }}</span>
-            <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ defect.assignees.length ? defect.assignees.map(person => person.name).join(', ') : $t('maintenance.defect.unassigned') }}</span>
+            <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ defect.assignees.length ? defect.assignees.map(person => person.name ?? $t('common.unknownUser')).join(', ') : $t('maintenance.defect.unassigned') }}</span>
             <span v-if="defect.commentCount" class="inline-flex items-center gap-1"><UIcon name="i-lucide-message-square" class="size-3.5" />{{ $t('maintenance.defect.comments', defect.commentCount) }}</span>
             <span v-if="defect.task" class="inline-flex items-center gap-1"><UIcon name="i-lucide-square-kanban" class="size-3.5" />{{ defect.task.title }}</span>
             <span>{{ $t('maintenance.defect.reportedBy', { name: defect.reportedBy?.name ?? $t('maintenance.task.unknownUser'), date: formatWhen(defect.reportedAt) }) }}</span>

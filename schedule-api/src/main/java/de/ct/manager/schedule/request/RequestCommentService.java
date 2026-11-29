@@ -97,7 +97,8 @@ public class RequestCommentService {
     }
 
     private RequestCommentResponse toResponse(RequestComment comment, Map<String, String> fullnames) {
-        String username = comment.getAuthor() != null ? comment.getAuthor().getUsername() : null;
-        return new RequestCommentResponse(comment.getId(), comment.getContent(), comment.getCreatedAt(), fullnames.getOrDefault(username, username));
+        User author = comment.getAuthor();
+        String name = author == null ? null : fullnames.getOrDefault(author.getUsername(), author.fallbackName());
+        return new RequestCommentResponse(comment.getId(), comment.getContent(), comment.getCreatedAt(), name);
     }
 }

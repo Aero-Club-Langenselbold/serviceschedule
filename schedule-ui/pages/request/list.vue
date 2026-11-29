@@ -213,7 +213,8 @@ const columns = computed<TableColumn<Request>[]>(() => [
   }, {
     accessorKey: 'author',
     header: t('request.author'),
-    cell: ({ row }) => (row.getValue('author') as Participant | null)?.fullname
+    // the name is kept once the author's participant was removed
+    cell: ({ row }) => (row.getValue('author') as Participant | null)?.fullname ?? row.original.authorName ?? t('common.unknownUser')
   }, {
     id: 'edit',
     cell: ({ row }) =>

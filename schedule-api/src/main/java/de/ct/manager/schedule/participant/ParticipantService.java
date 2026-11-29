@@ -18,16 +18,29 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import de.ct.manager.schedule.plan.PlanEntryRepository;
+import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
+import de.ct.manager.schedule.user.UserRepository;
+import jakarta.transaction.Transactional;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
+@Slf4j
 public class ParticipantService {
     private final ParticipantRepository participantRepository;
     private final ServiceRepository serviceRepository;
+    private final PlanEntryRepository planEntryRepository;
+    private final RequestRepository requestRepository;
+    private final UserRepository userRepository;
 
-    public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository) {
+    public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
+            PlanEntryRepository planEntryRepository, RequestRepository requestRepository, UserRepository userRepository) {
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
+        this.planEntryRepository = planEntryRepository;
+        this.requestRepository = requestRepository;
+        this.userRepository = userRepository;
     }
 
     public List<Participant> listParticipants() {
@@ -80,8 +93,24 @@ public class ParticipantService {
         return participantRepository.save(participant);
     }
 
+    /**
+     * Removes a participant. Their plan entries and requests stay with the name of the participant; the linked user
+     * keeps the name as well, so records of the user show it after the user is deleted. Availabilities and service
+     * assignments go with the participant.
+     */
+    @Transactional
     public void deleteParticipant(String id) {
-        participantRepository.deleteById(id);
+        participantRepository.findById(id).ifPresent(participant -> {
+            String name = participant.getFullname();
+            int entries = planEntryRepository.detachParticipant(participant, name);
+            int requests = requestRepository.detachAuthor(participant, name);
+            userRepository.findByUsername(participant.getEmail()).ifPresent(user -> {
+                user.setDisplayName(name);
+                userRepository.save(user);
+            });
+            participantRepository.delete(participant);
+            log.info("Deleted participant {}, kept {} plan entries and {} requests with their name", participant.getEmail(), entries, requests);
+        });
     }
 
     public ParticipantDiff importParticipants(MultipartFile file) {

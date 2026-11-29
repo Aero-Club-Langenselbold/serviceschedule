@@ -30,7 +30,8 @@ export default defineI18nLocale(async locale => {
         hidePassword: 'Hide password',
         moreInfo: 'More information',
         empty: 'No entries yet',
-        close: 'Close'
+        close: 'Close',
+        unknownUser: 'Unknown user'
       },
       permissionDenied: {
         title: 'Permission Denied',
@@ -951,6 +952,11 @@ export default defineI18nLocale(async locale => {
         roleSuccess: 'Roles updated',
         roleError: 'Roles could not be changed',
         ownAdminRole: 'You cannot revoke your own administrator role',
+        delete: 'Delete',
+        deleteConfirm: 'Delete user {username}? They can no longer sign in, their entries (checklists, winch book, maintenance …) are kept with their name.',
+        deleteSuccess: 'User deleted',
+        deleteError: 'User could not be deleted',
+        notDeletable: 'Administrators and your own account cannot be deleted',
         roleNames: {
           ROLE_USER: 'User',
           ROLE_ADMIN: 'Administrator'
@@ -963,7 +969,8 @@ export default defineI18nLocale(async locale => {
         }
       },
       error: {
-        credentials: 'Invalid credentials'
+        credentials: 'Invalid credentials',
+        noParticipant: 'Your account is not linked to a club member. Please contact the administrators.'
       }
     }
 })

@@ -66,10 +66,31 @@ type PlanTableEntryRow = {
       id: string,
       firstname: string,
       lastname: string,
-      fullname: string
+      fullname: string,
+      removed?: boolean,         // the participant was removed, only the name is left
+      participantName?: string | null
     }[]
   }[]
 }
+
+// Entries of removed participants have no participant but keep the name; they get a sentinel id so the cell editor
+// keeps them selectable and saving keeps them as they are.
+const REMOVED_PREFIX = 'removed:'
+const toCellParticipant = (entry: PlanEntry) => entry.participant
+  ? {
+      id: entry.participant.id,
+      firstname: entry.participant.firstname,
+      lastname: entry.participant.lastname,
+      fullname: entry.participant.lastname + ', ' + entry.participant.firstname
+    }
+  : {
+      id: REMOVED_PREFIX + entry.id,
+      firstname: '',
+      lastname: '',
+      fullname: entry.participantName ?? t('common.unknownUser'),
+      removed: true,
+      participantName: entry.participantName ?? null
+    }
 
 const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
   {
@@ -146,6 +167,9 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
         ).values()
       )
 
+      const removedParticipants = participants.filter(participant => participant.removed)
+      const selectableParticipants = [...removedParticipants, ...allParticipants]
+
       const startEdit = async () => {
         editingState[cellIndex] = {}
         editingState[cellIndex].editing = true
@@ -156,7 +180,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
         participants.forEach(participant => {
           const select = h(USelect, {
             defaultValue: participant.id,
-            items: allParticipants,
+            items: selectableParticipants,
             labelKey: 'fullname',
             valueKey: 'id',
             class: 'w-full',
@@ -175,7 +199,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
 
       const addParticipant = async () => {
         const select = h(USelect, {
-            items: allParticipants,
+            items: selectableParticipants,
             labelKey: 'fullname',
             valueKey: 'id',
             class: 'w-full',
@@ -206,7 +230,9 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               parseInt(editingState[cellIndex].endTime.split(':')[1])
             )),
             date: row.original.date,
-            participant: allParticipants.find(participant => participant.id === element.selectedId) || {
+            // removed participant: no participant, the kept name goes back unchanged
+            participantName: removedParticipants.find(participant => participant.id === element.selectedId)?.participantName ?? null,
+            participant: element.selectedId.startsWith(REMOVED_PREFIX) ? null : allParticipants.find(participant => participant.id === element.selectedId) || {
               id: '',
               firstname: '',
               lastname: '',
@@ -240,12 +266,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
           row.original.service[index].startTime = entryData.value[0].startTime
           row.original.service[index].endTime = entryData.value[0].endTime
           row.original.service[index].entryIds = entryData.value.map(entry => entry.id)
-          row.original.service[index].participants = entryData.value.map(entry => ({
-            id: entry.participant.id,
-            firstname: entry.participant.firstname,
-            lastname: entry.participant.lastname,
-            fullname: entry.participant.fullname
-          }))
+          row.original.service[index].participants = entryData.value.map(toCellParticipant)
         }
 
         editingState[cellIndex].editing = false
@@ -259,7 +280,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
         return h('div', { class: 'flex items-start justify-between gap-2' }, [
           h('div', { class: 'min-w-0' }, [
             hours ? h('p', { class: 'mb-1 text-xs text-muted' }, hours) : null,
-            ...participants.map(participant => h('p', { class: 'text-sm' }, `${participant.lastname}, ${participant.firstname}`))
+            ...participants.map(participant => h('p', { class: participant.removed ? 'text-sm text-muted' : 'text-sm' }, participant.fullname))
           ]),
           user.value?.roles.includes('ROLE_ADMIN') ? editButton : null
         ])
@@ -355,12 +376,7 @@ const fetchData = async () => {
             matchingService.entryIds.push(entry.id)
             matchingService.startTime = entry.startTime
             matchingService.endTime = entry.endTime
-            matchingService.participants.push({
-              id: entry.participant.id,
-              firstname: entry.participant.firstname,
-              lastname: entry.participant.lastname,
-              fullname: entry.participant.lastname + ', ' + entry.participant.firstname
-            })
+            matchingService.participants.push(toCellParticipant(entry))
           }
         }
       })

@@ -68,7 +68,7 @@
         <p v-else-if="item.comment" class="mt-2 text-sm text-default" data-comment-text>{{ item.comment }}</p>
 
         <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-          <span v-if="item.checkedBy">{{ $t('operations.checklist.checkedBy', { name: item.checkedBy.name, when: formatWhen(item.checkedAt) }) }}</span>
+          <span v-if="item.checkedBy">{{ $t('operations.checklist.checkedBy', { name: item.checkedBy.name ?? $t('common.unknownUser'), when: formatWhen(item.checkedAt) }) }}</span>
           <ULink
             v-if="item.defect" :to="{ path: '/maintenance/defects', query: { defect: item.defect.id } }"
             class="inline-flex items-center gap-1 font-medium text-error" data-defect-link

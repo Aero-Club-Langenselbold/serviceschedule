@@ -32,6 +32,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import de.ct.manager.schedule.plan.PlanEntryRepository;
+import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractControllerUnitTest;
@@ -44,6 +46,12 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private ServiceRepository serviceRepository;
+
+    @MockitoBean
+    private PlanEntryRepository planEntryRepository;
+
+    @MockitoBean
+    private RequestRepository requestRepository;
 
     @Test
     void testPageParticipants() throws Exception {

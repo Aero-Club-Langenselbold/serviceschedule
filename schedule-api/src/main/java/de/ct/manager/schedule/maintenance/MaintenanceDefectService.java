@@ -89,7 +89,7 @@ public class MaintenanceDefectService {
     @Transactional(readOnly = true)
     public List<Person> getAssignableUsers(UserDetailsImpl currentUser) {
         access.requireManage(currentUser);
-        List<User> users = userRepository.findAll();
+        List<User> users = userRepository.findAllByDeletedAtIsNull();
         Names names = access.names(users);
         return users.stream().map(names::of).sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER)).toList();
     }
@@ -252,6 +252,10 @@ public class MaintenanceDefectService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user");
         }
         Set<String> before = ids(defect.getAssignees());
+        // deleted users may stay assigned (the defect keeps its history) but cannot be newly assigned
+        if (wanted.stream().anyMatch(user -> user.isDeleted() && !before.contains(user.getId()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user");
+        }
         Set<String> after = ids(wanted);
         defect.getAssignees().stream().filter(user -> !after.contains(user.getId())).toList().forEach(removed -> {
             defect.getAssignees().remove(removed);

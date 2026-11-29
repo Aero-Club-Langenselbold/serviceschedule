@@ -1,9 +1,12 @@
 package de.ct.manager.schedule.user;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.authentication.JwtResponse;
+import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.security.JwtUtils;
@@ -31,14 +35,16 @@ public class UserService {
     private final ParticipantRepository participantRepository;
     private final JwtUtils jwtUtils;
     private final PasswordEncoder passwordEncoder;
+    private final UserNotificationRepository notificationRepository;
 
     public UserService(UserRepository userRepository, RoleRepository roleRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.participantRepository = participantRepository;
         this.jwtUtils = jwtUtils;
         this.passwordEncoder = passwordEncoder;
+        this.notificationRepository = notificationRepository;
     }
 
     public UserSettings getSettings(String username) {
@@ -78,7 +84,7 @@ public class UserService {
 
     public Page<UserOverview> getUsers(Pageable pageable, String search) {
         Page<User> users = search == null || search.isBlank()
-                ? userRepository.findAll(pageable)
+                ? userRepository.findAllByDeletedAtIsNull(pageable)
                 : userRepository.findAll(pageable, search);
 
         List<String> usernames = users.map(User::getUsername).getContent();
@@ -158,8 +164,76 @@ public class UserService {
         return JwtResponse.of(jwtUtils.generateJwtToken(details), details, null);
     }
 
+    /**
+     * Deletes a user on the users page. Administrators cannot delete themselves nor other administrators (take the
+     * role away first). A user with a participant may be deleted too; with the Vereinsflieger login they get a new
+     * account on their next sign in.
+     */
+    @Transactional
+    public void deleteUser(String id, String deletedBy) {
+        User user = findUser(id);
+        if (user.getUsername().equals(deletedBy)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete yourself");
+        }
+        if (isAdmin(user)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete an administrator");
+        }
+        String username = user.getUsername();
+        anonymize(user);
+        log.info("User {} deleted user {}", deletedBy, username);
+    }
+
+    /**
+     * Removes the users whose participant no longer exists (participants with status INACTIVE still count).
+     * Administrators are kept, so the app cannot lose its last administrator. Users that keep their participant get
+     * the current participant name as display name, which their records show once they are gone.
+     *
+     * @return the number of deleted users
+     */
+    @Transactional
+    public int deleteUsersWithoutParticipant() {
+        int deleted = 0;
+        for (User user : userRepository.findAllByDeletedAtIsNull()) {
+            Optional<Participant> participant = linkedParticipant(user.getUsername());
+            if (participant.isPresent()) {
+                if (!participant.get().getFullname().equals(user.getDisplayName())) {
+                    user.setDisplayName(participant.get().getFullname());
+                    userRepository.save(user);
+                }
+            } else if (!isAdmin(user)) {
+                String username = user.getUsername();
+                anonymize(user);
+                deleted++;
+                log.info("Deleted user {}: no participant linked any more", username);
+            }
+        }
+        return deleted;
+    }
+
+    /** The participant a user is linked to: same e-mail address, compared ignoring case. */
+    public Optional<Participant> linkedParticipant(String username) {
+        return username == null ? Optional.empty() : participantRepository.findFirstByEmailIgnoreCase(username);
+    }
+
+    /**
+     * Users are never removed from the database, so whatever they recorded (checklists, winch book, maintenance,
+     * comments …) keeps its author. The row loses everything personal except the name and can no longer sign in.
+     */
+    private void anonymize(User user) {
+        linkedParticipant(user.getUsername()).ifPresent(participant -> user.setDisplayName(participant.getFullname()));
+        notificationRepository.deleteAllOfUser(user);
+        // 32 hex characters + domain fit the 50 characters of the column; .invalid can never be a real address
+        user.setUsername(user.getId().replace("-", "") + "@deleted.invalid");
+        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setKioskPin(null);
+        user.getRoles().clear();
+        user.getPermissions().clear();
+        user.setDeletedAt(Instant.now());
+        userRepository.save(user);
+    }
+
     private User findUser(String id) {
-        return userRepository.findById(id)
+        return userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 

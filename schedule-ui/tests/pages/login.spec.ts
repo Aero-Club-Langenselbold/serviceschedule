@@ -18,6 +18,36 @@ it ('Can render Login Page', async () => {
     expect(login.html()).not.toContain('Invalid credentials')
 })
 
+describe('regular sign in', () => {
+    beforeEach(async () => {
+        mockNavigateTo.mockClear()
+        await useUserStore().logout()
+    })
+
+    const signIn = async (username: string, password: string) => {
+        const page = await mountSuspended(Login, { route: '/login' })
+        await page.find('input[type="email"]').setValue(username)
+        await page.find('input[type="password"]').setValue(password)
+        await page.find('form').trigger('submit')
+        await flushPromises()
+        return page
+    }
+
+    it('tells members without a linked participant why they cannot sign in', async () => {
+        const page = await signIn('unlinked@example.org', 'secret')
+        expect(page.text()).toContain('Your account is not linked to a club member')
+        expect(page.text()).not.toContain('Invalid credentials')
+        expect(useUserStore().isLoggedIn).toBe(false)
+        expect(mockNavigateTo).not.toHaveBeenCalled()
+    })
+
+    it('reports wrong credentials as before', async () => {
+        const page = await signIn('anna@example.org', 'wrong')
+        expect(page.text()).toContain('Invalid credentials')
+        expect(page.text()).not.toContain('not linked')
+    })
+})
+
 describe('kiosk mode', () => {
     beforeEach(async () => {
         mockNavigateTo.mockClear()

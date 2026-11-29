@@ -55,9 +55,9 @@ public class PersonalScheduleService {
         }
 
         Set<String> planIds = own.stream().map(entry -> entry.getPlan().getId()).collect(Collectors.toSet());
-        Map<String, List<Participant>> onDuty = planEntryRepository.findAssignedByPlanIds(planIds).stream()
-            .collect(Collectors.groupingBy(PersonalScheduleService::slot,
-                Collectors.mapping(PlanEntry::getParticipant, Collectors.toList())));
+        // entries of removed participants have no participant but keep the name
+        Map<String, List<PlanEntry>> onDuty = planEntryRepository.findAssignedByPlanIds(planIds).stream()
+            .collect(Collectors.groupingBy(PersonalScheduleService::slot));
 
         return own.stream()
             .map(entry -> new PersonalService(
@@ -68,12 +68,18 @@ public class PersonalScheduleService {
                 entry.getStartTime(),
                 entry.getEndTime(),
                 onDuty.getOrDefault(slot(entry), List.of()).stream()
-                    .filter(participant -> !username.equalsIgnoreCase(participant.getEmail()))
-                    .map(participant -> participant.getFirstname() + " " + participant.getLastname())
+                    .filter(colleague -> colleague.getParticipant() == null || !username.equalsIgnoreCase(colleague.getParticipant().getEmail()))
+                    .map(PersonalScheduleService::colleagueName)
+                    .filter(Objects::nonNull)
                     .distinct()
                     .sorted()
                     .toList()))
             .toList();
+    }
+
+    private static String colleagueName(PlanEntry entry) {
+        Participant participant = entry.getParticipant();
+        return participant != null ? participant.getFirstname() + " " + participant.getLastname() : entry.getParticipantName();
     }
 
     /** An iCalendar file (RFC 5545) with the services, times in UTC so every calendar shows them right. */

@@ -30,7 +30,8 @@ export default defineI18nLocale(async locale => {
         hidePassword: 'Passwort verbergen',
         moreInfo: 'Weitere Informationen',
         empty: 'Keine Einträge vorhanden',
-        close: 'Schließen'
+        close: 'Schließen',
+        unknownUser: 'Unbekannter Benutzer'
       },
       permissionDenied: {
         title: 'Zugang verweigert',
@@ -951,6 +952,11 @@ export default defineI18nLocale(async locale => {
         roleSuccess: 'Rollen aktualisiert',
         roleError: 'Rollen konnten nicht geändert werden',
         ownAdminRole: 'Den eigenen Administrator-Status kannst du nicht entziehen',
+        delete: 'Löschen',
+        deleteConfirm: 'Benutzer {username} löschen? Die Person kann sich danach nicht mehr anmelden, ihre Einträge (Checklisten, Windenbuch, Wartung …) bleiben mit ihrem Namen erhalten.',
+        deleteSuccess: 'Benutzer gelöscht',
+        deleteError: 'Benutzer konnte nicht gelöscht werden',
+        notDeletable: 'Administratoren und das eigene Konto können nicht gelöscht werden',
         roleNames: {
           ROLE_USER: 'Benutzer',
           ROLE_ADMIN: 'Administrator'
@@ -963,7 +969,8 @@ export default defineI18nLocale(async locale => {
         }
       },
       error: {
-        credentials: 'Ungültige Anmeldeinformationen'
+        credentials: 'Ungültige Anmeldeinformationen',
+        noParticipant: 'Dein Konto ist keinem Vereinsmitglied zugeordnet. Bitte wende dich an die Administratoren.'
       }
     }
 })

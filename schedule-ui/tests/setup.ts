@@ -105,7 +105,12 @@ const notifications = () => ({
 mockNuxtImport('useAPI', () => {
     return async (url: string, options: any) => {
         recordedCalls().push({ url, options })
-        if (url === '/auth/signin') {
+        if (url === '/auth/signin' && options.body.username === 'unlinked@example.org') {
+            // Vereinsflieger account without participant
+            return { data: {}, error: { value: Object.assign(new Error('forbidden'), { statusCode: 403 }) } }
+        } else if (url === '/auth/signin' && options.body.password === 'wrong') {
+            return { data: {}, error: { value: Object.assign(new Error('unauthorized'), { statusCode: 401 }) } }
+        } else if (url === '/auth/signin') {
             return {
                 data: {
                     value: {
@@ -162,6 +167,19 @@ mockNuxtImport('useAPI', () => {
                 ], totalElements: 2 } },
                 error: {}
             }
+        } else if (url === '/plan/fetch/p-removed') {
+            // one entry of a participant that was removed (name kept) and one of a still existing participant
+            const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }
+            const entry = { date: '2030-05-01', startTime: '2030-05-01T09:00:00', endTime: '2030-05-01T17:00:00', service }
+            return { data: { value: { id: 'p-removed', name: 'Saison', description: '', dateFrom: null, dateUntil: null, published: true, serviceDates: [], entries: [
+                { ...entry, id: 'e1', participant: null, participantName: 'Muster, Max' },
+                { ...entry, id: 'e2', participant: { id: 'p2', firstname: 'Anna', lastname: 'Albers', fullname: 'Albers, Anna' } },
+                { ...entry, id: 'e3', participant: null, participantName: null }
+            ] } }, error: {} }
+        } else if (url === '/user/failing' && options.method === 'DELETE') {
+            return { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 400 }) } }
+        } else if (/^\/user\/[^/]+$/.test(url) && options.method === 'DELETE') {
+            return { data: { value: null }, error: {} }
         } else if (url === '/user/roles') {
             return { data: { value: ['ROLE_ADMIN'] }, error: {} }
         } else if (/^\/user\/[^/]+\/roles$/.test(url)) {
@@ -256,6 +274,11 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: defects() }, error: {} }
         } else if (url === '/maintenance/defects/assignable-users') {
             return { data: { value: [{ id: 'u1', name: 'Albers, Anna' }, { id: 'u3', name: 'Becker, Ben' }] }, error: {} }
+        } else if (url === '/maintenance/defects/d-deleted' && options.method === 'GET') {
+            // reported, worked on and assigned to by a deleted user whose name nobody knows
+            const unknown = { id: 'u9', name: null }
+            const defect = { ...defects()[2]!, id: 'd-deleted', reportedBy: unknown, doneBy: unknown, assignees: [unknown] }
+            return { data: { value: { defect, events: defectEvents(defect) } }, error: {} }
         } else if (url === '/maintenance/defects/missing') {
             return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
         } else if (/^\/maintenance\/defects\/[^/]+$/.test(url) && options.method === 'GET') {

@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.user;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -64,11 +65,36 @@ public class User extends AbstractPersistentEntity {
     @ToString.Exclude
     private String kioskPin;
 
+    /** Last known participant name, kept so records of a deleted user still show who it was. */
+    @Column(name = "display_name", length = 110)
+    @NotAudited
+    private String displayName;
+
+    /** Set when the user was deleted (anonymised); the row stays so records referencing it keep their author. */
+    @Column(name = "deleted_at")
+    @NotAudited
+    private Instant deletedAt;
+
     public User() {
     }
 
     public User(String username, String password) {
         this.username = username;
         this.password = password;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    /**
+     * The name to show when no participant is linked: the last known participant name, else the username; null for a
+     * deleted user nobody knows the name of (the UI shows "unknown user").
+     */
+    public String fallbackName() {
+        if (displayName != null) {
+            return displayName;
+        }
+        return isDeleted() ? null : username;
     }
 }

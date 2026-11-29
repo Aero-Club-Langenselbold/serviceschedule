@@ -68,6 +68,13 @@ public class UserController {
         return ResponseEntity.ok(userService.updateRoles(id, roles, currentUser.getUsername()));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteUser(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        userService.deleteUser(id, currentUser.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/impersonate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<JwtResponse> impersonate(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {

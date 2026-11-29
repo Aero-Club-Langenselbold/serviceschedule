@@ -7,7 +7,9 @@ type PlanEntry = {
     startTime: Date
     endTime: Date
     service: Service
-    participant: Participant
+    /** null once the participant was removed, participantName keeps the name then */
+    participant: Participant | null
+    participantName?: string | null
 }
 
 export type { PlanEntry }
