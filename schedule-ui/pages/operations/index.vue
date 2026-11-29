@@ -34,7 +34,7 @@
                     data-edit-template @click="edit(aircraft, kind)"
                   />
                   <UButton
-                    :to="`/operations/print/${aircraft.aircraftId}/${kind.toLowerCase()}`" target="_blank" color="neutral" variant="ghost"
+                    :to="`/operations/print/${aircraft.aircraftId}/${kind.toLowerCase()}`" color="neutral" variant="ghost"
                     icon="i-lucide-qr-code" :aria-label="$t('operations.print.open')" data-print
                   />
                   <ConfirmationDialog

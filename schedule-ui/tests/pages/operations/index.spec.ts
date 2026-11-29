@@ -40,6 +40,8 @@ it.each(['testmaintenanceadmin', 'testoperationsadmin', 'testadmin'])('Lets %s m
   const page = await mountOverview(username)
   expect(page.find('[data-aircraft="a1"] [data-edit-template]').exists()).toBe(true)
   expect(page.find('[data-aircraft="a1"] [data-print]').attributes('href')).toBe('/operations/print/a1/start')
+  // the print view opens in the same tab, it has its own way back
+  expect(page.find('[data-aircraft="a1"] [data-print]').attributes('target')).toBeUndefined()
   expect(page.findAll('[data-aircraft="a2"] [data-create-template]')).toHaveLength(2)
 })
 

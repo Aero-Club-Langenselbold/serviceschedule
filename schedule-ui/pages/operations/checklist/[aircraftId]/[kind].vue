@@ -5,7 +5,7 @@
   >
     <template v-if="today" #actions>
       <UButton
-        v-if="canManageChecklists" :to="`/operations/print/${today.aircraftId}/${today.kind.toLowerCase()}`" target="_blank"
+        v-if="canManageChecklists" :to="`/operations/print/${today.aircraftId}/${today.kind.toLowerCase()}`"
         color="neutral" variant="outline" icon="i-lucide-qr-code" :label="$t('operations.print.open')"
       />
     </template>
