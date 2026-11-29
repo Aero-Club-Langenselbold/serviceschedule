@@ -139,3 +139,34 @@ function winchToday() {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+
+it ('Reports a defect of the winch and lists its open defects', async () => {
+  const page = await mountWinch()
+  await vi.waitFor(() => expect(page.find('[data-open-defects]').exists()).toBe(true))
+  // only the defects of the linked winch (w1), filtered to the open ones
+  expect(lastCall('/maintenance/defects?aircraftId=w1')).toBeDefined()
+  expect(page.findAll('[data-open-defects] [data-defect]').map(item => item.attributes('data-defect'))).toEqual(['d2'])
+  expect(page.find('[data-defect="d2"] a').attributes('href')).toBe('/maintenance/defects?aircraft=w1&defect=d2')
+  expect(page.find('[data-winch-defects]').attributes('href')).toBe('/maintenance/defects?aircraft=w1')
+  expect(page.find('[data-winch-defects]').text()).toContain('1')
+
+  // the report dialog is the one of the defect book, preset to the winch
+  const form = page.findComponent({ name: 'MaintenanceDefectForm' })
+  expect(form.props('aircraftId')).toBe('w1')
+  expect(form.props('open')).toBe(false)
+  await page.find('[data-report-defect]').trigger('click')
+  expect(form.props('open')).toBe(true)
+})
+
+it ('Hides the defect part while the winch book is not linked to the defect book', async () => {
+  ;(globalThis as any).__winchUnlinked = true
+  try {
+    const page = await mountWinch()
+    await flushPromises()
+    expect(page.find('[data-report-defect]').exists()).toBe(false)
+    expect(page.find('[data-winch-defects]').exists()).toBe(false)
+    expect(page.find('[data-open-defects]').exists()).toBe(false)
+  } finally {
+    delete (globalThis as any).__winchUnlinked
+  }
+})

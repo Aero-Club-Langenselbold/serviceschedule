@@ -33,6 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
@@ -64,6 +65,12 @@ public class WinchBookController {
     @GetMapping("/settings")
     public ResponseEntity<SettingsResponse> getSettings() {
         return ResponseEntity.ok(winchBookService.getSettings());
+    }
+
+    /** Links the winch book to the equipment of the defect book that is the winch (maintenance administrators). */
+    @PutMapping("/settings/defect-aircraft")
+    public ResponseEntity<SettingsResponse> setDefectAircraft(@RequestBody DefectAircraftRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setDefectAircraft(request.aircraftId(), currentUser));
     }
 
     @PostMapping("/settings/{kind}")

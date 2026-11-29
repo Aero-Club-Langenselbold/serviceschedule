@@ -55,7 +55,8 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        for (String table : List.of("winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_day_driver", "winch_day",
+        for (String table : List.of("winch_book_setting", "user_notification", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
+                "winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_day_driver", "winch_day",
                 "winch_rope", "winch_incident_type", "auth_user_permissions")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
@@ -514,5 +515,39 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", kioskAdmin, Map.of("name", "Seil 3")), HttpStatus.FORBIDDEN);
         String foreign = rope(json(addIncident(createHeadersWithToken(USER), seil1, riss, null)), "Seil 1").at("/incidents/1/id").asText();
         expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/" + foreign, kioskAdmin, null), HttpStatus.FORBIDDEN);
+    }
+
+    // --- link to the defect book
+
+    @Test
+    void testMaintenanceAdministratorsLinkTheWinchToTheDefectBook() throws Exception {
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", USER, null)).get("defectAircraft").isNull()).isTrue();
+        ResponseEntity<String> created = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("type", "Winde", "registration", "Winde 1"));
+        expectStatus(created, HttpStatus.CREATED);
+        String winch = json(created).get("id").asText();
+
+        Map<String, Object> link = new HashMap<>();
+        link.put("aircraftId", winch);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", USER, link), HttpStatus.FORBIDDEN);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, Map.of("aircraftId", "missing")), HttpStatus.BAD_REQUEST);
+        JsonNode settings = json(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, link));
+        Assertions.assertThat(settings.at("/defectAircraft/id").asText()).isEqualTo(winch);
+        Assertions.assertThat(settings.at("/defectAircraft/label").asText()).isEqualTo("Winde 1 · Winde");
+
+        // every member, also on the kiosk tablet, sees the link, reports defects of the winch and lists them
+        HttpHeaders tablet = kiosk("test@test.com");
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", tablet, null)).at("/defectAircraft/id").asText()).isEqualTo(winch);
+        expectStatus(call(HttpMethod.POST, "maintenance/aircraft/" + winch + "/defects", tablet, Map.of("title", "Seil ausgefranst", "priority", "NORMAL")),
+                HttpStatus.CREATED);
+        JsonNode defects = json(call(HttpMethod.GET, "maintenance/defects?aircraftId=" + winch, tablet, null));
+        Assertions.assertThat(defects.findValuesAsText("title")).containsExactly("Seil ausgefranst");
+
+        // unlinking, and deleting the equipment unlinks it as well
+        Map<String, Object> unlink = new HashMap<>();
+        unlink.put("aircraftId", null);
+        Assertions.assertThat(json(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, unlink)).get("defectAircraft").isNull()).isTrue();
+        json(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, link));
+        expectStatus(call(HttpMethod.DELETE, "maintenance/aircraft/" + winch, ADMIN, null), HttpStatus.NO_CONTENT);
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", USER, null)).get("defectAircraft").isNull()).isTrue();
     }
 }

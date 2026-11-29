@@ -60,3 +60,19 @@ it ('Explains that used entries are only deactivated', async () => {
   expect(page.find('[data-option="r1"] confirmation-dialog-stub').attributes('confirmlabel')).toBe('Stop using')
   expect(page.find('[data-option="r2"] confirmation-dialog-stub').attributes('confirmlabel')).toBe('Delete')
 })
+
+it ('Links the winch book to the equipment of the defect book', async () => {
+  const page = await mountSettings()
+  const section = page.find('[data-defect-aircraft]')
+  expect(section.text()).toContain('Defect book')
+  const select = section.findComponent({ name: 'USelect' })
+  expect(select.props('modelValue')).toBe('w1')
+  expect((select.props('items') as { label: string }[]).map(item => item.label)).toContain('D-1234 · ASK 21')
+
+  select.vm.$emit('update:modelValue', 'a1')
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/defect-aircraft')?.options.body).toEqual({ aircraftId: 'a1' }))
+  await vi.waitFor(() => expect(select.props('modelValue')).toBe('a1'))
+
+  select.vm.$emit('update:modelValue', 'none')
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/defect-aircraft')?.options.body).toEqual({ aircraftId: null }))
+})

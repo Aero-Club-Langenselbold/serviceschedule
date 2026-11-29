@@ -12,6 +12,8 @@ export type WinchOption = {
 export type WinchSettings = {
     ropes: WinchOption[]
     incidentTypes: WinchOption[]
+    /** The equipment of the defect book that is the winch; null if none was chosen. */
+    defectAircraft: { id: string, label: string } | null
 }
 
 /** The two lists of the settings, as named in the API path. */

@@ -34,10 +34,13 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
+import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
@@ -83,11 +86,14 @@ public class WinchBookService {
     private final WinchPhotoRepository photoRepository;
     private final WinchPhotoContentRepository contentRepository;
     private final MaintenanceAccess access;
+    private final WinchBookSettingRepository settingRepository;
+    private final MaintenanceAircraftRepository aircraftRepository;
     private final ZoneId zone;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
+            WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
             @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
@@ -97,6 +103,8 @@ public class WinchBookService {
         this.photoRepository = photoRepository;
         this.contentRepository = contentRepository;
         this.access = access;
+        this.settingRepository = settingRepository;
+        this.aircraftRepository = aircraftRepository;
         this.zone = ZoneId.of(zone);
     }
 
@@ -126,7 +134,28 @@ public class WinchBookService {
 
     @Transactional(readOnly = true)
     public SettingsResponse getSettings() {
-        return new SettingsResponse(toOptions(options(WinchOptionKind.ROPES)), toOptions(options(WinchOptionKind.INCIDENT_TYPES)));
+        return new SettingsResponse(toOptions(options(WinchOptionKind.ROPES)), toOptions(options(WinchOptionKind.INCIDENT_TYPES)), defectAircraft());
+    }
+
+    /** The equipment of the defect book that is the winch, or null. */
+    private AircraftRef defectAircraft() {
+        return settingRepository.findById(WinchBookSetting.ID)
+                .map(WinchBookSetting::getDefectAircraft)
+                .map(aircraft -> new AircraftRef(aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType()))
+                .orElse(null);
+    }
+
+    /** Links the winch book to an equipment of the defect book (null unlinks it); maintenance administrators only. */
+    @Transactional
+    public SettingsResponse setDefectAircraft(String aircraftId, UserDetailsImpl currentUser) {
+        access.requireManage(currentUser);
+        MaintenanceAircraft aircraft = aircraftId == null || aircraftId.isBlank() ? null
+                : aircraftRepository.findById(aircraftId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
+        WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
+        setting.setDefectAircraft(aircraft);
+        settingRepository.save(setting);
+        log.info("User {} linked the winch book to {}", currentUser.getUsername(), aircraft == null ? "nothing" : aircraft.getRegistration());
+        return getSettings();
     }
 
     private static <T extends WinchOption> List<OptionResponse> toOptions(Options<T> options) {

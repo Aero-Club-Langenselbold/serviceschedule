@@ -90,7 +90,9 @@ const winchSettings = () => ({
     incidentTypes: [
         { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true },
         { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false }
-    ]
+    ],
+    // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
+    defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' }
 })
 const recordedCalls = (): { url: string, options: any }[] => ((globalThis as any).__apiCalls ??= [])
 const notifications = () => ({
@@ -270,6 +272,8 @@ mockNuxtImport('useAPI', () => {
             ] }, error: {} }
         } else if (url === '/maintenance/aircraft/a1/defects') {
             return { data: { value: defects().filter(defect => defect.aircraftId === 'a1') }, error: {} }
+        } else if (url.startsWith('/maintenance/defects?aircraftId=')) {
+            return { data: { value: defects().filter(defect => defect.aircraftId === url.split('=')[1]) }, error: {} }
         } else if (url === '/maintenance/defects') {
             return { data: { value: defects() }, error: {} }
         } else if (url === '/maintenance/defects/assignable-users') {
@@ -413,6 +417,9 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: [new Date().getFullYear(), 2024] }, error: {} }
         } else if (url === '/maintenance/winch/settings') {
             return { data: { value: winchSettings() }, error: {} }
+        } else if (url === '/maintenance/winch/settings/defect-aircraft') {
+            const label = options.body.aircraftId === 'a1' ? 'D-1234 · ASK 21' : 'Winde 1 · Winde'
+            return { data: { value: { ...winchSettings(), defectAircraft: options.body.aircraftId ? { id: options.body.aircraftId, label } : null } }, error: {} }
         } else if (url.startsWith('/maintenance/winch/settings/')) {
             const [, , , , kind, id] = url.split('/')
             const settings = winchSettings()

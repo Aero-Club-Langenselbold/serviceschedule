@@ -21,7 +21,16 @@ public final class WinchDtos {
     public record OptionResponse(String id, String name, int position, boolean active, boolean used) {
     }
 
-    public record SettingsResponse(List<OptionResponse> ropes, List<OptionResponse> incidentTypes) {
+    /** defectAircraft: the equipment of the defect book that is the winch, null if none was chosen. */
+    public record SettingsResponse(List<OptionResponse> ropes, List<OptionResponse> incidentTypes, AircraftRef defectAircraft) {
+    }
+
+    /** An aircraft or equipment of the defect book; label = registration · type, as in the defect book. */
+    public record AircraftRef(String id, String label) {
+    }
+
+    /** aircraftId null unlinks the winch book from the defect book. */
+    public record DefectAircraftRequest(String aircraftId) {
     }
 
     public record OptionCreateRequest(@NotBlank @Size(max = 100) String name) {
