@@ -73,7 +73,8 @@ export default defineI18nLocale(async locale => {
           defects: 'Report and work on defects',
           schedule: 'See the workshop periods',
           inventory: 'Count the stock',
-          winch: 'Record rope breaks and winch remarks'
+          winch: 'Record rope breaks and winch remarks',
+          logbook: 'Document repairs and maintenance'
         }
       },
       register: {
@@ -132,7 +133,8 @@ export default defineI18nLocale(async locale => {
           templates: 'Task templates',
           schedule: 'Workshop schedule',
           inventory: 'Inventory',
-          defects: 'Defect book'
+          defects: 'Defect book',
+          logbook: 'Logbook'
         },
         operations: {
           menu: 'Operations',
@@ -625,7 +627,9 @@ export default defineI18nLocale(async locale => {
             ASSIGNED: 'assigned {name}',
             UNASSIGNED: 'removed {name}',
             SIGNED: 'signed off the defect',
-            UNSIGNED: 'withdrew the sign-off'
+            UNSIGNED: 'withdrew the sign-off',
+            LOGBOOK_LINKED: 'documented it in the logbook',
+            LOGBOOK_UNLINKED: 'removed it from a logbook entry'
           }
         },
         defects: {
@@ -641,6 +645,56 @@ export default defineI18nLocale(async locale => {
           },
           emptyFilter: 'No defects for this selection.',
           open: 'Defect book'
+        },
+        logbook: {
+          title: 'Logbook',
+          description: 'Repairs and maintenance of every aircraft and piece of equipment: what was done, by whom, with which material.',
+          open: 'Logbook',
+          add: 'New entry',
+          edit: 'Edit entry',
+          delete: 'Delete entry',
+          deleteConfirm: 'Delete the entry? Material taken from the inventory is booked back.',
+          empty: 'No logbook entries yet.',
+          emptyFilter: 'No entries for this selection.',
+          notFound: 'The entry was not found – maybe it has been deleted.',
+          aircraft: 'Aircraft/equipment',
+          allKinds: 'All',
+          kind: 'Kind',
+          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance' },
+          date: 'Date',
+          futureDate: 'Entries cannot be dated in the future.',
+          summary: 'What was done?',
+          summaryPlaceholder: 'e.g. Changed the main wheel tyre',
+          details: 'Details',
+          detailsPlaceholder: 'How was it done, what should others know?',
+          performers: 'Done by',
+          performersPlaceholder: 'Choose people',
+          performersHint: 'Everybody listed here can edit the entry later.',
+          materials: 'Material used',
+          addMaterial: 'Add material from the inventory',
+          materialHint: 'Quantities are booked out of the inventory; fill levels are only noted.',
+          quantityOf: 'Quantity of {name}',
+          removeMaterial: 'Remove {name}',
+          levelOnly: 'Fill level – not booked',
+          itemDeleted: 'No longer in the inventory',
+          used: 'used',
+          defects: 'Linked defects',
+          defectsPlaceholder: 'Choose defects of the aircraft',
+          defectsHint: 'Only defects of the chosen aircraft/equipment.',
+          chooseAircraftFirst: 'Choose the aircraft/equipment first.',
+          markDefectsDone: 'Report defects as done',
+          markDefectsDoneHint: 'The linked defects that are still open are reported as done; maintenance administrators sign them off.',
+          photos: 'Photos',
+          addPhotos: 'Choose photos',
+          photosSaved: 'No saved photos | 1 saved photo, managed in the entry | {count} saved photos, managed in the entry',
+          photoError: 'The photo could not be uploaded.',
+          photoCount: 'No photos | 1 photo | {count} photos',
+          defectCount: 'No defects | 1 defect | {count} defects',
+          createdBy: 'Written by {name} · {date}',
+          updatedBy: 'last edited by {name} · {date}',
+          entriesOfDefect: 'Logbook',
+          noEntriesOfDefect: 'Not documented in the logbook yet.',
+          document: 'Document in logbook'
         },
         schedule: {
           title: 'Workshop schedule',
@@ -714,7 +768,7 @@ export default defineI18nLocale(async locale => {
           historyOf: 'History: {name}',
           loadingHistory: 'Loading history …',
           noHistory: 'No history yet.',
-          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted' }
+          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted', LOGBOOK_CONSUMED: 'Used (logbook)', LOGBOOK_RETURNED: 'Returned (logbook)' }
         },
         templates: {
           title: 'Task templates',
@@ -732,7 +786,7 @@ export default defineI18nLocale(async locale => {
       },
       winch: {
         title: 'Winch book',
-        description: 'Incidents, photos and remarks on the ropes of the winch. Entries are always made for today, with you as winch driver.',
+        description: '',
         loadError: 'The winch book could not be loaded.',
         saveError: 'The change could not be saved.',
         conflict: 'Somebody else changed the entry in the meantime. The current version has been loaded.',
@@ -809,7 +863,7 @@ export default defineI18nLocale(async locale => {
           deactivateConfirm: '"{name}" appears in entries and is therefore only hidden. The entries are kept.',
           duplicate: 'This name already exists.',
           defectAircraft: 'Defect book',
-          defectAircraftHint: 'The winch in the defect book. The winch book then reports defects of it and shows its open ones.',
+          defectAircraftHint: 'The winch in the defect book. The winch book then reports defects of it, shows its open ones and links its logbook.',
           defectAircraftLabel: 'Equipment',
           noDefectAircraft: 'Not linked',
           defectAircraftSaved: 'Link to the defect book saved'
@@ -820,7 +874,8 @@ export default defineI18nLocale(async locale => {
           openTitle: 'Open defects of the winch',
           none: 'No open defects.',
           more: 'Show all {count} open defects'
-        }
+        },
+        logbook: 'Winch logbook'
       },
       operations: {
         loadError: 'The checklists could not be loaded.',

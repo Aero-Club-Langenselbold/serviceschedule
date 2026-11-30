@@ -1,7 +1,5 @@
 package de.ct.manager.schedule.winch;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -10,9 +8,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
@@ -164,12 +160,7 @@ public class WinchBookController {
     @GetMapping("/photos/{id}")
     public ResponseEntity<byte[]> getPhoto(@PathVariable String id) {
         WinchBookService.PhotoData photo = winchBookService.getPhoto(id);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType(photo.contentType()));
-        headers.setContentDisposition(ContentDisposition.inline().filename(photo.filename() == null ? id : photo.filename(), StandardCharsets.UTF_8).build());
-        // photos never change, they are only deleted
-        headers.setCacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate());
-        return new ResponseEntity<>(photo.data(), headers, HttpStatus.OK);
+        return PhotoUpload.response(id, photo.contentType(), photo.filename(), photo.data());
     }
 
     @DeleteMapping("/photos/{id}")

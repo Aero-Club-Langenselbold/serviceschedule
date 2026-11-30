@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectEventRepository.CommentCounts;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectDetail;
@@ -46,17 +47,19 @@ public class MaintenanceDefectService {
     private final MaintenanceAircraftService aircraftService;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceAccess access;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository,
-            NotificationService notificationService, MaintenanceAccess access) {
+            NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
         this.aircraftService = aircraftService;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.logbookEntryRepository = logbookEntryRepository;
         this.access = access;
     }
 
@@ -227,8 +230,32 @@ public class MaintenanceDefectService {
             throw new AccessDeniedException("Only the reporter (until it is signed off) and maintenance administrators delete a defect");
         }
         taskRepository.findByDefect(defect).ifPresent(task -> task.setDefect(null));
+        logbookEntryRepository.deleteDefectLinks(defect.getId());
         defectRepository.delete(defect);
         log.info("User {} deleted defect {}", currentUser.getUsername(), defect.getTitle());
+    }
+
+    // --- logbook
+
+    /** Records in the activity log that a logbook entry documents work on the defect (or no longer does); also for signed off defects. */
+    public void logbookLinked(MaintenanceDefect defect, User actor, String summary, boolean linked) {
+        log(defect, linked ? DefectEventAction.LOGBOOK_LINKED : DefectEventAction.LOGBOOK_UNLINKED, actor, null, summary);
+    }
+
+    /**
+     * Reports an open defect as done from the logbook, as everybody may. Defects already closed or signed off stay as
+     * they are; answers whether the defect changed.
+     */
+    public boolean markDoneFromLogbook(MaintenanceDefect defect, User actor) {
+        if (defect.getSignedAt() != null || defect.getStatus().isClosed()) {
+            return false;
+        }
+        defect.setStatus(DefectStatus.DONE);
+        defect.setDoneBy(actor);
+        defect.setDoneAt(Instant.now());
+        log(defect, DefectEventAction.DONE, actor, null, null);
+        defectRepository.save(defect);
+        return true;
     }
 
     // --- helpers

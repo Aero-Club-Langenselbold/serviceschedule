@@ -51,6 +51,27 @@
           :to="`/maintenance/${defect.aircraftId}?newTaskFor=${defect.id}`"
         />
 
+        <!-- work on the defect documented in the logbook (n:m) -->
+        <section class="space-y-2" data-defect-logbook>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.entriesOfDefect') }}</h3>
+            <UButton
+              color="neutral" variant="outline" size="sm" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.document')"
+              :to="`/maintenance/logbook?new=1&aircraft=${defect.aircraftId}&defect=${defect.id}`" data-document-defect
+            />
+          </div>
+          <ul v-if="logbook.length" class="space-y-1">
+            <li v-for="entry in logbook" :key="entry.id">
+              <NuxtLink :to="`/maintenance/logbook?aircraft=${entry.aircraftId}&entry=${entry.id}`" class="flex items-center gap-2 text-sm hover:underline" :data-logbook-entry="entry.id">
+                <UIcon name="i-lucide-notebook-text" class="size-4 shrink-0 text-primary" />
+                <span class="text-muted">{{ formatDay(entry.date) }}</span>
+                <span class="min-w-0 truncate font-medium text-highlighted">{{ entry.summary }}</span>
+              </NuxtLink>
+            </li>
+          </ul>
+          <p v-else class="text-sm text-muted">{{ $t('maintenance.logbook.noEntriesOfDefect') }}</p>
+        </section>
+
         <UAlert
           v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check"
           :title="$t('maintenance.defect.signedBy', { name: personName(defect.signedBy), date: formatWhen(defect.signedAt) })"
@@ -131,7 +152,8 @@
 </template>
 
 <script lang="ts" setup>
-import type { Defect, DefectDetail, DefectEvent, DefectEventAction, DefectStatus, Person } from '~/types/maintenance'
+import type { Defect, DefectDetail, DefectEvent, DefectEventAction, DefectStatus, LogbookEntry, Person } from '~/types/maintenance'
+import type { Page } from '~/types/page'
 
 const EVENT_ICONS: Record<DefectEventAction, string> = {
   REPORTED: 'i-lucide-triangle-alert',
@@ -144,7 +166,9 @@ const EVENT_ICONS: Record<DefectEventAction, string> = {
   ASSIGNED: 'i-lucide-user-plus',
   UNASSIGNED: 'i-lucide-user-minus',
   SIGNED: 'i-lucide-shield-check',
-  UNSIGNED: 'i-lucide-shield-off'
+  UNSIGNED: 'i-lucide-shield-off',
+  LOGBOOK_LINKED: 'i-lucide-notebook-pen',
+  LOGBOOK_UNLINKED: 'i-lucide-notebook'
 }
 
 /** A defect of the defect book with its activity; everything the user may do with it (the server decides). */
@@ -155,9 +179,10 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
-const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, statusLabel, statusColor, formatWhen } = useMaintenance()
+const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, statusLabel, statusColor, formatDay, formatWhen } = useMaintenance()
 
 const detail = ref<DefectDetail | null>(null)
+const logbook = ref<LogbookEntry[]>([])
 const defect = computed(() => detail.value?.defect ?? null)
 const events = computed(() => detail.value?.events ?? [])
 const locked = computed(() => !!defect.value?.signedAt)
@@ -173,13 +198,22 @@ const load = async () => {
   if (!props.defectId) {
     return
   }
-  const { data, error } = await useAPI<DefectDetail>(`/maintenance/defects/${props.defectId}`, { method: 'GET' })
+  const id = props.defectId
+  loadLogbook(id)
+  const { data, error } = await useAPI<DefectDetail>(`/maintenance/defects/${id}`, { method: 'GET' })
   if (error.value) {
     toast.add({ title: t(error.value.statusCode === 404 ? 'maintenance.defect.notFound' : 'maintenance.loadError'), icon: 'i-lucide-bomb', color: 'error' })
     open.value = false
     return
   }
   detail.value = data.value as DefectDetail
+}
+
+/** The logbook entries documenting the defect, latest first. */
+const loadLogbook = async (defectId: string) => {
+  logbook.value = []
+  const { data } = await useAPI<Page<LogbookEntry>>(`/maintenance/logbook?defectId=${defectId}&size=50`, { method: 'GET' })
+  logbook.value = data.value?.content ?? []
 }
 
 watch([open, () => props.defectId], ([isOpen]) => {

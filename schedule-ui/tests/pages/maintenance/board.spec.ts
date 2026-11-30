@@ -73,6 +73,8 @@ it ('Links to the defect book of the aircraft instead of keeping defects per vis
   // d1 is open, d3 done
   expect(link.text()).toContain('1')
   expect(page.html()).not.toContain('Defects & findings')
+  // and to its logbook
+  expect(page.find('[data-logbook-link]').attributes('href')).toBe('/maintenance/logbook?aircraft=a1')
 })
 
 it ('Opens the task form for a defect coming from the defect book', async () => {

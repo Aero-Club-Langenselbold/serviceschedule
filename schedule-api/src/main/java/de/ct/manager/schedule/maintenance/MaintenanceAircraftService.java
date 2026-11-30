@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
@@ -31,17 +32,20 @@ public class MaintenanceAircraftService {
     private final MaintenanceDefectRepository defectRepository;
     private final MaintenanceWorkshopSlotRepository slotRepository;
     private final MaintenanceWorkshopService workshopService;
+    private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceAccess access;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
-            MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService, MaintenanceAccess access) {
+            MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
+            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access) {
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.slotRepository = slotRepository;
         this.workshopService = workshopService;
+        this.logbookEntryRepository = logbookEntryRepository;
         this.access = access;
     }
 
@@ -105,10 +109,12 @@ public class MaintenanceAircraftService {
         return getAircraft(id);
     }
 
-    /** Removes the aircraft together with its tasks and defects (cascaded by the database). */
+    /** Removes the aircraft together with its tasks, defects and logbook (cascaded by the database). */
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceAircraft aircraft = find(id);
+        // the logbook goes first: its links to the defects of the aircraft would otherwise block deleting them in the test schema
+        logbookEntryRepository.deleteByAircraftId(aircraft.getId());
         aircraftRepository.delete(aircraft);
         log.info("User {} deleted aircraft {}", currentUser.getUsername(), aircraft.getRegistration());
     }

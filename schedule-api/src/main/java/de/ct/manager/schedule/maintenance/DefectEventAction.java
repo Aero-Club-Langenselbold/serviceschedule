@@ -2,5 +2,7 @@ package de.ct.manager.schedule.maintenance;
 
 /** Entries of the activity log of a defect; the UI translates them (maintenance.defect.actions.*). */
 public enum DefectEventAction {
-    REPORTED, UPDATED, COMMENTED, STARTED, DONE, REJECTED, REOPENED, ASSIGNED, UNASSIGNED, SIGNED, UNSIGNED
+    REPORTED, UPDATED, COMMENTED, STARTED, DONE, REJECTED, REOPENED, ASSIGNED, UNASSIGNED, SIGNED, UNSIGNED,
+    /** A logbook entry documents work on the defect (content: its summary) or no longer does. */
+    LOGBOOK_LINKED, LOGBOOK_UNLINKED
 }

@@ -14,7 +14,7 @@ const KIOSK_PATHS: RegExp[] = [
   /^\/login$/,
   /^\/permission-denied$/,
   /^\/maintenance$/,
-  /^\/maintenance\/(defects|schedule|inventory)$/,
+  /^\/maintenance\/(defects|logbook|schedule|inventory)$/,
   /^\/maintenance\/winch(\/history|\/days\/[^/]+)?$/,
   /^\/operations$/,
   /^\/operations\/checklist\/[^/]+\/[^/]+$/,
@@ -58,6 +58,7 @@ export const KIOSK_DESTINATIONS = [
   { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch' },
   { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance' },
   { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects' },
+  { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook' },
   { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule' },
   { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory' }
 ] as const

@@ -94,7 +94,7 @@ const menu = computed(() => {
       children: schedules
     })
   }
-  // Every signed in user works on maintenance tasks and defects and counts the inventory; the templates are for
+  // Every signed in user works on maintenance tasks and defects, writes the logbook and counts the inventory; the templates are for
   // maintenance administrators.
   items.push({
     label: t('nav.maintenance.menu'),
@@ -103,6 +103,7 @@ const menu = computed(() => {
     children: [
       { label: t('nav.maintenance.overview'), icon: 'i-lucide-plane', to: '/maintenance' },
       { label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' },
+      { label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' },
       { label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' },
       { label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' },
       ...(canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])

@@ -3,6 +3,7 @@ type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE'
 type DefectPriority = 'VERY_LOW' | 'LOW' | 'NORMAL' | 'HIGH'
 type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
+    | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED'
 type TaskHistoryAction = 'CREATED' | 'UPDATED' | 'STARTED' | 'RESET' | 'FINISHED' | 'REOPENED' | 'SIGNED' | 'UNSIGNED' | 'NOTE_ADDED' | 'NOTE_DELETED'
 
 /**
@@ -51,7 +52,7 @@ type InventoryKind = 'CONSUMABLE' | 'SPARE_PART'
 /** COUNT: number of units; LEVEL: 0 = empty, 1 = low, 2 = enough. */
 type InventoryCounting = 'COUNT' | 'LEVEL'
 type InventoryStockStatus = 'OK' | 'LOW' | 'EMPTY'
-type InventoryHistoryAction = 'CREATED' | 'UPDATED' | 'COUNTED'
+type InventoryHistoryAction = 'CREATED' | 'UPDATED' | 'COUNTED' | 'LOGBOOK_CONSUMED' | 'LOGBOOK_RETURNED'
 
 type InventoryItem = {
     id: string
@@ -203,7 +204,70 @@ type DefectInput = {
     assigneeIds: string[] | null
 }
 
+type LogbookKind = 'REPAIR' | 'MAINTENANCE'
+
+/** Material of the inventory used for an entry; itemId/counting are null once the item was deleted (the name stays). */
+type LogbookMaterial = {
+    id: string
+    itemId: string | null
+    name: string
+    unit: string | null
+    counting: InventoryCounting | null
+    /** Units booked out of the stock (items counted as COUNT), null for fill levels. */
+    quantity: number | null
+}
+
+type LogbookPhoto = {
+    id: string
+    filename: string | null
+    contentType: string
+    size: number
+    uploadedBy: Person | null
+    uploadedAt: string
+    deletable: boolean
+}
+
+/** An entry of the logbook of an aircraft or equipment; date as YYYY-MM-DD. */
+type LogbookEntry = {
+    id: string
+    version: number
+    aircraftId: string
+    aircraftLabel: string
+    date: string
+    kind: LogbookKind
+    summary: string
+    details: string | null
+    performers: Person[]
+    materials: LogbookMaterial[]
+    defects: { id: string, title: string, status: DefectStatus, signed: boolean }[]
+    photos: LogbookPhoto[]
+    createdBy: Person | null
+    createdAt: string
+    updatedBy: Person | null
+    updatedAt: string | null
+    editable: boolean
+    deletable: boolean
+}
+
+/** A material line: id keeps a line of the entry, itemId adds one; quantity for items counted as COUNT. */
+type LogbookMaterialInput = { id: string | null, itemId: string | null, quantity: number | null }
+
+type LogbookEntryInput = {
+    aircraftId: string
+    date: string
+    kind: LogbookKind
+    summary: string
+    details: string | null
+    performerIds: string[]
+    materials: LogbookMaterialInput[]
+    defectIds: string[]
+    /** Reports the linked defects that are still open as done. */
+    markDefectsDone: boolean
+    version: number | null
+}
+
 export type {
+    LogbookKind, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     Aircraft, AircraftInput, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryItem, InventoryItemInput, InventoryHistoryEntry,

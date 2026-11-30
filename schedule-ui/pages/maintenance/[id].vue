@@ -13,6 +13,10 @@
         {{ $t('maintenance.defects.open') }}
         <UBadge v-if="openDefects" color="warning" variant="subtle" size="sm">{{ openDefects }}</UBadge>
       </UButton>
+      <UButton
+        color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.open')"
+        :to="`/maintenance/logbook?aircraft=${aircraftId}`" data-logbook-link
+      />
       <template v-if="canManageMaintenance">
         <UButton color="neutral" variant="outline" icon="i-lucide-copy-plus" :label="$t('maintenance.board.importTemplates')" @click="importOpen = true" />
         <UButton color="neutral" variant="outline" icon="i-lucide-pencil" :aria-label="$t('maintenance.aircraft.edit')" @click="aircraftFormOpen = true" />

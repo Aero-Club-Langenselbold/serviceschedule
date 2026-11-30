@@ -107,6 +107,19 @@ public class MaintenanceInventoryService {
         return toResponse(saved);
     }
 
+    /**
+     * Books material of a logbook entry: a positive amount out of the stock (never below zero, the count may have been
+     * off), a negative one back into it. Only items counted as COUNT have a stock to book.
+     */
+    public void bookForLogbook(MaintenanceInventoryItem item, int amount, User actor) {
+        if (amount == 0 || item.getCounting() != InventoryCounting.COUNT) {
+            return;
+        }
+        item.setQuantity(Math.max(0, item.getQuantity() - amount));
+        MaintenanceInventoryItem saved = itemRepository.save(item);
+        addHistory(saved, amount > 0 ? InventoryHistoryAction.LOGBOOK_CONSUMED : InventoryHistoryAction.LOGBOOK_RETURNED, actor);
+    }
+
     private MaintenanceInventoryItem find(String id) {
         return itemRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Inventory item"));
     }

@@ -73,7 +73,8 @@ export default defineI18nLocale(async locale => {
           defects: 'Mängel melden und bearbeiten',
           schedule: 'Werkstattzeiträume ansehen',
           inventory: 'Bestände zählen',
-          winch: 'Seilrisse und Bemerkungen zur Winde eintragen'
+          winch: 'Seilrisse und Bemerkungen zur Winde eintragen',
+          logbook: 'Reparaturen und Wartungen dokumentieren'
         }
       },
       register: {
@@ -132,7 +133,8 @@ export default defineI18nLocale(async locale => {
           templates: 'Aufgaben-Vorlagen',
           schedule: 'Werkstattplan',
           inventory: 'Inventar',
-          defects: 'Mängelbuch'
+          defects: 'Mängelbuch',
+          logbook: 'Logbuch'
         },
         operations: {
           menu: 'Betrieb',
@@ -625,7 +627,9 @@ export default defineI18nLocale(async locale => {
             ASSIGNED: 'hat {name} zugewiesen',
             UNASSIGNED: 'hat die Zuweisung an {name} entfernt',
             SIGNED: 'hat den Mangel abgenommen',
-            UNSIGNED: 'hat die Abnahme zurückgenommen'
+            UNSIGNED: 'hat die Abnahme zurückgenommen',
+            LOGBOOK_LINKED: 'hat ihn im Logbuch dokumentiert',
+            LOGBOOK_UNLINKED: 'hat ihn aus einem Logbucheintrag entfernt'
           }
         },
         defects: {
@@ -641,6 +645,56 @@ export default defineI18nLocale(async locale => {
           },
           emptyFilter: 'Keine Mängel für diese Auswahl.',
           open: 'Mängelbuch'
+        },
+        logbook: {
+          title: 'Logbuch',
+          description: 'Reparaturen und Wartungen aller Flugzeuge und Geräte: was gemacht wurde, von wem und mit welchem Material.',
+          open: 'Logbuch',
+          add: 'Neuer Eintrag',
+          edit: 'Eintrag bearbeiten',
+          delete: 'Eintrag löschen',
+          deleteConfirm: 'Eintrag löschen? Aus dem Inventar entnommenes Material wird zurückgebucht.',
+          empty: 'Noch keine Logbucheinträge.',
+          emptyFilter: 'Keine Einträge für diese Auswahl.',
+          notFound: 'Der Eintrag wurde nicht gefunden – vielleicht wurde er gelöscht.',
+          aircraft: 'Flugzeug/Gerät',
+          allKinds: 'Alle',
+          kind: 'Art',
+          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung' },
+          date: 'Datum',
+          futureDate: 'Einträge können nicht in der Zukunft liegen.',
+          summary: 'Was wurde gemacht?',
+          summaryPlaceholder: 'z. B. Reifen Hauptrad gewechselt',
+          details: 'Details',
+          detailsPlaceholder: 'Wie wurde es gemacht, was sollten andere wissen?',
+          performers: 'Durchgeführt von',
+          performersPlaceholder: 'Personen auswählen',
+          performersHint: 'Alle hier Eingetragenen können den Eintrag später bearbeiten.',
+          materials: 'Verbrauchtes Material',
+          addMaterial: 'Material aus dem Inventar hinzufügen',
+          materialHint: 'Stückzahlen werden aus dem Inventar abgebucht, Füllstände nur vermerkt.',
+          quantityOf: 'Menge von {name}',
+          removeMaterial: '{name} entfernen',
+          levelOnly: 'Füllstand – wird nicht abgebucht',
+          itemDeleted: 'Nicht mehr im Inventar',
+          used: 'verwendet',
+          defects: 'Verknüpfte Mängel',
+          defectsPlaceholder: 'Mängel des Flugzeugs auswählen',
+          defectsHint: 'Nur Mängel des gewählten Flugzeugs/Geräts.',
+          chooseAircraftFirst: 'Zuerst Flugzeug/Gerät wählen.',
+          markDefectsDone: 'Mängel als erledigt melden',
+          markDefectsDoneHint: 'Die verknüpften, noch offenen Mängel werden als erledigt gemeldet; Wartungsadmins nehmen sie ab.',
+          photos: 'Fotos',
+          addPhotos: 'Fotos auswählen',
+          photosSaved: 'Keine gespeicherten Fotos | 1 gespeichertes Foto, verwaltet im Eintrag | {count} gespeicherte Fotos, verwaltet im Eintrag',
+          photoError: 'Das Foto konnte nicht hochgeladen werden.',
+          photoCount: 'Keine Fotos | 1 Foto | {count} Fotos',
+          defectCount: 'Keine Mängel | 1 Mangel | {count} Mängel',
+          createdBy: 'Eingetragen von {name} · {date}',
+          updatedBy: 'zuletzt bearbeitet von {name} · {date}',
+          entriesOfDefect: 'Logbuch',
+          noEntriesOfDefect: 'Noch nicht im Logbuch dokumentiert.',
+          document: 'Im Logbuch dokumentieren'
         },
         schedule: {
           title: 'Werkstattplan',
@@ -714,7 +768,7 @@ export default defineI18nLocale(async locale => {
           historyOf: 'Verlauf: {name}',
           loadingHistory: 'Verlauf wird geladen …',
           noHistory: 'Noch kein Verlauf.',
-          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt' }
+          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt', LOGBOOK_CONSUMED: 'Verbraucht (Logbuch)', LOGBOOK_RETURNED: 'Zurückgebucht (Logbuch)' }
         },
         templates: {
           title: 'Aufgaben-Vorlagen',
@@ -732,7 +786,7 @@ export default defineI18nLocale(async locale => {
       },
       winch: {
         title: 'Windenbuch',
-        description: 'Vorfälle, Fotos und Bemerkungen zu den Seilen der Winde. Eingetragen wird immer für heute, du stehst als Windenfahrer drin.',
+        description: '',
         loadError: 'Das Windenbuch konnte nicht geladen werden.',
         saveError: 'Die Änderung konnte nicht gespeichert werden.',
         conflict: 'Jemand anderes hat den Eintrag inzwischen geändert. Die aktuelle Fassung wurde geladen.',
@@ -809,7 +863,7 @@ export default defineI18nLocale(async locale => {
           deactivateConfirm: '„{name}“ kommt in Einträgen vor und wird deshalb nur ausgeblendet. Die Einträge bleiben erhalten.',
           duplicate: 'Diese Bezeichnung gibt es schon.',
           defectAircraft: 'Mängelbuch',
-          defectAircraftHint: 'Die Winde im Mängelbuch. Das Windenbuch meldet dann Mängel daran und zeigt ihre offenen Mängel.',
+          defectAircraftHint: 'Die Winde im Mängelbuch. Das Windenbuch meldet dann Mängel daran, zeigt ihre offenen Mängel und verlinkt ihr Logbuch.',
           defectAircraftLabel: 'Gerät',
           noDefectAircraft: 'Nicht verknüpft',
           defectAircraftSaved: 'Verknüpfung mit dem Mängelbuch gespeichert'
@@ -820,7 +874,8 @@ export default defineI18nLocale(async locale => {
           openTitle: 'Offene Mängel der Winde',
           none: 'Keine offenen Mängel.',
           more: 'Alle {count} offenen Mängel anzeigen'
-        }
+        },
+        logbook: 'Logbuch der Winde'
       },
       operations: {
         loadError: 'Die Checklisten konnten nicht geladen werden.',

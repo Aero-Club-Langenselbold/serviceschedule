@@ -149,6 +149,7 @@ it ('Reports a defect of the winch and lists its open defects', async () => {
   expect(page.find('[data-defect="d2"] a').attributes('href')).toBe('/maintenance/defects?aircraft=w1&defect=d2')
   expect(page.find('[data-winch-defects]').attributes('href')).toBe('/maintenance/defects?aircraft=w1')
   expect(page.find('[data-winch-defects]').text()).toContain('1')
+  expect(page.find('[data-winch-logbook]').attributes('href')).toBe('/maintenance/logbook?aircraft=w1')
 
   // the report dialog is the one of the defect book, preset to the winch
   const form = page.findComponent({ name: 'MaintenanceDefectForm' })
@@ -165,6 +166,7 @@ it ('Hides the defect part while the winch book is not linked to the defect book
     await flushPromises()
     expect(page.find('[data-report-defect]').exists()).toBe(false)
     expect(page.find('[data-winch-defects]').exists()).toBe(false)
+    expect(page.find('[data-winch-logbook]').exists()).toBe(false)
     expect(page.find('[data-open-defects]').exists()).toBe(false)
   } finally {
     delete (globalThis as any).__winchUnlinked

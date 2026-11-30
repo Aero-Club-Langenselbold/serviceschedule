@@ -94,6 +94,32 @@ const winchSettings = () => ({
     // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
     defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' }
 })
+// Logbook: a repair of the ASK 21 by the signed in user (with material, a defect and a photo), a maintenance of the winch
+// by somebody else and an old entry whose material was deleted from the inventory.
+const logbookEntries = () => {
+    const base = { version: 0, details: null, materials: [], defects: [], photos: [], createdAt: '2026-11-20T10:00:00Z', updatedBy: null, updatedAt: null, editable: false, deletable: false }
+    return [
+        { ...base, id: 'lb1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-11-20', kind: 'REPAIR', summary: 'Haube geklebt', details: 'Mit Acrifix, 24 h aushärten lassen',
+          performers: [{ id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, version: 2,
+          materials: [{ id: 'm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', counting: 'COUNT', quantity: 1 }],
+          defects: [{ id: 'd1', title: 'Riss in der Haube', status: 'OPEN', signed: false }],
+          photos: [{ id: 'lp1', filename: 'haube.jpg', contentType: 'image/jpeg', size: 10, uploadedBy: { id: '1', name: 'testuser' }, uploadedAt: '2026-11-20T10:05:00Z', deletable: true }],
+          editable: true, deletable: true },
+        { ...base, id: 'lb2', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', date: '2026-11-15', kind: 'MAINTENANCE', summary: 'Seil gewechselt',
+          performers: [{ id: 'u3', name: 'Becker, Ben' }], createdBy: { id: 'u3', name: 'Becker, Ben' },
+          materials: [{ id: 'm2', itemId: 'i2', name: 'Mehrzweckfett', unit: null, counting: 'LEVEL', quantity: null }] },
+        { ...base, id: 'lb3', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-10-01', kind: 'MAINTENANCE', summary: 'Jahresnachprüfung',
+          performers: [{ id: 'u1', name: 'Albers, Anna' }], createdBy: { id: 'u1', name: 'Albers, Anna' },
+          materials: [{ id: 'm3', itemId: null, name: 'Altes Öl', unit: 'l', counting: null, quantity: 2 }] }
+    ]
+}
+const logbookFromBody = (body: any, id: string) => ({
+    ...logbookEntries()[0]!, id, aircraftId: body.aircraftId, date: body.date, kind: body.kind, summary: body.summary, details: body.details,
+    performers: body.performerIds.map((performer: string) => ({ id: performer, name: performer === '1' ? 'testuser' : performer })),
+    materials: body.materials.map((line: any, index: number) => ({ id: line.id ?? `new-${index}`, itemId: line.itemId, name: line.itemId ?? line.id, unit: null, counting: line.quantity ? 'COUNT' : 'LEVEL', quantity: line.quantity })),
+    defects: body.defectIds.map((defect: string) => ({ id: defect, title: defect, status: body.markDefectsDone ? 'DONE' : 'OPEN', signed: false })),
+    photos: []
+})
 const recordedCalls = (): { url: string, options: any }[] => ((globalThis as any).__apiCalls ??= [])
 const notifications = () => ({
     unreadCount: 1,
@@ -437,6 +463,33 @@ mockNuxtImport('useAPI', () => {
                 settings[key] = settings[key].flatMap(option => option.id !== id ? [option] : option.used ? [{ ...option, active: false }] : [])
             }
             return { data: { value: settings }, error: {} }
+        } else if (url.startsWith('/maintenance/logbook?')) {
+            const query = new URLSearchParams(url.split('?')[1])
+            const entries = logbookEntries().filter(entry => (!query.get('aircraftId') || entry.aircraftId === query.get('aircraftId'))
+                && (!query.get('kind') || entry.kind === query.get('kind'))
+                && (!query.get('defectId') || entry.defects.some(defect => defect.id === query.get('defectId'))))
+            return { data: { value: { content: entries, totalElements: entries.length } }, error: {} }
+        } else if (url === '/maintenance/logbook/people') {
+            return { data: { value: [{ id: 'u1', name: 'Albers, Anna' }, { id: 'u3', name: 'Becker, Ben' }, { id: '1', name: 'testuser' }] }, error: {} }
+        } else if (url === '/maintenance/logbook' && options.method === 'POST') {
+            return { data: { value: logbookFromBody(options.body, 'lb-new') }, error: {} }
+        } else if (url === '/maintenance/logbook/missing') {
+            return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
+        } else if (url === '/maintenance/logbook/lb-stale' && options.method === 'PUT') {
+            return { data: { value: null }, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
+        } else if (/^\/maintenance\/logbook\/photos\/[^/]+$/.test(url)) {
+            const entry = logbookEntries()[0]!
+            return { data: { value: options.method === 'GET' ? new Blob(['jpeg'], { type: 'image/jpeg' }) : { ...entry, photos: entry.photos.filter(photo => photo.id !== url.split('/')[4]) } }, error: {} }
+        } else if (/^\/maintenance\/logbook\/[^/]+\/photos$/.test(url)) {
+            const entry = logbookEntries().find(candidate => candidate.id === url.split('/')[3]) ?? logbookEntries()[0]!
+            const photo = { id: 'lp-new', filename: (options.body.get('file') as File).name, contentType: 'image/jpeg', size: 10, uploadedBy: { id: '1', name: 'testuser' }, uploadedAt: '2026-11-27T11:00:00Z', deletable: true }
+            return { data: { value: { ...entry, id: url.split('/')[3], photos: [...entry.photos, photo] } }, error: {} }
+        } else if (/^\/maintenance\/logbook\/[^/]+$/.test(url)) {
+            const id = url.split('/')[3]!
+            if (options.method === 'PUT') {
+                return { data: { value: { ...logbookFromBody(options.body, id), version: options.body.version + 1 } }, error: {} }
+            }
+            return { data: { value: options.method === 'DELETE' ? null : logbookEntries().find(entry => entry.id === id) }, error: {} }
         } else if (url === '/maintenance/aircraft/types') {
             return { data: { value: ['ASK 21', 'LS 8'] }, error: {} }
         }

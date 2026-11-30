@@ -111,3 +111,15 @@ it ('Shows deleted users whose name is unknown as unknown user', async () => {
   wrapper.unmount()
 })
 
+
+it ('Lists the logbook entries of the defect and documents it in the logbook', async () => {
+  const wrapper = await mountDetail('d1')
+  await vi.waitFor(() => expect(body().querySelector('[data-logbook-entry="lb1"]')).not.toBeNull())
+  expect(body().querySelector('[data-logbook-entry="lb1"]')?.getAttribute('href')).toBe('/maintenance/logbook?aircraft=a1&entry=lb1')
+  expect(body().querySelector('[data-document-defect]')?.getAttribute('href')).toBe('/maintenance/logbook?new=1&aircraft=a1&defect=d1')
+  wrapper.unmount()
+
+  const without = await mountDetail('d3')
+  await vi.waitFor(() => expect(body().querySelector('[data-defect-logbook]')?.textContent).toContain('Not documented in the logbook yet.'))
+  without.unmount()
+})

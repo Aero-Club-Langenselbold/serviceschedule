@@ -7,6 +7,10 @@
           {{ $t('winch.defects.list') }}
           <UBadge v-if="openDefects.length" color="warning" variant="subtle" size="sm" :label="String(openDefects.length)" />
         </UButton>
+        <UButton
+          :to="`/maintenance/logbook?aircraft=${winch.id}`" color="neutral" variant="outline" icon="i-lucide-notebook-pen"
+          :label="$t('winch.logbook')" data-winch-logbook
+        />
       </template>
       <UButton to="/maintenance/winch/history" color="neutral" variant="outline" icon="i-lucide-history" :label="$t('winch.history.open')" data-history-link />
       <UButton

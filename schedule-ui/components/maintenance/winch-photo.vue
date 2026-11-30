@@ -6,7 +6,7 @@
         <UIcon :name="failed ? 'i-lucide-image-off' : 'i-lucide-image'" class="size-6" />
       </span>
     </button>
-    <figcaption class="truncate px-2 py-1 text-xs text-muted">{{ photo.uploadedBy?.name ?? $t('winch.unknownUser') }} · {{ formatTime(photo.uploadedAt) }}</figcaption>
+    <figcaption class="truncate px-2 py-1 text-xs text-muted">{{ photo.uploadedBy?.name ?? $t('winch.unknownUser') }} · {{ withDate ? formatWhen(photo.uploadedAt) : formatTime(photo.uploadedAt) }}</figcaption>
     <UButton
       v-if="photo.deletable" icon="i-lucide-trash-2" color="error" variant="solid" size="xs" class="absolute top-1 right-1"
       :aria-label="$t('winch.photos.delete')" data-delete-photo @click="confirmOpen = true"
@@ -33,8 +33,11 @@
 <script lang="ts" setup>
 import type { WinchPhoto } from '~/types/winch'
 
-/** A photo of a rope. The image needs the token, so it is loaded as blob instead of a plain image URL. */
-const props = defineProps<{ photo: WinchPhoto }>()
+/**
+ * A photo of a rope (or, with src, of a logbook entry). The image needs the token, so it is loaded as blob instead of a
+ * plain image URL. withDate shows the day of the upload, not only the time.
+ */
+const props = defineProps<{ photo: WinchPhoto, src?: string, withDate?: boolean }>()
 const emit = defineEmits<{ delete: [photo: WinchPhoto] }>()
 
 const { formatWhen } = useMaintenance()
@@ -48,7 +51,7 @@ const confirmOpen = ref(false)
 const formatTime = (timestamp: string) => new Date(timestamp).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
 
 const load = async () => {
-  const { data, error } = await useAPI<Blob>(`/maintenance/winch/photos/${props.photo.id}`, { method: 'GET', responseType: 'blob' })
+  const { data, error } = await useAPI<Blob>(props.src ?? `/maintenance/winch/photos/${props.photo.id}`, { method: 'GET', responseType: 'blob' })
   if (error.value || !(data.value instanceof Blob)) {
     failed.value = true
     return

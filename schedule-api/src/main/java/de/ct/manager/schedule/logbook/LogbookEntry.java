@@ -1,0 +1,114 @@
+package de.ct.manager.schedule.logbook;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
+import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
+import de.ct.manager.schedule.maintenance.MaintenanceDefect;
+import de.ct.manager.schedule.user.User;
+import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+
+/** An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day. */
+@Entity
+@Table(name = "maintenance_logbook_entry")
+@Data
+@EqualsAndHashCode(callSuper = true)
+public class LogbookEntry extends AbstractPersistentEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "aircraft_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private MaintenanceAircraft aircraft;
+
+    @Column(name = "entry_date", nullable = false)
+    private LocalDate date;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, nullable = false)
+    private LogbookKind kind;
+
+    /** What was done, in a few words. */
+    @Column(length = 200, nullable = false)
+    private String summary;
+
+    @Column(columnDefinition = "TEXT")
+    private String details;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User createdBy;
+
+    @Column(nullable = false)
+    private Instant createdAt = Instant.now();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "updated_by_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User updatedBy;
+
+    @Column
+    private Instant updatedAt;
+
+    /** The people who did the work. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "maintenance_logbook_performer",
+            joinColumns = @JoinColumn(name = "entry_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @BatchSize(size = 50)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<User> performers = new HashSet<>();
+
+    /**
+     * The defects the work was about, all of the same aircraft. The link rows of a deleted defect are removed by the
+     * database (and explicitly by {@link LogbookEntryRepository#deleteDefectLinks}, for the schema Hibernate creates).
+     */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "maintenance_logbook_defect",
+            joinColumns = @JoinColumn(name = "entry_id"),
+            inverseJoinColumns = @JoinColumn(name = "defect_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @BatchSize(size = 50)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<MaintenanceDefect> defects = new HashSet<>();
+
+    @OneToMany(mappedBy = "entry", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    @BatchSize(size = 50)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<LogbookMaterial> materials = new ArrayList<>();
+}

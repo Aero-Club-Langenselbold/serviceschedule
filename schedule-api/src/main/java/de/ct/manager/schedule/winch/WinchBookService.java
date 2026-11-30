@@ -1,6 +1,5 @@
 package de.ct.manager.schedule.winch;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -40,6 +39,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
@@ -74,9 +74,7 @@ import lombok.extern.slf4j.Slf4j;
 public class WinchBookService {
 
     /** Largest photo accepted (10 MB); the UI scales photos down before uploading them. */
-    public static final int MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-
-    static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
+    public static final int MAX_PHOTO_BYTES = PhotoUpload.MAX_BYTES;
 
     private final WinchRopeRepository ropeRepository;
     private final WinchIncidentTypeRepository typeRepository;
@@ -361,35 +359,20 @@ public class WinchBookService {
     public DayDetail addPhoto(String ropeId, MultipartFile file, UserDetailsImpl currentUser) {
         WinchRope rope = findRope(ropeId);
         requireActive(rope);
-        if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The photo is empty");
-        }
-        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
-        if (!PHOTO_TYPES.contains(contentType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPEG, PNG, WebP and GIF images can be uploaded");
-        }
-        if (file.getSize() > MAX_PHOTO_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "The photo is larger than 10 MB");
-        }
-        byte[] data;
-        try {
-            data = file.getBytes();
-        } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The photo could not be read");
-        }
+        PhotoUpload upload = PhotoUpload.of(file);
         User uploader = access.currentUser(currentUser);
         WinchDay day = todayForWriting(uploader);
         WinchPhoto photo = new WinchPhoto();
         photo.setDay(day);
         photo.setRope(rope);
         photo.setUploadedBy(uploader);
-        photo.setFilename(filename(file.getOriginalFilename()));
-        photo.setContentType(contentType);
-        photo.setSize(data.length);
+        photo.setFilename(upload.filename());
+        photo.setContentType(upload.contentType());
+        photo.setSize(upload.data().length);
         photo = photoRepository.save(photo);
         WinchPhotoContent content = new WinchPhotoContent();
         content.setPhoto(photo);
-        content.setData(data);
+        content.setData(upload.data());
         contentRepository.save(content);
         log.info("User {} added a photo of '{}' to the winch book", currentUser.getUsername(), rope.getName());
         return toDetail(day.getDate(), Optional.of(day), currentUser);
@@ -585,15 +568,5 @@ public class WinchBookService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
-    }
-
-    /** Only the name of the file, without any path a browser might send. */
-    private static String filename(String original) {
-        if (original == null || original.isBlank()) {
-            return null;
-        }
-        String name = original.replace('\\', '/');
-        name = name.substring(name.lastIndexOf('/') + 1).strip();
-        return name.isEmpty() ? null : name.length() > 255 ? name.substring(name.length() - 255) : name;
     }
 }
