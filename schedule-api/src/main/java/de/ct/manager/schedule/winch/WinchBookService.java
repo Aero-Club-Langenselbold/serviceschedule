@@ -65,7 +65,9 @@ import lombok.extern.slf4j.Slf4j;
  * Whoever writes into the page of today becomes a winch driver of the day. Members delete their own incidents and
  * photos of today.</li>
  * <li>Everybody reads the pages of earlier days. Only maintenance administrators change them: they correct remarks and
- * delete incidents and photos, but nobody adds incidents or photos to an earlier day.</li>
+ * launch counts and delete incidents and photos, but nobody adds incidents or photos to an earlier day.</li>
+ * <li>Launches are counted per rope and day: "+" counts one more for today, the count can also be entered by hand. The
+ * total of a rope runs over all days; maintenance administrators set it in the settings (e.g. reset it to 0).</li>
  * </ul>
  * A page without any entry left is removed.
  */
@@ -80,6 +82,7 @@ public class WinchBookService {
     private final WinchIncidentTypeRepository typeRepository;
     private final WinchDayRepository dayRepository;
     private final WinchRopeDayRepository ropeDayRepository;
+    private final WinchLaunchCountRepository launchRepository;
     private final WinchIncidentRepository incidentRepository;
     private final WinchPhotoRepository photoRepository;
     private final WinchPhotoContentRepository contentRepository;
@@ -89,7 +92,7 @@ public class WinchBookService {
     private final ZoneId zone;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
-            WinchRopeDayRepository ropeDayRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
+            WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
             WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
             @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
@@ -97,6 +100,7 @@ public class WinchBookService {
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
         this.ropeDayRepository = ropeDayRepository;
+        this.launchRepository = launchRepository;
         this.incidentRepository = incidentRepository;
         this.photoRepository = photoRepository;
         this.contentRepository = contentRepository;
@@ -121,8 +125,10 @@ public class WinchBookService {
     private Options<? extends WinchOption> options(WinchOptionKind kind) {
         return switch (kind) {
             case ROPES -> new Options<>(ropeRepository, ropeRepository::findAllByOrderByPositionAscNameAsc, WinchRope::new,
-                    rope -> incidentRepository.existsByRope(rope) || photoRepository.existsByRope(rope) || ropeDayRepository.existsByRope(rope),
-                    () -> Stream.of(incidentRepository.findUsedRopeIds(), photoRepository.findUsedRopeIds(), ropeDayRepository.findUsedRopeIds())
+                    rope -> incidentRepository.existsByRope(rope) || photoRepository.existsByRope(rope) || ropeDayRepository.existsByRope(rope)
+                            || launchRepository.existsByRope(rope),
+                    () -> Stream.of(incidentRepository.findUsedRopeIds(), photoRepository.findUsedRopeIds(), ropeDayRepository.findUsedRopeIds(),
+                            launchRepository.findUsedRopeIds())
                             .flatMap(List::stream).collect(Collectors.toSet()),
                     "Rope");
             case INCIDENT_TYPES -> new Options<>(typeRepository, typeRepository::findAllByOrderByPositionAscNameAsc, WinchIncidentType::new,
@@ -132,7 +138,35 @@ public class WinchBookService {
 
     @Transactional(readOnly = true)
     public SettingsResponse getSettings() {
-        return new SettingsResponse(toOptions(options(WinchOptionKind.ROPES)), toOptions(options(WinchOptionKind.INCIDENT_TYPES)), defectAircraft());
+        Map<String, Long> totals = launchTotals();
+        Map<String, Integer> offsets = ropeRepository.findAll().stream().collect(Collectors.toMap(WinchRope::getId, WinchRope::getLaunchOffset));
+        List<OptionResponse> ropes = toOptions(options(WinchOptionKind.ROPES)).stream()
+                .map(rope -> {
+                    long total = offsets.getOrDefault(rope.id(), 0) + totals.getOrDefault(rope.id(), 0L);
+                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total);
+                })
+                .toList();
+        return new SettingsResponse(ropes, toOptions(options(WinchOptionKind.INCIDENT_TYPES)), defectAircraft());
+    }
+
+    /** The launches of every rope over all days, without the offset of the rope. */
+    private Map<String, Long> launchTotals() {
+        return launchRepository.sumByRope().stream()
+                .collect(Collectors.toMap(WinchLaunchCountRepository.Total::getId, WinchLaunchCountRepository.Total::getTotal));
+    }
+
+    /**
+     * Sets the total of a rope (e.g. 0 to reset it after the rope was replaced); maintenance administrators only. The
+     * launches of the days stay in the book, the correction is kept as offset, so counting goes on from the new total.
+     */
+    @Transactional
+    public SettingsResponse setLaunchTotal(String ropeId, int launchTotal, UserDetailsImpl currentUser) {
+        access.requireManage(currentUser);
+        WinchRope rope = findRope(ropeId);
+        rope.setLaunchOffset(Math.toIntExact(launchTotal - launchRepository.sumOfRope(rope)));
+        ropeRepository.save(rope);
+        log.info("User {} set the launch total of '{}' to {}", currentUser.getUsername(), rope.getName(), launchTotal);
+        return getSettings();
     }
 
     /** The equipment of the defect book that is the winch, or null. */
@@ -159,7 +193,8 @@ public class WinchBookService {
     private static <T extends WinchOption> List<OptionResponse> toOptions(Options<T> options) {
         Set<String> used = options.usedIds().get();
         return options.all().get().stream()
-                .map(option -> new OptionResponse(option.getId(), option.getName(), option.getPosition(), option.isActive(), used.contains(option.getId())))
+                .map(option -> new OptionResponse(option.getId(), option.getName(), option.getPosition(), option.isActive(), used.contains(option.getId()),
+                        null))
                 .toList();
     }
 
@@ -354,6 +389,80 @@ public class WinchBookService {
         return afterRemoval(dayRepository.save(day), currentUser);
     }
 
+    // --- launches
+
+    /** Counts one more launch of a rope today; the caller becomes a winch driver of the day. */
+    @Transactional
+    public DayDetail countLaunch(String ropeId, UserDetailsImpl currentUser) {
+        WinchRope rope = findRope(ropeId);
+        requireActive(rope);
+        User actor = access.currentUser(currentUser);
+        WinchDay day = todayForWriting(actor);
+        WinchLaunchCount count = launchRepository.findForUpdate(day, rope).orElseGet(() -> newLaunchCount(day, rope));
+        if (count.getLaunches() >= WinchDtos.MAX_LAUNCHES_PER_DAY) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many launches for one day");
+        }
+        count.setLaunches(count.getLaunches() + 1);
+        saveLaunchCount(count, actor);
+        return toDetail(day.getDate(), Optional.of(day), currentUser);
+    }
+
+    /**
+     * Sets the launches of a rope on a day, entered by hand; 0 removes the count. Today everybody (who becomes a winch
+     * driver), earlier days only maintenance administrators. The last one saving wins.
+     */
+    @Transactional
+    public DayDetail setLaunches(LocalDate date, String ropeId, int launches, UserDetailsImpl currentUser) {
+        WinchRope rope = findRope(ropeId);
+        Optional<WinchDay> existing = dayForRemark(date, currentUser);
+        Optional<WinchLaunchCount> count = existing.flatMap(day -> launchRepository.findForUpdate(day, rope));
+        if (count.isEmpty() && launches == 0) {
+            return toDetail(date, existing, currentUser);
+        }
+        if (count.isEmpty() && !rope.isActive()) {
+            // a rope no longer in use is only shown with the counts it already has
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'" + rope.getName() + "' is no longer in use");
+        }
+        User actor = access.currentUser(currentUser);
+        WinchDay day = existing.orElseGet(() -> todayForWriting(actor));
+        if (date.equals(today())) {
+            day.getDrivers().add(actor);
+            day = dayRepository.save(day);
+        }
+        if (launches == 0) {
+            launchRepository.delete(count.get());
+            launchRepository.flush();
+            log.info("User {} removed the launches of '{}' on {}", currentUser.getUsername(), rope.getName(), date);
+            return afterRemoval(day, currentUser);
+        }
+        WinchDay page = day;
+        WinchLaunchCount changed = count.orElseGet(() -> newLaunchCount(page, rope));
+        if (changed.getLaunches() != launches) {
+            changed.setLaunches(launches);
+            saveLaunchCount(changed, actor);
+            log.info("User {} set the launches of '{}' on {} to {}", currentUser.getUsername(), rope.getName(), date, launches);
+        }
+        return toDetail(date, Optional.of(day), currentUser);
+    }
+
+    private static WinchLaunchCount newLaunchCount(WinchDay day, WinchRope rope) {
+        WinchLaunchCount count = new WinchLaunchCount();
+        count.setDay(day);
+        count.setRope(rope);
+        return count;
+    }
+
+    private void saveLaunchCount(WinchLaunchCount count, User actor) {
+        count.setUpdatedBy(actor);
+        count.setUpdatedAt(Instant.now());
+        try {
+            launchRepository.saveAndFlush(count);
+        } catch (DataIntegrityViolationException e) {
+            // somebody else counted the first launch of the rope today at the same moment
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The winch book was changed at the same time, please try again");
+        }
+    }
+
     /** Adds a photo of a rope to the page of today. */
     @Transactional
     public DayDetail addPhoto(String ropeId, MultipartFile file, UserDetailsImpl currentUser) {
@@ -419,6 +528,8 @@ public class WinchBookService {
         Map<String, Long> photos = photoRepository.countByDay(days).stream()
                 .collect(Collectors.toMap(WinchPhotoRepository.DayCount::getDayId, WinchPhotoRepository.DayCount::getTotal));
         Set<String> ropeRemarks = new HashSet<>(ropeDayRepository.findDayIdsWithRemarks(days));
+        Map<String, Long> launches = launchRepository.sumByDay(days).stream()
+                .collect(Collectors.toMap(WinchLaunchCountRepository.Total::getId, WinchLaunchCountRepository.Total::getTotal));
         Names names = access.names(drivers.values().stream().flatMap(Set::stream).toList());
         return page.map(day -> {
             List<TypeCount> incidents = counts.getOrDefault(day.getId(), List.of()).stream()
@@ -427,7 +538,7 @@ public class WinchBookService {
                     .toList();
             return new DaySummary(day.getDate(), sortedPeople(drivers.getOrDefault(day.getId(), Set.of()), names), incidents,
                     incidents.stream().mapToLong(TypeCount::count).sum(), photos.getOrDefault(day.getId(), 0L),
-                    day.getRemark() != null || ropeRemarks.contains(day.getId()));
+                    day.getRemark() != null || ropeRemarks.contains(day.getId()), launches.getOrDefault(day.getId(), 0L));
         });
     }
 
@@ -469,7 +580,10 @@ public class WinchBookService {
         }
     }
 
-    /** Remarks of today are written by everybody, those of earlier days only corrected by maintenance administrators. */
+    /**
+     * Remarks and launch counts of today are written by everybody, those of earlier days only corrected by maintenance
+     * administrators.
+     */
     private Optional<WinchDay> dayForRemark(LocalDate date, UserDetailsImpl currentUser) {
         LocalDate today = today();
         if (date.isAfter(today)) {
@@ -501,7 +615,8 @@ public class WinchBookService {
 
     /** Removes the page of a day once nothing is left on it and answers the (possibly empty) page. */
     private DayDetail afterRemoval(WinchDay day, UserDetailsImpl currentUser) {
-        if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)) {
+        if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
+                && !launchRepository.existsByDay(day)) {
             dayRepository.delete(day);
             dayRepository.flush();
             return toDetail(day.getDate(), Optional.empty(), currentUser);
@@ -515,6 +630,9 @@ public class WinchBookService {
         List<WinchIncident> incidents = day.map(incidentRepository::findAllByDayOrderByCreatedAt).orElse(List.of());
         List<WinchPhoto> photos = day.map(photoRepository::findAllByDayOrderByUploadedAt).orElse(List.of());
         List<WinchRopeDay> remarks = day.map(ropeDayRepository::findAllByDay).orElse(List.of());
+        Map<String, WinchLaunchCount> launches = day.map(launchRepository::findAllByDay).orElse(List.of()).stream()
+                .collect(Collectors.toMap(count -> count.getRope().getId(), Function.identity()));
+        Map<String, Long> launchTotals = launchTotals();
 
         List<User> people = new ArrayList<>();
         day.ifPresent(found -> {
@@ -524,12 +642,14 @@ public class WinchBookService {
         incidents.forEach(incident -> people.add(incident.getDriver()));
         photos.forEach(photo -> people.add(photo.getUploadedBy()));
         remarks.forEach(remark -> people.add(remark.getUpdatedBy()));
+        launches.values().forEach(count -> people.add(count.getUpdatedBy()));
         Names names = access.names(people);
 
         // today every rope in use, plus those with entries; an earlier day only the ropes it has entries of
         Map<String, WinchRope> ropes = new LinkedHashMap<>();
         Stream.concat(isToday ? ropeRepository.findAllByOrderByPositionAscNameAsc().stream().filter(WinchOption::isActive) : Stream.empty(),
-                Stream.of(incidents.stream().map(WinchIncident::getRope), photos.stream().map(WinchPhoto::getRope), remarks.stream().map(WinchRopeDay::getRope))
+                Stream.of(incidents.stream().map(WinchIncident::getRope), photos.stream().map(WinchPhoto::getRope), remarks.stream().map(WinchRopeDay::getRope),
+                        launches.values().stream().map(WinchLaunchCount::getRope))
                         .flatMap(Function.identity()))
                 .forEach(rope -> ropes.putIfAbsent(rope.getId(), rope));
         List<RopeEntries> ropeEntries = ropes.values().stream()
@@ -546,7 +666,11 @@ public class WinchBookService {
                                 .map(photo -> new PhotoResponse(photo.getId(), photo.getFilename(), photo.getContentType(), photo.getSize(),
                                         names.of(photo.getUploadedBy()), photo.getUploadedAt(),
                                         canManage || (isToday && MaintenanceAccess.isSameUser(photo.getUploadedBy(), currentUser))))
-                                .toList()))
+                                .toList(),
+                        Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getLaunches).orElse(0),
+                        rope.getLaunchOffset() + launchTotals.getOrDefault(rope.getId(), 0L),
+                        Optional.ofNullable(launches.get(rope.getId())).map(count -> names.of(count.getUpdatedBy())).orElse(null),
+                        Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getUpdatedAt).orElse(null)))
                 .toList();
 
         RemarkResponse remark = day.map(found -> new RemarkResponse(found.getRemark(), found.getVersion(), names.of(found.getRemarkUpdatedBy()),

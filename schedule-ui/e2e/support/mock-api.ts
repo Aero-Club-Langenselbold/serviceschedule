@@ -148,8 +148,9 @@ function createState() {
     // winch book: two ropes, the usual incidents and one earlier day in May of this year
     winch: {
       ropes: [
-        { id: 'r1', name: 'Seil 1', position: 0, active: true },
-        { id: 'r2', name: 'Seil 2', position: 1, active: true },
+        { id: 'r1', name: 'Seil 1', position: 0, active: true, launchOffset: 0 },
+        { id: 'r2', name: 'Seil 2', position: 1, active: true, launchOffset: 0 },
+        // launchOffset: correction of the total as in the backend (total = offset + launches of all days)
       ] as any[],
       incidentTypes: ['Seilriss', 'Sollbruchstellenriss', 'Vorseilriss', 'Schlaufe', 'Sonstiges']
         .map((name, position) => ({ id: `t${position + 1}`, name, position, active: true })) as any[],
@@ -157,6 +158,7 @@ function createState() {
         [`${new Date().getFullYear()}-05-01`]: {
           remark: 'Böiger Westwind', remarkVersion: 0, remarkUpdatedBy: { id: 'u-ben', name: 'Becker, Ben' },
           ropeRemarks: {} as Record<string, any>, drivers: [{ id: 'u-ben', name: 'Becker, Ben' }], photos: [] as any[],
+          launches: {} as Record<string, any>,
           incidents: [{ id: 'wi-old', ropeId: 'r1', typeId: 't1', driver: { id: 'u-ben', name: 'Becker, Ben' }, createdAt: `${new Date().getFullYear()}-05-01T12:00:00Z`, comment: null }],
         },
       } as Record<string, any>,
@@ -603,16 +605,20 @@ export class MockApi {
     const manage = !this.kiosk && (!!ROLES[this.caller]?.includes('ROLE_ADMIN') || !!PERMISSIONS[this.caller]?.includes('PERMISSION_MAINTENANCE_MANAGE'))
     const me = person(this.caller)
     const used = (kind: string, id: string) => Object.values(w.days).some((day: any) => kind === 'ropes'
-      ? day.incidents.some((i: any) => i.ropeId === id) || day.photos.some((p: any) => p.ropeId === id) || !!day.ropeRemarks[id]
+      ? day.incidents.some((i: any) => i.ropeId === id) || day.photos.some((p: any) => p.ropeId === id) || !!day.ropeRemarks[id] || !!day.launches?.[id]
       : day.incidents.some((i: any) => i.typeId === id))
+    // total of a rope: start value plus the launches of all days
+    const counted = (rope: any) => Object.values<any>(w.days).reduce((sum, day) => sum + (day.launches?.[rope.id]?.count ?? 0), 0)
+    const total = (rope: any) => (rope.launchOffset ?? 0) + counted(rope)
     const settings = () => ({
-      ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(o => ({ ...o, used: used('ropes', o.id) })),
-      incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, used: used('incident-types', o.id) })),
+      ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(({ launchOffset, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
+      incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, launchTotal: null, used: used('incident-types', o.id) })),
     })
     const ref = (o: any) => ({ id: o.id, name: o.name, active: o.active })
     const remark = (text: string | null, version: number | null, by: any) => ({ text, version: text ? version : null, updatedBy: text ? by : null, updatedAt: text ? new Date().toISOString() : null })
     const touch = (date: string) => {
-      const day = w.days[date] ??= { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [], photos: [], incidents: [] }
+      const day = w.days[date] ??= { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [], photos: [], incidents: [], launches: {} }
+      day.launches ??= {}
       if (!day.drivers.some((d: any) => d.id === me.id)) day.drivers.push(me)
       return day
     }
@@ -621,7 +627,7 @@ export class MockApi {
       const isToday = date === today()
       const mine = (p: any) => manage || (isToday && p?.id === me.id)
       const ropes = w.ropes.filter((r: any) => (isToday && r.active) || (day && (day.incidents.some((i: any) => i.ropeId === r.id)
-        || day.photos.some((p: any) => p.ropeId === r.id) || day.ropeRemarks[r.id]))).sort((a: any, b: any) => a.position - b.position)
+        || day.photos.some((p: any) => p.ropeId === r.id) || day.ropeRemarks[r.id] || day.launches?.[r.id]))).sort((a: any, b: any) => a.position - b.position)
       return {
         date, today: isToday, exists: !!day,
         remark: remark(day?.remark ?? null, day?.remarkVersion ?? null, day?.remarkUpdatedBy),
@@ -632,6 +638,10 @@ export class MockApi {
           incidents: (day?.incidents ?? []).filter((i: any) => i.ropeId === r.id).map((i: any) => ({
             id: i.id, type: ref(w.incidentTypes.find((t: any) => t.id === i.typeId)), driver: i.driver, createdAt: i.createdAt, comment: i.comment, deletable: mine(i.driver) })),
           photos: (day?.photos ?? []).filter((p: any) => p.ropeId === r.id).map((p: any) => ({ ...p, deletable: mine(p.uploadedBy) })),
+          launches: day?.launches?.[r.id]?.count ?? 0,
+          launchTotal: total(r),
+          launchesUpdatedBy: day?.launches?.[r.id]?.by ?? null,
+          launchesUpdatedAt: day?.launches?.[r.id] ? new Date().toISOString() : null,
         })),
         incidentTypes: isToday ? w.incidentTypes.filter((t: any) => t.active).sort((a: any, b: any) => a.position - b.position).map(ref) : [],
         editable: isToday,
@@ -641,6 +651,13 @@ export class MockApi {
     let m: RegExpMatchArray | null
 
     if (key === 'GET /settings') return settings()
+    if ((m = key.match(/^PUT \/settings\/ropes\/([^/]+)\/launch-total$/))) {
+      if (!manage) return new HttpError(403)
+      if (!Number.isInteger(body.launchTotal) || body.launchTotal < 0) return new HttpError(400)
+      const rope = w.ropes.find((o: any) => o.id === m![1])
+      rope.launchOffset = body.launchTotal - counted(rope)
+      return settings()
+    }
     if ((m = key.match(/^(POST|PUT|DELETE) \/settings\/(ropes|incident-types)(?:\/([^/]+))?$/))) {
       if (!manage) return new HttpError(403)
       const list = m[2] === 'ropes' ? w.ropes : w.incidentTypes
@@ -665,7 +682,8 @@ export class MockApi {
         const day = w.days[date]
         const incidents = w.incidentTypes.map((t: any) => ({ typeId: t.id, name: t.name, count: day.incidents.filter((i: any) => i.typeId === t.id).length })).filter((c: any) => c.count)
         return { date, drivers: day.drivers, incidents, incidentCount: day.incidents.length, photoCount: day.photos.length,
-          hasRemarks: !!day.remark || Object.keys(day.ropeRemarks).length > 0 }
+          hasRemarks: !!day.remark || Object.keys(day.ropeRemarks).length > 0,
+          launchCount: Object.values<any>(day.launches ?? {}).reduce((sum, launch) => sum + launch.count, 0) }
       })
       return page_(days, query)
     }
@@ -686,6 +704,21 @@ export class MockApi {
         Object.assign(day, { remark: text, remarkVersion: day.remarkVersion + 1, remarkUpdatedBy: me })
       }
       return detail(date)
+    }
+    if ((m = key.match(/^PUT \/days\/(\d{4}-\d{2}-\d{2})\/ropes\/([^/]+)\/launches$/))) {
+      const date = m[1]!
+      if (date !== today() && (!manage || !w.days[date])) return new HttpError(date !== today() && !manage ? 403 : 404)
+      if (!Number.isInteger(body.launches) || body.launches < 0 || body.launches > 9999) return new HttpError(400)
+      const day = date === today() ? touch(date) : w.days[date]
+      day.launches ??= {}
+      if (body.launches) day.launches[m[2]!] = { count: body.launches, by: me }
+      else delete day.launches[m[2]!]
+      return detail(date)
+    }
+    if ((m = key.match(/^POST \/ropes\/([^/]+)\/launches$/))) {
+      const day = touch(today())
+      day.launches[m[1]!] = { count: (day.launches[m[1]!]?.count ?? 0) + 1, by: me }
+      return detail(today())
     }
     if (key === 'POST /incidents') {
       touch(today()).incidents.push({ id: `wi-${Date.now()}`, ropeId: body.ropeId, typeId: body.typeId, driver: me, createdAt: new Date().toISOString(), comment: body.comment })

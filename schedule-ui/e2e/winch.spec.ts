@@ -90,6 +90,52 @@ test.describe('Windenbuch', () => {
     await expect(rope(page, 'r1').locator('[data-rope-remark-input]')).toHaveValue('Seil an der Kausch neu gespleißt')
   })
 
+  test('Windenfahrer zählen die Starts je Seil, der Gesamtzähler zählt mit', async ({ page, api, loginAs }) => {
+    // 1000 Starts vor dem Windenbuch, 25 an einem früheren Tag
+    api.state.winch.ropes[0].launchOffset = 1000
+    api.state.winch.days[`${year}-05-01`].launches = { r1: { count: 25, by: { id: 'u-ben', name: 'Becker, Ben' } } }
+    await loginAs('user')
+    await page.goto('/maintenance/winch')
+    const launches = (id: string) => rope(page, id).locator('[data-launches]')
+    await expect(launches('r1')).toContainText('Starts heute')
+    await expect(launches('r1').locator('[data-launches-input]')).toHaveValue('0')
+    await expect(launches('r1').locator('[data-launch-total]')).toHaveText('Gesamt: 1025')
+
+    // "+" zählt jeweils einen Start, wer zählt, ist Windenfahrer
+    const plus = rope(page, 'r1').getByRole('button', { name: 'Einen Start an Seil 1 zählen' })
+    await plus.click()
+    await expect(launches('r1').locator('[data-launches-input]')).toHaveValue('1')
+    await plus.click()
+    await expect(launches('r1').locator('[data-launches-input]')).toHaveValue('2')
+    await expect(launches('r1').locator('[data-launch-total]')).toHaveText('Gesamt: 1027')
+    await expect(page.locator('[data-drivers]')).toContainText('user@example.org')
+    await expect(launches('r1')).toContainText('Zuletzt gezählt von user@example.org')
+    expect(api.sent('POST', '/maintenance/winch/ropes/r1/launches')).toHaveLength(2)
+    await expect(launches('r2').locator('[data-launch-total]')).toHaveText('Gesamt: 0')
+
+    // von Hand eingetragen
+    await launches('r2').locator('[data-launches-input]').fill('12')
+    await launches('r2').getByRole('button', { name: 'Speichern' }).click()
+    await expect(launches('r2').locator('[data-launch-total]')).toHaveText('Gesamt: 12')
+    expect(api.sent('PUT', /^\/maintenance\/winch\/days\/[\d-]+\/ropes\/r2\/launches$/)[0]!.body).toEqual({ launches: 12 })
+    await launches('r1').locator('[data-launches-input]').fill('10000')
+    await expect(launches('r1').locator('[data-launches-invalid]')).toBeVisible()
+
+    // bleibt nach dem Neuladen und steht in den vorigen Einträgen
+    await page.reload()
+    await expect(launches('r1').locator('[data-launches-input]')).toHaveValue('2')
+    await expect(launches('r2').locator('[data-launches-input]')).toHaveValue('12')
+    await page.getByRole('link', { name: 'Vorige Einträge' }).click()
+    await expect(page.locator('main')).toContainText('Starts')
+    await expect(page.locator('main')).toContainText('14')
+
+    // frühere Tage: nur lesen
+    await page.goto(`/maintenance/winch/days/${year}-05-01`)
+    await expect(launches('r1')).toContainText('Starts an diesem Tag')
+    await expect(launches('r1').locator('[data-launches-value]')).toHaveText('25')
+    await expect(page.locator('[data-count-launch]')).toHaveCount(0)
+  })
+
   test('zeigt vorige Einträge nach Jahr, ältere Tage nur zum Lesen', async ({ page, api, loginAs }) => {
     api.state.winch.days[`${year - 1}-08-15`] = { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, photos: [],
       drivers: [{ id: 'u-ben', name: 'Becker, Ben' }],
@@ -143,6 +189,19 @@ test.describe('Windenbuch', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Nicht mehr verwenden' }).click()
     await expect(types.locator('[data-option="t1"] [data-inactive]')).toBeVisible()
     expect(api.state.winch.incidentTypes.find((type: any) => type.id === 't1').active).toBe(false)
+
+    // the counter of a rope is set here, e.g. to 0 after the rope was replaced
+    api.state.winch.days[`${year}-04-01`] = { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, photos: [], incidents: [],
+      drivers: [{ id: 'u-ben', name: 'Becker, Ben' }], launches: { r1: { count: 25, by: { id: 'u-ben', name: 'Becker, Ben' } } } }
+    await page.reload()
+    await expect(ropes.locator('[data-option="r1"] [data-launch-total-input]')).toHaveValue('25')
+    await ropes.locator('[data-option="r1"] [data-launch-total-input]').fill('0')
+    await ropes.locator('[data-option="r1"]').getByRole('button', { name: 'Speichern' }).click()
+    await expect(toast(page, 'Zählerstand gespeichert')).toBeVisible()
+    await expect(ropes.locator('[data-option="r1"] [data-launch-total-input]')).toHaveValue('0')
+    expect(api.sent('PUT', '/maintenance/winch/settings/ropes/r1/launch-total')[0]!.body).toEqual({ launchTotal: 0 })
+    // the launches of that day stay in the book
+    expect(api.state.winch.days[`${year}-04-01`].launches.r1.count).toBe(25)
 
     await page.goto('/maintenance/winch')
     await expect(rope(page, 'ropes-3')).toContainText('Seil 3')

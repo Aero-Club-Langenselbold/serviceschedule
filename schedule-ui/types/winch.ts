@@ -7,6 +7,8 @@ export type WinchOption = {
     position: number
     active: boolean
     used: boolean
+    /** Only ropes: the launches counted in total (set or reset in the settings). */
+    launchTotal?: number | null
 }
 
 export type WinchSettings = {
@@ -57,9 +59,18 @@ export type WinchRopeEntries = {
     remark: WinchRemark
     incidents: WinchIncident[]
     photos: WinchPhoto[]
+    /** Launches of the rope on that day. */
+    launches: number
+    /** Launches of the rope over all days including its start value, as of now. */
+    launchTotal: number
+    launchesUpdatedBy: Person | null
+    launchesUpdatedAt: string | null
 }
 
-/** The page of a day. editable: incidents and photos can be added (today); remarksEditable: remarks can be changed. */
+/**
+ * The page of a day. editable: incidents, photos and launches can be added (today); remarksEditable: remarks and launch
+ * counts can be changed.
+ */
 export type WinchDay = {
     date: string
     today: boolean
@@ -85,4 +96,6 @@ export type WinchDaySummary = {
     incidentCount: number
     photoCount: number
     hasRemarks: boolean
+    /** Launches of all ropes on that day. */
+    launchCount: number
 }

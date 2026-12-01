@@ -40,6 +40,21 @@
             :on-confirm="() => remove(option)"
           />
         </div>
+        <!-- ropes: the total of launches, set or reset (0) here -->
+        <form
+          v-if="kind === 'ropes'" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-launch-total
+          @submit.prevent="saveTotal(option)"
+        >
+          <span class="text-muted">{{ $t('winch.settings.launchTotal') }}</span>
+          <UInput
+            v-model="totals[option.id]" type="number" inputmode="numeric" min="0" :max="MAX_TOTAL" step="1" size="sm" class="w-28"
+            :aria-label="$t('winch.settings.launchTotalOf', { name: option.name })" data-launch-total-input
+          />
+          <UButton
+            v-if="totalChanged(option)" type="submit" icon="i-lucide-save" :label="$t('common.save')" size="sm" :loading="busy"
+            :disabled="parsedTotal(option) === null" data-save-launch-total
+          />
+        </form>
       </li>
     </ul>
     <p v-if="!options.length" class="mt-4 text-sm text-muted">{{ $t('winch.settings.empty') }}</p>
@@ -54,7 +69,10 @@
 <script lang="ts" setup>
 import type { WinchOption, WinchOptionKind, WinchSettings } from '~/types/winch'
 
-/** One list of the winch book settings (ropes or incident types): add, rename, reorder, remove or reactivate. */
+/**
+ * One list of the winch book settings (ropes or incident types): add, rename, reorder, remove or reactivate. Ropes also
+ * show their total of launches, which is set or reset here.
+ */
 const props = defineProps<{ kind: WinchOptionKind, options: WinchOption[], title: string, hint: string, placeholder: string }>()
 const emit = defineEmits<{ update: [settings: WinchSettings] }>()
 
@@ -64,9 +82,16 @@ const toast = useToast()
 const busy = ref(false)
 const newName = ref('')
 const names = reactive<Record<string, string>>({})
+const totals = reactive<Record<string, string | number>>({})
+
+/** Largest total the backend accepts. */
+const MAX_TOTAL = 999999
 
 watch(() => props.options, (options) => {
-  options.forEach((option) => { names[option.id] = option.name })
+  options.forEach((option) => {
+    names[option.id] = option.name
+    totals[option.id] = String(option.launchTotal ?? 0)
+  })
 }, { immediate: true })
 
 const send = async (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) => {
@@ -91,6 +116,25 @@ const save = (option: WinchOption, activate = false) =>
   send(`/${option.id}`, 'PUT', { name: (names[option.id] ?? '').trim() || option.name, active: activate || option.active })
 
 const remove = (option: WinchOption) => send(`/${option.id}`, 'DELETE')
+
+/** The total typed in, null unless a whole number from 0 to MAX_TOTAL. */
+const parsedTotal = (option: WinchOption) => {
+  const text = String(totals[option.id] ?? '').trim()
+  return /^\d+$/.test(text) && Number(text) <= MAX_TOTAL ? Number(text) : null
+}
+
+const totalChanged = (option: WinchOption) => String(totals[option.id] ?? '').trim() !== String(option.launchTotal ?? 0)
+
+/** Sets the total of a rope, 0 resets it; counting goes on from there, the launches of the days stay in the book. */
+const saveTotal = async (option: WinchOption) => {
+  const launchTotal = parsedTotal(option)
+  if (launchTotal === null || !totalChanged(option)) {
+    return
+  }
+  if (await send(`/${option.id}/launch-total`, 'PUT', { launchTotal })) {
+    toast.add({ title: t('winch.settings.launchTotalSaved'), icon: 'i-lucide-circle-check', color: 'primary' })
+  }
+}
 
 const move = (index: number, offset: number) => {
   const ids = props.options.map(option => option.id)

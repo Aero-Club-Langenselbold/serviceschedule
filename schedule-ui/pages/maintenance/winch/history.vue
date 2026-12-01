@@ -50,6 +50,11 @@ const columns = computed<TableColumn<WinchDaySummary>[]>(() => [
     header: t('winch.drivers'),
     cell: ({ row }) => row.original.drivers.map(driver => driver.name ?? t('common.unknownUser')).join(', ') || '–'
   }, {
+    accessorKey: 'launchCount',
+    header: t('winch.history.launches'),
+    cell: ({ row }) => row.original.launchCount ? String(row.original.launchCount) : '–',
+    meta: { class: { td: 'tabular-nums' } }
+  }, {
     accessorKey: 'incidents',
     header: t('winch.history.incidents'),
     cell: ({ row }) => row.original.incidents.length

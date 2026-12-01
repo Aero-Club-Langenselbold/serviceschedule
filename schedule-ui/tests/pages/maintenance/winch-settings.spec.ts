@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Settings from '~/pages/maintenance/winch/settings.vue'
 
@@ -53,6 +54,38 @@ it ('Renames, reorders and reactivates', async () => {
 
   await page.find('[data-option="r0"] [data-activate]').trigger('click')
   await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/ropes/r0')!.options.body).toEqual({ name: 'Altes Seil', active: true }))
+})
+
+it ('Shows the total of launches of every rope, not of the incidents', async () => {
+  const page = await mountSettings()
+  const total = (id: string) => (page.find(`[data-option="${id}"] [data-launch-total-input]`).element as HTMLInputElement).value
+  expect(total('r1')).toBe('1514')
+  expect(total('r0')).toBe('4210')
+  expect(page.find('[data-option="r1"] [data-launch-total]').text()).toContain('Total launches')
+  expect(page.find('[data-option="r1"] [data-save-launch-total]').exists()).toBe(false)
+  expect(page.find('[data-option-list="incident-types"] [data-launch-total]').exists()).toBe(false)
+})
+
+it ('Resets the total of a rope to 0 or sets it to another value', async () => {
+  const page = await mountSettings()
+  await page.find('[data-option="r1"] [data-launch-total-input]').setValue('0')
+  await page.find('[data-option="r1"] [data-launch-total]').trigger('submit')
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/ropes/r1/launch-total')).toBeDefined())
+  expect(lastCall('/maintenance/winch/settings/ropes/r1/launch-total')!.options).toMatchObject({ method: 'PUT', body: { launchTotal: 0 } })
+  await vi.waitFor(() => expect(page.find('[data-option="r1"] [data-save-launch-total]').exists()).toBe(false))
+  expect((page.find('[data-option="r1"] [data-launch-total-input]').element as HTMLInputElement).value).toBe('0')
+
+  await page.find('[data-option="r2"] [data-launch-total-input]').setValue('500')
+  await page.find('[data-option="r2"] [data-launch-total]').trigger('submit')
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/ropes/r2/launch-total')!.options.body).toEqual({ launchTotal: 500 }))
+
+  // no negative or broken values
+  calls().length = 0
+  await page.find('[data-option="r2"] [data-launch-total-input]').setValue('-5')
+  expect(page.find('[data-option="r2"] [data-save-launch-total]').attributes('disabled')).toBeDefined()
+  await page.find('[data-option="r2"] [data-launch-total]').trigger('submit')
+  await flushPromises()
+  expect(calls()).toHaveLength(0)
 })
 
 it ('Explains that used entries are only deactivated', async () => {

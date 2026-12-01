@@ -62,7 +62,8 @@ const operationsOverview = () => ({
         { aircraftId: 'a2', registration: 'D-5678', aircraftType: 'LS 8', startTemplate: null, endTemplate: null, todayStart: null, todayEnd: null }
     ]
 })
-// Winch book: two ropes; today Seil 1 has a rope break of the signed in user and a photo, earlier days are read only.
+// Winch book: two ropes; today Seil 1 has a rope break of the signed in user, a photo and 14 launches (total 1514),
+// Seil 2 nothing counted yet (total 230); earlier days are read only.
 const winchTypes = () => [{ id: 'wt1', name: 'Seilriss', active: true }, { id: 'wt2', name: 'Schlaufe', active: true }]
 const winchRemark = (text: string | null, version: number | null = text ? 3 : null) =>
     ({ text, version, updatedBy: text ? { id: 'u1', name: 'Albers, Anna' } : null, updatedAt: text ? '2026-11-27T09:00:00Z' : null })
@@ -73,8 +74,10 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
     ropes: [
         { rope: { id: 'r1', name: 'Seil 1', active: true }, remark: winchRemark(null),
           incidents: [{ id: 'wi1', type: winchTypes()[0], driver: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T10:15:00Z', comment: 'am Startplatz', deletable: true }],
-          photos: [{ id: 'wp1', filename: 'seil.jpg', contentType: 'image/jpeg', size: 1234, uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-27T10:20:00Z', deletable: false }] },
-        { rope: { id: 'r2', name: 'Seil 2', active: true }, remark: winchRemark('Kausch aufgeraut', 1), incidents: [], photos: [] }
+          photos: [{ id: 'wp1', filename: 'seil.jpg', contentType: 'image/jpeg', size: 1234, uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-27T10:20:00Z', deletable: false }],
+          launches: 14, launchTotal: 1514, launchesUpdatedBy: { id: 'u1', name: 'Albers, Anna' }, launchesUpdatedAt: '2026-11-27T11:30:00Z' },
+        { rope: { id: 'r2', name: 'Seil 2', active: true }, remark: winchRemark('Kausch aufgeraut', 1), incidents: [], photos: [],
+          launches: 0, launchTotal: 230, launchesUpdatedBy: null, launchesUpdatedAt: null }
     ],
     incidentTypes: winchTypes(),
     editable: true,
@@ -83,13 +86,13 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
 })
 const winchSettings = () => ({
     ropes: [
-        { id: 'r1', name: 'Seil 1', position: 0, active: true, used: true },
-        { id: 'r2', name: 'Seil 2', position: 1, active: true, used: false },
-        { id: 'r0', name: 'Altes Seil', position: 2, active: false, used: true }
+        { id: 'r1', name: 'Seil 1', position: 0, active: true, used: true, launchTotal: 1514 },
+        { id: 'r2', name: 'Seil 2', position: 1, active: true, used: false, launchTotal: 230 },
+        { id: 'r0', name: 'Altes Seil', position: 2, active: false, used: true, launchTotal: 4210 }
     ],
     incidentTypes: [
-        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true },
-        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false }
+        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true, launchTotal: null },
+        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null }
     ],
     // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
     defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' }
@@ -415,6 +418,23 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: ropeId
                 ? { ...day, ropes: day.ropes.map(rope => rope.rope.id === ropeId ? { ...rope, remark } : rope) }
                 : { ...day, remark } }, error: {} }
+        } else if (/^\/maintenance\/winch\/days\/[^/]+\/ropes\/[^/]+\/launches$/.test(url)) {
+            // launches entered by hand; the total moves by the difference
+            const day = winchDay({ date: url.split('/')[4] })
+            const ropeId = url.split('/')[6]
+            return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === ropeId
+                ? { ...rope, launches: options.body.launches, launchTotal: rope.launchTotal - rope.launches + options.body.launches,
+                    launchesUpdatedBy: { id: '1', name: 'testuser' }, launchesUpdatedAt: '2026-11-27T12:00:00Z' }
+                : rope) } }, error: {} }
+        } else if (/^\/maintenance\/winch\/ropes\/[^/]+\/launches$/.test(url)) {
+            if ((globalThis as any).__winchCountConflict) {
+                return { data: { value: null }, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
+            }
+            const day = winchDay()
+            const ropeId = url.split('/')[4]
+            return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === ropeId
+                ? { ...rope, launches: rope.launches + 1, launchTotal: rope.launchTotal + 1, launchesUpdatedBy: { id: '1', name: 'testuser' }, launchesUpdatedAt: '2026-11-27T12:00:00Z' }
+                : rope) } }, error: {} }
         } else if (url === '/maintenance/winch/incidents') {
             const day = winchDay()
             const incident = { id: 'wi-new', type: winchTypes().find(type => type.id === options.body.typeId), driver: { id: '1', name: 'testuser' },
@@ -433,10 +453,10 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/maintenance/winch/days?')) {
             const query = new URLSearchParams(url.split('?')[1])
             const days = query.get('year') === '2024'
-                ? [{ date: '2024-05-01', drivers: [{ id: 'u3', name: 'Becker, Ben' }], incidents: [{ typeId: 'wt2', name: 'Schlaufe', count: 1 }], incidentCount: 1, photoCount: 0, hasRemarks: false }]
+                ? [{ date: '2024-05-01', drivers: [{ id: 'u3', name: 'Becker, Ben' }], incidents: [{ typeId: 'wt2', name: 'Schlaufe', count: 1 }], incidentCount: 1, photoCount: 0, hasRemarks: false, launchCount: 0 }]
                 : [
-                    { date: dayFromToday(0), drivers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], incidents: [{ typeId: 'wt1', name: 'Seilriss', count: 2 }], incidentCount: 2, photoCount: 1, hasRemarks: true },
-                    { date: '2026-11-20', drivers: [{ id: '1', name: 'testuser' }], incidents: [], incidentCount: 0, photoCount: 0, hasRemarks: true }
+                    { date: dayFromToday(0), drivers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], incidents: [{ typeId: 'wt1', name: 'Seilriss', count: 2 }], incidentCount: 2, photoCount: 1, hasRemarks: true, launchCount: 37 },
+                    { date: '2026-11-20', drivers: [{ id: '1', name: 'testuser' }], incidents: [], incidentCount: 0, photoCount: 0, hasRemarks: true, launchCount: 0 }
                 ]
             return { data: { value: { content: days, totalElements: days.length } }, error: {} }
         } else if (url === '/maintenance/winch/years') {
@@ -447,14 +467,16 @@ mockNuxtImport('useAPI', () => {
             const label = options.body.aircraftId === 'a1' ? 'D-1234 · ASK 21' : 'Winde 1 · Winde'
             return { data: { value: { ...winchSettings(), defectAircraft: options.body.aircraftId ? { id: options.body.aircraftId, label } : null } }, error: {} }
         } else if (url.startsWith('/maintenance/winch/settings/')) {
-            const [, , , , kind, id] = url.split('/')
+            const [, , , , kind, id, sub] = url.split('/')
             const settings = winchSettings()
             const key = kind === 'ropes' ? 'ropes' : 'incidentTypes'
-            if (options.method === 'POST') {
+            if (sub === 'launch-total') {
+                settings.ropes = settings.ropes.map(option => option.id === id ? { ...option, launchTotal: options.body.launchTotal } : option)
+            } else if (options.method === 'POST') {
                 if (settings[key].some(option => option.name.toLowerCase() === options.body.name.toLowerCase())) {
                     return { data: { value: null }, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
                 }
-                settings[key].push({ id: 'new', name: options.body.name, position: settings[key].length, active: true, used: false })
+                settings[key].push({ id: 'new', name: options.body.name, position: settings[key].length, active: true, used: false, launchTotal: kind === 'ropes' ? 0 : null })
             } else if (id === 'order') {
                 settings[key].sort((a, b) => options.body.ids.indexOf(a.id) - options.body.ids.indexOf(b.id))
             } else if (options.method === 'PUT') {

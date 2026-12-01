@@ -33,6 +33,8 @@ import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
+import de.ct.manager.schedule.winch.WinchDtos.LaunchCountRequest;
+import de.ct.manager.schedule.winch.WinchDtos.LaunchTotalRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionCreateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionUpdateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OrderRequest;
@@ -79,6 +81,13 @@ public class WinchBookController {
     public ResponseEntity<SettingsResponse> reorder(@PathVariable String kind, @Valid @RequestBody OrderRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.reorder(kind(kind), request.ids(), currentUser));
+    }
+
+    /** Sets the total of a rope, e.g. 0 to reset it (maintenance administrators). */
+    @PutMapping("/settings/ropes/{id}/launch-total")
+    public ResponseEntity<SettingsResponse> setLaunchTotal(@PathVariable String id, @Valid @RequestBody LaunchTotalRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setLaunchTotal(id, request.launchTotal(), currentUser));
     }
 
     @PutMapping("/settings/{kind}/{id}")
@@ -139,7 +148,20 @@ public class WinchBookController {
         return ResponseEntity.ok(winchBookService.saveRopeRemark(date, ropeId, request, currentUser));
     }
 
-    // --- incidents and photos, always recorded for today
+    /** Sets the launches of a rope on a day (today everybody, earlier days maintenance administrators). */
+    @PutMapping("/days/{date}/ropes/{ropeId}/launches")
+    public ResponseEntity<DayDetail> setLaunches(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @PathVariable String ropeId, @Valid @RequestBody LaunchCountRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setLaunches(date, ropeId, request.launches(), currentUser));
+    }
+
+    // --- incidents, photos and launches, always recorded for today
+
+    /** Counts one more launch of a rope today. */
+    @PostMapping("/ropes/{ropeId}/launches")
+    public ResponseEntity<DayDetail> countLaunch(@PathVariable String ropeId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.countLaunch(ropeId, currentUser));
+    }
 
     @PostMapping("/incidents")
     public ResponseEntity<DayDetail> addIncident(@Valid @RequestBody IncidentRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {

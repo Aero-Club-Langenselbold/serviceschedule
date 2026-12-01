@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +32,7 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
-/** The winch book: settings (ropes, incident types), the page of today, photos, remarks, earlier days and the kiosk mode. */
+/** The winch book: settings (ropes, incident types), the page of today, photos, remarks, launches, earlier days and the kiosk mode. */
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 class WinchBookIntegrationTest extends AbstractIntegrationTest {
 
@@ -56,7 +57,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
     @AfterEach
     void cleanUp() {
         for (String table : List.of("winch_book_setting", "user_notification", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
-                "winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_day_driver", "winch_day",
+                "winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_launch_count", "winch_day_driver", "winch_day",
                 "winch_rope", "winch_incident_type", "auth_user_permissions")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
@@ -491,6 +492,234 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode years = json(call(HttpMethod.GET, "maintenance/winch/years", USER, null));
         Assertions.assertThat(years.toString()).isEqualTo("[" + year + "," + (year - 2) + "]");
+    }
+
+    // --- launches
+
+    private ResponseEntity<String> countLaunch(HttpHeaders headers, String ropeId) {
+        return call(HttpMethod.POST, "maintenance/winch/ropes/" + ropeId + "/launches", headers, null);
+    }
+
+    private ResponseEntity<String> setLaunches(HttpHeaders headers, LocalDate date, String ropeId, Object launches) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("launches", launches);
+        return call(HttpMethod.PUT, "maintenance/winch/days/" + date + "/ropes/" + ropeId + "/launches", headers, body);
+    }
+
+    private static JsonNode option(JsonNode options, String name) {
+        for (JsonNode option : options) {
+            if (option.get("name").asText().equals(name)) {
+                return option;
+            }
+        }
+        throw new AssertionError(name + " not found in " + options);
+    }
+
+    private void launchesOn(String dayId, String ropeId, int launches) {
+        jdbcTemplate.update("INSERT INTO winch_launch_count (id, version, day_id, rope_id, launches) VALUES (?, 0, ?, ?, ?)",
+                UUID.randomUUID().toString(), dayId, ropeId, launches);
+    }
+
+    @Test
+    void testEveryMemberCountsTheLaunchesOfTodayPerRope() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String seil2 = idOf(settings.get("ropes"), "Seil 2");
+
+        // nothing counted yet
+        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isZero();
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isZero();
+        Assertions.assertThat(rope(today, "Seil 1").get("launchesUpdatedBy").isNull()).isTrue();
+
+        // "+" counts one more each time, whoever counts becomes a winch driver
+        ResponseEntity<String> counted = countLaunch(createHeadersWithToken(USER), seil1);
+        expectStatus(counted, HttpStatus.OK);
+        Assertions.assertThat(json(counted).get("exists").asBoolean()).isTrue();
+        countLaunch(createHeadersWithToken(USER), seil1);
+        today = json(countLaunch(other(), seil1));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(3);
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(3);
+        Assertions.assertThat(rope(today, "Seil 1").at("/launchesUpdatedBy/name").asText()).isEqualTo("other@test.com");
+        Assertions.assertThat(rope(today, "Seil 1").get("launchesUpdatedAt").isNull()).isFalse();
+        Assertions.assertThat(rope(today, "Seil 2").get("launches").asInt()).isZero();
+        Assertions.assertThat(names(today.get("drivers"), "/name")).containsExactly("other@test.com", "test@test.com");
+
+        // entered by hand, the count replaces the one of today and the total follows
+        today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 12));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(12);
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(12);
+        today = json(countLaunch(createHeadersWithToken(USER), seil1));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(13);
+        today = json(setLaunches(other(), today(), seil2, 4));
+        Assertions.assertThat(rope(today, "Seil 2").get("launches").asInt()).isEqualTo(4);
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(13);
+
+        // invalid counts
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), seil1, -1), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), seil1, 10_000), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), seil1, null), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today().plusDays(1), seil1, 1), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), "missing", 1), HttpStatus.NOT_FOUND);
+        expectStatus(countLaunch(createHeadersWithToken(USER), "missing"), HttpStatus.NOT_FOUND);
+
+        // the list of days sums up the launches of all ropes
+        JsonNode latest = json(call(HttpMethod.GET, "maintenance/winch/days", USER, null)).at("/content/0");
+        Assertions.assertThat(latest.get("launchCount").asLong()).isEqualTo(17);
+
+        // 0 removes the count; a page with nothing else on it disappears
+        setLaunches(createHeadersWithToken(USER), today(), seil2, 0);
+        today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 0));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isZero();
+        Assertions.assertThat(today.get("exists").asBoolean()).isFalse();
+        // nothing to remove
+        Assertions.assertThat(json(setLaunches(createHeadersWithToken(USER), today(), seil1, 0)).get("exists").asBoolean()).isFalse();
+    }
+
+    @Test
+    void testTheTotalOfARopeRunsOverAllDaysAndIsSetOrResetByMaintenanceAdministrators() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String seil2 = idOf(settings.get("ropes"), "Seil 2");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        Assertions.assertThat(option(settings.get("ropes"), "Seil 1").get("launchTotal").asLong()).isZero();
+        Assertions.assertThat(option(settings.get("ropes"), "Seil 1").has("launchOffset")).isFalse();
+        // incident types have no launches
+        Assertions.assertThat(option(settings.get("incidentTypes"), "Seilriss").get("launchTotal").isNull()).isTrue();
+
+        earlierDay("d-before", today().minusDays(7), seil1, riss);
+        launchesOn("d-before", seil1, 20);
+        launchesOn("d-before", seil2, 5);
+        earlierDay("d-yesterday", today().minusDays(1), seil1, riss);
+        launchesOn("d-yesterday", seil1, 8);
+        countLaunch(createHeadersWithToken(USER), seil1);
+        countLaunch(createHeadersWithToken(USER), seil1);
+
+        JsonNode read = json(call(HttpMethod.GET, "maintenance/winch/settings", USER, null));
+        Assertions.assertThat(option(read.get("ropes"), "Seil 1").get("launchTotal").asLong()).isEqualTo(30);
+        Assertions.assertThat(option(read.get("ropes"), "Seil 2").get("launchTotal").asLong()).isEqualTo(5);
+
+        // only maintenance administrators set the total, e.g. the launches of a rope before the winch book
+        String path = "maintenance/winch/settings/ropes/" + seil1 + "/launch-total";
+        Map<String, Object> total = new HashMap<>();
+        total.put("launchTotal", 1000);
+        expectStatus(call(HttpMethod.PUT, path, USER, total), HttpStatus.FORBIDDEN);
+        expectStatus(call(HttpMethod.PUT, path, ADMIN, Map.of("launchTotal", -1)), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.PUT, path, ADMIN, Map.of("launchTotal", 1_000_000)), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.PUT, path, ADMIN, new HashMap<>()), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/missing/launch-total", ADMIN, total), HttpStatus.NOT_FOUND);
+        ResponseEntity<String> saved = call(HttpMethod.PUT, path, ADMIN, total);
+        expectStatus(saved, HttpStatus.OK);
+        Assertions.assertThat(option(json(saved).get("ropes"), "Seil 1").get("launchTotal").asLong()).isEqualTo(1000);
+        Assertions.assertThat(option(json(saved).get("ropes"), "Seil 2").get("launchTotal").asLong()).isEqualTo(5);
+
+        // counting goes on from the total; every page shows the total as of now, the launches of the days stay
+        JsonNode today = json(countLaunch(createHeadersWithToken(USER), seil1));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(3);
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(1001);
+        JsonNode before = json(call(HttpMethod.GET, "maintenance/winch/days/" + today().minusDays(7), USER, null));
+        Assertions.assertThat(rope(before, "Seil 1").get("launches").asInt()).isEqualTo(20);
+        Assertions.assertThat(rope(before, "Seil 1").get("launchTotal").asLong()).isEqualTo(1001);
+        // a rope with only launches on a day is shown on that day
+        Assertions.assertThat(rope(before, "Seil 2").get("launches").asInt()).isEqualTo(5);
+
+        // resetting to 0, e.g. after the rope was replaced: the day counts stay, the total starts anew
+        JsonNode reset = json(call(HttpMethod.PUT, path, ADMIN, Map.of("launchTotal", 0)));
+        Assertions.assertThat(option(reset.get("ropes"), "Seil 1").get("launchTotal").asLong()).isZero();
+        today = json(countLaunch(createHeadersWithToken(USER), seil1));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(4);
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(1);
+        today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 10));
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(7);
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/days", USER, null)).at("/content/0/launchCount").asLong()).isEqualTo(10);
+
+        // a rope with launches is used: removing it only deactivates it and its total stays
+        JsonNode removed = json(call(HttpMethod.DELETE, "maintenance/winch/settings/ropes/" + seil2, ADMIN, null));
+        Assertions.assertThat(option(removed.get("ropes"), "Seil 2").get("active").asBoolean()).isFalse();
+        Assertions.assertThat(option(removed.get("ropes"), "Seil 2").get("launchTotal").asLong()).isEqualTo(5);
+    }
+
+    @Test
+    void testRopesNoLongerInUseCannotBeCountedAnew() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String seil2 = idOf(settings.get("ropes"), "Seil 2");
+        countLaunch(createHeadersWithToken(USER), seil1);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1, ADMIN, Map.of("name", "Seil 1", "active", false)), HttpStatus.OK);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil2, ADMIN, Map.of("name", "Seil 2", "active", false)), HttpStatus.OK);
+
+        expectStatus(countLaunch(createHeadersWithToken(USER), seil1), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), seil2, 3), HttpStatus.BAD_REQUEST);
+        // the count it already has today can still be corrected
+        JsonNode today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 5));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(5);
+        Assertions.assertThat(names(today.get("ropes"), "/rope/name")).containsExactly("Seil 1");
+    }
+
+    @Test
+    void testCountingLaunchesDoesNotClashWithTheRopeRemark() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String path = "maintenance/winch/days/" + today() + "/ropes/" + seil1 + "/remark";
+        JsonNode loaded = json(remark(path, createHeadersWithToken(USER), "Kausch prüfen", null));
+        int version = rope(loaded, "Seil 1").at("/remark/version").asInt();
+
+        // somebody counts launches while the remark is being edited
+        countLaunch(other(), seil1);
+        setLaunches(other(), today(), seil1, 7);
+
+        ResponseEntity<String> saved = remark(path, createHeadersWithToken(USER), "Kausch getauscht", version);
+        expectStatus(saved, HttpStatus.OK);
+        Assertions.assertThat(rope(json(saved), "Seil 1").at("/remark/text").asText()).isEqualTo("Kausch getauscht");
+        Assertions.assertThat(rope(json(saved), "Seil 1").get("launches").asInt()).isEqualTo(7);
+
+        // removing the remark keeps the launches and the page
+        JsonNode cleared = json(remark(path, createHeadersWithToken(USER), "", rope(json(saved), "Seil 1").at("/remark/version").asInt()));
+        Assertions.assertThat(cleared.get("exists").asBoolean()).isTrue();
+        Assertions.assertThat(rope(cleared, "Seil 1").get("launches").asInt()).isEqualTo(7);
+    }
+
+    @Test
+    void testLaunchesOfEarlierDaysAreCorrectedOnlyByMaintenanceAdministrators() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String seil2 = idOf(settings.get("ropes"), "Seil 2");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        LocalDate yesterday = today().minusDays(1);
+        earlierDay("d-yesterday", yesterday, seil1, riss);
+        launchesOn("d-yesterday", seil1, 9);
+
+        expectStatus(setLaunches(createHeadersWithToken(USER), yesterday, seil1, 10), HttpStatus.FORBIDDEN);
+        expectStatus(setLaunches(kiosk("admin@test.de"), yesterday, seil1, 10), HttpStatus.FORBIDDEN);
+        expectStatus(setLaunches(createHeadersWithToken(ADMIN), yesterday.minusDays(1), seil1, 10), HttpStatus.NOT_FOUND);
+
+        // corrections do not make the administrator a winch driver of that day
+        JsonNode page = json(setLaunches(createHeadersWithToken(ADMIN), yesterday, seil1, 11));
+        Assertions.assertThat(rope(page, "Seil 1").get("launches").asInt()).isEqualTo(11);
+        Assertions.assertThat(rope(page, "Seil 1").get("launchTotal").asLong()).isEqualTo(11);
+        Assertions.assertThat(names(page.get("drivers"), "/name")).containsExactly("test@test.com");
+        page = json(setLaunches(createHeadersWithToken(ADMIN), yesterday, seil2, 2));
+        Assertions.assertThat(rope(page, "Seil 2").get("launches").asInt()).isEqualTo(2);
+
+        // "+" always counts for today
+        JsonNode today = json(countLaunch(createHeadersWithToken(USER), seil1));
+        Assertions.assertThat(today.get("date").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(1);
+        Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(12);
+    }
+
+    @Test
+    void testLaunchesAreCountedInTheKioskMode() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        HttpHeaders tablet = kiosk("test@test.com");
+        countLaunch(tablet, seil1);
+        JsonNode today = json(setLaunches(tablet, today(), seil1, 6));
+        Assertions.assertThat(rope(today, "Seil 1").get("launches").asInt()).isEqualTo(6);
+        Assertions.assertThat(names(today.get("drivers"), "/name")).containsExactly("test@test.com");
+        // setting the total is no business of the tablet
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", kiosk("admin@test.de"),
+                Map.of("launchTotal", 5)), HttpStatus.FORBIDDEN);
     }
 
     // --- kiosk

@@ -20,6 +20,13 @@ it ('Shows an earlier day read only', async () => {
   expect(page.findAll('[data-rope]')).toHaveLength(1)
   expect(page.find('[data-incident="wi1"]').text()).toContain('Seilriss')
   expect(page.find('confirmation-dialog-stub').exists()).toBe(false)
+  // the launches of that day without "+" or input
+  const launches = page.find('[data-rope="r1"] [data-launches]')
+  expect(launches.text()).toContain('Launches on this day')
+  expect(launches.find('[data-launches-value]').text()).toBe('14')
+  expect(launches.find('[data-launch-total]').text()).toBe('Total: 1514')
+  expect(launches.find('[data-launches-input]').exists()).toBe(false)
+  expect(launches.find('[data-count-launch]').exists()).toBe(false)
 })
 
 it ('Lets maintenance administrators correct the remarks of an earlier day', async () => {
@@ -27,6 +34,18 @@ it ('Lets maintenance administrators correct the remarks of an earlier day', asy
   await vi.waitFor(() => expect(page.find('[data-day-remark-input]').exists()).toBe(true))
   expect(page.find('[data-add-incident]').exists()).toBe(false)
   expect(page.find('[data-rope="r1"] confirmation-dialog-stub').exists()).toBe(true)
+})
+
+it ('Lets maintenance administrators correct the launches of an earlier day, without "+"', async () => {
+  ;((globalThis as any).__apiCalls ??= []).length = 0
+  const page = await mountDay('2026-11-21', 'testmaintenanceadmin')
+  await vi.waitFor(() => expect(page.find('[data-rope="r1"] [data-launches-input]').exists()).toBe(true))
+  expect(page.find('[data-count-launch]').exists()).toBe(false)
+  await page.find('[data-rope="r1"] [data-launches-input]').setValue('12')
+  await page.find('[data-rope="r1"] [data-launches-form]').trigger('submit')
+  await vi.waitFor(() => expect(page.find('[data-rope="r1"] [data-launch-total]').text()).toBe('Total: 1512'))
+  const call = ((globalThis as any).__apiCalls as { url: string, options: any }[]).find(entry => entry.url === '/maintenance/winch/days/2026-11-21/ropes/r1/launches')
+  expect(call!.options).toMatchObject({ method: 'PUT', body: { launches: 12 } })
 })
 
 it ('Tells when there is no entry for a day', async () => {

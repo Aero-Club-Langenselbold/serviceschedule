@@ -23,6 +23,8 @@ it ('Lists the days of the current year by default', async () => {
   expect(page.text()).toContain('Albers, Anna, testuser')
   expect(page.text()).toContain('Seilriss × 2')
   expect(page.text()).toContain('No incidents')
+  expect(page.text()).toContain('Launches')
+  expect(page.text()).toContain('37')
   expect(page.find('[data-open-day="2026-11-20"]').attributes('href')).toBe('/maintenance/winch/days/2026-11-20')
 })
 

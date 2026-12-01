@@ -100,6 +100,69 @@ it ('Reloads the page when somebody else changed the remark in the meantime', as
   await vi.waitFor(() => expect((page.find('[data-day-remark-input]').element as HTMLTextAreaElement).value).toBe('Winde läuft rund'))
 })
 
+it ('Shows the launches of today and the total per rope', async () => {
+  const page = await mountWinch()
+  const seil1 = page.find('[data-rope="r1"] [data-launches]')
+  expect(seil1.text()).toContain('Launches today')
+  expect((seil1.find('[data-launches-input]').element as HTMLInputElement).value).toBe('14')
+  expect(seil1.find('[data-launch-total]').text()).toBe('Total: 1514')
+  expect(seil1.find('[data-launches-meta]').text()).toContain('Last counted by Albers, Anna')
+  expect(seil1.find('[data-save-launches]').exists()).toBe(false)
+  const seil2 = page.find('[data-rope="r2"] [data-launches]')
+  expect((seil2.find('[data-launches-input]').element as HTMLInputElement).value).toBe('0')
+  expect(seil2.find('[data-launch-total]').text()).toBe('Total: 230')
+  expect(seil2.find('[data-launches-meta]').exists()).toBe(false)
+})
+
+it ('Counts one more launch with "+" and the total goes up with it', async () => {
+  const page = await mountWinch()
+  const plus = page.find('[data-rope="r2"] [data-count-launch]')
+  expect(plus.attributes('aria-label')).toBe('Count a launch on Seil 2')
+  await plus.trigger('click')
+  await vi.waitFor(() => expect((page.find('[data-rope="r2"] [data-launches-input]').element as HTMLInputElement).value).toBe('1'))
+  expect(lastCall('/maintenance/winch/ropes/r2/launches')!.options).toMatchObject({ method: 'POST' })
+  expect(page.find('[data-rope="r2"] [data-launch-total]').text()).toBe('Total: 231')
+  // the other rope is not touched
+  expect((page.find('[data-rope="r1"] [data-launches-input]').element as HTMLInputElement).value).toBe('14')
+})
+
+it ('Saves launches entered by hand', async () => {
+  const page = await mountWinch()
+  const seil1 = page.find('[data-rope="r1"]')
+  await seil1.find('[data-launches-input]').setValue('20')
+  expect(seil1.find('[data-save-launches]').exists()).toBe(true)
+  await seil1.find('[data-launches-form]').trigger('submit')
+  await vi.waitFor(() => expect(page.find('[data-rope="r1"] [data-launch-total]').text()).toBe('Total: 1520'))
+  expect(lastCall(`/maintenance/winch/days/${winchToday()}/ropes/r1/launches`)!.options).toMatchObject({ method: 'PUT', body: { launches: 20 } })
+  expect(page.find('[data-rope="r1"] [data-save-launches]').exists()).toBe(false)
+})
+
+it ('Does not save launches that are no whole number from 0 to 9999', async () => {
+  const page = await mountWinch()
+  calls().length = 0
+  const seil1 = page.find('[data-rope="r1"]')
+  for (const value of ['-1', '2.5', '10000']) {
+    await seil1.find('[data-launches-input]').setValue(value)
+    expect(seil1.find('[data-launches-invalid]').exists()).toBe(true)
+    expect(seil1.find('[data-save-launches]').attributes('disabled')).toBeDefined()
+    await seil1.find('[data-launches-form]').trigger('submit')
+  }
+  await flushPromises()
+  expect(calls().some(call => call.url.endsWith('/launches'))).toBe(false)
+})
+
+it ('Reloads the page when counting clashed with somebody else', async () => {
+  ;(globalThis as any).__winchCountConflict = true
+  try {
+    const page = await mountWinch()
+    calls().length = 0
+    await page.find('[data-rope="r1"] [data-count-launch]').trigger('click')
+    await vi.waitFor(() => expect(lastCall('/maintenance/winch/days/today')).toBeDefined())
+  } finally {
+    delete (globalThis as any).__winchCountConflict
+  }
+})
+
 it ('Uploads photos of a rope', async () => {
   const page = await mountWinch()
   await page.find('[data-rope="r2"] [data-add-photo]').trigger('click')

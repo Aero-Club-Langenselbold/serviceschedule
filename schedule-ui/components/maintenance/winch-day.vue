@@ -31,6 +31,38 @@
           </div>
         </div>
   
+        <!-- launches of the day and the total of the rope; "+" counts one more for today -->
+        <div class="mt-4 rounded-lg bg-elevated p-3" data-launches>
+          <div class="flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm text-muted">{{ detail.today ? $t('winch.launches.today') : $t('winch.launches.day') }}</p>
+              <form v-if="launchesEditable(entry)" class="mt-1 flex items-center gap-2" data-launches-form @submit.prevent="saveLaunches(entry)">
+                <UInput
+                  v-model="launchInputs[entry.rope.id]" type="number" inputmode="numeric" min="0" :max="MAX_LAUNCHES" step="1" class="w-24"
+                  :aria-label="$t('winch.launches.input', { rope: entry.rope.name })" data-launches-input
+                />
+                <UButton
+                  v-if="launchesChanged(entry)" type="submit" icon="i-lucide-save" size="sm" :label="$t('common.save')" :loading="busy"
+                  :disabled="parsedLaunches(entry) === null" data-save-launches
+                />
+              </form>
+              <p v-else class="text-2xl font-semibold tabular-nums text-highlighted" data-launches-value>{{ entry.launches }}</p>
+            </div>
+            <UButton
+              v-if="detail.editable && entry.rope.active" icon="i-lucide-plus" size="xl" :label="$t('winch.launches.count')"
+              :aria-label="$t('winch.launches.countOf', { rope: entry.rope.name })" :loading="counting === entry.rope.id" :disabled="!!counting"
+              data-count-launch @click="countLaunch(entry)"
+            />
+          </div>
+          <p v-if="launchesChanged(entry) && parsedLaunches(entry) === null" class="mt-1 text-xs text-error" data-launches-invalid>{{ $t('winch.launches.invalid') }}</p>
+          <p class="mt-2 text-sm text-muted" data-launch-total>
+            {{ $t('winch.launches.total') }}: <span class="font-medium tabular-nums text-highlighted">{{ entry.launchTotal }}</span>
+          </p>
+          <p v-if="entry.launches && entry.launchesUpdatedAt" class="mt-1 text-xs text-muted" data-launches-meta>
+            {{ $t('winch.launches.countedBy', { name: entry.launchesUpdatedBy?.name ?? $t('winch.unknownUser'), when: formatWhen(entry.launchesUpdatedAt) }) }}
+          </p>
+        </div>
+
         <!-- record an incident: one button per kind -->
         <div v-if="detail.editable && entry.rope.active && detail.incidentTypes.length" class="mt-4">
           <p class="mb-2 text-sm text-muted">{{ $t('winch.addIncident') }}</p>
@@ -168,12 +200,20 @@ const incidentRope = ref<WinchRopeEntries | null>(null)
 const incidentType = ref<WinchOptionRef | null>(null)
 const incidentComment = ref('')
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+const launchInputs = reactive<Record<string, string | number>>({})
+const counting = ref<string | null>(null)
+
+/** Largest number of launches of a rope on one day, as the backend accepts it. */
+const MAX_LAUNCHES = 9999
 const photoRope = ref<string | null>(null)
 
 // the inputs follow the saved remarks, e.g. after somebody else changed them
 watch(() => props.detail, (detail) => {
   dayRemark.value = detail.remark.text ?? ''
-  detail.ropes.forEach((entry) => { ropeRemarks[entry.rope.id] = entry.remark.text ?? '' })
+  detail.ropes.forEach((entry) => {
+    ropeRemarks[entry.rope.id] = entry.remark.text ?? ''
+    launchInputs[entry.rope.id] = String(entry.launches)
+  })
 }, { immediate: true })
 
 const formatTime = (timestamp: string) => new Date(timestamp).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
@@ -229,6 +269,41 @@ const addIncident = async () => {
     incidentOpen.value = false
     toast.add({ title: t('winch.recorded', { type: incidentType.value.name }), icon: 'i-lucide-circle-check', color: 'primary' })
   }
+}
+
+/** A rope no longer in use can only be corrected if it already has launches on that day (the backend refuses new ones). */
+const launchesEditable = (entry: WinchRopeEntries) => props.detail.remarksEditable && (entry.rope.active || entry.launches > 0)
+
+/** The launches typed in, null unless a whole number from 0 to MAX_LAUNCHES. */
+const parsedLaunches = (entry: WinchRopeEntries) => {
+  const text = String(launchInputs[entry.rope.id] ?? '').trim()
+  if (!/^\d+$/.test(text)) {
+    return null
+  }
+  const value = Number(text)
+  return value <= MAX_LAUNCHES ? value : null
+}
+
+const launchesChanged = (entry: WinchRopeEntries) => String(launchInputs[entry.rope.id] ?? '').trim() !== String(entry.launches)
+
+const saveLaunches = (entry: WinchRopeEntries) => {
+  const launches = parsedLaunches(entry)
+  if (launches === null || !launchesChanged(entry)) {
+    return
+  }
+  return send(`/maintenance/winch/days/${props.detail.date}/ropes/${entry.rope.id}/launches`, { method: 'PUT', body: { launches } })
+}
+
+/** "+": one more launch today, counted on the server so taps on several devices add up. */
+const countLaunch = async (entry: WinchRopeEntries) => {
+  counting.value = entry.rope.id
+  const { data, error } = await useAPI<WinchDay>(`/maintenance/winch/ropes/${entry.rope.id}/launches`, { method: 'POST' })
+  counting.value = null
+  if (error.value) {
+    failed(error.value)
+    return
+  }
+  emit('update', data.value as WinchDay)
 }
 
 const removeIncident = (incident: WinchIncident) => send(`/maintenance/winch/incidents/${incident.id}`, { method: 'DELETE' })
