@@ -49,6 +49,9 @@ export const useUserStore = defineStore('user', () => {
     const canManageOperations = computed(() => isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE'))
     // the checklists themselves are maintained by maintenance and operations administrators
     const canManageChecklists = computed(() => canManageMaintenance.value || canManageOperations.value)
+    // The statistics page is for the administrators of any area (never for kiosk sessions, see middleware/kiosk.global.ts).
+    const canSeeStatistics = computed(() => !isKiosk.value
+        && (canManageSchedule.value || canManageAlarm.value || canManageMaintenance.value || canManageOperations.value))
 
     function storeAuthentication(data: User & Session) {
         user.value = {
@@ -132,5 +135,5 @@ export const useUserStore = defineStore('user', () => {
         session.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

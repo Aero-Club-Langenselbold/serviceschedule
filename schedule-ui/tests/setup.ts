@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 
 mockNuxtImport('useI18n', () => () => useNuxtApp().$i18n);
@@ -133,6 +134,101 @@ const notifications = () => ({
     ]
 })
 
+
+// Statistics page: one small data set per area, enough to check tables, tiles and chart series.
+const statisticsMonths = (keys: string[], values: Record<string, Record<string, number>> = {}) => ['2026-01', '2026-02', '2026-03']
+    .map(month => ({ month, counts: Object.fromEntries(keys.map(key => [key, values[month]?.[key] ?? 0])) }))
+const statistics = (area: string, params: URLSearchParams) => {
+    const period = { from: params.get('from'), to: params.get('to') }
+    const tina = { id: 'u1', name: 'Test, Tina' }
+    const ben = { id: 'u3', name: 'Becker, Ben' }
+    switch (area) {
+        case 'winch': return {
+            ...period, days: 3, launches: 40,
+            incidentTypes: [{ id: 'wt1', name: 'Seilriss', active: true }, { id: 'wt2', name: 'Schlaufe', active: true }],
+            incidents: { wt1: 2, wt2: 1 },
+            ropes: [
+                { rope: { id: 'r1', name: 'Seil 1', active: true }, days: 3, launches: 30, incidents: { wt1: 2, wt2: 0 } },
+                { rope: { id: 'r2', name: 'Seil 2', active: false }, days: 1, launches: 10, incidents: { wt1: 0, wt2: 1 } }
+            ],
+            drivers: [{ driver: tina, days: 3, launches: 40, incidents: { wt1: 2, wt2: 0 } }, { driver: { id: 'u9', name: null }, days: 1, launches: 10, incidents: { wt1: 0, wt2: 1 } }],
+            months: ['2026-01', '2026-02', '2026-03'].map((month, index) => ({ month, days: 1, launches: [10, 20, 10][index], incidents: { wt1: index === 0 ? 2 : 0, wt2: index === 2 ? 1 : 0 } }))
+        }
+        case 'checklists': return {
+            ...period, total: 5, completed: 4, approved: 3, inProgress: 1, averageApprovalHours: 2.5,
+            aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', startCompleted: 2, endCompleted: 2, total: 5, notOkItems: 1 }],
+            people: [{ person: tina, started: 3, submitted: 2, checkedItems: 12, approved: 0 }],
+            notOkItems: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', text: 'Reifendruck prüfen', count: 1 }],
+            months: statisticsMonths(['START', 'END'], { '2026-01': { START: 2, END: 2 } })
+        }
+        case 'maintenance': return {
+            ...period,
+            totals: { visits: 2, workshopDays: 22, averagePlannedDays: 13.5, averageActualDays: 7, tasksDone: 3, averageTaskHours: 33.3, logbookRepairs: 1, logbookMaintenance: 1 },
+            aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', visits: 1, workshopDays: 10, averagePlannedDays: 10, averageActualDays: 7, tasksDone: 2, averageTaskHours: 49, logbookRepairs: 0, logbookMaintenance: 1 }],
+            visits: [
+                { id: 's1', aircraftId: 'a1', label: 'D-1234 · ASK 21', startDate: '2026-03-01', endDate: '2026-03-10', plannedDays: 10, actualStart: '2026-03-02', actualEnd: '2026-03-08', actualDays: 7, taskCount: 2, doneCount: 2 },
+                { id: 's2', aircraftId: 'a2', label: 'D-5678 · LS 8', startDate: '2026-12-20', endDate: '2027-01-05', plannedDays: 17, actualStart: '2026-12-21', actualEnd: null, actualDays: null, taskCount: 1, doneCount: 0 }
+            ],
+            taskPeople: [{ person: tina, count: 2 }], logbookPeople: [{ person: ben, count: 1 }],
+            months: statisticsMonths(['TASKS_DONE', 'REPAIR', 'MAINTENANCE', 'WORKSHOP_DAYS'], { '2026-03': { TASKS_DONE: 2, WORKSHOP_DAYS: 10 } })
+        }
+        case 'defects': return {
+            ...period, reported: 3, resolved: 2, rejected: 1, signed: 1, openNow: 2, averageResolutionHours: 60, averageSignOffHours: 72,
+            reportedByPriority: { VERY_LOW: 0, LOW: 1, NORMAL: 1, HIGH: 1 }, resolutionHoursByPriority: { VERY_LOW: null, LOW: null, NORMAL: 72, HIGH: 48 },
+            aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', reported: 2, resolved: 1, openNow: 1, averageResolutionHours: 48 }],
+            months: statisticsMonths(['REPORTED', 'RESOLVED'], { '2026-02': { REPORTED: 2, RESOLVED: 1 } }),
+            openAges: { UNDER_7: 1, UNDER_30: 0, UNDER_90: 0, OVER_90: 1 },
+            oldestOpen: [{ id: 'd1', aircraftId: 'a1', label: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', status: 'OPEN', reportedAt: '2026-01-10T10:00:00Z', ageDays: 120 }],
+            reporters: [{ person: tina, count: 2 }], resolvers: [{ person: ben, count: 2 }]
+        }
+        case 'inventory': return {
+            ...period, items: 3, byStatus: { OK: 1, LOW: 1, EMPTY: 1 },
+            shortages: [
+                { id: 'i2', name: 'Schrauben', kind: 'SPARE_PART', counting: 'COUNT', quantity: 0, minQuantity: null, unit: null, status: 'EMPTY' },
+                { id: 'i1', name: 'Öl', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 3, minQuantity: 5, unit: 'l', status: 'LOW' }
+            ],
+            consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 12, consumedByLogbook: 1, restocked: 5 }],
+            counters: [{ person: tina, count: 3 }],
+            months: statisticsMonths(['COUNTED', 'CONSUMED'], { '2026-02': { COUNTED: 1, CONSUMED: 9 } })
+        }
+        case 'alarm': return {
+            ...period, keyEvents: 3, keyEventsByStatus: { UNAUTHORIZED_KEY: 1, AUTHORIZED_KEY: 2, UNKNOWN_KEY: 0, NOT_IMPLEMENTED: 0 },
+            armings: 4, disarmings: 5, alarms: 1, sabotages: 0, faults: 2, armedHours: 46,
+            zoneAlarms: { zone1: 0, zone2: 0, zone3: 1, zone4: 0, zone5: 0, zone6: 0, zone7: 0, zone8: 0 },
+            months: statisticsMonths(['ARMED', 'DISARMED', 'ALARM', 'KEY'], { '2026-01': { ARMED: 4, DISARMED: 5, ALARM: 1, KEY: 3 } }),
+            activity: Array.from({ length: 7 }, (_, day) => Array.from({ length: 24 }, (_, hour) => day === 3 && hour === 8 ? 3 : 0)),
+            keys: [{ key: 'XXXXXF1234', total: 2, byStatus: { UNAUTHORIZED_KEY: 0, AUTHORIZED_KEY: 2, UNKNOWN_KEY: 0, NOT_IMPLEMENTED: 0 }, lastUsed: '2026-01-03T08:01:00' }]
+        }
+        default: {
+            const published = params.get('publishedOnly') !== 'false'
+            return {
+                ...period, publishedOnly: published,
+                services: [{ id: 'sv1', name: 'Flugleiter', active: true }, { id: 'sv2', name: 'Windenfahrer', active: true }],
+                entries: published ? 5 : 6, activeParticipants: 3, averagePerActiveParticipant: 1,
+                participants: [
+                    { id: 'p1', name: 'Test, Tina', active: true, removed: false, total: 2, services: { sv1: 2, sv2: 0 }, first: '2026-05-03', last: '2026-05-04', availabilities: 2, deviation: 1 },
+                    { id: null, name: 'Muster, Max', active: false, removed: true, total: 1, services: { sv1: 0, sv2: 1 }, first: '2026-06-07', last: '2026-06-07', availabilities: 0, deviation: null },
+                    { id: 'p4', name: 'Null, Nina', active: true, removed: false, total: 0, services: { sv1: 0, sv2: 0 }, first: null, last: null, availabilities: 0, deviation: -1 }
+                ],
+                months: statisticsMonths(['sv1', 'sv2'], { '2026-01': { sv1: 2, sv2: 1 } }),
+                weekdays: ['1', '2', '3', '4', '5', '6', '7'].map(day => ({ month: day, counts: { sv1: day === '6' ? 2 : 0, sv2: day === '6' ? 2 : 0 } })),
+                plans: [{ id: 'pl1', name: 'Saison 2026', published: true, serviceDays: 5, required: 6, assigned: 5, missing: 1 }]
+                    .concat(published ? [] : [{ id: 'pl2', name: 'Entwurf', published: false, serviceDays: 1, required: 1, assigned: 1, missing: 0 }])
+            }
+        }
+    }
+}
+
+// Chart.js needs a canvas, which happy-dom lacks: charts render their data as JSON instead.
+vi.mock('vue-chartjs', async () => {
+    const { defineComponent, h } = await import('vue')
+    const stub = (type: string) => defineComponent({
+        props: { data: { type: Object, required: true }, options: { type: Object, default: () => ({}) } },
+        setup: props => () => h('div', { 'data-chart': type, 'data-chart-data': JSON.stringify(props.data) })
+    })
+    return { Bar: stub('bar'), Line: stub('line'), Doughnut: stub('doughnut') }
+})
+
 mockNuxtImport('useAPI', () => {
     return async (url: string, options: any) => {
         recordedCalls().push({ url, options })
@@ -220,6 +316,12 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: notifications() }, error: {} }
         } else if (/^\/notifications\/(read-all|[^/]+\/read)$/.test(url)) {
             return { data: { value: null }, error: {} }
+        } else if (url.startsWith('/statistics/')) {
+            if (url.includes('from=1999')) {
+                return { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 500 }) } }
+            }
+            const [path, query] = url.split('?')
+            return { data: { value: statistics(path!.split('/')[2]!, new URLSearchParams(query)) }, error: {} }
         } else if (url === '/user/permissions') {
             return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE'] }, error: {} }
         } else if (/^\/user\/[^/]+\/permissions$/.test(url)) {

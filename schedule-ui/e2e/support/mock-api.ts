@@ -593,6 +593,16 @@ export class MockApi {
     }
 
     // alarm system
+    // statistics, restricted per area like the backend (administrators see all)
+    if ((m = path.match(/^\/statistics\/(winch|checklists|maintenance|defects|inventory|alarm|schedule)$/)) && method === 'GET') {
+      const rights = this.caller === 'admin@example.org' ? ['SCHEDULE', 'ALARM', 'MAINTENANCE', 'OPERATIONS'] : (PERMISSIONS[this.caller] ?? []).map(right => right.replace(/^PERMISSION_|_MANAGE$/g, ''))
+      const needs: Record<string, string[]> = {
+        winch: ['OPERATIONS'], checklists: ['OPERATIONS'], maintenance: ['MAINTENANCE'], defects: ['MAINTENANCE', 'OPERATIONS'],
+        inventory: ['MAINTENANCE', 'OPERATIONS'], alarm: ['ALARM'], schedule: ['SCHEDULE'],
+      }
+      if (!needs[m[1]!]!.some(right => rights.includes(right))) return new HttpError(403)
+      return statisticsOf(m[1]!, query)
+    }
     if (key === 'GET /alarm/page') return page_(s.alarms, query)
 
     return undefined
@@ -750,6 +760,71 @@ export class MockApi {
 
 class RawResponse {
   constructor(public contentType: string, public body: string) {}
+}
+
+/** Small evaluations per area for the statistics page; the period is echoed back. */
+function statisticsOf(area: string, query: URLSearchParams) {
+  const period = { from: query.get('from'), to: query.get('to') }
+  const months = ['01', '02', '03', '04', '05', '06'].map(month => `${(query.get('from') ?? '2026').slice(0, 4)}-${month}`)
+  const monthRows = (keys: string[]) => months.map((month, index) => ({ month, counts: Object.fromEntries(keys.map((key, k) => [key, (index + k) % 4])) }))
+  const anna = { id: 'u-anna', name: 'Albers, Anna' }
+  switch (area) {
+    case 'winch': return {
+      ...period, days: 12, launches: 340,
+      incidentTypes: [{ id: 't1', name: 'Seilriss', active: true }, { id: 't2', name: 'Schlaufe', active: true }],
+      incidents: { t1: 4, t2: 2 },
+      ropes: [{ rope: { id: 'r1', name: 'Seil 1', active: true }, days: 12, launches: 200, incidents: { t1: 3, t2: 1 } },
+        { rope: { id: 'r2', name: 'Seil 2', active: true }, days: 9, launches: 140, incidents: { t1: 1, t2: 1 } }],
+      drivers: [{ driver: anna, days: 8, launches: 230, incidents: { t1: 3, t2: 0 } }],
+      months: months.map((month, index) => ({ month, days: 2, launches: 40 + index * 10, incidents: { t1: index % 2, t2: index % 3 === 0 ? 1 : 0 } })),
+    }
+    case 'checklists': return {
+      ...period, total: 20, completed: 18, approved: 15, inProgress: 2, averageApprovalHours: 5.5,
+      aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', startCompleted: 9, endCompleted: 9, total: 20, notOkItems: 2 }],
+      people: [{ person: anna, started: 10, submitted: 9, checkedItems: 80, approved: 0 }],
+      notOkItems: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', text: 'Reifendruck prüfen', count: 2 }],
+      months: monthRows(['START', 'END']),
+    }
+    case 'defects': return {
+      ...period, reported: 6, resolved: 4, rejected: 1, signed: 3, openNow: 2, averageResolutionHours: 80, averageSignOffHours: 120,
+      reportedByPriority: { VERY_LOW: 0, LOW: 2, NORMAL: 3, HIGH: 1 }, resolutionHoursByPriority: { VERY_LOW: null, LOW: 100, NORMAL: 80, HIGH: 20 },
+      aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', reported: 6, resolved: 4, openNow: 2, averageResolutionHours: 80 }],
+      months: monthRows(['REPORTED', 'RESOLVED']), openAges: { UNDER_7: 1, UNDER_30: 1, UNDER_90: 0, OVER_90: 0 },
+      oldestOpen: [{ id: 'd1', aircraftId: 'a1', label: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', status: 'OPEN', reportedAt: '2026-05-01T10:00:00Z', ageDays: 20 }],
+      reporters: [{ person: anna, count: 4 }], resolvers: [{ person: anna, count: 4 }],
+    }
+    case 'inventory': return {
+      ...period, items: 4, byStatus: { OK: 2, LOW: 1, EMPTY: 1 },
+      shortages: [{ id: 'i1', name: 'Öl', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 1, minQuantity: 2, unit: 'l', status: 'LOW' }],
+      consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 6, consumedByLogbook: 2, restocked: 4 }],
+      counters: [{ person: anna, count: 5 }], months: monthRows(['COUNTED', 'CONSUMED']),
+    }
+    case 'maintenance': return {
+      ...period,
+      totals: { visits: 1, workshopDays: 10, averagePlannedDays: 10, averageActualDays: 8, tasksDone: 5, averageTaskHours: 30, logbookRepairs: 2, logbookMaintenance: 3 },
+      aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', visits: 1, workshopDays: 10, averagePlannedDays: 10, averageActualDays: 8, tasksDone: 5, averageTaskHours: 30, logbookRepairs: 2, logbookMaintenance: 3 }],
+      visits: [{ id: 'w1', aircraftId: 'a1', label: 'D-1234 · ASK 21', startDate: '2026-03-01', endDate: '2026-03-10', plannedDays: 10, actualStart: '2026-03-02', actualEnd: '2026-03-09', actualDays: 8, taskCount: 5, doneCount: 5 }],
+      taskPeople: [{ person: anna, count: 5 }], logbookPeople: [{ person: anna, count: 5 }],
+      months: monthRows(['TASKS_DONE', 'REPAIR', 'MAINTENANCE', 'WORKSHOP_DAYS']),
+    }
+    case 'alarm': return {
+      ...period, keyEvents: 30, keyEventsByStatus: { UNAUTHORIZED_KEY: 2, AUTHORIZED_KEY: 27, UNKNOWN_KEY: 1, NOT_IMPLEMENTED: 0 },
+      armings: 25, disarmings: 26, alarms: 1, sabotages: 0, faults: 0, armedHours: 900,
+      zoneAlarms: { zone1: 1, zone2: 0, zone3: 0, zone4: 0, zone5: 0, zone6: 0, zone7: 0, zone8: 0 },
+      months: monthRows(['ARMED', 'DISARMED', 'ALARM', 'KEY']),
+      activity: Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => d >= 5 && h >= 8 && h <= 18 ? (h % 5) + 1 : 0)),
+      keys: [{ key: 'XXXXXF1234', total: 27, byStatus: { UNAUTHORIZED_KEY: 0, AUTHORIZED_KEY: 27, UNKNOWN_KEY: 0, NOT_IMPLEMENTED: 0 }, lastUsed: '2026-05-01T18:00:00' }],
+    }
+    default: return {
+      ...period, publishedOnly: query.get('publishedOnly') !== 'false',
+      services: [{ id: 's1', name: 'Frühdienst', active: true }, { id: 's2', name: 'Spätdienst', active: true }],
+      entries: 8, activeParticipants: 2, averagePerActiveParticipant: 4,
+      participants: [{ id: 'p1', name: 'Anna Albers', active: true, removed: false, total: 5, services: { s1: 3, s2: 2 }, first: '2026-05-02', last: '2026-06-20', availabilities: 6, deviation: 1 },
+        { id: 'p3', name: 'Clara Christ', active: true, removed: false, total: 3, services: { s1: 1, s2: 2 }, first: '2026-05-03', last: '2026-06-13', availabilities: 4, deviation: -1 }],
+      months: monthRows(['s1', 's2']), weekdays: ['1', '2', '3', '4', '5', '6', '7'].map(day => ({ month: day, counts: { s1: day >= '6' ? 3 : 0, s2: day >= '6' ? 1 : 0 } })),
+      plans: [{ id: 'plan1', name: 'Sommer', published: true, serviceDays: 8, required: 16, assigned: 8, missing: 8 }],
+    }
+  }
 }
 
 class HttpError {

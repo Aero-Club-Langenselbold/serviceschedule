@@ -43,7 +43,8 @@ public class AlarmService {
         return page;
     }
 
-    private String anonymizeRfid(String rfid) {
+    /** Shows only the last five characters of a key, like the alarm list. */
+    public static String anonymizeRfid(String rfid) {
         if (rfid == null || rfid.length() <= 5) {
             return rfid;
         }

@@ -17,6 +17,17 @@
   --ui-error: var(--ui-color-error-600);
 
   --ui-radius: 0.3125rem;
+
+  /* Categorical series of the statistics charts, assigned in this order (validated for colour vision deficiencies;
+     slots 2–5 are below 3:1 on white, so every chart has a table next to it). */
+  --chart-1: var(--color-blue-600);
+  --chart-2: var(--color-orange-500);
+  --chart-3: var(--color-emerald-500);
+  --chart-4: var(--color-amber-500);
+  --chart-5: var(--color-pink-400);
+  --chart-6: var(--color-green-700);
+  --chart-7: var(--color-violet-600);
+  --chart-8: var(--color-red-500);
 }
 
 body {

@@ -65,7 +65,7 @@ test.describe('Kiosk-Modus', () => {
     await signInKiosk(page, 'user@example.org', '123456')
     await expectPath(page, '/kiosk')
 
-    for (const path of ['/request/list', '/profile', '/', '/plan/mine', '/maintenance/templates']) {
+    for (const path of ['/request/list', '/profile', '/', '/plan/mine', '/maintenance/templates', '/statistics']) {
       await page.goto(path)
       await expectPath(page, '/kiosk')
     }

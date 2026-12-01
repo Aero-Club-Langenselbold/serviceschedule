@@ -167,3 +167,13 @@ it ('Opens the personal settings from the username', async () => {
   expect(link.textContent).toContain('testuser')
   expect(link.textContent).toContain('My settings')
 })
+
+it ('Shows the statistics to the administrators of an area only', async () => {
+  await login({ username: 'testoperationsadmin', password: 'howwouldiknow' })
+  const navMenu = await mountSuspended(NavMenu)
+  expect(navMenu.find('a[href="/statistics"]').exists()).toBe(true)
+
+  await login({ username: 'testuser', password: 'howwouldiknow' })
+  const memberMenu = await mountSuspended(NavMenu)
+  expect(memberMenu.find('a[href="/statistics"]').exists()).toBe(false)
+})

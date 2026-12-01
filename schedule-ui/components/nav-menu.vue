@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, user } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canSeeStatistics, user } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -131,6 +131,10 @@ const menu = computed(() => {
         { label: t('nav.alarms.list'), icon: 'i-lucide-list', to: '/alarm/list' }
       ]
     })
+  }
+  // evaluations of the areas the user administers
+  if (canSeeStatistics.value) {
+    items.push({ label: t('nav.statistics'), icon: 'i-lucide-chart-column', to: '/statistics', iconOnly: true })
   }
   if (hasRole('ROLE_ADMIN')) {
     items.push({ label: t('nav.users'), icon: 'i-lucide-user-cog', to: '/users/list', iconOnly: true })
