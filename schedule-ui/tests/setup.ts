@@ -60,7 +60,10 @@ const operationsOverview = () => ({
     aircraft: [
         { aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', startTemplate: checklistTemplate('a1', 'START', ['Haube reinigen', 'Reifendruck prüfen']),
           endTemplate: checklistTemplate('a1', 'END', ['Abdeckung drauf']), todayStart: checklistDetail().checklist, todayEnd: null },
-        { aircraftId: 'a2', registration: 'D-5678', aircraftType: 'LS 8', startTemplate: null, endTemplate: null, todayStart: null, todayEnd: null }
+        { aircraftId: 'a2', registration: 'D-5678', aircraftType: 'LS 8', startTemplate: null, endTemplate: null, todayStart: null, todayEnd: null },
+        // the winch of the winch book: only a start of operations checklist, not started today
+        { aircraftId: 'w1', registration: 'Winde 1', aircraftType: 'Winde', startTemplate: checklistTemplate('w1', 'START', ['Seile prüfen']),
+          endTemplate: null, todayStart: null, todayEnd: null }
     ]
 })
 // Winch book: two ropes; today Seil 1 has a rope break of the signed in user, a photo and 14 launches (total 1514),

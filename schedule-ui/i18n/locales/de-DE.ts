@@ -978,7 +978,7 @@ export default defineI18nLocale(async locale => {
           deactivateConfirm: '„{name}“ kommt in Einträgen vor und wird deshalb nur ausgeblendet. Die Einträge bleiben erhalten.',
           duplicate: 'Diese Bezeichnung gibt es schon.',
           defectAircraft: 'Mängelbuch',
-          defectAircraftHint: 'Die Winde im Mängelbuch. Das Windenbuch meldet dann Mängel daran, zeigt ihre offenen Mängel und verlinkt ihr Logbuch.',
+          defectAircraftHint: 'Die Winde im Mängelbuch. Das Windenbuch meldet dann Mängel daran, zeigt ihre offenen Mängel und verlinkt ihr Logbuch und ihre Checklisten.',
           defectAircraftLabel: 'Gerät',
           noDefectAircraft: 'Nicht verknüpft',
           defectAircraftSaved: 'Verknüpfung mit dem Mängelbuch gespeichert'
@@ -989,6 +989,10 @@ export default defineI18nLocale(async locale => {
           openTitle: 'Offene Mängel der Winde',
           none: 'Keine offenen Mängel.',
           more: 'Alle {count} offenen Mängel anzeigen'
+        },
+        checklists: {
+          title: 'Checklisten der Winde',
+          open: 'Checkliste von heute'
         },
         logbook: 'Logbuch der Winde'
       },

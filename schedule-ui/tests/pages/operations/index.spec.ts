@@ -7,7 +7,7 @@ const stubs = { ConfirmationDialog: true }
 const mountOverview = async (username = 'testuser') => {
   await useUserStore().login({ username, password: 'howwouldiknow' })
   const page = await mountSuspended(Operations, { route: '/operations', global: { stubs } })
-  await vi.waitFor(() => expect(page.findAll('[data-aircraft]').length).toBe(2))
+  await vi.waitFor(() => expect(page.findAll('[data-aircraft]').length).toBe(3))
   return page
 }
 

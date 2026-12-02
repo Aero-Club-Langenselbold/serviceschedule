@@ -224,6 +224,16 @@ it ('Reports a defect of the winch and lists its open defects', async () => {
   expect(form.props('open')).toBe(true)
 })
 
+it ('Links the checklists of the winch that have a template with the state of today', async () => {
+  const page = await mountWinch()
+  await vi.waitFor(() => expect(page.find('[data-winch-checklists]').exists()).toBe(true))
+  expect(page.findAll('[data-checklist-kind]').map(item => item.attributes('data-checklist-kind'))).toEqual(['START'])
+  const start = page.find('[data-checklist-kind="START"]')
+  expect(start.text()).toContain('Start of operations')
+  expect(start.text()).toContain('Not started today')
+  expect(start.find('[data-open-checklist]').attributes('href')).toBe('/operations/checklist/w1/start')
+})
+
 it ('Hides the defect part while the winch book is not linked to the defect book', async () => {
   ;(globalThis as any).__winchUnlinked = true
   try {
@@ -233,6 +243,7 @@ it ('Hides the defect part while the winch book is not linked to the defect book
     expect(page.find('[data-winch-defects]').exists()).toBe(false)
     expect(page.find('[data-winch-logbook]').exists()).toBe(false)
     expect(page.find('[data-open-defects]').exists()).toBe(false)
+    expect(page.find('[data-winch-checklists]').exists()).toBe(false)
   } finally {
     delete (globalThis as any).__winchUnlinked
   }

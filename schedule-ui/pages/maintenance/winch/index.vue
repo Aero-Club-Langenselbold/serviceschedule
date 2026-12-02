@@ -38,6 +38,27 @@
       />
     </section>
 
+    <!-- the operations checklists of the winch (start/end of operations), only the kinds that have a template -->
+    <section v-if="checklistKinds.length" class="mb-6 rounded-xl border border-default bg-default p-4" data-winch-checklists>
+      <h2 class="font-semibold text-highlighted">{{ $t('winch.checklists.title') }}</h2>
+      <ul class="mt-2 divide-y divide-default">
+        <li v-for="kind in checklistKinds" :key="kind" class="flex flex-wrap items-center gap-2 py-2" :data-checklist-kind="kind">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ kindLabel(kind) }}</p>
+            <p v-if="todayChecklist(kind)" class="text-sm text-muted">
+              {{ $t('operations.checklist.progress', { checked: todayChecklist(kind)!.checkedCount, total: todayChecklist(kind)!.itemCount }) }}
+            </p>
+          </div>
+          <UBadge
+            v-if="todayChecklist(kind)" :color="statusColor(todayChecklist(kind)!.status)" variant="subtle" size="sm"
+            :label="statusLabel(todayChecklist(kind)!.status)"
+          />
+          <UBadge v-else color="neutral" variant="outline" size="sm" :label="$t('operations.overview.notStarted')" />
+          <UButton :to="todayPath(winch!.id, kind)" icon="i-lucide-clipboard-check" :label="$t('winch.checklists.open')" data-open-checklist />
+        </li>
+      </ul>
+    </section>
+
     <MaintenanceWinchDay v-if="day" :detail="day" @update="day = $event" @reload="load" />
     <MaintenanceDefectForm v-if="winch" v-model:open="reportOpen" :aircraft-id="winch.id" @saved="loadDefects" />
   </AppPage>
@@ -45,12 +66,14 @@
 
 <script lang="ts" setup>
 import type { Defect } from '~/types/maintenance'
+import type { AircraftChecklists, ChecklistKind, OperationsOverview } from '~/types/operations'
 import type { WinchDay, WinchSettings } from '~/types/winch'
 
 /** The page of today in the winch book: every member (also on the kiosk tablet) records incidents, photos and remarks. */
 const { t } = useI18n()
 const { canManageWinch, isKiosk } = storeToRefs(useUserStore())
 
+const { kindLabel, statusLabel, statusColor } = useOperations()
 const { isDefectOpen, priorityColor, priorityLabel, defectStatusColor, defectStatusLabel } = useMaintenance()
 
 const MAX_LISTED = 5
@@ -61,6 +84,12 @@ const errorMessage = ref<string | null>(null)
 const winch = ref<WinchSettings['defectAircraft']>(null)
 const defects = ref<Defect[]>([])
 const reportOpen = ref(false)
+// the checklists of the winch in the operations overview (templates and today's state)
+const checklists = ref<AircraftChecklists | null>(null)
+
+const checklistKinds = computed(() => CHECKLIST_KINDS.filter(kind =>
+  (kind === 'START' ? checklists.value?.startTemplate : checklists.value?.endTemplate) != null))
+const todayChecklist = (kind: ChecklistKind) => kind === 'START' ? checklists.value?.todayStart : checklists.value?.todayEnd
 
 const openDefects = computed(() => defects.value.filter(isDefectOpen))
 const defectsPath = computed(() => `/maintenance/defects?aircraft=${winch.value?.id}`)
@@ -76,7 +105,15 @@ const loadDefects = async () => {
 const loadWinch = async () => {
   const { data } = await useAPI<WinchSettings>('/maintenance/winch/settings', { method: 'GET' })
   winch.value = data.value?.defectAircraft ?? null
-  await loadDefects()
+  await Promise.all([loadDefects(), loadChecklists()])
+}
+
+const loadChecklists = async () => {
+  if (!winch.value) {
+    return
+  }
+  const { data } = await useAPI<OperationsOverview>('/operations/overview', { method: 'GET' })
+  checklists.value = data.value?.aircraft.find(aircraft => aircraft.aircraftId === winch.value?.id) ?? null
 }
 
 const load = async () => {

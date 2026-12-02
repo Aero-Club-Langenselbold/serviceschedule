@@ -978,7 +978,7 @@ export default defineI18nLocale(async locale => {
           deactivateConfirm: '"{name}" appears in entries and is therefore only hidden. The entries are kept.',
           duplicate: 'This name already exists.',
           defectAircraft: 'Defect book',
-          defectAircraftHint: 'The winch in the defect book. The winch book then reports defects of it, shows its open ones and links its logbook.',
+          defectAircraftHint: 'The winch in the defect book. The winch book then reports defects of it, shows its open ones and links its logbook and checklists.',
           defectAircraftLabel: 'Equipment',
           noDefectAircraft: 'Not linked',
           defectAircraftSaved: 'Link to the defect book saved'
@@ -989,6 +989,10 @@ export default defineI18nLocale(async locale => {
           openTitle: 'Open defects of the winch',
           none: 'No open defects.',
           more: 'Show all {count} open defects'
+        },
+        checklists: {
+          title: 'Winch checklists',
+          open: "Today's checklist"
         },
         logbook: 'Winch logbook'
       },
