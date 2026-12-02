@@ -214,8 +214,7 @@ export default defineI18nLocale(async locale => {
           menu: 'Betrieb',
           checklists: 'Checklisten',
           archive: 'Checklisten-Archiv',
-          winch: 'Windenbuch',
-          winchSettings: 'Windenbuch-Einstellungen'
+          winch: 'Windenbuch'
         },
         alarms: {
           menu: 'Alarmanlage',
@@ -411,12 +410,21 @@ export default defineI18nLocale(async locale => {
       },
       settings: {
         title: 'Einstellungen',
+        tabs: {
+          admin: 'Administration',
+          schedule: 'Dienstplan-Administration',
+          winch: 'Windenbuch'
+        },
         holidayInfo: 'Lege hier dein Land und Bundesland fest, um bei Dienstplänen automatisch die gültigen Feiertage zu berücksichtigen.',
         country: 'Land',
         state: 'Bundesland',
         save: 'Speichern',
         success: 'Einstellungen erfolgreich gespeichert',
         error: 'Fehler beim Speichern der Einstellungen',
+        loadError: 'Die Einstellungen konnten nicht geladen werden.',
+        invalidValue: 'Bitte gib als minimale Anzahl an verfügbaren Tagen eine Zahl von 0 bis 999 ein.',
+        minParticipationHint: 'Mindestens so viele Tage muss jeder Teilnehmer als verfügbar eintragen.',
+        noAdminSettings: 'Hier gibt es derzeit keine Einstellungen.',
         countries: {
           germany: 'Deutschland'
         },
@@ -425,7 +433,8 @@ export default defineI18nLocale(async locale => {
         keys: {
           min_participation_count: 'Minimale Anzahl an verfügbaren Tagen',
           security_feature_question: 'Sicherheitsfrage',
-          security_feature_answer: 'Antwort'
+          security_feature_answer: 'Antwort',
+          alarm_password: 'Passwort der Alarmanlage'
         },
         states: {
           badenwürttemberg: 'Baden-Württemberg',

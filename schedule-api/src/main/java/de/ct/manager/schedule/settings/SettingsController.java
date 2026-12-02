@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,7 +38,7 @@ public class SettingsController {
     }
 
     @GetMapping("/common-settings")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<CommonSettings>> getAllCommonSettings() {
         return ResponseEntity.ok(settingsService.getAllCommonSettings());
     }
@@ -48,7 +49,7 @@ public class SettingsController {
     }
 
     @PostMapping("/common-settings")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<CommonSettings>> saveCommonSettings(@RequestBody List<CommonSettings> commonSettings) {
         return ResponseEntity.ok(settingsService.saveCommonSettings(commonSettings));
     }
@@ -57,6 +58,19 @@ public class SettingsController {
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<SelectedState> saveSelectedState(@RequestBody SelectedState selectedState) {
         return ResponseEntity.ok(settingsService.saveSelectedState(selectedState));
+    }
+
+    /** Settings of the service plans (e.g. the minimum number of available days); schedule administrators. */
+    @GetMapping("/schedule")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<List<CommonSettings>> getScheduleSettings() {
+        return ResponseEntity.ok(settingsService.getScheduleSettings());
+    }
+
+    @PutMapping("/schedule")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<List<CommonSettings>> saveScheduleSettings(@RequestBody List<CommonSettings> settings) {
+        return ResponseEntity.ok(settingsService.saveScheduleSettings(settings));
     }
 
     @GetMapping("/countries")

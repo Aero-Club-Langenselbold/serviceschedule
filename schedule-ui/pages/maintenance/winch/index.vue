@@ -14,7 +14,7 @@
       </template>
       <UButton to="/maintenance/winch/history" color="neutral" variant="outline" icon="i-lucide-history" :label="$t('winch.history.open')" data-history-link />
       <UButton
-        v-if="canManageMaintenance && !isKiosk" to="/maintenance/winch/settings" color="neutral" variant="outline" icon="i-lucide-settings"
+        v-if="canManageWinch && !isKiosk" to="/settings?tab=winch" color="neutral" variant="outline" icon="i-lucide-settings"
         :label="$t('winch.settings.title')" data-settings-link
       />
     </template>
@@ -49,7 +49,7 @@ import type { WinchDay, WinchSettings } from '~/types/winch'
 
 /** The page of today in the winch book: every member (also on the kiosk tablet) records incidents, photos and remarks. */
 const { t } = useI18n()
-const { canManageMaintenance, isKiosk } = storeToRefs(useUserStore())
+const { canManageWinch, isKiosk } = storeToRefs(useUserStore())
 
 const { isDefectOpen, priorityColor, priorityLabel, defectStatusColor, defectStatusLabel } = useMaintenance()
 

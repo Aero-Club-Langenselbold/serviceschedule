@@ -65,7 +65,7 @@ public class WinchBookController {
         return ResponseEntity.ok(winchBookService.getSettings());
     }
 
-    /** Links the winch book to the equipment of the defect book that is the winch (maintenance administrators). */
+    /** Links the winch book to the equipment of the defect book that is the winch (winch book administrators). */
     @PutMapping("/settings/defect-aircraft")
     public ResponseEntity<SettingsResponse> setDefectAircraft(@RequestBody DefectAircraftRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.setDefectAircraft(request.aircraftId(), currentUser));
@@ -83,7 +83,7 @@ public class WinchBookController {
         return ResponseEntity.ok(winchBookService.reorder(kind(kind), request.ids(), currentUser));
     }
 
-    /** Sets the total of a rope, e.g. 0 to reset it (maintenance administrators). */
+    /** Sets the total of a rope, e.g. 0 to reset it (winch book administrators). */
     @PutMapping("/settings/ropes/{id}/launch-total")
     public ResponseEntity<SettingsResponse> setLaunchTotal(@PathVariable String id, @Valid @RequestBody LaunchTotalRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
@@ -148,7 +148,7 @@ public class WinchBookController {
         return ResponseEntity.ok(winchBookService.saveRopeRemark(date, ropeId, request, currentUser));
     }
 
-    /** Sets the launches of a rope on a day (today everybody, earlier days maintenance administrators). */
+    /** Sets the launches of a rope on a day (today everybody, earlier days winch book administrators). */
     @PutMapping("/days/{date}/ropes/{ropeId}/launches")
     public ResponseEntity<DayDetail> setLaunches(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @PathVariable String ropeId, @Valid @RequestBody LaunchCountRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {

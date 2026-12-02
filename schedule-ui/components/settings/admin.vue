@@ -1,0 +1,53 @@
+<template>
+  <UCard :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-admin-settings>
+    <form class="space-y-5" @submit.prevent="onSubmit">
+      <Messages :error-message="errorMessage" :success-message="successMessage" />
+      <UFormField v-for="setting in data" :key="setting.settingKey" :label="$t('settings.keys.' + setting.settingKey)">
+        <UInput v-model="setting.settingValue" class="w-full" :data-setting="setting.settingKey" />
+      </UFormField>
+      <p v-if="loaded && !data.length" class="text-sm text-muted" data-no-settings>{{ $t('settings.noAdminSettings') }}</p>
+      <UButton v-if="data.length" block size="lg" :label="$t('settings.save')" type="submit" :loading="loading" />
+    </form>
+  </UCard>
+</template>
+
+<script lang="ts" setup>
+/**
+ * Settings of the platform for administrators: the common settings except the ones of the service plans, which are in
+ * the tab of the schedule administration.
+ */
+type CommonSetting = { id: string, version: number, settingKey: string, settingValue: string | null }
+
+const { t } = useI18n()
+const errorMessage = ref<string | null>(null)
+const successMessage = ref<string | null>(null)
+const loading = ref(false)
+const loaded = ref(false)
+const data = ref<CommonSetting[]>([])
+
+const fetchData = async () => {
+  const { data: settings, error } = await useAPI<CommonSetting[]>('/settings/common-settings', { method: 'GET' })
+  loaded.value = true
+  if (error.value) {
+    errorMessage.value = t('settings.loadError')
+    return
+  }
+  data.value = settings.value ?? []
+}
+
+const onSubmit = async () => {
+  errorMessage.value = null
+  successMessage.value = null
+  loading.value = true
+  const { data: saved, error } = await useAPI<CommonSetting[]>('/settings/common-settings', { method: 'POST', body: data.value })
+  loading.value = false
+  if (error.value) {
+    errorMessage.value = t('settings.error')
+    return
+  }
+  data.value = saved.value ?? data.value
+  successMessage.value = t('settings.success')
+}
+
+onMounted(fetchData)
+</script>

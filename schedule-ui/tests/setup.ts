@@ -419,9 +419,21 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/settings/common-setting/')) {
             return { data: { value: { settingValue: 'Test Question' } }, error: {} }
         } else if (url === '/settings/countries') {
-            return { data: { value: [] }, error: {} }
+            return { data: { value: [{ id: 'de', name: 'Germany', states: [] }] }, error: {} }
+        } else if (url.startsWith('/settings/states/')) {
+            return { data: { value: [{ id: 'be', name: 'Berlin', holidays: [] }, { id: 'he', name: 'Hesse', holidays: [] }] }, error: {} }
+        } else if (url === '/settings/selected-state') {
+            return { data: { value: options.method === 'POST' ? options.body : { id: 'ss', country: { id: 'de' }, state: { id: 'he' } } }, error: {} }
+        } else if (url === '/settings/schedule') {
+            // the settings of the service plans; like the backend, the minimum number of days has to be a number
+            if (options.method === 'PUT') {
+                const invalid = options.body.some((setting: any) => !/^\d{1,3}$/.test(setting.settingValue))
+                return invalid ? { data: { value: null }, error: { value: { statusCode: 400 } } } : { data: { value: options.body }, error: {} }
+            }
+            return { data: { value: [{ id: 'cs1', settingKey: 'min_participation_count', settingValue: '4' }] }, error: {} }
         } else if (url === '/settings/common-settings') {
-            return { data: { value: [] }, error: {} }
+            const settings = [{ id: 'cs2', version: 0, settingKey: 'security_feature_question', settingValue: 'Lieblingsfarbe?' }]
+            return { data: { value: options.method === 'POST' ? options.body : settings }, error: {} }
         } else if (url.startsWith('/alarm/status/page')) {
             return {
                 data: { value: { content: [{ id: '1', timestamp: '2026-05-07T22:38:45', betrieb: 1, scharf: 0, unscharf: 1, sabotage: 0, stoerung: 0, alarm: 0, zone1: 0, zone2: 0, zone3: 0, zone4: 0, zone5: 0, zone6: 0, zone7: 0, zone8: 0 }], totalElements: 1 } },

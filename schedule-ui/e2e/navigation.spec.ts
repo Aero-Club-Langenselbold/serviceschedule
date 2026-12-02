@@ -7,7 +7,8 @@ const nav = (page: Page) => page.locator('nav, [role="dialog"]')
 test.describe('Rollen und Menü', () => {
   const visibility: [Role, string[], string[]][] = [
     ['admin', ['Dienstpläne', 'Alarmanlage', 'Bugs & Wünsche', 'Einstellungen', 'Benutzer'], []],
-    ['schedule', ['Dienstpläne', 'Bugs & Wünsche'], ['Alarmanlage', 'Einstellungen', 'Benutzer']],
+    // schedule administrators have their own tab of the settings
+    ['schedule', ['Dienstpläne', 'Bugs & Wünsche', 'Einstellungen'], ['Alarmanlage', 'Benutzer']],
     // a right comes on top of the user role, so everybody sees the service plans and the operations checklists
     ['alarm', ['Alarmanlage', 'Dienstpläne', 'Betrieb', 'Bugs & Wünsche'], ['Einstellungen', 'Benutzer']],
     ['user', ['Dienstpläne', 'Betrieb', 'Bugs & Wünsche'], ['Alarmanlage', 'Einstellungen', 'Benutzer']],
@@ -39,6 +40,10 @@ test.describe('Rollen und Menü', () => {
     ['alarm', '/alarm/list', true],
     ['admin', '/alarm/list', true],
     ['admin', '/settings', true],
+    // the winch book tab of the settings
+    ['operations', '/settings', true],
+    ['schedule', '/settings', true],
+    ['alarm', '/settings', false],
     ['user', '/plan/list', true],
     ['user', '/request/list', true],
     ['user', '/users/list', false],
@@ -136,6 +141,31 @@ test.describe('Hauptmenü', () => {
     await openNavigation(page)
     await nav(page).getByRole('link', { name: 'Einstellungen', exact: true }).locator('visible=true').first().click()
     await expectPath(page, '/settings')
+  })
+
+  test('Dienstplan-Admins pflegen Land, Bundesland und minimale Tage in ihrem Tab', async ({ page, api, loginAs }) => {
+    await loginAs('schedule')
+    await page.goto('/settings')
+    await expect(page.getByRole('tab')).toHaveText(['Dienstplan-Administration'])
+    await expect(page.locator('[data-schedule-settings]')).toContainText('Bundesland')
+    const minDays = page.locator('[data-setting="min_participation_count"]')
+    await expect(minDays).toHaveValue('3')
+    await minDays.fill('5')
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Einstellungen erfolgreich gespeichert')).toBeVisible()
+    expect(api.sent('PUT', '/settings/schedule')[0]!.body).toEqual([{ settingKey: 'min_participation_count', settingValue: '5' }])
+    expect(api.sent('POST', '/settings/selected-state')).toHaveLength(1)
+  })
+
+  test('Administratoren sehen alle Tabs, die allgemeinen Einstellungen ohne die der Dienstpläne', async ({ page, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/settings')
+    await expect(page.getByRole('tab')).toHaveText(['Administration', 'Dienstplan-Administration', 'Windenbuch'])
+    await expect(page.locator('[data-setting="security_feature_question"]')).toHaveValue('Lieblingsfarbe?')
+    await expect(page.locator('[data-setting="min_participation_count"]')).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Dienstplan-Administration' }).click()
+    await expect(page).toHaveURL(/\/settings\?tab=schedule$/)
+    await expect(page.locator('[data-setting="min_participation_count"]')).toHaveValue('3')
   })
 
   test('führt Benutzer direkt zur Bug-Liste', async ({ page, loginAs }) => {

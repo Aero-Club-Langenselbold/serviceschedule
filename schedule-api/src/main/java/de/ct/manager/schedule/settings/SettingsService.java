@@ -9,7 +9,10 @@ import java.util.Optional;
 
 import org.ff4j.FF4j;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.plugins.FeatureConstants;
 
@@ -61,15 +64,44 @@ public class SettingsService {
         }
     }
 
+    /** The common settings of administrators: all but the ones of the service plans ({@link SettingConstants#SCHEDULE_KEYS}). */
     public List<CommonSettings> getAllCommonSettings() {
-        if (!this.ff4j.check(FeatureConstants.SECURITY_QUESTION_FEATURE)) {
-            return commonSettingsRepository.findAll(Sort.by("settingKey").descending()).stream()
-                    .filter(commonSetting -> !commonSetting.getSettingKey().equals(SettingConstants.SECURITY_QUESTION)
-                            && !commonSetting.getSettingKey().equals(SettingConstants.SECURITY_ANSWER))
-                    .toList();
-        } else {
-            return commonSettingsRepository.findAll(Sort.by("settingKey").descending());
+        boolean securityQuestion = this.ff4j.check(FeatureConstants.SECURITY_QUESTION_FEATURE);
+        return commonSettingsRepository.findAll(Sort.by("settingKey").descending()).stream()
+                .filter(commonSetting -> !SettingConstants.SCHEDULE_KEYS.contains(commonSetting.getSettingKey()))
+                .filter(commonSetting -> securityQuestion || (!commonSetting.getSettingKey().equals(SettingConstants.SECURITY_QUESTION)
+                        && !commonSetting.getSettingKey().equals(SettingConstants.SECURITY_ANSWER)))
+                .toList();
+    }
+
+    /** The common settings of the service plans, in the order of {@link SettingConstants#SCHEDULE_KEYS}. */
+    public List<CommonSettings> getScheduleSettings() {
+        return SettingConstants.SCHEDULE_KEYS.stream()
+                .map(commonSettingsRepository::findSettingByKey)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    /**
+     * Saves values of the service plan settings, looked up by key (ids in the request are ignored, so no other setting
+     * can be overwritten). Unknown or foreign keys and invalid values are {@code 400}.
+     */
+    @Transactional
+    public List<CommonSettings> saveScheduleSettings(List<CommonSettings> settings) {
+        for (CommonSettings setting : settings) {
+            String key = setting.getSettingKey();
+            if (!SettingConstants.SCHEDULE_KEYS.contains(key)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a setting of the service plans: " + key);
+            }
+            String value = setting.getSettingValue() == null ? "" : setting.getSettingValue().trim();
+            if (SettingConstants.MIN_PARTICIPATION_COUNT.equals(key) && !value.matches("\\d{1,3}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The minimum number of days must be a number from 0 to 999");
+            }
+            CommonSettings stored = commonSettingsRepository.findSettingByKey(key).orElseGet(() -> new CommonSettings(key, null));
+            stored.setSettingValue(value);
+            commonSettingsRepository.save(stored);
         }
+        return getScheduleSettings();
     }
 
     public CommonSettings getCommonSetting(String key ) {
@@ -77,6 +109,10 @@ public class SettingsService {
     }
 
     public List<CommonSettings> saveCommonSettings(List<CommonSettings> commonSettings) {
+        // the settings of the service plans are saved with saveScheduleSettings
+        if (commonSettings.stream().anyMatch(setting -> SettingConstants.SCHEDULE_KEYS.contains(setting.getSettingKey()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Settings of the service plans are saved in their own tab");
+        }
         return commonSettingsRepository.saveAll(commonSettings);
     }
 

@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
-import Settings from '~/pages/maintenance/winch/settings.vue'
+import Settings from '~/components/settings/winch.vue'
 
 const stubs = { ConfirmationDialog: true }
 
@@ -10,7 +10,7 @@ const lastCall = (url: string) => calls().filter(call => call.url === url).at(-1
 
 const mountSettings = async () => {
   await useUserStore().login({ username: 'testmaintenanceadmin', password: 'howwouldiknow' })
-  const page = await mountSuspended(Settings, { route: '/maintenance/winch/settings', global: { stubs } })
+  const page = await mountSuspended(Settings, { route: '/settings?tab=winch', global: { stubs } })
   await vi.waitFor(() => expect(page.find('[data-option-list="ropes"]').exists()).toBe(true))
   return page
 }

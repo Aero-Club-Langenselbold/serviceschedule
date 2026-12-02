@@ -49,6 +49,17 @@ public class MaintenanceAccess {
                 .anyMatch(authority -> permission.name().equals(authority.getAuthority()));
     }
 
+    /** Who administers the winch book (settings, corrections of earlier days): maintenance or operations administrators. */
+    public boolean canManageWinch(UserDetailsImpl currentUser) {
+        return canManage(currentUser) || canManageOperations(currentUser);
+    }
+
+    public void requireManageWinch(UserDetailsImpl currentUser) {
+        if (!canManageWinch(currentUser)) {
+            throw new AccessDeniedException("Maintenance or operations administrators only");
+        }
+    }
+
     public void requireManage(UserDetailsImpl currentUser) {
         if (!canManage(currentUser)) {
             throw new AccessDeniedException("Maintenance administrators only");

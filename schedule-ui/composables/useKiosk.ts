@@ -22,8 +22,8 @@ const KIOSK_PATHS: RegExp[] = [
   /^\/operations\/checklist\/[^/]+\/[^/]+$/,
   /^\/operations\/checklists\/[^/]+$/
 ]
-// the maintenance board of an aircraft, but not the administration pages next to it (the winch book settings have a
-// path of their own and are not listed above)
+// the maintenance board of an aircraft, but not the administration pages next to it (the winch book settings are a tab
+// of /settings, the former path /maintenance/winch/settings only redirects there)
 const KIOSK_EXCLUDED = /^\/maintenance\/templates$/
 
 export function isKioskPath(path: string) {

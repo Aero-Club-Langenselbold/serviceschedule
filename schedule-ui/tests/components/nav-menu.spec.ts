@@ -98,6 +98,15 @@ it ('Shows bug list and settings as separate entries next to the service plans',
   expect(userMenu).not.toContain('/settings')
 })
 
+it ('Shows the settings to schedule, maintenance and operations administrators for their tab, not to other members', async () => {
+  for (const username of ['testscheduleadmin', 'testoperationsadmin', 'testmaintenanceadmin']) {
+    await login({ username, password: 'howwouldiknow' })
+    expect((await mountSuspended(NavMenu)).html()).toContain('href="/settings"')
+  }
+  await login({ username: 'testalarmadmin', password: 'howwouldiknow' })
+  expect((await mountSuspended(NavMenu)).html()).not.toContain('href="/settings"')
+})
+
 it ('Shows bug list and settings as icons only in the header bar', async () => {
   await login({username: "testadmin", password: "howwouldiknow"})
   const navMenu = await mountSuspended(NavMenu)

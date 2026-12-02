@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canSeeStatistics, user } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, user } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -110,7 +110,7 @@ const menu = computed(() => {
     ]
   })
   // Every signed in user fills in the start/end of operations checklists and writes the winch book; operations
-  // administrators search the archive, maintenance administrators set up the winch book.
+  // administrators search the archive. The winch book is set up in a tab of the settings.
   items.push({
     label: t('nav.operations.menu'),
     icon: 'i-lucide-clipboard-check',
@@ -118,8 +118,7 @@ const menu = computed(() => {
     children: [
       { label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' },
       ...(canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
-      { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' },
-      ...(canManageMaintenance.value ? [{ label: t('nav.operations.winchSettings'), icon: 'i-lucide-sliders-horizontal', to: '/maintenance/winch/settings' }] : [])
+      { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }
     ]
   })
   if (canManageAlarm.value) {
@@ -140,7 +139,9 @@ const menu = computed(() => {
     items.push({ label: t('nav.users'), icon: 'i-lucide-user-cog', to: '/users/list', iconOnly: true })
   }
   items.push({ label: t('nav.requests'), icon: 'i-lucide-bug', to: '/request/list', iconOnly: true })
-  if (hasRole('ROLE_ADMIN')) {
+  // platform (administrators), service plans (schedule administrators) and winch book (maintenance and operations
+  // administrators)
+  if (canSeeSettings.value) {
     items.push({ label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings', iconOnly: true })
   }
   return items

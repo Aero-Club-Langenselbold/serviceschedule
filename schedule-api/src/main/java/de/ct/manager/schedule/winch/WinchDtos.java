@@ -93,7 +93,7 @@ public final class WinchDtos {
     /**
      * The page of a day. exists is false for today until the first entry. editable: incidents, photos and launches can be
      * added (only today); remarksEditable: the remarks and the launch counts can be changed (today everybody, earlier days
-     * maintenance administrators).
+     * winch book administrators).
      */
     public record DayDetail(
             LocalDate date,

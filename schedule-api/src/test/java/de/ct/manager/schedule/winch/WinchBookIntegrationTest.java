@@ -3,6 +3,7 @@ package de.ct.manager.schedule.winch;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -212,6 +213,29 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(reordered, HttpStatus.OK);
         Assertions.assertThat(names(json(reordered).get("ropes"), "/name")).containsExactly("Rechtes Seil", "Seil 1");
         expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/order", USER, Map.of("ids", List.of(seil2))), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void testOperationsAdministratorsAdministerTheWinchBookToo() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        LocalDate yesterday = today().minusDays(1);
+        earlierDay("d-yesterday", yesterday, seil1, riss);
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", USER, Map.of("name", "Seil 3")), HttpStatus.FORBIDDEN);
+
+        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", USER_ID, "PERMISSION_OPERATIONS_MANAGE");
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", USER, Map.of("name", "Seil 3")), HttpStatus.CREATED);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", USER, Map.of("launchTotal", 0)), HttpStatus.OK);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", USER, Collections.singletonMap("aircraftId", null)), HttpStatus.OK);
+
+        // and correct earlier days
+        JsonNode page = json(call(HttpMethod.GET, "maintenance/winch/days/" + yesterday, USER, null));
+        Assertions.assertThat(page.get("remarksEditable").asBoolean()).isTrue();
+        Assertions.assertThat(rope(page, "Seil 1").at("/incidents/0/deletable").asBoolean()).isTrue();
+        page = json(remark("maintenance/winch/days/" + yesterday + "/remark", createHeadersWithToken(USER), "Korrektur", page.at("/remark/version").asInt()));
+        Assertions.assertThat(page.at("/remark/text").asText()).isEqualTo("Korrektur");
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/d-yesterday-i", USER, null), HttpStatus.OK);
     }
 
     @Test

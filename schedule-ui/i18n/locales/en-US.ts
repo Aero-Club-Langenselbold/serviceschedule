@@ -214,8 +214,7 @@ export default defineI18nLocale(async locale => {
           menu: 'Operations',
           checklists: 'Checklists',
           archive: 'Checklist archive',
-          winch: 'Winch book',
-          winchSettings: 'Winch book settings'
+          winch: 'Winch book'
         },
         alarms: {
           menu: 'Alarm system',
@@ -411,18 +410,28 @@ export default defineI18nLocale(async locale => {
       },
       settings: {
         title: 'Settings',
+        tabs: {
+          admin: 'Administration',
+          schedule: 'Service plan administration',
+          winch: 'Winch book'
+        },
         holidayInfo: 'Set your country and state here to automatically consider the valid public holidays in service plans.',
         country: 'Country',
         state: 'State',
         save: 'Save',
         success: 'Settings saved successfully',
         error: 'Error saving settings',
+        loadError: 'The settings could not be loaded.',
+        invalidValue: 'Please enter a number from 0 to 999 as the minimum number of available days.',
+        minParticipationHint: 'Every participant has to enter at least this many days as available.',
+        noAdminSettings: 'There are no settings here at the moment.',
         name: 'Setting',
         value: 'Value',
         keys: {
           min_participation_count: 'Minimum number of available days',
           security_feature_question: 'Security question',
-          security_feature_answer: 'Answer'
+          security_feature_answer: 'Answer',
+          alarm_password: 'Alarm system password'
         },
         countries: {
           germany: 'Germany'

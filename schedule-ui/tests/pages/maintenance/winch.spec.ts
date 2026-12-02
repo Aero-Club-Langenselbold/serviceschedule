@@ -189,13 +189,15 @@ it ('Rejects files that are no images before uploading them', async () => {
   expect(calls().some(call => call.url.endsWith('/photos'))).toBe(false)
 })
 
-it ('Links the earlier entries for everybody and the settings for maintenance administrators', async () => {
+it ('Links the earlier entries for everybody and the settings tab for maintenance and operations administrators', async () => {
   const userPage = await mountWinch()
   expect(userPage.find('[data-history-link]').exists()).toBe(true)
   expect(userPage.find('[data-settings-link]').exists()).toBe(false)
 
-  const adminPage = await mountWinch('testmaintenanceadmin')
-  expect(adminPage.find('[data-settings-link]').exists()).toBe(true)
+  for (const username of ['testmaintenanceadmin', 'testoperationsadmin']) {
+    const adminPage = await mountWinch(username)
+    expect(adminPage.find('[data-settings-link]').attributes('href')).toBe('/settings?tab=winch')
+  }
 })
 
 function winchToday() {

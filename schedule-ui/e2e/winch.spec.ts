@@ -32,14 +32,20 @@ test.describe('Windenbuch', () => {
     await expect(page.getByRole('heading', { name: 'Windenbuch', exact: true })).toBeVisible()
   })
 
-  test('zeigt Wartungs-Admins die Einstellungen im Menü „Betrieb“', async ({ page, loginAs }) => {
-    test.skip(isMobile(page), 'auf kleinen Bildschirmen steht der Eintrag direkt im ausgeklappten Menü')
-    await loginAs('admin')
+  test('zeigt Betriebs-Admins die Windenbuch-Einstellungen als Tab der Einstellungen', async ({ page, loginAs }) => {
+    await loginAs('operations')
     await page.goto('/')
     await openNavigation(page)
-    await page.getByRole('navigation').getByRole('button', { name: 'Betrieb' }).click()
-    await page.getByRole('link', { name: 'Windenbuch-Einstellungen' }).locator('visible=true').first().click()
-    await expectPath(page, '/maintenance/winch/settings')
+    await page.getByRole('navigation').getByRole('link', { name: 'Einstellungen', exact: true }).locator('visible=true').first().click()
+    await expectPath(page, '/settings')
+    // only the winch book, the administration is for administrators
+    await expect(page.getByRole('tab')).toHaveText(['Windenbuch'])
+    await expect(page.locator('[data-option-list="ropes"]')).toBeVisible()
+
+    // the former address leads there too
+    await page.goto('/maintenance/winch/settings')
+    await expect(page).toHaveURL(/\/settings\?tab=winch$/)
+    await expect(page.getByRole('tab', { name: 'Windenbuch' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('ein Windenfahrer erfasst Vorfälle, Fotos und Bemerkungen für heute', async ({ page, api, loginAs }) => {
@@ -169,7 +175,8 @@ test.describe('Windenbuch', () => {
     await loginAs('admin')
     await page.goto('/maintenance/winch')
     await page.getByRole('link', { name: 'Windenbuch-Einstellungen' }).click()
-    await expectPath(page, '/maintenance/winch/settings')
+    await expect(page).toHaveURL(/\/settings\?tab=winch$/)
+    await expect(page.getByRole('tab', { name: 'Windenbuch' })).toHaveAttribute('aria-selected', 'true')
 
     const ropes = page.locator('[data-option-list="ropes"]')
     await ropes.locator('[data-new-option]').fill('Seil 3')

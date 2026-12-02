@@ -2,21 +2,100 @@ package de.ct.manager.schedule.settings;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlMergeMode;
 
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 @SuppressWarnings("null") // null warnings in assertions are false-positives
+@SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
 public class SettingsIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private ResponseEntity<String> exchange(HttpMethod method, String path, UserRole role, Object body) {
+        return restTemplate.exchange(createURLWithPort("settings/") + path, method, new HttpEntity<>(body, createHeadersWithToken(role)), String.class);
+    }
+
+    private String settingValue(String key) {
+        return jdbcTemplate.queryForObject("SELECT setting_value FROM common_settings WHERE setting_key = ?", String.class, key);
+    }
+
+    @Test
+    @Sql(scripts = "classpath:scripts/test-holidays.sql", statements = {
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-min', 0, 'min_participation_count', '4')",
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-alarm', 0, 'alarm_password', 'geheim')"
+    }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(scripts = "classpath:scripts/delete-holidays.sql", statements = { "DELETE FROM common_settings", "DELETE FROM auth_user_permissions" },
+            executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testScheduleManagersMaintainCountryStateAndTheSettingsOfTheServicePlans() throws Exception {
+        // plain members: nothing
+        for (String path : List.of("selected-state", "common-settings", "countries", "states/f47ac10b-58cc-4372-a567-0e02b2c3d479", "schedule")) {
+            Assertions.assertThat(exchange(HttpMethod.GET, path, UserRole.ROLE_USER, null).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+
+        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
+        for (String path : List.of("selected-state", "countries", "states/f47ac10b-58cc-4372-a567-0e02b2c3d479", "holidays/6000")) {
+            Assertions.assertThat(exchange(HttpMethod.GET, path, UserRole.ROLE_USER, null).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+        }
+        // the other common settings stay with the administrators
+        Assertions.assertThat(exchange(HttpMethod.GET, "common-settings", UserRole.ROLE_USER, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_USER, List.of()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<String> schedule = exchange(HttpMethod.GET, "schedule", UserRole.ROLE_USER, null);
+        Assertions.assertThat(schedule.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(objectMapper.readTree(schedule.getBody()).findValuesAsText("settingKey")).containsExactly("min_participation_count");
+
+        ResponseEntity<String> saved = exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
+                List.of(Map.of("settingKey", "min_participation_count", "settingValue", " 6 ")));
+        Assertions.assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(objectMapper.readTree(saved.getBody()).findValuesAsText("settingValue")).containsExactly("6");
+        Assertions.assertThat(settingValue("min_participation_count")).isEqualTo("6");
+
+        // no other setting through this endpoint, not even with the id of the setting; only numbers
+        Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
+                List.of(Map.of("id", "cs-alarm", "settingKey", "alarm_password", "settingValue", "x"))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
+                List.of(Map.of("id", "cs-alarm", "settingKey", "min_participation_count", "settingValue", "7"))).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(settingValue("alarm_password")).isEqualTo("geheim");
+        Assertions.assertThat(settingValue("min_participation_count")).isEqualTo("7");
+        for (String invalid : List.of("viele", "-1", "1000", "")) {
+            Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
+                    List.of(Map.of("settingKey", "min_participation_count", "settingValue", invalid))).getStatusCode()).as(invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
+    @Sql(statements = {
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-min', 0, 'min_participation_count', '4')",
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-alarm', 0, 'alarm_password', 'geheim')"
+    }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = "DELETE FROM common_settings", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testAdministratorsKeepTheOtherCommonSettings() throws Exception {
+        ResponseEntity<String> common = exchange(HttpMethod.GET, "common-settings", UserRole.ROLE_ADMIN, null);
+        Assertions.assertThat(common.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsText("settingKey")).containsExactly("alarm_password");
+
+        // the setting of the service plans is saved in its own tab
+        Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_ADMIN,
+                List.of(Map.of("settingKey", "min_participation_count", "settingValue", "9"))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(settingValue("min_participation_count")).isEqualTo("4");
+        // administrators reach the tab of the service plans as well
+        Assertions.assertThat(exchange(HttpMethod.GET, "schedule", UserRole.ROLE_ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
 
     @Test
     @Sql(scripts = "classpath:scripts/test-holidays.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)

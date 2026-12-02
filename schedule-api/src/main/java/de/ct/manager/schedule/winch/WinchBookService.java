@@ -60,16 +60,17 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * The winch book ("Windenbuch") of the club's winch.
  * <ul>
- * <li>Maintenance administrators define the ropes of the winch and the kinds of incidents. Options referenced by
- * entries are only deactivated when removed, so the book keeps them.</li>
+ * <li>Winch book administrators (maintenance or operations administrators, {@link MaintenanceAccess#canManageWinch})
+ * define the ropes of the winch and the kinds of incidents. Options referenced by entries are only deactivated when
+ * removed, so the book keeps them.</li>
  * <li>Every signed in member (also in the kiosk mode) writes into the page of today: incidents per rope (any number,
  * the caller is recorded as winch driver), photos per rope, the general remark of the day and a remark per rope.
  * Whoever writes into the page of today becomes a winch driver of the day. Members delete their own incidents and
  * photos of today.</li>
- * <li>Everybody reads the pages of earlier days. Only maintenance administrators change them: they correct remarks and
+ * <li>Everybody reads the pages of earlier days. Only winch book administrators change them: they correct remarks and
  * launch counts and delete incidents and photos, but nobody adds incidents or photos to an earlier day.</li>
  * <li>Launches are counted per rope and day: "+" counts one more for today, the count can also be entered by hand. The
- * total of a rope runs over all days; maintenance administrators set it in the settings (e.g. reset it to 0).</li>
+ * total of a rope runs over all days; winch book administrators set it in the settings (e.g. reset it to 0).</li>
  * </ul>
  * A page without any entry left is removed.
  */
@@ -160,12 +161,12 @@ public class WinchBookService {
     }
 
     /**
-     * Sets the total of a rope (e.g. 0 to reset it after the rope was replaced); maintenance administrators only. The
+     * Sets the total of a rope (e.g. 0 to reset it after the rope was replaced); winch book administrators only. The
      * launches of the days stay in the book, the correction is kept as offset, so counting goes on from the new total.
      */
     @Transactional
     public SettingsResponse setLaunchTotal(String ropeId, int launchTotal, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         WinchRope rope = findRope(ropeId);
         rope.setLaunchOffset(Math.toIntExact(launchTotal - launchRepository.sumOfRope(rope)));
         ropeRepository.save(rope);
@@ -181,10 +182,10 @@ public class WinchBookService {
                 .orElse(null);
     }
 
-    /** Links the winch book to an equipment of the defect book (null unlinks it); maintenance administrators only. */
+    /** Links the winch book to an equipment of the defect book (null unlinks it); winch book administrators only. */
     @Transactional
     public SettingsResponse setDefectAircraft(String aircraftId, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         MaintenanceAircraft aircraft = aircraftId == null || aircraftId.isBlank() ? null
                 : aircraftRepository.findById(aircraftId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
         WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
@@ -204,7 +205,7 @@ public class WinchBookService {
 
     @Transactional
     public SettingsResponse createOption(WinchOptionKind kind, String name, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         createOption(options(kind), name);
         log.info("User {} added {} '{}' to the winch book", currentUser.getUsername(), kind, name.strip());
         return getSettings();
@@ -222,7 +223,7 @@ public class WinchBookService {
     /** Renames, deactivates or reactivates an option. */
     @Transactional
     public SettingsResponse updateOption(WinchOptionKind kind, String id, String name, boolean active, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         updateOption(options(kind), id, name, active);
         return getSettings();
     }
@@ -237,7 +238,7 @@ public class WinchBookService {
     /** Deletes an option nothing refers to; one referenced by entries is deactivated instead and stays in the book. */
     @Transactional
     public SettingsResponse removeOption(WinchOptionKind kind, String id, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         boolean deleted = removeOption(options(kind), id);
         log.info("User {} {} the {} {} of the winch book", currentUser.getUsername(), deleted ? "deleted" : "deactivated", kind, id);
         return getSettings();
@@ -257,7 +258,7 @@ public class WinchBookService {
     /** Puts the options in the given order; ids has to name every option of the list exactly once. */
     @Transactional
     public SettingsResponse reorder(WinchOptionKind kind, List<String> ids, UserDetailsImpl currentUser) {
-        access.requireManage(currentUser);
+        access.requireManageWinch(currentUser);
         reorder(options(kind), ids);
         return getSettings();
     }
@@ -324,7 +325,7 @@ public class WinchBookService {
         WinchIncident incident = incidentRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Incident"));
         WinchDay day = incident.getDay();
         if (!isDeletable(day, incident.getDriver(), currentUser)) {
-            throw new AccessDeniedException("Only own entries of today, or maintenance administrators");
+            throw new AccessDeniedException("Only own entries of today, or winch book administrators");
         }
         incidentRepository.delete(incident);
         incidentRepository.flush();
@@ -418,7 +419,7 @@ public class WinchBookService {
 
     /**
      * Sets the launches of a rope on a day, entered by hand; 0 removes the count. Today everybody (who becomes a winch
-     * driver), earlier days only maintenance administrators. The last one saving wins.
+     * driver), earlier days only winch book administrators. The last one saving wins.
      */
     @Transactional
     public DayDetail setLaunches(LocalDate date, String ropeId, int launches, UserDetailsImpl currentUser) {
@@ -516,7 +517,7 @@ public class WinchBookService {
         WinchPhoto photo = photoRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Photo"));
         WinchDay day = photo.getDay();
         if (!isDeletable(day, photo.getUploadedBy(), currentUser)) {
-            throw new AccessDeniedException("Only own entries of today, or maintenance administrators");
+            throw new AccessDeniedException("Only own entries of today, or winch book administrators");
         }
         photoRepository.delete(photo);
         photoRepository.flush();
@@ -604,7 +605,7 @@ public class WinchBookService {
         }
         Optional<WinchDay> day = dayRepository.findByDate(date);
         if (!date.equals(today)) {
-            access.requireManage(currentUser);
+            access.requireManageWinch(currentUser);
             if (day.isEmpty()) {
                 throw MaintenanceAccess.notFound("Winch book entry");
             }
@@ -623,7 +624,7 @@ public class WinchBookService {
     }
 
     private boolean isDeletable(WinchDay day, User author, UserDetailsImpl currentUser) {
-        return access.canManage(currentUser) || (day.getDate().equals(today()) && MaintenanceAccess.isSameUser(author, currentUser));
+        return access.canManageWinch(currentUser) || (day.getDate().equals(today()) && MaintenanceAccess.isSameUser(author, currentUser));
     }
 
     /** Removes the page of a day once nothing is left on it and answers the (possibly empty) page. */
@@ -639,7 +640,7 @@ public class WinchBookService {
 
     private DayDetail toDetail(LocalDate date, Optional<WinchDay> day, UserDetailsImpl currentUser) {
         boolean isToday = date.equals(today());
-        boolean canManage = access.canManage(currentUser);
+        boolean canManage = access.canManageWinch(currentUser);
         List<WinchIncident> incidents = day.map(incidentRepository::findAllByDayOrderByCreatedAt).orElse(List.of());
         List<WinchPhoto> photos = day.map(photoRepository::findAllByDayOrderByUploadedAt).orElse(List.of());
         List<WinchRopeDay> remarks = day.map(ropeDayRepository::findAllByDay).orElse(List.of());

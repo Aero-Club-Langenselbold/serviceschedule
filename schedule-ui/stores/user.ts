@@ -49,6 +49,11 @@ export const useUserStore = defineStore('user', () => {
     const canManageOperations = computed(() => isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE'))
     // the checklists themselves are maintained by maintenance and operations administrators
     const canManageChecklists = computed(() => canManageMaintenance.value || canManageOperations.value)
+    // the winch book (settings, corrections of earlier days) is administered by maintenance and operations administrators
+    const canManageWinch = computed(() => canManageMaintenance.value || canManageOperations.value)
+    // The settings page has a tab for administrators, one for the service plans and one for the winch book (never in
+    // kiosk sessions).
+    const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value))
     // The statistics page is for the administrators of any area (never for kiosk sessions, see middleware/kiosk.global.ts).
     const canSeeStatistics = computed(() => !isKiosk.value
         && (canManageSchedule.value || canManageAlarm.value || canManageMaintenance.value || canManageOperations.value))
@@ -135,5 +140,5 @@ export const useUserStore = defineStore('user', () => {
         session.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

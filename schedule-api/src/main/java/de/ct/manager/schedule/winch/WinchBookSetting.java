@@ -22,7 +22,7 @@ public class WinchBookSetting extends AbstractPersistentEntity {
 
     public static final String ID = "winch-book";
 
-    /** The equipment of the defect book that is the winch; null until a maintenance administrator chooses it. */
+    /** The equipment of the defect book that is the winch; null until a winch book administrator chooses it. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "defect_aircraft_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)

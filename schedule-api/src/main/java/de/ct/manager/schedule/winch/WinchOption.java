@@ -6,7 +6,7 @@ import jakarta.persistence.MappedSuperclass;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-/** Something maintenance administrators define for the winch book: a rope or a kind of incident. */
+/** Something winch book administrators define for the winch book: a rope or a kind of incident. */
 @MappedSuperclass
 @Data
 @EqualsAndHashCode(callSuper = true)

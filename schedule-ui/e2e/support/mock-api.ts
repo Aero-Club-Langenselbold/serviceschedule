@@ -394,12 +394,24 @@ export class MockApi {
     // settings
     if (path.startsWith('/settings/holidays/')) return ['2027-01-06T00:00:00.000+00:00']
     if (path.startsWith('/settings/common-setting/')) return { settingValue: 'Wie heißt dein Haustier?' }
-    if (key === 'GET /settings/common-settings') return s.commonSettings
-    if (key === 'POST /settings/common-settings') return null
+    // like the backend: the settings of the service plans have their own endpoint (schedule administrators)
+    const scheduleKeys = ['min_participation_count']
+    if (key === 'GET /settings/common-settings') return s.commonSettings.filter((setting: any) => !scheduleKeys.includes(setting.settingKey))
+    if (key === 'POST /settings/common-settings') {
+      if (body.some((setting: any) => scheduleKeys.includes(setting.settingKey))) return new HttpError(400)
+      for (const setting of body) Object.assign(s.commonSettings.find((stored: any) => stored.settingKey === setting.settingKey) ?? {}, setting)
+      return s.commonSettings.filter((setting: any) => !scheduleKeys.includes(setting.settingKey))
+    }
+    if (key === 'GET /settings/schedule') return s.commonSettings.filter((setting: any) => scheduleKeys.includes(setting.settingKey))
+    if (key === 'PUT /settings/schedule') {
+      if (body.some((setting: any) => !scheduleKeys.includes(setting.settingKey) || !/^\d{1,3}$/.test(setting.settingValue))) return new HttpError(400)
+      for (const setting of body) s.commonSettings.find((stored: any) => stored.settingKey === setting.settingKey).settingValue = setting.settingValue
+      return s.commonSettings.filter((setting: any) => scheduleKeys.includes(setting.settingKey))
+    }
     if (key === 'GET /settings/countries') return [{ id: 'de', name: 'Germany' }]
     if (path.startsWith('/settings/states/')) return [{ id: 'be', name: 'Berlin' }, { id: 'by', name: 'Bavaria' }]
     if (key === 'GET /settings/selected-state') return s.selectedState
-    if (key === 'POST /settings/selected-state') return null
+    if (key === 'POST /settings/selected-state') { s.selectedState = body; return body }
 
     // requests
     if (key === 'GET /request/page') return page_(s.requests, query)
@@ -677,11 +689,12 @@ export class MockApi {
     return undefined
   }
 
-  /** The winch book, with the rules of the backend in short: today for everybody, earlier days for maintenance administrators. */
+  /** The winch book, with the rules of the backend in short: today for everybody, earlier days for maintenance and operations administrators. */
   private winch(method: string, path: string, query: URLSearchParams, body: any): any {
     const w = this.state.winch
     const key = `${method} ${path.replace('/maintenance/winch', '')}`
-    const manage = !this.kiosk && (!!ROLES[this.caller]?.includes('ROLE_ADMIN') || !!PERMISSIONS[this.caller]?.includes('PERMISSION_MAINTENANCE_MANAGE'))
+    const manage = !this.kiosk && (!!ROLES[this.caller]?.includes('ROLE_ADMIN')
+      || ['PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE'].some(right => !!PERMISSIONS[this.caller]?.includes(right)))
     const me = person(this.caller)
     const used = (kind: string, id: string) => Object.values(w.days).some((day: any) => kind === 'ropes'
       ? day.incidents.some((i: any) => i.ropeId === id) || day.photos.some((p: any) => p.ropeId === id) || !!day.ropeRemarks[id] || !!day.launches?.[id]
