@@ -14,6 +14,9 @@ public final class SettingConstants {
      */
     public static final List<String> SCHEDULE_KEYS = List.of(MIN_PARTICIPATION_COUNT);
 
+    /** Common settings anybody may read without signing in (the login page asks the security question). */
+    public static final List<String> PUBLIC_KEYS = List.of(SECURITY_QUESTION);
+
     private SettingConstants() {
     }
 }

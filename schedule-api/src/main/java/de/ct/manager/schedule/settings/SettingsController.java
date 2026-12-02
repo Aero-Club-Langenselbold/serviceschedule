@@ -3,6 +3,7 @@ package de.ct.manager.schedule.settings;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.plan.Plan;
 import de.ct.manager.schedule.plan.PlanService;
@@ -43,8 +45,12 @@ public class SettingsController {
         return ResponseEntity.ok(settingsService.getAllCommonSettings());
     }
 
+    /** A public common setting ({@link SettingConstants#PUBLIC_KEYS}), also without signing in; any other key is 404. */
     @GetMapping("/common-setting/{key}")
     public ResponseEntity<CommonSettings> getCommonSetting(@PathVariable String key) {
+        if (!SettingConstants.PUBLIC_KEYS.contains(key)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown setting");
+        }
         return ResponseEntity.ok(settingsService.getCommonSetting(key));
     }
 
