@@ -49,7 +49,7 @@ export type DefectStatistics = {
 export type InventoryStatistics = {
     from: string, to: string, items: number, byStatus: Counts,
     shortages: { id: string, name: string, kind: string, counting: 'COUNT' | 'LEVEL', quantity: number, minQuantity: number | null, unit: string | null, status: string }[],
-    consumption: { id: string, name: string, unit: string | null, consumed: number, consumedByLogbook: number, restocked: number }[],
+    consumption: { id: string, name: string, unit: string | null, consumed: number, consumedBooked: number, restocked: number }[],
     counters: PersonCount[], months: MonthRow[]
 }
 

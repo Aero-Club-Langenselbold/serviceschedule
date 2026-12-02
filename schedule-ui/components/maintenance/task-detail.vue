@@ -65,6 +65,8 @@
 
         <UAlert v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check" :title="$t('maintenance.task.signedBy', { name: personName(task.signedBy), date: formatWhen(task.signedAt) })" :description="$t('maintenance.task.locked')" />
 
+        <MaintenanceMaterialUsage :materials="task.materials" :aircraft-type="task.aircraftType" :locked="locked" :busy="busy" :send="send" />
+
         <section class="space-y-3">
           <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.task.notes') }}</h3>
           <p v-if="!task.notes.length" class="text-sm text-muted">{{ $t('maintenance.task.noNotes') }}</p>

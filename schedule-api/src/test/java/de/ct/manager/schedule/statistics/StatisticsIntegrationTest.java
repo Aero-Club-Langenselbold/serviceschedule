@@ -330,7 +330,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         JsonNode consumption = inventory.get("consumption");
         Assertions.assertThat(consumption.findValuesAsText("name")).containsExactly("Öl", "Schrauben");
         Assertions.assertThat(consumption.get(0).get("consumed").asLong()).isEqualTo(12);
-        Assertions.assertThat(consumption.get(0).get("consumedByLogbook").asLong()).isEqualTo(1);
+        Assertions.assertThat(consumption.get(0).get("consumedBooked").asLong()).isEqualTo(1);
         Assertions.assertThat(consumption.get(0).get("restocked").asLong()).isEqualTo(5);
         Assertions.assertThat(consumption.get(1).get("consumed").asLong()).isEqualTo(4);
 

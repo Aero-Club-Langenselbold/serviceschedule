@@ -26,6 +26,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.NoteResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskDetail;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskSummary;
+import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.ChecklistCounts;
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.NoteCounts;
 import de.ct.manager.schedule.user.User;
@@ -34,7 +35,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Kanban cards. Every signed in user works on tasks (start, finish, checklist, notes),
- * maintenance administrators create, edit and delete them and sign them off.
+ * maintenance administrators create, edit and delete them and sign them off. Material of the inventory used for a task
+ * is recorded on it ({@link MaintenanceMaterialService}).
  */
 @Service
 @Slf4j
@@ -44,15 +46,18 @@ public class MaintenanceTaskService {
     private final MaintenanceDefectRepository defectRepository;
     private final MaintenanceAircraftService aircraftService;
     private final MaintenanceWorkshopService workshopService;
+    private final MaintenanceMaterialService materialService;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
-            MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceAccess access, AchievementService achievements) {
+            MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceMaterialService materialService,
+            MaintenanceAccess access, AchievementService achievements) {
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.aircraftService = aircraftService;
         this.workshopService = workshopService;
+        this.materialService = materialService;
         this.access = access;
         this.achievements = achievements;
     }
@@ -118,9 +123,11 @@ public class MaintenanceTaskService {
         return toDetail(taskRepository.save(task), currentUser);
     }
 
+    /** The material of the task goes back into the stock. */
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceTask task = find(id);
+        materialService.removeAll(Target.of(task), access.currentUser(currentUser));
         taskRepository.delete(task);
         log.info("User {} deleted task {}", currentUser.getUsername(), task.getTitle());
     }
@@ -265,6 +272,37 @@ public class MaintenanceTaskService {
         }
         task.getNotes().remove(note);
         task.log(TaskHistoryAction.NOTE_DELETED, access.currentUser(currentUser));
+        return toDetail(taskRepository.save(task), currentUser);
+    }
+
+    // --- material
+
+    @Transactional
+    public TaskDetail addMaterial(String id, String itemId, Integer quantity, UserDetailsImpl currentUser) {
+        MaintenanceTask task = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        materialService.add(Target.of(task), itemId, quantity, actor);
+        task.log(TaskHistoryAction.MATERIAL_ADDED, actor);
+        return toDetail(taskRepository.save(task), currentUser);
+    }
+
+    /** The person who recorded the material and maintenance administrators change the quantity. */
+    @Transactional
+    public TaskDetail changeMaterial(String id, String materialId, int quantity, UserDetailsImpl currentUser) {
+        MaintenanceTask task = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        materialService.changeQuantity(Target.of(task), materialId, quantity, currentUser, actor);
+        task.log(TaskHistoryAction.MATERIAL_CHANGED, actor);
+        return toDetail(taskRepository.save(task), currentUser);
+    }
+
+    /** The person who recorded the material and maintenance administrators remove it; it goes back into the stock. */
+    @Transactional
+    public TaskDetail removeMaterial(String id, String materialId, UserDetailsImpl currentUser) {
+        MaintenanceTask task = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        materialService.remove(Target.of(task), materialId, currentUser, actor);
+        task.log(TaskHistoryAction.MATERIAL_REMOVED, actor);
         return toDetail(taskRepository.save(task), currentUser);
     }
 
@@ -421,16 +459,18 @@ public class MaintenanceTaskService {
     }
 
     private TaskDetail toDetail(MaintenanceTask task, UserDetailsImpl currentUser) {
+        List<MaintenanceMaterialUsage> materials = materialService.lines(Target.of(task));
         Names names = access.names(Stream.of(
                 Stream.of(task.getDoneBy(), task.getSignedBy()),
                 task.getChecklist().stream().map(MaintenanceTaskChecklistItem::getDoneBy),
                 task.getNotes().stream().map(MaintenanceTaskNote::getAuthor),
+                materials.stream().map(MaintenanceMaterialUsage::getUsedBy),
                 task.getHistory().stream().map(MaintenanceTaskHistory::getActor))
                 .flatMap(Function.identity()).toList());
         boolean locked = task.isSigned();
         MaintenanceAircraft aircraft = task.getAircraft();
 
-        return new TaskDetail(task.getId(), aircraft.getId(), aircraft.getType() + " · " + aircraft.getRegistration(), slotId(task),
+        return new TaskDetail(task.getId(), aircraft.getId(), aircraft.getType() + " · " + aircraft.getRegistration(), aircraft.getType(), slotId(task),
                 task.getTitle(), task.getDescription(), task.getLevel(), task.getStatus(), task.getDurationMinutes(), task.getDeadline(),
                 task.getTemplate() != null, defectRef(task.getDefect()),
                 names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt(),
@@ -441,6 +481,7 @@ public class MaintenanceTaskService {
                         .map(note -> new NoteResponse(note.getId(), note.getContent(), names.of(note.getAuthor()), note.getCreatedAt(),
                                 !locked && canDeleteNote(note, currentUser)))
                         .toList(),
+                materialService.responses(materials, names, currentUser, locked),
                 task.getHistory().stream()
                         .map(entry -> new HistoryResponse(entry.getId(), entry.getAction(), names.of(entry.getActor()), entry.getCreatedAt()))
                         .toList());

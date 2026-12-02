@@ -3,8 +3,9 @@ type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE'
 type DefectPriority = 'VERY_LOW' | 'LOW' | 'NORMAL' | 'HIGH'
 type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
-    | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED'
+    | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED' | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED'
 type TaskHistoryAction = 'CREATED' | 'UPDATED' | 'STARTED' | 'RESET' | 'FINISHED' | 'REOPENED' | 'SIGNED' | 'UNSIGNED' | 'NOTE_ADDED' | 'NOTE_DELETED'
+    | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED'
 
 /**
  * A user as the API names them: participant name if known, otherwise the last known name or the username;
@@ -53,6 +54,22 @@ type InventoryKind = 'CONSUMABLE' | 'SPARE_PART'
 type InventoryCounting = 'COUNT' | 'LEVEL'
 type InventoryStockStatus = 'OK' | 'LOW' | 'EMPTY'
 type InventoryHistoryAction = 'CREATED' | 'UPDATED' | 'COUNTED' | 'LOGBOOK_CONSUMED' | 'LOGBOOK_RETURNED'
+    | 'TASK_CONSUMED' | 'TASK_RETURNED' | 'DEFECT_CONSUMED' | 'DEFECT_RETURNED'
+
+/** Material of the inventory used for a task or a defect. counting null: the item was deleted. */
+type MaterialUsage = {
+    id: string
+    itemId: string | null
+    name: string
+    unit: string | null
+    counting: InventoryCounting | null
+    /** Units booked out of the stock (COUNT), null for LEVEL items. */
+    quantity: number | null
+    usedBy: Person | null
+    usedAt: string
+    /** The caller may change the quantity or remove the line. */
+    editable: boolean
+}
 
 type InventoryItem = {
     id: string
@@ -139,8 +156,10 @@ type TaskHistoryEntry = {
 
 type TaskDetail = Omit<TaskSummary, 'templateId' | 'checklistTotal' | 'checklistDone' | 'noteCount'> & {
     aircraftLabel: string
+    aircraftType: string
     checklist: ChecklistItem[]
     notes: TaskNote[]
+    materials: MaterialUsage[]
     history: TaskHistoryEntry[]
 }
 
@@ -161,6 +180,7 @@ type Defect = {
     aircraftId: string
     /** Registration and type, for lists across all aircraft. */
     aircraftLabel: string
+    aircraftType: string
     title: string
     description: string | null
     priority: DefectPriority
@@ -194,6 +214,7 @@ type DefectEvent = {
 type DefectDetail = {
     defect: Defect
     events: DefectEvent[]
+    materials: MaterialUsage[]
 }
 
 type DefectInput = {
@@ -270,7 +291,7 @@ export type {
     LogbookKind, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     Aircraft, AircraftInput, WorkshopSlot, WorkshopSlotInput,
-    InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryItem, InventoryItemInput, InventoryHistoryEntry,
+    InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
     TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail
 }

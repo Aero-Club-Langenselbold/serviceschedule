@@ -72,6 +72,8 @@
           <p v-else class="text-sm text-muted">{{ $t('maintenance.logbook.noEntriesOfDefect') }}</p>
         </section>
 
+        <MaintenanceMaterialUsage :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :locked="locked" :busy="busy" :send="send" />
+
         <UAlert
           v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check"
           :title="$t('maintenance.defect.signedBy', { name: personName(defect.signedBy), date: formatWhen(defect.signedAt) })"
@@ -168,7 +170,10 @@ const EVENT_ICONS: Record<DefectEventAction, string> = {
   SIGNED: 'i-lucide-shield-check',
   UNSIGNED: 'i-lucide-shield-off',
   LOGBOOK_LINKED: 'i-lucide-notebook-pen',
-  LOGBOOK_UNLINKED: 'i-lucide-notebook'
+  LOGBOOK_UNLINKED: 'i-lucide-notebook',
+  MATERIAL_ADDED: 'i-lucide-package-plus',
+  MATERIAL_CHANGED: 'i-lucide-package',
+  MATERIAL_REMOVED: 'i-lucide-package-minus'
 }
 
 /** A defect of the defect book with its activity; everything the user may do with it (the server decides). */

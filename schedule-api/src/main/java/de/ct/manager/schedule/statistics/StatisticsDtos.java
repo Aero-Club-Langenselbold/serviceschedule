@@ -115,8 +115,8 @@ public final class StatisticsDtos {
             String status) {
     }
 
-    /** Units of a counted item: consumed (stock went down, logbook bookings included), of that by the logbook, restocked. */
-    public record InventoryConsumptionRow(String id, String name, String unit, long consumed, long consumedByLogbook, long restocked) {
+    /** Units of a counted item: consumed (stock went down, bookings included), of that booked by logbook entries, tasks and defects, restocked. */
+    public record InventoryConsumptionRow(String id, String name, String unit, long consumed, long consumedBooked, long restocked) {
     }
 
     // --- alarm system

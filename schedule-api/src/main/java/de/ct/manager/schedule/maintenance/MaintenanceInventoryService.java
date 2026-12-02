@@ -121,12 +121,17 @@ public class MaintenanceInventoryService {
      * off), a negative one back into it. Only items counted as COUNT have a stock to book.
      */
     public void bookForLogbook(MaintenanceInventoryItem item, int amount, User actor) {
-        if (amount == 0 || item.getCounting() != InventoryCounting.COUNT) {
+        book(item, amount, actor, InventoryHistoryAction.LOGBOOK_CONSUMED, InventoryHistoryAction.LOGBOOK_RETURNED);
+    }
+
+    /** Books material of a task or defect, like {@link #bookForLogbook}, with the given history actions. */
+    public void book(MaintenanceInventoryItem item, int amount, User actor, InventoryHistoryAction consumed, InventoryHistoryAction returned) {
+        if (item == null || amount == 0 || item.getCounting() != InventoryCounting.COUNT) {
             return;
         }
         item.setQuantity(Math.max(0, item.getQuantity() - amount));
         MaintenanceInventoryItem saved = itemRepository.save(item);
-        addHistory(saved, amount > 0 ? InventoryHistoryAction.LOGBOOK_CONSUMED : InventoryHistoryAction.LOGBOOK_RETURNED, actor);
+        addHistory(saved, amount > 0 ? consumed : returned, actor);
     }
 
     private MaintenanceInventoryItem find(String id) {

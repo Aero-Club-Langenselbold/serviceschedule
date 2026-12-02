@@ -148,6 +148,8 @@ public final class MaintenanceDtos {
             String id,
             String aircraftId,
             String aircraftLabel,
+            /** Type of the aircraft, spare parts of the inventory fit types. */
+            String aircraftType,
             String workshopId,
             String title,
             String description,
@@ -163,6 +165,7 @@ public final class MaintenanceDtos {
             Instant signedAt,
             List<ChecklistItemResponse> checklist,
             List<NoteResponse> notes,
+            List<MaterialUsageResponse> materials,
             List<HistoryResponse> history) {
     }
 
@@ -200,6 +203,8 @@ public final class MaintenanceDtos {
             String aircraftId,
             /** Registration and type of the aircraft or equipment, for lists across all of them. */
             String aircraftLabel,
+            /** Type of the aircraft, spare parts of the inventory fit types. */
+            String aircraftType,
             String title,
             String description,
             DefectPriority priority,
@@ -224,7 +229,21 @@ public final class MaintenanceDtos {
             boolean deletable) {
     }
 
-    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events) {
+    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events, List<MaterialUsageResponse> materials) {
+    }
+
+    // --- material of tasks and defects
+
+    /** quantity: required for items counted as COUNT (booked out of the stock), ignored for LEVEL. */
+    public record MaterialUsageRequest(@NotBlank @Size(max = 36) String itemId, @Positive @Max(1_000_000) Integer quantity) {
+    }
+
+    public record MaterialQuantityRequest(@NotNull @Positive @Max(1_000_000) Integer quantity) {
+    }
+
+    /** counting null: the item was deleted. editable: the caller may change the quantity or remove the line. */
+    public record MaterialUsageResponse(String id, String itemId, String name, String unit, InventoryCounting counting, Integer quantity,
+            Person usedBy, Instant usedAt, boolean editable) {
     }
 
     // --- inventory

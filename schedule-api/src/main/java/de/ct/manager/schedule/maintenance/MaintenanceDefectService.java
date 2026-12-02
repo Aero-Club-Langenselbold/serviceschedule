@@ -28,6 +28,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
+import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -38,6 +39,7 @@ import lombok.extern.slf4j.Slf4j;
  * The defect book. Everybody reports defects, works on them (in progress, done, rejected, reopen) and comments.
  * Reporters, assignees and maintenance administrators edit a defect; maintenance administrators assign it to users,
  * sign off closed defects (which locks them) and delete any defect, reporters delete their own until it is signed off.
+ * Everybody records material of the inventory used for a defect ({@link MaintenanceMaterialService}).
  */
 @Service
 @Slf4j
@@ -50,12 +52,14 @@ public class MaintenanceDefectService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final LogbookEntryRepository logbookEntryRepository;
+    private final MaintenanceMaterialService materialService;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository,
-            NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements) {
+            NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
+            MaintenanceAccess access, AchievementService achievements) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -63,6 +67,7 @@ public class MaintenanceDefectService {
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.logbookEntryRepository = logbookEntryRepository;
+        this.materialService = materialService;
         this.access = access;
         this.achievements = achievements;
     }
@@ -229,7 +234,7 @@ public class MaintenanceDefectService {
         return toDetail(defectRepository.save(defect), currentUser);
     }
 
-    /** A linked task stays, it only loses the link. */
+    /** A linked task stays, it only loses the link. The material of the defect goes back into the stock. */
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceDefect defect = find(id);
@@ -237,9 +242,41 @@ public class MaintenanceDefectService {
             throw new AccessDeniedException("Only the reporter (until it is signed off) and maintenance administrators delete a defect");
         }
         taskRepository.findByDefect(defect).ifPresent(task -> task.setDefect(null));
+        materialService.removeAll(Target.of(defect), access.currentUser(currentUser));
         logbookEntryRepository.deleteDefectLinks(defect.getId());
         defectRepository.delete(defect);
         log.info("User {} deleted defect {}", currentUser.getUsername(), defect.getTitle());
+    }
+
+    // --- material
+
+    @Transactional
+    public DefectDetail addMaterial(String id, String itemId, Integer quantity, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        MaintenanceMaterialUsage usage = materialService.add(Target.of(defect), itemId, quantity, actor);
+        log(defect, DefectEventAction.MATERIAL_ADDED, actor, null, usage.label());
+        return toDetail(defect, currentUser);
+    }
+
+    /** The person who recorded the material and maintenance administrators change the quantity. */
+    @Transactional
+    public DefectDetail changeMaterial(String id, String materialId, int quantity, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        MaintenanceMaterialUsage usage = materialService.changeQuantity(Target.of(defect), materialId, quantity, currentUser, actor);
+        log(defect, DefectEventAction.MATERIAL_CHANGED, actor, null, usage.label());
+        return toDetail(defect, currentUser);
+    }
+
+    /** The person who recorded the material and maintenance administrators remove it; it goes back into the stock. */
+    @Transactional
+    public DefectDetail removeMaterial(String id, String materialId, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        User actor = access.currentUser(currentUser);
+        MaintenanceMaterialUsage usage = materialService.remove(Target.of(defect), materialId, currentUser, actor);
+        log(defect, DefectEventAction.MATERIAL_REMOVED, actor, null, usage.label());
+        return toDetail(defect, currentUser);
     }
 
     // --- logbook
@@ -364,21 +401,24 @@ public class MaintenanceDefectService {
 
     private DefectDetail toDetail(MaintenanceDefect defect, UserDetailsImpl currentUser) {
         List<MaintenanceDefectEvent> events = eventRepository.findAllByDefectOrderByCreatedAtAscIdAsc(defect);
-        Names names = access.names(Stream.concat(people(defect),
-                events.stream().flatMap(event -> Stream.of(event.getActor(), event.getSubject()))).toList());
+        List<MaintenanceMaterialUsage> materials = materialService.lines(Target.of(defect));
+        Names names = access.names(Stream.of(people(defect),
+                events.stream().flatMap(event -> Stream.of(event.getActor(), event.getSubject())),
+                materials.stream().map(MaintenanceMaterialUsage::getUsedBy)).flatMap(stream -> stream).toList());
         long comments = events.stream().filter(event -> event.getAction() == DefectEventAction.COMMENTED).count();
         DefectResponse response = toResponse(defect, taskRepository.findByDefect(defect).orElse(null), comments, names, currentUser);
         return new DefectDetail(response, events.stream()
                 .map(event -> new DefectEventResponse(event.getId(), event.getAction(), event.getContent(), names.of(event.getActor()),
                         names.of(event.getSubject()), event.getCreatedAt(), isCommentDeletable(event, currentUser)))
-                .toList());
+                .toList(),
+                materialService.responses(materials, names, currentUser, defect.getSignedAt() != null));
     }
 
     private DefectResponse toResponse(MaintenanceDefect defect, MaintenanceTask task, long commentCount, Names names, UserDetailsImpl currentUser) {
         MaintenanceAircraft aircraft = defect.getAircraft();
         List<Person> assignees = defect.getAssignees().stream().map(names::of).filter(Objects::nonNull)
                 .sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER)).toList();
-        return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(),
+        return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(), aircraft.getType(),
                 defect.getTitle(), defect.getDescription(), defect.getPriority(), defect.getStatus(),
                 names.of(defect.getReportedBy()), defect.getReportedAt(), names.of(defect.getDoneBy()), defect.getDoneAt(),
                 names.of(defect.getSignedBy()), defect.getSignedAt(), assignees, isAssigned(defect, currentUser), commentCount,

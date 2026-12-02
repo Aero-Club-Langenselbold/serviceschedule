@@ -71,7 +71,7 @@ const withUnit = (value: number, unit: string | null) => unit ? `${formatNumber(
 const consumptionColumns = computed<TableColumn<InventoryStatistics['consumption'][number]>[]>(() => [
   { accessorKey: 'name', header: t('statistics.inventory.item'), meta: { cardTitle: true } },
   { id: 'consumed', header: t('statistics.inventory.consumed'), cell: ({ row }) => withUnit(row.original.consumed, row.original.unit), meta: number },
-  { id: 'logbook', header: t('statistics.inventory.byLogbook'), cell: ({ row }) => withUnit(row.original.consumedByLogbook, row.original.unit), meta: number },
+  { id: 'booked', header: t('statistics.inventory.booked'), cell: ({ row }) => withUnit(row.original.consumedBooked, row.original.unit), meta: number },
   { id: 'restocked', header: t('statistics.inventory.restocked'), cell: ({ row }) => withUnit(row.original.restocked, row.original.unit), meta: number }
 ])
 

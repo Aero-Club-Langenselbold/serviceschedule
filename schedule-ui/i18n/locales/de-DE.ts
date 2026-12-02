@@ -600,7 +600,7 @@ export default defineI18nLocale(async locale => {
           add: 'Aufgabe anlegen',
           edit: 'Aufgabe bearbeiten',
           delete: 'Aufgabe löschen',
-          deleteConfirm: 'Aufgabe mit Checkliste, Notizen und Verlauf löschen?',
+          deleteConfirm: 'Aufgabe mit Checkliste, Notizen und Verlauf löschen? Eingetragenes Material wird ins Inventar zurückgebucht.',
           title: 'Titel',
           titlePlaceholder: 'z. B. Höhenruder-Anschlüsse schmieren',
           description: 'Beschreibung',
@@ -639,14 +639,32 @@ export default defineI18nLocale(async locale => {
             SIGNED: 'Abgezeichnet',
             UNSIGNED: 'Abzeichnung zurückgenommen',
             NOTE_ADDED: 'Notiz hinzugefügt',
-            NOTE_DELETED: 'Notiz gelöscht'
+            NOTE_DELETED: 'Notiz gelöscht',
+            MATERIAL_ADDED: 'Material eingetragen',
+            MATERIAL_CHANGED: 'Materialmenge geändert',
+            MATERIAL_REMOVED: 'Material entfernt'
           }
+        },
+        material: {
+          title: 'Verbrauchtes Material',
+          none: 'Noch kein Material eingetragen',
+          hint: 'Stückzahlen werden aus dem Inventar abgebucht, Füllstände nur vermerkt. Entfernen bucht zurück.',
+          item: 'Material aus dem Inventar',
+          itemPlaceholder: 'Material wählen …',
+          quantity: 'Menge',
+          add: 'Eintragen',
+          stock: 'Bestand: {quantity}',
+          levelOnly: 'Füllstand, nur vermerkt',
+          itemDeleted: 'Nicht mehr im Inventar',
+          quantityOf: 'Menge von {name}',
+          saveQuantity: 'Menge von {name} speichern',
+          remove: '{name} entfernen'
         },
         defect: {
           add: 'Mangel melden',
           edit: 'Mangel bearbeiten',
           delete: 'Mangel löschen',
-          deleteConfirm: 'Mangel löschen? Eine verknüpfte Aufgabe bleibt erhalten.',
+          deleteConfirm: 'Mangel löschen? Eine verknüpfte Aufgabe bleibt erhalten, eingetragenes Material wird ins Inventar zurückgebucht.',
           empty: 'Keine Mängel gemeldet.',
           title: 'Titel',
           titlePlaceholder: 'z. B. Riss in der Haube',
@@ -703,7 +721,10 @@ export default defineI18nLocale(async locale => {
             SIGNED: 'hat den Mangel abgenommen',
             UNSIGNED: 'hat die Abnahme zurückgenommen',
             LOGBOOK_LINKED: 'hat ihn im Logbuch dokumentiert',
-            LOGBOOK_UNLINKED: 'hat ihn aus einem Logbucheintrag entfernt'
+            LOGBOOK_UNLINKED: 'hat ihn aus einem Logbucheintrag entfernt',
+            MATERIAL_ADDED: 'hat Material eingetragen',
+            MATERIAL_CHANGED: 'hat die Materialmenge geändert',
+            MATERIAL_REMOVED: 'hat Material entfernt'
           }
         },
         defects: {
@@ -842,7 +863,7 @@ export default defineI18nLocale(async locale => {
           historyOf: 'Verlauf: {name}',
           loadingHistory: 'Verlauf wird geladen …',
           noHistory: 'Noch kein Verlauf.',
-          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt', LOGBOOK_CONSUMED: 'Verbraucht (Logbuch)', LOGBOOK_RETURNED: 'Zurückgebucht (Logbuch)' }
+          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt', LOGBOOK_CONSUMED: 'Verbraucht (Logbuch)', LOGBOOK_RETURNED: 'Zurückgebucht (Logbuch)', TASK_CONSUMED: 'Verbraucht (Aufgabe)', TASK_RETURNED: 'Zurückgebucht (Aufgabe)', DEFECT_CONSUMED: 'Verbraucht (Mangel)', DEFECT_RETURNED: 'Zurückgebucht (Mangel)' }
         },
         templates: {
           title: 'Aufgaben-Vorlagen',
@@ -1249,7 +1270,7 @@ export default defineI18nLocale(async locale => {
           consumption: 'Verbrauch je Artikel',
           consumptionDescription: 'Einheiten, um die der Bestand im Zeitraum gesunken (Zählungen und Logbuch) und wieder gestiegen ist.',
           consumed: 'Verbraucht',
-          byLogbook: 'davon per Logbuch',
+          booked: 'davon gebucht (Logbuch, Aufgaben, Mängel)',
           restocked: 'Aufgefüllt',
           item: 'Artikel',
           shortages: 'Knapp oder leer',

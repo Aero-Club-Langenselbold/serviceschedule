@@ -600,7 +600,7 @@ export default defineI18nLocale(async locale => {
           add: 'Add task',
           edit: 'Edit task',
           delete: 'Delete task',
-          deleteConfirm: 'Delete the task with its checklist, notes and history?',
+          deleteConfirm: 'Delete the task with its checklist, notes and history? Recorded material is booked back into the inventory.',
           title: 'Title',
           titlePlaceholder: 'e.g. Grease elevator connections',
           description: 'Description',
@@ -639,14 +639,32 @@ export default defineI18nLocale(async locale => {
             SIGNED: 'Signed off',
             UNSIGNED: 'Sign-off withdrawn',
             NOTE_ADDED: 'Note added',
-            NOTE_DELETED: 'Note deleted'
+            NOTE_DELETED: 'Note deleted',
+            MATERIAL_ADDED: 'Material recorded',
+            MATERIAL_CHANGED: 'Material quantity changed',
+            MATERIAL_REMOVED: 'Material removed'
           }
+        },
+        material: {
+          title: 'Material used',
+          none: 'No material recorded yet',
+          hint: 'Units are booked out of the inventory, fill levels are only noted. Removing books them back.',
+          item: 'Material from the inventory',
+          itemPlaceholder: 'Choose material …',
+          quantity: 'Quantity',
+          add: 'Record',
+          stock: 'In stock: {quantity}',
+          levelOnly: 'Fill level, only noted',
+          itemDeleted: 'No longer in the inventory',
+          quantityOf: 'Quantity of {name}',
+          saveQuantity: 'Save quantity of {name}',
+          remove: 'Remove {name}'
         },
         defect: {
           add: 'Report defect',
           edit: 'Edit defect',
           delete: 'Delete defect',
-          deleteConfirm: 'Delete the defect? A linked task is kept.',
+          deleteConfirm: 'Delete the defect? A linked task is kept, recorded material is booked back into the inventory.',
           empty: 'No defects reported.',
           title: 'Title',
           titlePlaceholder: 'e.g. Crack in the canopy',
@@ -703,7 +721,10 @@ export default defineI18nLocale(async locale => {
             SIGNED: 'signed off the defect',
             UNSIGNED: 'withdrew the sign-off',
             LOGBOOK_LINKED: 'documented it in the logbook',
-            LOGBOOK_UNLINKED: 'removed it from a logbook entry'
+            LOGBOOK_UNLINKED: 'removed it from a logbook entry',
+            MATERIAL_ADDED: 'recorded material',
+            MATERIAL_CHANGED: 'changed a material quantity',
+            MATERIAL_REMOVED: 'removed material'
           }
         },
         defects: {
@@ -842,7 +863,7 @@ export default defineI18nLocale(async locale => {
           historyOf: 'History: {name}',
           loadingHistory: 'Loading history …',
           noHistory: 'No history yet.',
-          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted', LOGBOOK_CONSUMED: 'Used (logbook)', LOGBOOK_RETURNED: 'Returned (logbook)' }
+          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted', LOGBOOK_CONSUMED: 'Used (logbook)', LOGBOOK_RETURNED: 'Returned (logbook)', TASK_CONSUMED: 'Used (task)', TASK_RETURNED: 'Returned (task)', DEFECT_CONSUMED: 'Used (defect)', DEFECT_RETURNED: 'Returned (defect)' }
         },
         templates: {
           title: 'Task templates',
@@ -1249,7 +1270,7 @@ export default defineI18nLocale(async locale => {
           consumption: 'Consumption per item',
           consumptionDescription: 'Units the stock went down (counts and logbook) and up again in the period.',
           consumed: 'Consumed',
-          byLogbook: 'of that via logbook',
+          booked: 'of that booked (logbook, tasks, defects)',
           restocked: 'Restocked',
           item: 'Item',
           shortages: 'Running low or empty',

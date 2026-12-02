@@ -209,11 +209,11 @@ public class DefectInventoryStatisticsService {
             if (difference < 0) {
                 sums[0] -= difference;
                 StatisticsSupport.add(month, CONSUMED, -difference);
-                if (entry.getAction() == InventoryHistoryAction.LOGBOOK_CONSUMED) {
+                if (entry.getAction().isBookedOut()) {
                     sums[1] -= difference;
                 }
-            } else if (entry.getAction() == InventoryHistoryAction.LOGBOOK_RETURNED) {
-                // booked back by the logbook: less was consumed than booked out before, not a restock
+            } else if (entry.getAction().isBookedBack()) {
+                // booked back by the logbook, a task or a defect: less was consumed than booked out before, not a restock
                 sums[0] = Math.max(0, sums[0] - difference);
                 sums[1] = Math.max(0, sums[1] - difference);
                 month.merge(CONSUMED, -difference, (old, change) -> Math.max(0, old + change));

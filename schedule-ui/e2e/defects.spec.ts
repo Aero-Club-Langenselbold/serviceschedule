@@ -77,6 +77,28 @@ test.describe('Mängelbuch', () => {
     expect(api.sent('PUT', '/maintenance/defects/d2/status')[0]!.body).toEqual({ status: 'DONE', comment: null })
   })
 
+  test('Mitglieder tragen Material aus dem Inventar ein und entfernen es wieder', async ({ page, api, loginAs }) => {
+    await loginAs('user')
+    await page.goto('/maintenance/defects?defect=d1')
+    const material = dialog(page).locator('[data-material-usage]')
+    await expect(material).toContainText('Noch kein Material eingetragen')
+
+    await material.getByRole('button', { name: 'Material aus dem Inventar' }).click()
+    await page.getByRole('option', { name: 'Motoröl' }).click()
+    await expect(material).toContainText('Bestand: 10 l')
+    await material.getByRole('spinbutton', { name: 'Menge' }).fill('3')
+    await material.getByRole('button', { name: 'Eintragen' }).click()
+
+    await expect(material.locator('[data-material]')).toHaveCount(1)
+    await expect(material.locator('[data-material]')).toContainText('Motoröl')
+    await expect(dialog(page).locator('[data-activity]')).toContainText('3 l Motoröl')
+    expect(api.sent('POST', '/maintenance/defects/d1/materials')[0]!.body).toEqual({ itemId: 'i1', quantity: 3 })
+
+    await material.getByRole('button', { name: 'Motoröl entfernen' }).click()
+    await expect(material).toContainText('Noch kein Material eingetragen')
+    expect(api.sent('DELETE', /^\/maintenance\/defects\/d1\/materials\/.+$/)).toHaveLength(1)
+  })
+
   test('Administratoren nehmen erledigte Mängel ab, danach sind sie gesperrt', async ({ page, loginAs }) => {
     await loginAs('admin')
     await page.goto('/maintenance/defects?defect=d3')

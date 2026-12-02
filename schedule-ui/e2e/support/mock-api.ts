@@ -137,6 +137,12 @@ function createState() {
       defect({ id: 'd3', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Reifen platt', status: 'DONE', doneBy: { id: 'u-ben', name: 'Becker, Ben' }, doneAt: time('2026-11-12', '10:00') }),
     ] as any[],
     defectEvents: {} as Record<string, any[]>,
+    // material of the inventory recorded on defects, by defect id
+    defectMaterials: {} as Record<string, any[]>,
+    inventory: [
+      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, aircraftTypes: [], status: 'OK' },
+      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, aircraftTypes: [], status: 'OK' },
+    ] as any[],
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
     ] as any[],
@@ -598,7 +604,8 @@ export class MockApi {
     if (key === 'GET /maintenance/aircraft') return s.aircraft
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))
-    const detail = (d: any) => ({ defect: d, events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
+    if (key === 'GET /maintenance/inventory') return s.inventory
+    const detail = (d: any) => ({ defect: d, materials: s.defectMaterials[d.id] ??= [], events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
     const log = (d: any, action: string, content: string | null = null) =>
       detail(d).events.push({ id: `${d.id}-${detail(d).events.length}`, action, content, actor: { id: 'u-user', name: 'User, Uta' }, subject: null, createdAt: time('2026-11-20', '10:00'), deletable: action === 'COMMENTED' })
     if ((m = path.match(/^\/maintenance\/aircraft\/([^/]+)\/defects$/)) && method === 'POST') {
@@ -621,6 +628,26 @@ export class MockApi {
         const closed = body.status === 'DONE' || body.status === 'REJECTED'
         Object.assign(target, { status: body.status, doneBy: closed ? { id: 'u-user', name: 'User, Uta' } : null, doneAt: closed ? time('2026-11-20', '10:00') : null })
         log(target, { OPEN: 'REOPENED', IN_PROGRESS: 'STARTED', DONE: 'DONE', REJECTED: 'REJECTED' }[body.status as string]!, body.comment)
+        return detail(target)
+      }
+      if (action === 'POST /materials') {
+        const item = s.inventory.find(i => i.id === body.itemId)
+        if (!item) return new HttpError(400)
+        const quantity = item.counting === 'COUNT' ? body.quantity : null
+        if (item.counting === 'COUNT') item.quantity = Math.max(0, item.quantity - quantity)
+        detail(target).materials.push({ id: `${target.id}-m${Date.now()}`, itemId: item.id, name: item.name, unit: quantity ? item.unit : null, counting: item.counting,
+          quantity, usedBy: { id: 'u-user', name: 'User, Uta' }, usedAt: time('2026-11-20', '10:00'), editable: true })
+        log(target, 'MATERIAL_ADDED', quantity ? `${quantity} ${item.unit ?? ''} ${item.name}`.replace('  ', ' ') : item.name)
+        return detail(target)
+      }
+      if ((m = action.match(/^DELETE \/materials\/(.+)$/))) {
+        const lines = detail(target).materials
+        const line = lines.find((l: any) => l.id === m![1])
+        if (!line) return new HttpError(404)
+        const item = s.inventory.find(i => i.id === line.itemId)
+        if (item && line.quantity) item.quantity += line.quantity
+        lines.splice(lines.indexOf(line), 1)
+        log(target, 'MATERIAL_REMOVED', line.name)
         return detail(target)
       }
       if (action === 'POST /comments') {
@@ -844,7 +871,7 @@ function statisticsOf(area: string, query: URLSearchParams) {
     case 'inventory': return {
       ...period, items: 4, byStatus: { OK: 2, LOW: 1, EMPTY: 1 },
       shortages: [{ id: 'i1', name: 'Öl', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 1, minQuantity: 2, unit: 'l', status: 'LOW' }],
-      consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 6, consumedByLogbook: 2, restocked: 4 }],
+      consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 6, consumedBooked: 2, restocked: 4 }],
       counters: [{ person: anna, count: 5 }], months: monthRows(['COUNTED', 'CONSUMED']),
     }
     case 'maintenance': return {

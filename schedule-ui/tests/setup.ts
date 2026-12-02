@@ -214,7 +214,7 @@ const statistics = (area: string, params: URLSearchParams) => {
                 { id: 'i2', name: 'Schrauben', kind: 'SPARE_PART', counting: 'COUNT', quantity: 0, minQuantity: null, unit: null, status: 'EMPTY' },
                 { id: 'i1', name: 'Öl', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 3, minQuantity: 5, unit: 'l', status: 'LOW' }
             ],
-            consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 12, consumedByLogbook: 1, restocked: 5 }],
+            consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 12, consumedBooked: 1, restocked: 5 }],
             counters: [{ person: tina, count: 3 }],
             months: statisticsMonths(['COUNTED', 'CONSUMED'], { '2026-02': { COUNTED: 1, CONSUMED: 9 } })
         }

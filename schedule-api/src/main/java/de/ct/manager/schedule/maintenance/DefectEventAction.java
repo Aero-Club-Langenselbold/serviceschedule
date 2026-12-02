@@ -4,5 +4,7 @@ package de.ct.manager.schedule.maintenance;
 public enum DefectEventAction {
     REPORTED, UPDATED, COMMENTED, STARTED, DONE, REJECTED, REOPENED, ASSIGNED, UNASSIGNED, SIGNED, UNSIGNED,
     /** A logbook entry documents work on the defect (content: its summary) or no longer does. */
-    LOGBOOK_LINKED, LOGBOOK_UNLINKED
+    LOGBOOK_LINKED, LOGBOOK_UNLINKED,
+    /** Material of the inventory recorded on the defect (content: e.g. "3 l Motoröl"), its quantity changed, or removed. */
+    MATERIAL_ADDED, MATERIAL_CHANGED, MATERIAL_REMOVED
 }

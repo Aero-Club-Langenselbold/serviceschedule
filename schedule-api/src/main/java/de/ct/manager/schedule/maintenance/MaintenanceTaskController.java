@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ChecklistToggleRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialQuantityRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialUsageRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.NoteRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskDetail;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRequest;
@@ -127,5 +129,24 @@ public class MaintenanceTaskController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TaskDetail> deleteNote(@PathVariable String id, @PathVariable String noteId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(taskService.deleteNote(id, noteId, currentUser));
+    }
+
+    @PostMapping("/tasks/{id}/materials")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<TaskDetail> addMaterial(@PathVariable String id, @Valid @RequestBody MaterialUsageRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(taskService.addMaterial(id, request.itemId(), request.quantity(), currentUser));
+    }
+
+    @PutMapping("/tasks/{id}/materials/{materialId}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<TaskDetail> changeMaterial(@PathVariable String id, @PathVariable String materialId, @Valid @RequestBody MaterialQuantityRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(taskService.changeMaterial(id, materialId, request.quantity(), currentUser));
+    }
+
+    @DeleteMapping("/tasks/{id}/materials/{materialId}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<TaskDetail> removeMaterial(@PathVariable String id, @PathVariable String materialId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(taskService.removeMaterial(id, materialId, currentUser));
     }
 }
