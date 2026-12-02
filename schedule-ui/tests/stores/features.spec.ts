@@ -20,6 +20,13 @@ describe('Features Store', () => {
         localStorage.removeItem('features')
     })
 
+    it('tells whether a feature is switched on', async () => {
+        expect(featureStore.isActive('testFeature')).toBe(false)
+        await featureStore.fetchFeatures()
+        expect(featureStore.isActive('testFeature')).toBe(true)
+        expect(featureStore.isActive('achievementsFeature')).toBe(false)
+    })
+
     it('starts with empty features', () => {
         expect(featureStore.features).toHaveLength(0)
     })

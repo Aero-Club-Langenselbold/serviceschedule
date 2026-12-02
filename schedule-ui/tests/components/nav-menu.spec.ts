@@ -177,3 +177,23 @@ it ('Shows the statistics to the administrators of an area only', async () => {
   const memberMenu = await mountSuspended(NavMenu)
   expect(memberMenu.find('a[href="/statistics"]').exists()).toBe(false)
 })
+
+it ('Offers the own trophies in the account menu while the feature is switched on', async () => {
+  await login({ username: 'testuser', password: 'howwouldiknow' })
+  useFeatureStore().features = []
+  let navMenu = await mountSuspended(NavMenu)
+  await navMenu.find('button[aria-label="Account"]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-profile-link]')).not.toBeNull())
+  expect(document.body.querySelector('[data-achievements-link]')).toBeNull()
+  navMenu.unmount()
+
+  useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
+  navMenu = await mountSuspended(NavMenu)
+  await navMenu.find('button[aria-label="Account"]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-achievements-link]')).not.toBeNull())
+  const link = document.body.querySelector('[data-achievements-link]')!
+  expect(link.getAttribute('href')).toBe('/achievements')
+  expect(link.textContent).toContain('My trophies')
+  navMenu.unmount()
+  useFeatureStore().features = []
+})

@@ -32,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
@@ -90,12 +92,13 @@ public class WinchBookService {
     private final WinchBookSettingRepository settingRepository;
     private final MaintenanceAircraftRepository aircraftRepository;
     private final ZoneId zone;
+    private final AchievementService achievements;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
             WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -108,6 +111,7 @@ public class WinchBookService {
         this.settingRepository = settingRepository;
         this.aircraftRepository = aircraftRepository;
         this.zone = ZoneId.of(zone);
+        this.achievements = achievements;
     }
 
     /** The day of the club, independent of the time zone of the server. */
@@ -307,6 +311,10 @@ public class WinchBookService {
         incident.setDriver(driver);
         incident.setComment(blankToNull(request.comment()));
         incidentRepository.save(incident);
+        achievements.award(driver, Achievements.WINCH_INCIDENT_REPORTED);
+        if (incidentRepository.countByDayAndDriver(day, driver) >= Achievements.INCIDENTS_A_DAY) {
+            achievements.award(driver, Achievements.WINCH_TEN_INCIDENTS_A_DAY);
+        }
         log.info("User {} recorded '{}' on '{}' in the winch book", currentUser.getUsername(), type.getName(), rope.getName());
         return toDetail(day.getDate(), Optional.of(day), currentUser);
     }
@@ -404,6 +412,7 @@ public class WinchBookService {
         }
         count.setLaunches(count.getLaunches() + 1);
         saveLaunchCount(count, actor);
+        achievements.award(actor, Achievements.WINCH_LAUNCH_COUNTED);
         return toDetail(day.getDate(), Optional.of(day), currentUser);
     }
 
@@ -438,6 +447,9 @@ public class WinchBookService {
         WinchDay page = day;
         WinchLaunchCount changed = count.orElseGet(() -> newLaunchCount(page, rope));
         if (changed.getLaunches() != launches) {
+            if (launches > changed.getLaunches()) {
+                achievements.award(actor, Achievements.WINCH_LAUNCH_COUNTED);
+            }
             changed.setLaunches(launches);
             saveLaunchCount(changed, actor);
             log.info("User {} set the launches of '{}' on {} to {}", currentUser.getUsername(), rope.getName(), date, launches);
@@ -475,6 +487,7 @@ public class WinchBookService {
         photo.setDay(day);
         photo.setRope(rope);
         photo.setUploadedBy(uploader);
+        achievements.award(uploader, Achievements.PHOTO_UPLOADED);
         photo.setFilename(upload.filename());
         photo.setContentType(upload.contentType());
         photo.setSize(upload.data().length);

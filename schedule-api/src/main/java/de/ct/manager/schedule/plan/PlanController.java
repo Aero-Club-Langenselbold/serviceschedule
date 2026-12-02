@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.participant.DateParticipantAvailability;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
@@ -30,10 +34,12 @@ public class PlanController {
 
     private final PlanService planService;
     private final SettingsService settingsService;
+    private final AchievementService achievements;
 
-    public PlanController(PlanService planService, SettingsService settingsService) {
+    public PlanController(PlanService planService, SettingsService settingsService, AchievementService achievements) {
         this.planService = planService;
         this.settingsService = settingsService;
+        this.achievements = achievements;
     }
 
     @GetMapping("/list")
@@ -112,7 +118,8 @@ public class PlanController {
 
     @PostMapping("/participantAvailability/save/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
-    public ResponseEntity<String> createOrUpdateParticipantAvailability(@PathVariable String id, @RequestBody List<DateParticipantAvailability> participantAvailability) {
+    public ResponseEntity<String> createOrUpdateParticipantAvailability(@PathVariable String id, @RequestBody List<DateParticipantAvailability> participantAvailability,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
         String minValue = settingsService.getCommonSettingValue(SettingConstants.MIN_PARTICIPATION_COUNT);
 
         try {
@@ -126,6 +133,11 @@ public class PlanController {
         }
 
         planService.addDateParticipantAvailability(id, participantAvailability);
+        // own availabilities only: administrators entering them for somebody else earn nothing
+        if (currentUser != null && participantAvailability.stream().map(DateParticipantAvailability::getParticipant)
+                .anyMatch(participant -> participant != null && currentUser.getUsername().equalsIgnoreCase(participant.getEmail()))) {
+            achievements.award(currentUser, Achievements.AVAILABILITIES_SAVED);
+        }
         return ResponseEntity.ok().build();
     }
 

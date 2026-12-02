@@ -140,6 +140,18 @@ function createState() {
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
     ] as any[],
+    // trophies (the UI shows them only with the feature flag achievementsFeature): the catalog with what the caller
+    // unlocked, the ones still waiting for the toast and who granted what by hand
+    achievements: [
+      { key: 'FIRST_FLIGHT', category: 'GENERAL', icon: 'i-fluent-emoji-flat-saluting-face', name: { de: 'Erstflug', en: 'First flight' },
+        description: { de: 'Zum ersten Mal angemeldet', en: 'Signed in for the first time' }, percent: 80, rarity: 'COMMON', unlockedAt: time('2026-11-20', '10:00') },
+      { key: 'NIGHT_OWL', category: 'GENERAL', icon: 'i-lucide-moon', name: { de: 'Nachteule', en: 'Night owl' },
+        description: { de: 'Nach Mitternacht gearbeitet', en: 'Worked after midnight' }, percent: 2.5, rarity: 'ULTRA_RARE', unlockedAt: null },
+      { key: 'DEFECT_HUNTER', category: 'MAINTENANCE', icon: 'i-lucide-search', name: { de: 'Mängeljäger', en: 'Defect hunter' },
+        description: { de: 'Zehn Mängel gemeldet', en: 'Reported ten defects' }, percent: 12.5, rarity: 'RARE', unlockedAt: null },
+    ] as any[],
+    unseenAchievements: [] as string[],
+    achievementGrants: {} as Record<string, string[]>,
     // operations checklists: D-1234 has a start of operations checklist, nothing is started today
     checklistTemplates: [
       { id: 'ct1', aircraftId: 'a1', kind: 'START', items: ['Haube reinigen', 'Reifendruck prüfen'], updatedAt: time('2026-11-01', '10:00') },
@@ -259,8 +271,8 @@ export class MockApi {
     const token = authorization.replace(/^Bearer (token|kiosk)-/, '')
     this.caller = token ? `${token}@example.org` : ''
     this.kiosk = kiosk
-    // like the backend: kiosk sessions reach only maintenance and operations
-    if (kiosk && !/^\/(maintenance|operations|featureflag|auth)(\/|$)/.test(path)) {
+    // like the backend: kiosk sessions reach only maintenance, operations and their trophies
+    if (kiosk && !/^\/(maintenance|operations|achievements|featureflag|auth)(\/|$)/.test(path)) {
       return route.fulfill({ status: 403, headers, json: { error: 'Forbidden' } })
     }
     const answer = this.respond(request.method(), path, url.searchParams, body)
@@ -544,6 +556,42 @@ export class MockApi {
       if (!target) return new HttpError(404)
       target.read = true
       return null
+    }
+
+    // trophies: locked ones never carry key, name or condition; points by rarity
+    const points: Record<string, number> = { COMMON: 10, UNCOMMON: 20, RARE: 50, ULTRA_RARE: 100 }
+    const achievementItem = (a: any, position: number) => a.unlockedAt
+      ? { position, key: a.key, category: a.category, unlocked: true, unlockedAt: a.unlockedAt, icon: a.icon, name: a.name, description: a.description, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
+      : { position, key: null, category: a.category, unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
+    if (path.startsWith('/achievements') && !s.features.some((f: any) => f.id === 'achievementsFeature')) return new HttpError(404)
+    if (key === 'GET /achievements') {
+      const items = s.achievements.map(achievementItem)
+      const unlocked = items.filter((item: any) => item.unlocked)
+      return { userCount: 40, total: items.length, unlocked: unlocked.length, points: unlocked.reduce((sum: number, item: any) => sum + item.points, 0), items }
+    }
+    if (key === 'GET /achievements/unseen') {
+      return s.unseenAchievements.map(k => achievementItem(s.achievements.find(a => a.key === k), s.achievements.findIndex(a => a.key === k)))
+    }
+    if ((m = path.match(/^\/achievements\/([^/]+)\/seen$/)) && method === 'PUT') {
+      s.unseenAchievements = s.unseenAchievements.filter(k => k !== m![1])
+      return null
+    }
+    if (key === 'GET /achievements/leaderboard') {
+      return { userCount: 4, ownRank: 2, rows: [
+        { rank: 1, points: 160, achievements: 3, me: false },
+        { rank: 2, points: 10, achievements: 1, me: true },
+        { rank: 3, points: 10, achievements: 1, me: false },
+        { rank: 4, points: 0, achievements: 0, me: false },
+      ] }
+    }
+    if ((m = path.match(/^\/achievements\/users\/([^/]+)(?:\/([^/]+))?$/))) {
+      if (!ROLES[this.caller]?.includes('ROLE_ADMIN') || this.kiosk) return new HttpError(403)
+      const granted = (s.achievementGrants[m[1]!] ??= [])
+      if (m[2] && method === 'PUT' && !granted.includes(m[2])) granted.push(m[2])
+      if (m[2] && method === 'DELETE') s.achievementGrants[m[1]!] = granted.filter(k => k !== m![2])
+      const now = s.achievementGrants[m[1]!]!
+      return s.achievements.map(a => ({ key: a.key, category: a.category, icon: a.icon, name: a.name, description: a.description, percent: a.percent, rarity: a.rarity,
+        unlocked: now.includes(a.key), unlockedAt: now.includes(a.key) ? time('2026-12-01', '10:00') : null, grantedBy: now.includes(a.key) ? { id: 'u-admin', name: 'admin@example.org' } : null }))
     }
 
     // maintenance: the defect book

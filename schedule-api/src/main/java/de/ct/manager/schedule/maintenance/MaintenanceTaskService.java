@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ChecklistItemResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRef;
@@ -43,14 +45,16 @@ public class MaintenanceTaskService {
     private final MaintenanceAircraftService aircraftService;
     private final MaintenanceWorkshopService workshopService;
     private final MaintenanceAccess access;
+    private final AchievementService achievements;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
-            MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceAccess access) {
+            MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceAccess access, AchievementService achievements) {
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.aircraftService = aircraftService;
         this.workshopService = workshopService;
         this.access = access;
+        this.achievements = achievements;
     }
 
     // --- reading
@@ -96,6 +100,7 @@ public class MaintenanceTaskService {
         apply(task, request);
         task.log(TaskHistoryAction.CREATED, actor);
         MaintenanceTask saved = taskRepository.save(task);
+        achievements.award(actor, Achievements.TASK_CREATED);
         log.info("User {} created task {} on {}", currentUser.getUsername(), saved.getTitle(), aircraft.getRegistration());
         return toDetail(saved, currentUser);
     }
@@ -126,8 +131,7 @@ public class MaintenanceTaskService {
     public TaskDetail start(String id, UserDetailsImpl currentUser) {
         MaintenanceTask task = findUnlocked(id);
         requireStatus(task, TaskStatus.OPEN);
-        task.setStatus(TaskStatus.IN_PROGRESS);
-        task.log(TaskHistoryAction.STARTED, access.currentUser(currentUser));
+        markStarted(task, access.currentUser(currentUser));
         return toDetail(taskRepository.save(task), currentUser);
     }
 
@@ -167,8 +171,7 @@ public class MaintenanceTaskService {
         while (task.getStatus() != target) {
             switch (task.getStatus()) {
                 case OPEN -> {
-                    task.setStatus(TaskStatus.IN_PROGRESS);
-                    task.log(TaskHistoryAction.STARTED, actor);
+                    markStarted(task, actor);
                 }
                 case IN_PROGRESS -> {
                     if (target == TaskStatus.DONE) {
@@ -224,8 +227,7 @@ public class MaintenanceTaskService {
 
             boolean allDone = task.getChecklist().stream().allMatch(MaintenanceTaskChecklistItem::isDone);
             if (done && task.getStatus() == TaskStatus.OPEN) {
-                task.setStatus(TaskStatus.IN_PROGRESS);
-                task.log(TaskHistoryAction.STARTED, actor);
+                markStarted(task, actor);
             }
             if (allDone && task.getStatus() == TaskStatus.IN_PROGRESS) {
                 markDone(task, actor);
@@ -352,13 +354,22 @@ public class MaintenanceTaskService {
         }
     }
 
+    /** Starting work (button, drag and drop or the first tick of the checklist). */
+    private void markStarted(MaintenanceTask task, User actor) {
+        task.setStatus(TaskStatus.IN_PROGRESS);
+        task.log(TaskHistoryAction.STARTED, actor);
+        achievements.award(actor, Achievements.TASK_STARTED);
+    }
+
     /** A finished task has no open steps: finishing it (button or drag and drop) ticks the remaining ones. */
-    private static void markDone(MaintenanceTask task, User actor) {
+    private void markDone(MaintenanceTask task, User actor) {
         completeChecklist(task, actor);
         task.setStatus(TaskStatus.DONE);
         task.setDoneBy(actor);
         task.setDoneAt(Instant.now());
         task.log(TaskHistoryAction.FINISHED, actor);
+        // beginners' tasks and the ones for experienced members (workshop lead included) have a trophy each
+        achievements.award(actor, task.getLevel() == SkillLevel.BEGINNER ? Achievements.BEGINNER_TASK_DONE : Achievements.ADVANCED_TASK_DONE);
     }
 
     private static void completeChecklist(MaintenanceTask task, User actor) {

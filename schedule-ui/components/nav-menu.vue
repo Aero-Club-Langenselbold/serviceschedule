@@ -152,9 +152,14 @@ const barMenu = computed(() => menu.value.map(({ iconOnly, ...item }) => iconOnl
   ? { ...item, title: item.label, ui: { linkLabel: 'sr-only' } }
   : item))
 
-// The username opens the personal settings (kiosk PIN).
+const { achievementsEnabled } = useAchievements()
+
+// The username opens the personal settings (kiosk PIN); the trophies follow while the feature is switched on.
 const account = computed(() => [
-  [{ label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true }],
+  [
+    { label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true },
+    ...(achievementsEnabled.value ? [{ label: t('nav.achievements'), icon: 'i-lucide-trophy', to: '/achievements', 'data-achievements-link': true }] : [])
+  ],
   [{
     label: t('nav.logout'),
     icon: 'i-lucide-log-out',

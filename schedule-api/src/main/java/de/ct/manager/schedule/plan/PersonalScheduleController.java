@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.plan.PersonalScheduleService.PersonalService;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 
@@ -24,9 +26,11 @@ public class PersonalScheduleController {
     private static final MediaType CALENDAR = new MediaType("text", "calendar", java.nio.charset.StandardCharsets.UTF_8);
 
     private final PersonalScheduleService personalScheduleService;
+    private final AchievementService achievements;
 
-    public PersonalScheduleController(PersonalScheduleService personalScheduleService) {
+    public PersonalScheduleController(PersonalScheduleService personalScheduleService, AchievementService achievements) {
         this.personalScheduleService = personalScheduleService;
+        this.achievements = achievements;
     }
 
     @GetMapping
@@ -41,6 +45,7 @@ public class PersonalScheduleController {
     public ResponseEntity<byte[]> downloadIcs(@RequestParam(defaultValue = "false") boolean past,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         List<PersonalService> services = personalScheduleService.getServices(currentUser.getUsername(), past);
+        achievements.award(currentUser, Achievements.ICS_DOWNLOADED);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=dienste.ics")
             .contentType(CALENDAR)

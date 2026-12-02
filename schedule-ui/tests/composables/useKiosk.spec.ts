@@ -5,7 +5,7 @@ describe('isKioskPath', () => {
   it.each([
     '/kiosk', '/login', '/maintenance', '/maintenance/', '/maintenance/defects', '/maintenance/logbook', '/maintenance/schedule', '/maintenance/inventory',
     '/maintenance/a1', '/operations', '/operations/checklist/a1/start', '/operations/checklists/c1',
-    '/maintenance/winch', '/maintenance/winch/history', '/maintenance/winch/days/2026-11-20'
+    '/maintenance/winch', '/maintenance/winch/history', '/maintenance/winch/days/2026-11-20', '/achievements'
   ])('opens %s', path => expect(isKioskPath(path)).toBe(true))
 
   it.each([

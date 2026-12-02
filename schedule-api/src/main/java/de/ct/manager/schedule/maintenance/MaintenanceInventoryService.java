@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
@@ -33,12 +35,14 @@ public class MaintenanceInventoryService {
     private final MaintenanceInventoryItemRepository itemRepository;
     private final MaintenanceInventoryHistoryRepository historyRepository;
     private final MaintenanceAccess access;
+    private final AchievementService achievements;
 
     public MaintenanceInventoryService(MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryHistoryRepository historyRepository,
-            MaintenanceAccess access) {
+            MaintenanceAccess access, AchievementService achievements) {
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.access = access;
+        this.achievements = achievements;
     }
 
     @Transactional(readOnly = true)
@@ -90,10 +94,15 @@ public class MaintenanceInventoryService {
         if (item.getQuantity() == quantity) {
             return toResponse(item);
         }
+        // a lower count (or level) reports that something was used
+        boolean used = quantity < item.getQuantity();
         item.setQuantity(quantity);
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
 
         User actor = access.currentUser(currentUser);
+        if (used) {
+            achievements.award(actor, Achievements.INVENTORY_USED);
+        }
         Instant now = Instant.now();
         historyRepository.findFirstByItemOrderByCreatedAtDesc(saved)
                 .filter(last -> last.getAction() == InventoryHistoryAction.COUNTED

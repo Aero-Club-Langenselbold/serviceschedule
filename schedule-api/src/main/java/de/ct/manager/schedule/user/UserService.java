@@ -18,7 +18,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.authentication.JwtResponse;
+import de.ct.manager.schedule.achievement.UserAchievementRepository;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
@@ -36,15 +39,19 @@ public class UserService {
     private final JwtUtils jwtUtils;
     private final PasswordEncoder passwordEncoder;
     private final UserNotificationRepository notificationRepository;
+    private final UserAchievementRepository achievementRepository;
+    private final AchievementService achievements;
 
     public UserService(UserRepository userRepository, RoleRepository roleRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
-            PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository) {
+            PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.participantRepository = participantRepository;
         this.jwtUtils = jwtUtils;
         this.passwordEncoder = passwordEncoder;
         this.notificationRepository = notificationRepository;
+        this.achievementRepository = achievementRepository;
+        this.achievements = achievements;
     }
 
     public UserSettings getSettings(String username) {
@@ -56,6 +63,7 @@ public class UserService {
     public UserSettings setKioskPin(String username, String pin) {
         User user = findByUsername(username);
         user.setKioskPin(passwordEncoder.encode(pin));
+        achievements.award(user, Achievements.KIOSK_PIN_SET);
         log.info("User {} set their kiosk PIN", username);
         return toSettings(userRepository.save(user));
     }
@@ -222,6 +230,8 @@ public class UserService {
     private void anonymize(User user) {
         linkedParticipant(user.getUsername()).ifPresent(participant -> user.setDisplayName(participant.getFullname()));
         notificationRepository.deleteAllOfUser(user);
+        // trophies are personal; removing them keeps the rarity based on the users that are left
+        achievementRepository.deleteAllOfUser(user);
         // 32 hex characters + domain fit the 50 characters of the column; .invalid can never be a real address
         user.setUsername(user.getId().replace("-", "") + "@deleted.invalid");
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));

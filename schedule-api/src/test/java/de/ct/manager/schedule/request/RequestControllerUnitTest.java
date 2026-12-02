@@ -25,6 +25,7 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractControllerUnitTest;
@@ -37,6 +38,9 @@ public class RequestControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private RequestRepository requestRepository;
+
+    @MockitoBean
+    private AchievementService achievementService;
 
     @Test
     void testListRequests() throws Exception {

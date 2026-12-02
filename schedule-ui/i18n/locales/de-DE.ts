@@ -60,6 +60,78 @@ export default defineI18nLocale(async locale => {
           locked: 'Zu viele Fehlversuche. Die Kiosk-Anmeldung ist für dieses Konto für 15 Minuten gesperrt.'
         }
       },
+      achievements: {
+        title: 'Meine Trophäen',
+        description: 'Trophäen, die du im Verein erspielt hast. Gesperrte bleiben verborgen, bis du sie erhältst.',
+        summary: {
+          unlocked: 'Freigeschaltet',
+          unlockedValue: '{unlocked} von {total}',
+          points: 'Punkte',
+          pointsHint: 'Je seltener eine Trophäe, desto mehr zählt sie.',
+          rank: 'Rangliste',
+          rankValue: 'Platz {rank} von {users}',
+          showLeaderboard: 'Rangliste anzeigen'
+        },
+        tabs: {
+          trophies: 'Trophäen',
+          leaderboard: 'Rangliste'
+        },
+        categories: {
+          GENERAL: 'Allgemein',
+          SCHEDULE: 'Dienstpläne',
+          MAINTENANCE: 'Wartung',
+          OPERATIONS: 'Betrieb'
+        },
+        rarity: {
+          COMMON: 'Common',
+          UNCOMMON: 'Uncommon',
+          RARE: 'Rare',
+          ULTRA_RARE: 'Ultra Rare'
+        },
+        legend: {
+          title: 'Seltenheit',
+          description: 'Wie viele der {users} Mitglieder eine Trophäe besitzen.',
+          COMMON: 'mehr als 50 %',
+          UNCOMMON: '20 – 50 %',
+          RARE: '5 – 20 %',
+          ULTRA_RARE: 'weniger als 5 %'
+        },
+        hidden: {
+          name: 'Versteckte Trophäe',
+          description: 'Erfülle eine geheime Aufgabe, um sie freizuschalten.'
+        },
+        unlockedAt: 'Erhalten am {date}',
+        percentOfUsers: '{percent} % der Mitglieder',
+        points: 'keine Punkte | {n} Punkt | {n} Punkte',
+        empty: 'Es gibt noch keine Trophäen.',
+        loadError: 'Die Trophäen konnten nicht geladen werden.',
+        leaderboard: {
+          description: 'Alle Mitglieder nach den Punkten ihrer Trophäen. Niemand sieht Namen – nur dein eigener Platz ist markiert.',
+          rank: 'Platz',
+          member: 'Mitglied',
+          achievements: 'Trophäen',
+          points: 'Punkte',
+          you: 'Du',
+          anonymous: 'Mitglied'
+        },
+        toast: {
+          unlocked: 'Trophäe freigeschaltet!',
+          close: 'Schließen',
+          open: 'Alle Trophäen',
+          more: 'noch {n} weitere Trophäe | noch {n} weitere Trophäen'
+        },
+        admin: {
+          button: 'Trophäen',
+          title: 'Trophäen von {user}',
+          description: 'Vergib eine Trophäe von Hand oder nimm eine versehentlich vergebene zurück. Eine vergebene Trophäe wird dem Mitglied angezeigt.',
+          earned: 'erspielt am {date}',
+          grantedBy: 'vergeben am {date} von {name}',
+          loadError: 'Die Trophäen dieses Benutzers konnten nicht geladen werden.',
+          error: 'Die Trophäe konnte nicht geändert werden.',
+          grantSuccess: 'Trophäe „{name}“ vergeben',
+          revokeSuccess: 'Trophäe „{name}“ zurückgenommen'
+        }
+      },
       kiosk: {
         title: 'Kiosk',
         description: 'Angemeldet als {user}. Wähle einen Bereich.',
@@ -110,6 +182,7 @@ export default defineI18nLocale(async locale => {
         profile: 'Meine Einstellungen',
         account: 'Benutzerkonto',
         statistics: 'Statistik',
+        achievements: 'Meine Trophäen',
         notifications: 'Benachrichtigungen',
         about: 'About',
         contact: 'Kontakt',

@@ -147,8 +147,9 @@ public class WebSecurityConfig {
                     .requestMatchers("/settings/common-setting/*").permitAll()
                     .requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
                     .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                    // kiosk sessions (shared tablet) reach only maintenance and operations, every other API is closed to them
-                    .requestMatchers("/maintenance/**", "/operations/**").authenticated()
+                    // kiosk sessions (shared tablet) reach only maintenance, operations and their own trophies, every other API is
+                    // closed to them (granting trophies needs ROLE_ADMIN, which kiosk sessions never have)
+                    .requestMatchers("/maintenance/**", "/operations/**", "/achievements/**").authenticated()
                     .anyRequest().access(AuthorizationManagers.allOf(
                         AuthenticatedAuthorizationManager.authenticated(),
                         AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(UserDetailsImpl.KIOSK))))

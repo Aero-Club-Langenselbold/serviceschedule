@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectEventRepository.CommentCounts;
@@ -49,10 +51,11 @@ public class MaintenanceDefectService {
     private final NotificationService notificationService;
     private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceAccess access;
+    private final AchievementService achievements;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository,
-            NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access) {
+            NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -61,6 +64,7 @@ public class MaintenanceDefectService {
         this.notificationService = notificationService;
         this.logbookEntryRepository = logbookEntryRepository;
         this.access = access;
+        this.achievements = achievements;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -112,6 +116,7 @@ public class MaintenanceDefectService {
         apply(defect, request);
         MaintenanceDefect saved = defectRepository.save(defect);
         log(saved, DefectEventAction.REPORTED, actor, null, null);
+        achievements.award(actor, Achievements.DEFECT_REPORTED);
         if (request.assigneeIds() != null && !request.assigneeIds().isEmpty()) {
             access.requireManage(currentUser);
             assign(saved, request.assigneeIds(), actor);
@@ -155,6 +160,7 @@ public class MaintenanceDefectService {
         }
         User actor = access.currentUser(currentUser);
         if (defect.getStatus() != status) {
+            DefectStatus previous = defect.getStatus();
             defect.setStatus(status);
             defect.setDoneBy(status.isClosed() ? actor : null);
             defect.setDoneAt(status.isClosed() ? Instant.now() : null);
@@ -165,6 +171,7 @@ public class MaintenanceDefectService {
                 case REJECTED -> DefectEventAction.REJECTED;
             }, actor, null, reason);
             log.info("User {} set defect {} to {}", currentUser.getUsername(), defect.getTitle(), status);
+            awardStatusChange(previous, status, actor);
         } else if (reason != null) {
             log(defect, DefectEventAction.COMMENTED, actor, null, reason);
         }
@@ -255,7 +262,20 @@ public class MaintenanceDefectService {
         defect.setDoneAt(Instant.now());
         log(defect, DefectEventAction.DONE, actor, null, null);
         defectRepository.save(defect);
+        achievements.award(actor, Achievements.DEFECT_DONE);
         return true;
+    }
+
+    /** Starting, finishing and reopening a closed (done or rejected) defect each earn a trophy. */
+    private void awardStatusChange(DefectStatus previous, DefectStatus status, User actor) {
+        if (previous.isClosed() && !status.isClosed()) {
+            achievements.award(actor, Achievements.DEFECT_REOPENED);
+        }
+        if (status == DefectStatus.IN_PROGRESS) {
+            achievements.award(actor, Achievements.DEFECT_STARTED);
+        } else if (status == DefectStatus.DONE) {
+            achievements.award(actor, Achievements.DEFECT_DONE);
+        }
     }
 
     // --- helpers

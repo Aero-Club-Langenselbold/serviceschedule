@@ -17,12 +17,15 @@ const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
 const ConfirmationDialog = resolveComponent('ConfirmationDialog')
+const AchievementAdminDialog = resolveComponent('AchievementAdminDialog')
 
 const { t } = useI18n()
 const toast = useToast()
 const userStore = useUserStore()
 const { impersonate } = userStore
 const { user } = storeToRefs(userStore)
+// trophies are granted and revoked by hand only while the feature is switched on
+const { achievementsEnabled } = useAchievements()
 
 const errorMessage = ref<string | null>(null)
 const page = ref(1)
@@ -157,6 +160,9 @@ const columns = computed<TableColumn<UserOverview>[]>(() => [
         disabled: !isImpersonable(row.original),
         onClick: () => startImpersonation(row.original)
       }, () => t('users.impersonate')),
+      achievementsEnabled.value
+        ? h(AchievementAdminDialog, { userId: row.original.id, userLabel: row.original.fullname ?? row.original.username })
+        : null,
       isDeletable(row.original)
         ? h('span', { 'data-delete-user': row.original.id }, [h(ConfirmationDialog, {
             variant: 'outline',

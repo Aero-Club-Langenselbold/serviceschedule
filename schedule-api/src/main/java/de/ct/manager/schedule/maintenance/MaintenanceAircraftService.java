@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
@@ -34,11 +36,12 @@ public class MaintenanceAircraftService {
     private final MaintenanceWorkshopService workshopService;
     private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceAccess access;
+    private final AchievementService achievements;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
-            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access) {
+            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements) {
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
@@ -47,6 +50,7 @@ public class MaintenanceAircraftService {
         this.workshopService = workshopService;
         this.logbookEntryRepository = logbookEntryRepository;
         this.access = access;
+        this.achievements = achievements;
     }
 
     @Transactional(readOnly = true)
@@ -143,6 +147,9 @@ public class MaintenanceAircraftService {
                 .map(template -> MaintenanceTaskService.fromTemplate(template, aircraft, slot, actor))
                 .toList();
         taskRepository.saveAll(tasks);
+        if (!tasks.isEmpty()) {
+            achievements.award(actor, Achievements.TASK_CREATED);
+        }
         log.info("User {} created {} tasks from templates for {}", currentUser.getUsername(), tasks.size(), aircraft.getRegistration());
         return new ImportResponse(tasks.size());
     }

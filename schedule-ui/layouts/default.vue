@@ -6,10 +6,12 @@
       <slot />
     </main>
     <Footer />
+    <AchievementToaster />
   </div>
 </template>
 
 <script lang="ts" setup>
+// AchievementToaster: the big toast for new trophies, also in kiosk sessions (does nothing while the feature is off).
 // The kiosk mode (shared tablet) has its own header and larger touch targets, see assets/css/main.css.
 const { isKiosk } = storeToRefs(useUserStore())
 

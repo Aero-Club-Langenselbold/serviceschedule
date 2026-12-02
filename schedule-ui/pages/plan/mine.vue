@@ -89,6 +89,8 @@ const downloadIcs = async () => {
   link.download = t('myServices.fileName')
   link.click()
   window.URL.revokeObjectURL(url)
+  // a GET does not make the toaster look for new trophies by itself
+  useAchievementCheck().value++
 }
 
 watch(showPast, fetchServices)

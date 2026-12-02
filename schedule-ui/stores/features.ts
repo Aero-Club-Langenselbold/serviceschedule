@@ -45,5 +45,7 @@ export const useFeatureStore = defineStore('features', () => {
     }
   }
 
-  return { features, fetchFeatures, validateFeatures }
+  const isActive = (id: string) => features.value.some(feature => feature.id === id)
+
+  return { features, fetchFeatures, validateFeatures, isActive }
 })

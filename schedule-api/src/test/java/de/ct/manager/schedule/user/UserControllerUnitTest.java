@@ -28,6 +28,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.UserAchievementRepository;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.security.JwtUtils;
@@ -41,6 +43,12 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private UserNotificationRepository notificationRepository;
+
+    @MockitoBean
+    private UserAchievementRepository achievementRepository;
+
+    @MockitoBean
+    private AchievementService achievementService;
 
     @Autowired
     private JwtUtils jwtUtils;

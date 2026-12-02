@@ -124,6 +124,33 @@ const logbookFromBody = (body: any, id: string) => ({
     defects: body.defectIds.map((defect: string) => ({ id: defect, title: defect, status: body.markDefectsDone ? 'DONE' : 'OPEN', signed: false })),
     photos: []
 })
+// Trophies: four achievements, two of them unlocked (one granted by an administrator); the toast finds the ones in
+// globalThis.__unseenAchievements (none unless a test sets them).
+const achievementItems = () => [
+    { position: 0, key: 'FIRST_FLIGHT', category: 'GENERAL', unlocked: true, unlockedAt: '2026-11-20T10:00:00Z', icon: 'i-lucide-plane',
+      name: { de: 'Erstflug', en: 'First flight' }, description: { de: 'Zum ersten Mal angemeldet', en: 'Signed in for the first time' }, percent: 80, rarity: 'COMMON', points: 10 },
+    { position: 1, key: null, category: 'GENERAL', unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: 2.5, rarity: 'ULTRA_RARE', points: 100 },
+    { position: 2, key: 'DEFECT_HUNTER', category: 'MAINTENANCE', unlocked: true, unlockedAt: '2026-11-25T10:00:00Z', icon: 'i-lucide-search',
+      name: { de: 'Mängeljäger', en: 'Defect hunter' }, description: { de: 'Zehn Mängel gemeldet', en: 'Reported ten defects' }, percent: 12.5, rarity: 'RARE', points: 50 },
+    { position: 3, key: null, category: 'OPERATIONS', unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: 30, rarity: 'UNCOMMON', points: 20 }
+]
+const achievementOverview = () => ({ userCount: 40, total: 4, unlocked: 2, points: 60, items: achievementItems() })
+const achievementLeaderboard = () => ({
+    userCount: 4,
+    ownRank: 2,
+    rows: [
+        { rank: 1, points: 160, achievements: 3, me: false },
+        { rank: 2, points: 60, achievements: 2, me: true },
+        { rank: 2, points: 60, achievements: 2, me: false },
+        { rank: 4, points: 0, achievements: 0, me: false }
+    ]
+})
+const adminAchievements = () => achievementItems().map((item, index) => ({
+    key: item.key ?? `SECRET_${index}`, category: item.category, icon: item.icon ?? 'i-lucide-star',
+    name: item.name ?? { de: `Geheim ${index}`, en: `Secret ${index}` }, description: item.description ?? { de: 'Bedingung', en: 'Condition' },
+    percent: item.percent, rarity: item.rarity, unlocked: item.unlocked, unlockedAt: item.unlockedAt,
+    grantedBy: item.key === 'DEFECT_HUNTER' ? { id: 'u2', name: 'testadmin' } : null
+}))
 const recordedCalls = (): { url: string, options: any }[] => ((globalThis as any).__apiCalls ??= [])
 const notifications = () => ({
     unreadCount: 1,
@@ -312,6 +339,28 @@ mockNuxtImport('useAPI', () => {
         } else if (/^\/user\/[^/]+\/roles$/.test(url)) {
             // the base role stays, as in the backend
             return { data: { value: { roles: ['ROLE_USER', ...options.body] } }, error: {} }
+        } else if (url === '/achievements') {
+            return (globalThis as any).__achievementsFailing
+                ? { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 500 }) } }
+                : { data: { value: (globalThis as any).__achievementsEmpty ? { userCount: 40, total: 0, unlocked: 0, points: 0, items: [] } : achievementOverview() }, error: {} }
+        } else if (url === '/achievements/leaderboard') {
+            return { data: { value: achievementLeaderboard() }, error: {} }
+        } else if (url === '/achievements/unseen') {
+            return { data: { value: [...((globalThis as any).__unseenAchievements ?? [])] }, error: {} }
+        } else if (/^\/achievements\/[^/]+\/seen$/.test(url)) {
+            const key = url.split('/')[2]
+            ;(globalThis as any).__unseenAchievements = ((globalThis as any).__unseenAchievements ?? []).filter((item: { key: string }) => item.key !== key)
+            return { data: { value: null }, error: {} }
+        } else if (url === '/achievements/users/failing' || url === '/achievements/users/u1/FIRST_FLIGHT') {
+            // loading the trophies of "failing" and taking "First flight" from u1 fail
+            return { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 500 }) } }
+        } else if (/^\/achievements\/users\/[^/]+$/.test(url)) {
+            return { data: { value: adminAchievements() }, error: {} }
+        } else if (/^\/achievements\/users\/[^/]+\/[^/]+$/.test(url)) {
+            const key = url.split('/')[4]
+            return { data: { value: adminAchievements().map(item => item.key === key
+                ? { ...item, unlocked: options.method === 'PUT', unlockedAt: options.method === 'PUT' ? '2026-12-01T10:00:00Z' : null, grantedBy: options.method === 'PUT' ? { id: '1', name: 'testadmin' } : null }
+                : item) }, error: {} }
         } else if (url === '/notifications') {
             return { data: { value: notifications() }, error: {} }
         } else if (/^\/notifications\/(read-all|[^/]+\/read)$/.test(url)) {
@@ -346,7 +395,7 @@ mockNuxtImport('useAPI', () => {
             }
         } else if (url === '/featureflag/active') {
             return {
-                data: { value: [{ id: 'testFeature', description: 'Test Feature', active: true }] },
+                data: { value: (globalThis as any).__featureFlags ?? [{ id: 'testFeature', description: 'Test Feature', active: true }] },
                 error: {}
             }
         } else if (url === '/auth/signup') {

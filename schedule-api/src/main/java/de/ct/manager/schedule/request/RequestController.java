@@ -10,6 +10,7 @@ import org.springframework.data.web.SortDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 
 
@@ -28,9 +31,11 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 public class RequestController {
 
     private final RequestService requestService;
+    private final AchievementService achievements;
 
-    public RequestController(RequestService requestService) {
+    public RequestController(RequestService requestService, AchievementService achievements) {
         this.requestService = requestService;
+        this.achievements = achievements;
     }
 
     @GetMapping("/list")
@@ -70,7 +75,13 @@ public class RequestController {
 
     @PostMapping("/save")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
-    public ResponseEntity<Request> createOrUpdateRequest(@RequestBody Request request) {
-        return ResponseEntity.ok(requestService.createOrUpdateRequest(request));
+    public ResponseEntity<Request> createOrUpdateRequest(@RequestBody Request request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        // the entity carries a fresh id from its constructor, so a new request is one that does not exist yet
+        boolean created = request.getId() == null || request.getId().isEmpty() || requestService.getRequestById(request.getId()) == null;
+        Request saved = requestService.createOrUpdateRequest(request);
+        if (created) {
+            achievements.award(currentUser, Achievements.REQUEST_REPORTED);
+        }
+        return ResponseEntity.ok(saved);
     }
 }

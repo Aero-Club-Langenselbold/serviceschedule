@@ -26,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookDtos.LinkedDefect;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryRequest;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryResponse;
@@ -79,11 +81,12 @@ public class LogbookService {
     private final UserRepository userRepository;
     private final MaintenanceAccess access;
     private final ZoneId zone;
+    private final AchievementService achievements;
 
     public LogbookService(LogbookEntryRepository entryRepository, LogbookPhotoRepository photoRepository, LogbookPhotoContentRepository contentRepository,
             MaintenanceAircraftRepository aircraftRepository, MaintenanceDefectRepository defectRepository, MaintenanceInventoryItemRepository itemRepository,
             MaintenanceDefectService defectService, MaintenanceInventoryService inventoryService, UserRepository userRepository, MaintenanceAccess access,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
         this.entryRepository = entryRepository;
         this.photoRepository = photoRepository;
         this.contentRepository = contentRepository;
@@ -95,6 +98,7 @@ public class LogbookService {
         this.userRepository = userRepository;
         this.access = access;
         this.zone = ZoneId.of(zone);
+        this.achievements = achievements;
     }
 
     public LocalDate today() {
@@ -137,6 +141,7 @@ public class LogbookService {
         entry.setCreatedBy(actor);
         apply(entry, request, actor);
         LogbookEntry saved = entryRepository.saveAndFlush(entry);
+        achievements.award(actor, Achievements.LOGBOOK_ENTRY_WRITTEN);
         log.info("User {} wrote logbook entry '{}' for {}", currentUser.getUsername(), saved.getSummary(), saved.getAircraft().getRegistration());
         return toResponse(saved, currentUser);
     }
@@ -179,6 +184,7 @@ public class LogbookService {
         LogbookPhoto photo = new LogbookPhoto();
         photo.setEntry(entry);
         photo.setUploadedBy(access.currentUser(currentUser));
+        achievements.award(photo.getUploadedBy(), Achievements.PHOTO_UPLOADED);
         photo.setFilename(upload.filename());
         photo.setContentType(upload.contentType());
         photo.setSize(upload.data().length);
@@ -300,6 +306,8 @@ public class LogbookService {
                 material.setEntry(entry);
                 material.setItem(item);
                 bookedBefore.put(material, 0);
+                // material from the inventory noted in the logbook
+                achievements.award(actor, Achievements.INVENTORY_USED);
             }
             MaintenanceInventoryItem item = material.getItem();
             if (item != null) {

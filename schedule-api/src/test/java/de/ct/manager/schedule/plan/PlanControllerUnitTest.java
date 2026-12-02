@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.participant.DateParticipantAvailability;
 import de.ct.manager.schedule.participant.DateParticipantAvailabilityRepository;
 import de.ct.manager.schedule.participant.Participant;
@@ -60,6 +61,9 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private SettingsRepository settingsRepository;
+
+    @MockitoBean
+    private AchievementService achievementService;
 
     @Test
     void testListPlans() throws Exception {

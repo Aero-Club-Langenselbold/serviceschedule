@@ -19,6 +19,11 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     Optional<User> findByIdAndDeletedAtIsNull(String id);
 
+    long countByDeletedAtIsNull();
+
+    @Query("SELECT u.id FROM User u WHERE u.deletedAt IS NULL")
+    List<String> findAllIdsByDeletedAtIsNull();
+
     /** Users granted the right explicitly; administrators hold every right through the hierarchy and are not included. */
     @Query("SELECT u FROM User u WHERE :permission MEMBER OF u.permissions")
     List<User> findAllWithPermission(UserPermission permission);

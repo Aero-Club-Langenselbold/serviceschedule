@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -38,12 +40,14 @@ public class KioskAuthService {
     private final UserService userService;
     private final JwtUtils jwtUtils;
     private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
+    private final AchievementService achievements;
     private Clock clock = Clock.systemUTC();
 
-    public KioskAuthService(UserRepository userRepository, UserService userService, JwtUtils jwtUtils) {
+    public KioskAuthService(UserRepository userRepository, UserService userService, JwtUtils jwtUtils, AchievementService achievements) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.jwtUtils = jwtUtils;
+        this.achievements = achievements;
     }
 
     public JwtResponse signIn(KioskLoginRequest request) {
@@ -63,6 +67,7 @@ public class KioskAuthService {
         attempts.remove(key);
 
         UserDetailsImpl details = UserDetailsImpl.kiosk(user);
+        achievements.award(user, Achievements.KIOSK_SIGNED_IN);
         log.info("User {} signed in through the kiosk mode", user.getUsername());
         return JwtResponse.of(jwtUtils.generateKioskToken(details), details, null);
     }

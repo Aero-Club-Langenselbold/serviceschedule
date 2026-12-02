@@ -37,8 +37,12 @@ it ('Downloads the services as calendar file', async () => {
     expect(this.download).toBe('my-services.ics')
   })
 
+  const checks = useAchievementCheck().value
+
   await page.findAll('button').find(button => button.text().includes('Calendar (ICS)'))!.trigger('click')
   await vi.waitFor(() => expect(click).toHaveBeenCalled())
   expect(createObjectURL).toHaveBeenCalled()
+  // the download may have earned a trophy: the toast looks at once
+  expect(useAchievementCheck().value).toBe(checks + 1)
   click.mockRestore()
 })

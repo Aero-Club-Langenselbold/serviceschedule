@@ -13,6 +13,8 @@ const KIOSK_PATHS: RegExp[] = [
   /^\/kiosk$/,
   /^\/login$/,
   /^\/permission-denied$/,
+  // the own trophies (the toast links there)
+  /^\/achievements$/,
   /^\/maintenance$/,
   /^\/maintenance\/(defects|logbook|schedule|inventory)$/,
   /^\/maintenance\/winch(\/history|\/days\/[^/]+)?$/,

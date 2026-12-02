@@ -57,6 +57,9 @@ importers:
       '@iconify-json/circle-flags':
         specifier: ^1.2.14
         version: 1.2.14
+      '@iconify-json/fluent-emoji-flat':
+        specifier: ^1.2.6
+        version: 1.2.6
       '@iconify-json/lucide':
         specifier: ^1.2.151
         version: 1.2.151
@@ -787,6 +790,9 @@ packages:
 
   '@iconify-json/circle-flags@1.2.14':
     resolution: {integrity: sha512-svZ6j9ZaHc69eWdO5cY0wiaEo0A9kiiXM8diPx/0JkcBmKhW6Mt5e3OBOSkGBhOOwqV3q6q7DBbDGIwg6Nzz8g==}
+
+  '@iconify-json/fluent-emoji-flat@1.2.6':
+    resolution: {integrity: sha512-RY47RgPb47fYUiyrA64sIOL0+UU02s29sXpNBbIQRBUlPlfNFTKUmZDERGuxDs/7yNGWqQYvuaSYM1M4fRXlUw==}
 
   '@iconify-json/heroicons@1.2.3':
     resolution: {integrity: sha512-n+vmCEgTesRsOpp5AB5ILB6srsgsYK+bieoQBNlafvoEhjVXLq8nIGN4B0v/s4DUfa0dOrjwE/cKJgIKdJXOEg==}
@@ -5661,6 +5667,10 @@ snapshots:
       vue: 3.5.46(typescript@6.0.3)
 
   '@iconify-json/circle-flags@1.2.14':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/fluent-emoji-flat@1.2.6':
     dependencies:
       '@iconify/types': 2.0.0
 

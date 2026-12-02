@@ -8,6 +8,11 @@
 
       <div class="ml-auto flex min-w-0 items-center gap-2">
         <span class="hidden min-w-0 truncate text-sm text-muted md:inline" data-kiosk-user>{{ user?.username }}</span>
+        <UButton
+          v-if="achievementsEnabled" to="/achievements" size="xl" icon="i-lucide-trophy"
+          :color="route.path === '/achievements' ? 'primary' : 'neutral'" :variant="route.path === '/achievements' ? 'solid' : 'ghost'"
+          :aria-label="$t('nav.achievements')" :title="$t('nav.achievements')" data-kiosk-achievements
+        />
         <UDropdownMenu :items="languages">
           <UButton color="neutral" variant="ghost" size="xl" :aria-label="$t('nav.language')" :icon="locale === 'en' ? 'circle-flags:us' : 'circle-flags:de'" />
         </UDropdownMenu>
@@ -48,6 +53,8 @@ const { logout } = userStore
 const { user } = storeToRefs(userStore)
 
 const active = computed(() => activeKioskDestination(route.path))
+// the own trophies of the signed in member (while the feature is switched on)
+const { achievementsEnabled } = useAchievements()
 
 const signOut = async () => {
   await logout()

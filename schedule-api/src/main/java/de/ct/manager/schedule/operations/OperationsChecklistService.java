@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
@@ -70,11 +72,12 @@ public class OperationsChecklistService {
     private final NotificationService notificationService;
     private final MaintenanceAccess access;
     private final ZoneId zone;
+    private final AchievementService achievements;
 
     public OperationsChecklistService(OperationsChecklistTemplateRepository templateRepository, OperationsChecklistRepository checklistRepository,
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
-            MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -84,6 +87,7 @@ public class OperationsChecklistService {
         this.notificationService = notificationService;
         this.access = access;
         this.zone = ZoneId.of(zone);
+        this.achievements = achievements;
     }
 
     /** The day of the club, independent of the time zone of the server. */
@@ -307,6 +311,7 @@ public class OperationsChecklistService {
         checklist.setSubmittedAt(Instant.now());
         checklistRepository.save(checklist);
         notificationService.checklistSubmitted(checklist, actor);
+        achievements.award(actor, Achievements.CHECKLIST_SUBMITTED);
         log.info("User {} submitted the {} checklist of {} on {}", currentUser.getUsername(), checklist.getKind(),
                 checklist.getAircraft().getRegistration(), checklist.getDate());
         return toDetail(checklist, currentUser);
@@ -321,6 +326,7 @@ public class OperationsChecklistService {
         }
         checklist.setStatus(ChecklistStatus.APPROVED);
         checklist.setApprovedBy(access.currentUser(currentUser));
+        achievements.award(checklist.getApprovedBy(), Achievements.CHECKLIST_APPROVED);
         checklist.setApprovedAt(Instant.now());
         checklistRepository.save(checklist);
         notificationService.checklistDone(checklist);

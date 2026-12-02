@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import de.ct.manager.schedule.user.User;
 import org.springframework.data.jpa.repository.Query;
 
 public interface WinchIncidentRepository extends JpaRepository<WinchIncident, String> {
@@ -28,6 +30,9 @@ public interface WinchIncidentRepository extends JpaRepository<WinchIncident, St
     @Query("SELECT i.day.id AS dayId, t.id AS typeId, t.name AS typeName, t.position AS sortOrder, COUNT(i) AS total "
             + "FROM WinchIncident i JOIN i.type t WHERE i.day IN :days GROUP BY i.day.id, t.id, t.name, t.position")
     List<TypeCount> countByDayAndType(Collection<WinchDay> days);
+
+    /** Incidents one driver recorded on a day (trophy for many in one day). */
+    long countByDayAndDriver(WinchDay day, User driver);
 
     interface TypeCount {
         String getDayId();

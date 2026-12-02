@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { ACHIEVEMENT_ICONS } from './achievement-icons'
+
 export default defineNuxtConfig({
   compatibilityDate: '2024-11-01',
   devtools: { enabled: true },
@@ -18,6 +20,8 @@ export default defineNuxtConfig({
   icon: {
     clientBundle: {
       scan: true,
+      // named only in the backend (trophy catalog), the scan cannot find them
+      icons: ACHIEVEMENT_ICONS.map(icon => icon.replace('i-fluent-emoji-flat-', 'fluent-emoji-flat:')),
       sizeLimitKb: 1024
     }
   },

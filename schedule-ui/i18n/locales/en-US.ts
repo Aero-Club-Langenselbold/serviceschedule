@@ -46,7 +46,7 @@ export default defineI18nLocale(async locale => {
         register: 'Register',
         forgot: 'Forgot password?',
         authSecret: 'Authentication Secret (if 2FA is enabled)',
-        securityAnswer: 'Antwort auf Sicherheitsfrage',
+        securityAnswer: 'Answer to the security question',
         modes: {
           regular: 'Regular',
           kiosk: 'Kiosk'
@@ -58,6 +58,78 @@ export default defineI18nLocale(async locale => {
           submit: 'Sign in to kiosk mode',
           invalid: 'Wrong e-mail address or PIN – or no kiosk PIN is set for this account.',
           locked: 'Too many failed attempts. The kiosk sign in of this account is locked for 15 minutes.'
+        }
+      },
+      achievements: {
+        title: 'My trophies',
+        description: 'Trophies you earned in the club. Locked ones stay hidden until you get them.',
+        summary: {
+          unlocked: 'Unlocked',
+          unlockedValue: '{unlocked} of {total}',
+          points: 'Points',
+          pointsHint: 'The rarer a trophy, the more it counts.',
+          rank: 'Leaderboard',
+          rankValue: 'Place {rank} of {users}',
+          showLeaderboard: 'Show leaderboard'
+        },
+        tabs: {
+          trophies: 'Trophies',
+          leaderboard: 'Leaderboard'
+        },
+        categories: {
+          GENERAL: 'General',
+          SCHEDULE: 'Service plans',
+          MAINTENANCE: 'Maintenance',
+          OPERATIONS: 'Operations'
+        },
+        rarity: {
+          COMMON: 'Common',
+          UNCOMMON: 'Uncommon',
+          RARE: 'Rare',
+          ULTRA_RARE: 'Ultra rare'
+        },
+        legend: {
+          title: 'Rarity',
+          description: 'How many of the {users} members hold a trophy.',
+          COMMON: 'more than 50 %',
+          UNCOMMON: '20 – 50 %',
+          RARE: '5 – 20 %',
+          ULTRA_RARE: 'less than 5 %'
+        },
+        hidden: {
+          name: 'Hidden trophy',
+          description: 'Complete a secret task to unlock it.'
+        },
+        unlockedAt: 'Unlocked on {date}',
+        percentOfUsers: '{percent} % of the members',
+        points: 'no points | {n} point | {n} points',
+        empty: 'There are no trophies yet.',
+        loadError: 'The trophies could not be loaded.',
+        leaderboard: {
+          description: 'All members ranked by the points of their trophies. Nobody sees names – only your own place is marked.',
+          rank: 'Place',
+          member: 'Member',
+          achievements: 'Trophies',
+          points: 'Points',
+          you: 'You',
+          anonymous: 'Member'
+        },
+        toast: {
+          unlocked: 'Trophy unlocked!',
+          close: 'Close',
+          open: 'All trophies',
+          more: '{n} more trophy waiting | {n} more trophies waiting'
+        },
+        admin: {
+          button: 'Trophies',
+          title: 'Trophies of {user}',
+          description: 'Grant a trophy by hand or take back one granted by mistake. A granted trophy is shown to the member.',
+          earned: 'earned on {date}',
+          grantedBy: 'granted on {date} by {name}',
+          loadError: 'The trophies of this user could not be loaded.',
+          error: 'The trophy could not be changed.',
+          grantSuccess: 'Trophy "{name}" granted',
+          revokeSuccess: 'Trophy "{name}" taken back'
         }
       },
       kiosk: {
@@ -110,6 +182,7 @@ export default defineI18nLocale(async locale => {
         profile: 'My settings',
         account: 'Account',
         statistics: 'Statistics',
+        achievements: 'My trophies',
         notifications: 'Notifications',
         about: 'About',
         contact: 'Contact',
@@ -319,7 +392,7 @@ export default defineI18nLocale(async locale => {
           }
         },
         statistics: {
-          totalCount: 'Gesamtanzahl Dienste'
+          totalCount: 'Total number of services'
         }
       },
       availabilities: {
