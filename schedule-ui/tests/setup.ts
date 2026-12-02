@@ -228,8 +228,25 @@ const statistics = (area: string, params: URLSearchParams) => {
         }
         default: {
             const published = params.get('publishedOnly') !== 'false'
+            const planId = params.get('planId')
+            const planOptions = [
+                { id: 'pl2', name: 'Entwurf', published: false, from: '2026-07-01', to: '2026-07-31' },
+                { id: 'pl1', name: 'Saison 2026', published: true, from: '2026-03-01', to: '2026-10-31' }
+            ]
+            if (planId) {
+                return {
+                    from: '2026-03-01', to: '2026-10-31', publishedOnly: false, planId,
+                    services: [{ id: 'sv1', name: 'Flugleiter', active: true }, { id: 'sv2', name: 'Windenfahrer', active: true }],
+                    entries: 4, activeParticipants: 1, averagePerActiveParticipant: 4,
+                    participants: [
+                        { id: 'p1', name: 'Test, Tina', active: true, removed: false, total: 4, services: { sv1: 3, sv2: 1 }, first: '2026-05-03', last: '2026-06-04', availabilities: 2, deviation: 0 }
+                    ],
+                    plans: [{ id: planId, name: planId === 'pl1' ? 'Saison 2026' : 'Entwurf', published: planId === 'pl1', serviceDays: 4, required: 4, assigned: 4, missing: 0 }],
+                    planOptions
+                }
+            }
             return {
-                ...period, publishedOnly: published,
+                ...period, publishedOnly: published, planId: null,
                 services: [{ id: 'sv1', name: 'Flugleiter', active: true }, { id: 'sv2', name: 'Windenfahrer', active: true }],
                 entries: published ? 5 : 6, activeParticipants: 3, averagePerActiveParticipant: 1,
                 participants: [
@@ -237,10 +254,9 @@ const statistics = (area: string, params: URLSearchParams) => {
                     { id: null, name: 'Muster, Max', active: false, removed: true, total: 1, services: { sv1: 0, sv2: 1 }, first: '2026-06-07', last: '2026-06-07', availabilities: 0, deviation: null },
                     { id: 'p4', name: 'Null, Nina', active: true, removed: false, total: 0, services: { sv1: 0, sv2: 0 }, first: null, last: null, availabilities: 0, deviation: -1 }
                 ],
-                months: statisticsMonths(['sv1', 'sv2'], { '2026-01': { sv1: 2, sv2: 1 } }),
-                weekdays: ['1', '2', '3', '4', '5', '6', '7'].map(day => ({ month: day, counts: { sv1: day === '6' ? 2 : 0, sv2: day === '6' ? 2 : 0 } })),
                 plans: [{ id: 'pl1', name: 'Saison 2026', published: true, serviceDays: 5, required: 6, assigned: 5, missing: 1 }]
-                    .concat(published ? [] : [{ id: 'pl2', name: 'Entwurf', published: false, serviceDays: 1, required: 1, assigned: 1, missing: 0 }])
+                    .concat(published ? [] : [{ id: 'pl2', name: 'Entwurf', published: false, serviceDays: 1, required: 1, assigned: 1, missing: 0 }]),
+                planOptions
             }
         }
     }

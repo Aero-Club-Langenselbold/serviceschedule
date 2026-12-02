@@ -143,7 +143,7 @@ const actionsFor = (plan: Plan) => {
     tooltip: t('plan.statisticsInfo'),
     icon: 'i-lucide-chart-bar',
     disabled: !plan.published,
-    onClick: () => navigateTo(`/plan/statistics/${plan.id}`)
+    onClick: () => navigateTo({ path: '/statistics', query: { tab: 'schedule', plan: plan.id } })
   }, pdf, {
     label: t('plan.actionLabels.csv'),
     tooltip: t('plan.csvInfo'),

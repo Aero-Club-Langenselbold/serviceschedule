@@ -282,7 +282,8 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         JsonNode entry = plan.get("entries").get(0);
         Assertions.assertThat(entry.get("participant").isNull()).isTrue();
         Assertions.assertThat(entry.get("participantName").asText()).isEqualTo("Muster, Max");
-        Assertions.assertThat(asAdmin(HttpMethod.GET, "plan/statistics/7100", null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode statistics = json(asAdmin(HttpMethod.GET, "statistics/schedule?planId=7100", null));
+        Assertions.assertThat(statistics.get("participants").findValuesAsText("name")).contains("Muster, Max");
         ResponseEntity<String> csv = asAdmin(HttpMethod.GET, "plan/download/csv/7100/7001", null);
         Assertions.assertThat(csv.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(csv.getBody()).contains("Muster, Max");

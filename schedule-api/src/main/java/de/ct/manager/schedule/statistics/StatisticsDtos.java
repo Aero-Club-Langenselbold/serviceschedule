@@ -137,10 +137,16 @@ public final class StatisticsDtos {
 
     // --- service schedules
 
-    /** Months and weekdays (1 = Monday) are keyed by service id. */
-    public record ScheduleStatistics(LocalDate from, LocalDate to, boolean publishedOnly, List<Ref> services, long entries,
+    /**
+     * Evaluation across all plans of the period ({@code planId} null) or of a single plan ({@code from}/{@code to} = the
+     * plan's range). {@code planOptions} lists every plan for choosing one.
+     */
+    public record ScheduleStatistics(LocalDate from, LocalDate to, boolean publishedOnly, String planId, List<Ref> services, long entries,
             long activeParticipants, Double averagePerActiveParticipant, List<ScheduleParticipantRow> participants,
-            List<MonthRow> months, List<MonthRow> weekdays, List<SchedulePlanRow> plans) {
+            List<SchedulePlanRow> plans, List<SchedulePlanOption> planOptions) {
+    }
+
+    public record SchedulePlanOption(String id, String name, boolean published, LocalDate from, LocalDate to) {
     }
 
     /**

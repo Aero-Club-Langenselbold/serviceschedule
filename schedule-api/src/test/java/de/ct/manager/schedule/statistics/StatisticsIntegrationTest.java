@@ -405,10 +405,9 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(none.get("total").asLong()).isZero();
         Assertions.assertThat(none.get("deviation").asDouble()).isEqualTo(-1.0);
 
-        // Saturdays (6): two Flugleiter, two Windenfahrer; Sunday (7): one Flugleiter
-        Assertions.assertThat(counts(schedule.get("weekdays").get(5).get("counts"))).containsExactly(Map.entry("st-sv1", 2L), Map.entry("st-sv2", 2L));
-        Assertions.assertThat(counts(schedule.get("weekdays").get(6).get("counts"))).containsExactly(Map.entry("st-sv1", 1L), Map.entry("st-sv2", 0L));
-        Assertions.assertThat(counts(month(schedule.get("months"), "2025-05").get("counts"))).containsExactly(Map.entry("st-sv1", 2L), Map.entry("st-sv2", 1L));
+        Assertions.assertThat(schedule.get("planId").isNull()).isTrue();
+        Assertions.assertThat(schedule.has("months")).isFalse();
+        Assertions.assertThat(schedule.get("planOptions").findValuesAsText("name")).containsSubsequence("Entwurf 2025", "Saison 2025");
 
         JsonNode plans = schedule.get("plans");
         Assertions.assertThat(plans.findValuesAsText("name")).containsExactly("Saison 2025");
@@ -425,5 +424,30 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(schedule.get("plans").findValuesAsText("name")).containsExactly("Entwurf 2025", "Saison 2025");
         Assertions.assertThat(schedule.get("participants").get(0).get("total").asLong()).isEqualTo(2);
         Assertions.assertThat(schedule.get("participants").findValuesAsText("name")).startsWith("Kollege, Kurt", "Test, Tina");
+    }
+
+    @Test
+    void testSinglePlanOverItsWholeRange() throws Exception {
+        // the period and publishedOnly are ignored: the entry of 2024 belongs to the plan as well
+        JsonNode schedule = fetch("schedule" + YEAR_2025 + "&planId=st-pl1");
+
+        Assertions.assertThat(schedule.get("planId").asText()).isEqualTo("st-pl1");
+        Assertions.assertThat(schedule.get("from").asText()).isEqualTo("2025-03-01");
+        Assertions.assertThat(schedule.get("to").asText()).isEqualTo("2025-10-31");
+        Assertions.assertThat(schedule.get("entries").asLong()).isEqualTo(6);
+        JsonNode tina = schedule.get("participants").get(0);
+        Assertions.assertThat(tina.get("name").asText()).isEqualTo("Test, Tina");
+        Assertions.assertThat(counts(tina.get("services"))).containsExactly(Map.entry("st-sv1", 3L), Map.entry("st-sv2", 0L));
+        Assertions.assertThat(schedule.get("plans").findValuesAsText("name")).containsExactly("Saison 2025");
+
+        JsonNode draft = fetch("schedule?planId=st-pl2");
+        Assertions.assertThat(draft.get("entries").asLong()).isEqualTo(1);
+        Assertions.assertThat(draft.get("participants").get(0).get("name").asText()).isEqualTo("Kollege, Kurt");
+        Assertions.assertThat(counts(draft.get("participants").get(0).get("services"))).containsExactly(Map.entry("st-sv1", 1L), Map.entry("st-sv2", 0L));
+    }
+
+    @Test
+    void testUnknownPlanIsNotFound() {
+        Assertions.assertThat(get("schedule?planId=unknown", createHeadersWithToken(UserRole.ROLE_ADMIN)).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

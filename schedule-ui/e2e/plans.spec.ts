@@ -274,14 +274,13 @@ test.describe('Finaler Dienstplan', () => {
 })
 
 test.describe('Statistik', () => {
-  test('zeigt Dienste je Teilnehmer und sortiert', async ({ page, loginAs }) => {
+  test('öffnet die Statistik des Plans und zählt die Dienste je Dienstart', async ({ page, loginAs }) => {
     await loginAs('schedule')
-    await page.goto('/plan/statistics/plan-published')
+    await page.goto('/statistics?tab=schedule&plan=plan-published')
 
-    await expect(row(page, 'Anna Albers')).toContainText('4')
-    await expect(row(page, 'Ben Becker')).toContainText('2')
-
-    await page.getByRole('button', { name: 'Gesamtanzahl Dienste' }).click()
-    await expect(page.locator('tbody tr').first()).toContainText('Ben Becker')
+    const anna = page.locator('[data-statistics-card="schedule-participants"] tbody tr').filter({ hasText: 'Anna Albers' })
+    await expect(anna.locator('td')).toContainText(['Anna Albers', '3', '1', '4'])
+    const ben = page.locator('[data-statistics-card="schedule-participants"] tbody tr').filter({ hasText: 'Ben Becker' })
+    await expect(ben.locator('td')).toContainText(['Ben Becker', '2', '0', '2'])
   })
 })

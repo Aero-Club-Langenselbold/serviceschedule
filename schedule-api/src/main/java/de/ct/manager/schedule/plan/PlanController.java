@@ -165,9 +165,4 @@ public class PlanController {
         return ResponseEntity.ok(planService.getAvailableServices(planId, date));
     }
 
-    @GetMapping("/statistics/{planId}")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
-    public ResponseEntity<List<PlanStatistics>> getPlanStatistics(@PathVariable String planId) {
-        return ResponseEntity.ok(planService.getPlanStatistics(planId));
-    }
 }

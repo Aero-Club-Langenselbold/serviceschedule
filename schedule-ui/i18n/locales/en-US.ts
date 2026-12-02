@@ -390,9 +390,6 @@ export default defineI18nLocale(async locale => {
             available: 'Available (not saved yet)',
             requested: 'Requested (not saved yet)'
           }
-        },
-        statistics: {
-          totalCount: 'Total number of services'
         }
       },
       availabilities: {
@@ -1308,6 +1305,14 @@ export default defineI18nLocale(async locale => {
           lastUsed: 'Last used'
         },
         schedule: {
+          scope: 'Evaluation',
+          scopes: {
+            all: 'All plans in the period',
+            plan: 'Per service plan'
+          },
+          selectPlan: 'Service plan',
+          noPlans: 'There are no service plans yet.',
+          planRange: 'Whole plan from {from} to {to}, regardless of the chosen period.',
           publishedOnly: 'Published plans only',
           entries: 'Services assigned',
           activeParticipants: 'Active participants',
@@ -1316,7 +1321,7 @@ export default defineI18nLocale(async locale => {
           missing: 'Places left empty',
           missingHint: 'required but not assigned',
           perParticipant: 'Services per participant',
-          perParticipantDescription: 'Participants with at least one service in the period.',
+          perParticipantDescription: 'Participants with at least one service.',
           table: 'Participants',
           participant: 'Participant',
           removed: 'removed',
@@ -1324,8 +1329,6 @@ export default defineI18nLocale(async locale => {
           deviation: 'Deviation from Ø',
           range: 'First – last service',
           availabilities: 'Availabilities entered',
-          perMonth: 'Services per month',
-          perWeekday: 'Services per weekday',
           plans: 'Per plan',
           plansDescription: 'Service days of the plans within the period.',
           plan: 'Plan',

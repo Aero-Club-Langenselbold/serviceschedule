@@ -388,12 +388,6 @@ export class MockApi {
     if (path.startsWith('/plan/updatePlanEntry/')) {
       return body.map((entry: any, i: number) => ({ ...entry, id: `updated-${i}` }))
     }
-    if (path.startsWith('/plan/statistics/')) {
-      return [
-        { participant: s.participants[0], serviceCount: { s1: 3, s2: 1 }, totalCount: 4 },
-        { participant: s.participants[1], serviceCount: { s1: 2 }, totalCount: 2 },
-      ]
-    }
     if (path.startsWith('/plan/download/pdf/')) return new RawResponse('application/pdf', '%PDF-1.4 mock')
     if (path.startsWith('/plan/download/csv/')) return new RawResponse('text/csv', 'Datum;Name\n03.10.2026;Müller')
 
@@ -890,14 +884,22 @@ function statisticsOf(area: string, query: URLSearchParams) {
       activity: Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => d >= 5 && h >= 8 && h <= 18 ? (h % 5) + 1 : 0)),
       keys: [{ key: 'XXXXXF1234', total: 27, byStatus: { UNAUTHORIZED_KEY: 0, AUTHORIZED_KEY: 27, UNKNOWN_KEY: 0, NOT_IMPLEMENTED: 0 }, lastUsed: '2026-05-01T18:00:00' }],
     }
-    default: return {
-      ...period, publishedOnly: query.get('publishedOnly') !== 'false',
+    default: return query.get('planId') ? {
+      from: '2026-05-01', to: '2026-09-30', publishedOnly: false, planId: query.get('planId'),
+      services: [{ id: 's1', name: 'Frühdienst', active: true }, { id: 's2', name: 'Spätdienst', active: true }],
+      entries: 6, activeParticipants: 2, averagePerActiveParticipant: 3,
+      participants: [{ id: 'p1', name: 'Anna Albers', active: true, removed: false, total: 4, services: { s1: 3, s2: 1 }, first: '2026-05-02', last: '2026-06-20', availabilities: 6, deviation: 1 },
+        { id: 'p2', name: 'Ben Becker', active: true, removed: false, total: 2, services: { s1: 2, s2: 0 }, first: '2026-05-03', last: '2026-06-13', availabilities: 4, deviation: -1 }],
+      plans: [{ id: query.get('planId'), name: 'Sommer', published: true, serviceDays: 6, required: 8, assigned: 6, missing: 2 }],
+      planOptions: [{ id: 'plan-published', name: 'Sommer', published: true, from: '2026-05-01', to: '2026-09-30' }],
+    } : {
+      ...period, publishedOnly: query.get('publishedOnly') !== 'false', planId: null,
       services: [{ id: 's1', name: 'Frühdienst', active: true }, { id: 's2', name: 'Spätdienst', active: true }],
       entries: 8, activeParticipants: 2, averagePerActiveParticipant: 4,
       participants: [{ id: 'p1', name: 'Anna Albers', active: true, removed: false, total: 5, services: { s1: 3, s2: 2 }, first: '2026-05-02', last: '2026-06-20', availabilities: 6, deviation: 1 },
         { id: 'p3', name: 'Clara Christ', active: true, removed: false, total: 3, services: { s1: 1, s2: 2 }, first: '2026-05-03', last: '2026-06-13', availabilities: 4, deviation: -1 }],
-      months: monthRows(['s1', 's2']), weekdays: ['1', '2', '3', '4', '5', '6', '7'].map(day => ({ month: day, counts: { s1: day >= '6' ? 3 : 0, s2: day >= '6' ? 1 : 0 } })),
       plans: [{ id: 'plan1', name: 'Sommer', published: true, serviceDays: 8, required: 16, assigned: 8, missing: 8 }],
+      planOptions: [{ id: 'plan-published', name: 'Sommer', published: true, from: '2026-05-01', to: '2026-09-30' }],
     }
   }
 }

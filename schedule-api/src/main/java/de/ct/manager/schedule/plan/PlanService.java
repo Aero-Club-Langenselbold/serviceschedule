@@ -205,30 +205,6 @@ public class PlanService {
         return serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
     }
 
-    public List<PlanStatistics> getPlanStatistics(String planId) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
-
-        // entries of removed participants (participant null) are not counted, the statistics serve the planning
-        Map<Participant, Map<String, Long>> participantServiceAssignments = plan.getEntries().stream()
-            .filter(entry -> entry.getParticipant() != null)
-            .collect(
-                Collectors.groupingBy(PlanEntry::getParticipant, Collectors.groupingBy(entry -> entry.getService().getId(), Collectors.counting()))
-            );
-
-        return participantServiceAssignments.entrySet().stream()
-            .map(participantEntry -> {
-                Participant participant = participantEntry.getKey();
-                Map<String, Long> serviceCounts = participantEntry.getValue();
-
-                PlanStatistics stat = new PlanStatistics();
-                stat.setParticipant(participant);
-                stat.setServiceCount(serviceCounts);
-                return stat;
-            })
-            .sorted(Comparator.comparing(stat -> stat.getParticipant().getFullname()))
-            .toList();
-    }
-
     public byte[] generatePlanPDF(String id) {
         Plan plan = planRepository.findById(id).orElse(null);
 

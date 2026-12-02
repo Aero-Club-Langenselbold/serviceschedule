@@ -66,12 +66,14 @@ export type ScheduleParticipantRow = {
     first: string | null, last: string | null, availabilities: number, deviation: number | null
 }
 
+export type SchedulePlanOption = { id: string, name: string, published: boolean, from: string | null, to: string | null }
+
+/** Across all plans of the period (planId null) or of one plan (from/to = the plan's range). */
 export type ScheduleStatistics = {
-    from: string, to: string, publishedOnly: boolean, services: StatisticsRef[], entries: number, activeParticipants: number,
+    from: string, to: string, publishedOnly: boolean, planId: string | null, services: StatisticsRef[], entries: number, activeParticipants: number,
     averagePerActiveParticipant: number | null, participants: ScheduleParticipantRow[],
-    /** months keyed yyyy-MM, weekdays keyed 1 (Monday) … 7 */
-    months: MonthRow[], weekdays: MonthRow[],
-    plans: { id: string, name: string, published: boolean, serviceDays: number, required: number, assigned: number, missing: number }[]
+    plans: { id: string, name: string, published: boolean, serviceDays: number, required: number, assigned: number, missing: number }[],
+    planOptions: SchedulePlanOption[]
 }
 
 export type StatisticsPeriod = { from: string, to: string }

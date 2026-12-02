@@ -12,7 +12,7 @@ const pages: [Role, string][] = [
   ['admin', '/plan/add'],
   ['admin', '/plan/details/plan-open'],
   ['admin', '/plan/availabilities/plan-open'],
-  ['admin', '/plan/statistics/plan-published'],
+  ['admin', '/statistics?tab=schedule&plan=plan-published'],
   ['admin', '/participants/list'],
   ['admin', '/participants/add'],
   ['admin', '/participants/import'],

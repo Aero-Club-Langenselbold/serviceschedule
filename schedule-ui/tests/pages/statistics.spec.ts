@@ -16,7 +16,8 @@ const mountAs = async (username: string, route = '/statistics') => {
   return page
 }
 
-const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role="tab"]').map(tab => tab.text())
+// the area tabs, not the scope switch of the service plans
+const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role="tab"]').filter(tab => !tab.element.closest('[data-schedule-scope]')).map(tab => tab.text())
 const tile = (page: Awaited<ReturnType<typeof mountAs>>, id: string) => page.find(`[data-statistics-tile="${id}"]`).text()
 const chartSeries = (page: Awaited<ReturnType<typeof mountAs>>, card: string) =>
   JSON.parse(page.find(`[data-statistics-card="${card}"] [data-chart]`).attributes('data-chart-data')!) as { labels: string[], datasets: { label: string, data: number[] }[] }
@@ -147,11 +148,38 @@ it ('Shows schedule administrators the services per participant and includes dra
   const chart = chartSeries(page, 'schedule-participants-chart')
   expect(chart.labels).toEqual(['Test, Tina', 'Muster, Max'])
   expect(chart.datasets.map(set => set.label)).toEqual(['Flugleiter', 'Windenfahrer'])
-  expect(chartSeries(page, 'schedule-weekdays').datasets[0]!.data).toEqual([0, 0, 0, 0, 0, 2, 0])
+  // every service column counts the services of that kind of the participant
+  expect(chart.datasets.map(set => set.data)).toEqual([[2, 0], [0, 1]])
+  const tina = page.findAll('[data-statistics-card="schedule-participants"] tbody tr')[0]!.findAll('td').map(cell => cell.text())
+  expect(tina.slice(0, 4)).toEqual(['Test, Tina', '2', '0', '2'])
+  expect(page.find('[data-statistics-card="schedule-months"]').exists()).toBe(false)
+  expect(page.find('[data-statistics-card="schedule-weekdays"]').exists()).toBe(false)
 
   await page.find('button[role="switch"]').trigger('click')
   await vi.waitFor(() => expect(params('schedule').get('publishedOnly')).toBe('false'))
   await vi.waitFor(() => expect(page.find('[data-statistics-card="schedule-plans"]').text()).toContain('not published'))
+})
+
+it ('Evaluates a single plan over its whole range', async () => {
+  const page = await mountAs('testscheduleadmin', '/statistics?tab=schedule&plan=pl1')
+
+  expect(params('schedule').get('planId')).toBe('pl1')
+  expect(page.find('[data-published-only]').exists()).toBe(false)
+  await vi.waitFor(() => expect(page.find('[data-plan-range]').text()).toContain('2026'))
+  const tina = page.findAll('[data-statistics-card="schedule-participants"] tbody tr')[0]!.findAll('td').map(cell => cell.text())
+  expect(tina.slice(0, 4)).toEqual(['Test, Tina', '3', '1', '4'])
+})
+
+it ('Switches to a single plan and takes the newest one', async () => {
+  const page = await mountAs('testscheduleadmin', '/statistics?tab=schedule')
+  expect(params('schedule').get('planId')).toBeNull()
+
+  const planTab = page.findAll('[data-schedule-scope] [role="tab"]').find(tab => tab.text() === 'Per service plan')!
+  await planTab.trigger('mousedown', { button: 0 })
+  await planTab.trigger('focus')
+  await planTab.trigger('click')
+  await vi.waitFor(() => expect(params('schedule').get('planId')).toBe('pl2'))
+  await vi.waitFor(() => expect(useRouter().currentRoute.value.query.plan).toBe('pl2'))
 })
 
 it ('Takes tab and period from the URL and offers the custom period', async () => {

@@ -341,7 +341,7 @@ export default defineI18nLocale(async locale => {
         pdfInfo: 'Download als PDF',
         csvInfo: 'Download als CSV',
         generatedDetailsInfo: 'Details des finalen Dienstplans',
-        statisticsInfo: 'Statistiken dieses Plans einsehen',
+        statisticsInfo: 'Statistik dieses Plans einsehen',
         generateInfo: 'Dienstplan final generieren',
         deleteInfo: 'Dienstplan löschen',
         generateSuccess: 'Dienstplan wurde generiert.',
@@ -390,9 +390,6 @@ export default defineI18nLocale(async locale => {
             available: 'Verfügbar (noch nicht gespeichert)',
             requested: 'Terminwunsch (noch nicht gespeichert)'
           }
-        },
-        statistics: {
-          totalCount: 'Gesamtanzahl Dienste'
         }
       },
       availabilities: {
@@ -1308,6 +1305,14 @@ export default defineI18nLocale(async locale => {
           lastUsed: 'Zuletzt benutzt'
         },
         schedule: {
+          scope: 'Auswertung',
+          scopes: {
+            all: 'Alle Pläne im Zeitraum',
+            plan: 'Je Dienstplan'
+          },
+          selectPlan: 'Dienstplan',
+          noPlans: 'Es gibt noch keine Dienstpläne.',
+          planRange: 'Ganzer Plan vom {from} bis {to}, unabhängig vom gewählten Zeitraum.',
           publishedOnly: 'Nur veröffentlichte Pläne',
           entries: 'Übernommene Dienste',
           activeParticipants: 'Aktive Teilnehmer',
@@ -1316,7 +1321,7 @@ export default defineI18nLocale(async locale => {
           missing: 'Unbesetzte Plätze',
           missingHint: 'benötigt, aber nicht eingeteilt',
           perParticipant: 'Dienste je Teilnehmer',
-          perParticipantDescription: 'Teilnehmer mit mindestens einem Dienst im Zeitraum.',
+          perParticipantDescription: 'Teilnehmer mit mindestens einem Dienst.',
           table: 'Teilnehmer',
           participant: 'Teilnehmer',
           removed: 'entfernt',
@@ -1324,8 +1329,6 @@ export default defineI18nLocale(async locale => {
           deviation: 'Abweichung vom Ø',
           range: 'Erster – letzter Dienst',
           availabilities: 'Abgegebene Verfügbarkeiten',
-          perMonth: 'Dienste je Monat',
-          perWeekday: 'Dienste je Wochentag',
           plans: 'Je Plan',
           plansDescription: 'Diensttage der Pläne innerhalb des Zeitraums.',
           plan: 'Plan',

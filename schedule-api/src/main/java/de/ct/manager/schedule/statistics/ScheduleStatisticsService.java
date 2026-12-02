@@ -1,8 +1,6 @@
 package de.ct.manager.schedule.statistics;
 
 import static de.ct.manager.schedule.statistics.StatisticsSupport.add;
-import static de.ct.manager.schedule.statistics.StatisticsSupport.monthBuckets;
-import static de.ct.manager.schedule.statistics.StatisticsSupport.monthRows;
 import static de.ct.manager.schedule.statistics.StatisticsSupport.zeros;
 
 import java.time.LocalDate;
@@ -15,8 +13,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.Status;
@@ -25,13 +25,14 @@ import de.ct.manager.schedule.plan.PlanEntry;
 import de.ct.manager.schedule.service.ServiceDate;
 import de.ct.manager.schedule.statistics.StatisticsDtos.Ref;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ScheduleParticipantRow;
+import de.ct.manager.schedule.statistics.StatisticsDtos.SchedulePlanOption;
 import de.ct.manager.schedule.statistics.StatisticsDtos.SchedulePlanRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ScheduleStatistics;
 import jakarta.persistence.EntityManager;
 
 /**
- * Evaluations across all service schedules: who did which services how often in the period, the distribution over months
- * and weekdays, the places left empty per plan and the availabilities members entered.
+ * Evaluations of the service schedules: who did which services how often, the places left empty per plan and the
+ * availabilities members entered. Either across all plans in a period or for a single plan (its whole range).
  */
 @Service
 @Transactional(readOnly = true)
@@ -44,21 +45,43 @@ public class ScheduleStatisticsService {
     }
 
     public ScheduleStatistics schedule(StatisticsPeriod period, boolean publishedOnly) {
+        return evaluate(period, publishedOnly, null);
+    }
+
+    /** One plan, whatever its period or publication: every entry and service day of the plan; unknown plan {@code 404}. */
+    public ScheduleStatistics plan(String planId, ZoneId zone) {
+        Plan plan = entityManager.find(Plan.class, planId);
+        if (plan == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not found");
+        }
+        LocalDate from = toLocalDate(plan.getDateFrom());
+        LocalDate to = toLocalDate(plan.getDateUntil());
+        return evaluate(new StatisticsPeriod(from, to.isBefore(from) ? from : to, zone), false, plan);
+    }
+
+    private ScheduleStatistics evaluate(StatisticsPeriod period, boolean publishedOnly, Plan plan) {
         List<de.ct.manager.schedule.service.Service> serviceList = entityManager.createQuery(
                 "SELECT s FROM Service s ORDER BY s.servicename", de.ct.manager.schedule.service.Service.class).getResultList();
         List<Ref> services = serviceList.stream().map(service -> new Ref(service.getId(), service.getServicename(), true)).toList();
         List<String> serviceIds = services.stream().map(Ref::id).toList();
 
-        List<PlanEntry> entries = entityManager.createQuery(
-                "SELECT e FROM PlanEntry e JOIN FETCH e.plan p JOIN FETCH e.service LEFT JOIN FETCH e.participant "
-                        + "WHERE e.startTime >= :start AND e.startTime < :end AND (p.published = true OR :all = true)", PlanEntry.class)
-                .setParameter("start", period.from().atStartOfDay()).setParameter("end", period.to().plusDays(1).atStartOfDay())
-                .setParameter("all", !publishedOnly).getResultList();
-        List<ServiceDate> serviceDates = entityManager.createQuery(
-                "SELECT d FROM ServiceDate d JOIN FETCH d.plan p JOIN FETCH d.service "
-                        + "WHERE d.date >= :from AND d.date < :until AND (p.published = true OR :all = true)", ServiceDate.class)
-                .setParameter("from", java.sql.Date.valueOf(period.from())).setParameter("until", java.sql.Date.valueOf(period.to().plusDays(1)))
-                .setParameter("all", !publishedOnly).getResultList();
+        List<PlanEntry> entries = plan != null
+                ? entityManager.createQuery(
+                        "SELECT e FROM PlanEntry e JOIN FETCH e.plan p JOIN FETCH e.service LEFT JOIN FETCH e.participant WHERE p = :plan", PlanEntry.class)
+                        .setParameter("plan", plan).getResultList()
+                : entityManager.createQuery(
+                        "SELECT e FROM PlanEntry e JOIN FETCH e.plan p JOIN FETCH e.service LEFT JOIN FETCH e.participant "
+                                + "WHERE e.startTime >= :start AND e.startTime < :end AND (p.published = true OR :all = true)", PlanEntry.class)
+                        .setParameter("start", period.from().atStartOfDay()).setParameter("end", period.to().plusDays(1).atStartOfDay())
+                        .setParameter("all", !publishedOnly).getResultList();
+        List<ServiceDate> serviceDates = plan != null
+                ? entityManager.createQuery("SELECT d FROM ServiceDate d JOIN FETCH d.plan p JOIN FETCH d.service WHERE p = :plan", ServiceDate.class)
+                        .setParameter("plan", plan).getResultList()
+                : entityManager.createQuery(
+                        "SELECT d FROM ServiceDate d JOIN FETCH d.plan p JOIN FETCH d.service "
+                                + "WHERE d.date >= :from AND d.date < :until AND (p.published = true OR :all = true)", ServiceDate.class)
+                        .setParameter("from", java.sql.Date.valueOf(period.from())).setParameter("until", java.sql.Date.valueOf(period.to().plusDays(1)))
+                        .setParameter("all", !publishedOnly).getResultList();
         List<Participant> participants = entityManager.createQuery("SELECT p FROM Participant p", Participant.class).getResultList();
         Map<String, Long> availabilities = new HashMap<>();
         entityManager.createQuery(
@@ -71,15 +94,8 @@ public class ScheduleStatisticsService {
         Map<String, Tally> tallies = new LinkedHashMap<>();
         participants.stream().filter(participant -> participant.getStatus() == Status.ACTIVE)
                 .forEach(participant -> tallies.put(participant.getId(), new Tally(participant, null, serviceIds)));
-        Map<String, Map<String, Long>> months = monthBuckets(period, serviceIds);
-        Map<String, Map<String, Long>> weekdays = new LinkedHashMap<>();
-        for (int day = 1; day <= 7; day++) {
-            weekdays.put(String.valueOf(day), zeros(serviceIds));
-        }
         for (PlanEntry entry : entries) {
             String serviceId = entry.getService().getId();
-            add(months.get(StatisticsPeriod.month(entry.getDate())), serviceId, 1);
-            add(weekdays.get(String.valueOf(entry.getDate().getDayOfWeek().getValue())), serviceId, 1);
             Participant participant = entry.getParticipant();
             String key = participant != null ? participant.getId() : "removed:" + entry.getParticipantName();
             tallies.computeIfAbsent(key, id -> new Tally(participant, entry.getParticipantName(), serviceIds)).add(serviceId, entry.getDate());
@@ -93,8 +109,18 @@ public class ScheduleStatisticsService {
                         .thenComparing(ScheduleParticipantRow::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .toList();
 
-        return new ScheduleStatistics(period.from(), period.to(), publishedOnly, services, entries.size(), active.size(), average, rows,
-                monthRows(months), monthRows(weekdays), plans(serviceDates, entries));
+        return new ScheduleStatistics(period.from(), period.to(), publishedOnly, plan != null ? plan.getId() : null, services, entries.size(),
+                active.size(), average, rows, plans(serviceDates, entries), planOptions());
+    }
+
+    /** Every plan for the selection of a single plan, newest first. */
+    private List<SchedulePlanOption> planOptions() {
+        return entityManager.createQuery("SELECT p FROM Plan p", Plan.class).getResultList().stream()
+                .map(plan -> new SchedulePlanOption(plan.getId(), plan.getName(), plan.isPublished(), toLocalDate(plan.getDateFrom()),
+                        toLocalDate(plan.getDateUntil())))
+                .sorted(Comparator.comparing(SchedulePlanOption::from, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(SchedulePlanOption::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     /** Required and assigned people of every service day of the period, per plan. */
@@ -128,6 +154,9 @@ public class ScheduleStatisticsService {
 
     // java.sql.Date (as loaded from a DATE column) does not support toInstant()
     private static LocalDate toLocalDate(Date date) {
+        if (date == null) {
+            return null;
+        }
         return date instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate() : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 

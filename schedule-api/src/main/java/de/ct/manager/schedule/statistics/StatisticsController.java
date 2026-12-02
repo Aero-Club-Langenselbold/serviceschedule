@@ -93,12 +93,15 @@ public class StatisticsController {
         return alarm.alarm(period(from, to));
     }
 
-    /** {@code publishedOnly} (default true) leaves out plans not published yet. */
+    /**
+     * {@code publishedOnly} (default true) leaves out plans not published yet. With {@code planId} only that plan is
+     * evaluated, over its whole range and whether published or not (period and {@code publishedOnly} are ignored).
+     */
     @GetMapping("/schedule")
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ScheduleStatistics schedule(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(defaultValue = "true") boolean publishedOnly) {
-        return schedule.schedule(period(from, to), publishedOnly);
+            @RequestParam(defaultValue = "true") boolean publishedOnly, @RequestParam(required = false) String planId) {
+        return planId != null && !planId.isBlank() ? schedule.plan(planId, zone) : schedule.schedule(period(from, to), publishedOnly);
     }
 }

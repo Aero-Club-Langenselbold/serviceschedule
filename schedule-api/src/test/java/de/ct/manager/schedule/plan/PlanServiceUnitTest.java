@@ -392,26 +392,6 @@ class PlanServiceUnitTest {
     }
 
     @Test
-    void testGeneratePlanStatistics() {
-        Plan plan = generatePlan();
-
-        List<PlanStatistics> statistics = planService.getPlanStatistics(plan.getId());
-
-        Assertions.assertThat(statistics).isNotNull().hasSize(33); // number of participants
-
-        // participant with id 5 should have 5 assignments
-        Assertions.assertThat(statistics.stream()
-            .filter(stat -> stat.getParticipant().getFirstname().endsWith(".5"))
-            .findFirst()
-            .orElseThrow(() -> new RuntimeException("Participant 5 not found"))
-            .getServiceCount()
-            .values()
-            .stream()
-            .mapToLong(Long::longValue)
-            .sum()).isEqualTo(3);
-    }
-
-    @Test
     void testGetAvailableServices() {
         Plan plan = generatePlan();
 

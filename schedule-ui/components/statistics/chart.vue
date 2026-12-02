@@ -94,7 +94,8 @@ const chartOptions = computed(() => {
   const tooltip = {
     callbacks: {
       label: (context: any) => {
-        const value = context.parsed?.y ?? context.parsed?.x ?? context.parsed
+        // horizontal bars carry the value on x (y is the index of the category)
+        const value = props.type === 'doughnut' ? context.parsed : (props.horizontal ? context.parsed?.x : context.parsed?.y)
         const name = props.type === 'doughnut' ? context.label : context.dataset.label
         return `${name}: ${typeof value === 'number' ? value.toLocaleString() : value}${props.unit ? ` ${props.unit}` : ''}`
       }
