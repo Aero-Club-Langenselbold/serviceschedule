@@ -170,7 +170,6 @@ export default defineI18nLocale(async locale => {
         error: 'Registrierung fehlgeschlagen',
       },
       nav: {
-        home: 'Startseite',
         login: 'Anmelden',
         logout: 'Abmelden',
         settings: 'Einstellungen',

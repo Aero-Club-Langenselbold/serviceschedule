@@ -64,11 +64,8 @@ const menu = computed(() => {
   if (!isLoggedIn.value) {
     return []
   }
-  const items: any[] = [{
-    label: t('nav.home'),
-    icon: 'i-lucide-house',
-    to: '/'
-  }]
+  // no entry for the home page: the club logo at the top left leads there
+  const items: any[] = []
   const schedules: any[] = []
   if (canManageSchedule.value) {
     schedules.push(

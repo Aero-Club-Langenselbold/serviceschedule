@@ -22,8 +22,12 @@ it ('Shows menu and credentials with authentication', async () => {
   const navMenu = await mountSuspended(NavMenu)
 
   // things that should be visible
-  expect(navMenu.html()).toContain('Home')
   expect(navMenu.html()).toContain('Service Plans')
+  // no menu entry for the home page, the club logo leads there
+  const homeLinks = navMenu.findAll('a[href="/"]')
+  expect(homeLinks).toHaveLength(1)
+  expect(homeLinks[0]!.find('[data-club-logo]').exists()).toBe(true)
+  expect(navMenu.html()).not.toContain('i-lucide-house')
   expect(navMenu.html()).not.toContain('Log in')
   expect(navMenu.html()).toContain('testscheduleadmin')
 })
