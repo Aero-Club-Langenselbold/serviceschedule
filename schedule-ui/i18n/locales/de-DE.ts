@@ -424,6 +424,40 @@ export default defineI18nLocale(async locale => {
         invalidValue: 'Bitte gib als minimale Anzahl an verfügbaren Tagen eine Zahl von 0 bis 999 ein.',
         minParticipationHint: 'Mindestens so viele Tage muss jeder Teilnehmer als verfügbar eintragen.',
         noAdminSettings: 'Hier gibt es derzeit keine Einstellungen.',
+        vf: {
+          title: 'Vereinsflieger',
+          description: 'Mit API-Key melden sich die Mitglieder mit ihrem Vereinsflieger-Konto an (mit Sicherheitsfrage und 2FA-Code), ohne mit einem lokalen Passwort und Registrierung. Der Key wird verschlüsselt gespeichert und nie wieder angezeigt.',
+          question: {
+            title: 'Sicherheitsfrage',
+            hint: 'Wird bei der Anmeldung über Vereinsflieger abgefragt, bevor irgendetwas an Vereinsflieger geht, und hält so Rateversuche fern. Sie ist Pflicht, bevor ein API-Key gespeichert werden kann.',
+            question: 'Frage',
+            answer: 'Antwort',
+            save: 'Sicherheitsfrage speichern',
+            saved: 'Die Sicherheitsfrage wurde gespeichert.',
+            missing: 'Lege zuerst die Sicherheitsfrage fest, erst dann kann ein API-Key gespeichert werden.',
+            missingActive: 'Die Anmeldung über Vereinsflieger ist aktiv, aber es ist keine Sicherheitsfrage gesetzt. Bis sie festgelegt ist, kann sich niemand anmelden.'
+          },
+          source: {
+            DATABASE: 'API-Key gesetzt',
+            PROPERTIES: 'API-Key aus der Serverkonfiguration',
+            NONE: 'Kein API-Key: lokale Anmeldung'
+          },
+          apiKey: 'API-Key',
+          newApiKey: 'Neuer API-Key',
+          testHint: 'Zur Prüfung meldest du dich einmal mit deinem eigenen Vereinsflieger-Konto an. Gespeichert wird nur, wenn das klappt.',
+          username: 'E-Mail-Adresse bei Vereinsflieger',
+          password: 'Vereinsflieger-Passwort',
+          save: 'Key prüfen und speichern',
+          saved: 'Der API-Key wurde geprüft und gespeichert.',
+          remove: 'Key entfernen',
+          removeHint: 'Danach gilt der Key der Serverkonfiguration, ohne ihn die lokale Anmeldung.',
+          removeConfirm: 'Gespeicherten API-Key entfernen? Danach gilt der Key der Serverkonfiguration, ohne ihn die lokale Anmeldung.',
+          removed: 'Der API-Key wurde entfernt.',
+          testFailed: 'Die Testanmeldung bei Vereinsflieger ist fehlgeschlagen. Prüfe Key, Zugangsdaten und 2FA-Code; das Vereinsflieger-Konto muss dein eigenes sein.',
+          unreachable: 'Vereinsflieger ist gerade nicht erreichbar. Bitte versuche es später noch einmal.',
+          noEncryption: 'Auf dem Server ist kein Verschlüsselungsschlüssel (app.settingsEncryptionKey) eingerichtet, deshalb kann hier kein API-Key gespeichert werden.',
+          unreadable: 'Der gespeicherte API-Key kann nicht entschlüsselt werden (der Verschlüsselungsschlüssel des Servers hat sich geändert). Bis ein neuer Key eingetragen ist, kann sich niemand anmelden.'
+        },
         countries: {
           germany: 'Deutschland'
         },
@@ -431,8 +465,6 @@ export default defineI18nLocale(async locale => {
         value: 'Wert',
         keys: {
           min_participation_count: 'Minimale Anzahl an verfügbaren Tagen',
-          security_feature_question: 'Sicherheitsfrage',
-          security_feature_answer: 'Antwort',
           alarm_password: 'Passwort der Alarmanlage'
         },
         states: {
@@ -1352,7 +1384,8 @@ export default defineI18nLocale(async locale => {
       },
       error: {
         credentials: 'Ungültige Anmeldeinformationen',
-        noParticipant: 'Dein Konto ist keinem Vereinsmitglied zugeordnet. Bitte wende dich an die Administratoren.'
+        noParticipant: 'Dein Konto ist keinem Vereinsmitglied zugeordnet. Bitte wende dich an die Administratoren.',
+        signInUnavailable: 'Die Anmeldung ist gerade nicht möglich, weil sie nicht vollständig eingerichtet ist. Bitte wende dich an die Administratoren.'
       }
     }
 })

@@ -39,7 +39,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
-import de.ct.manager.schedule.settings.SettingConstants;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.servlet.DispatcherType;
 
@@ -145,8 +144,6 @@ public class WebSecurityConfig {
                     .requestMatchers("/api-docs/**").permitAll()
                     .requestMatchers("/actuator/**").permitAll()
                     .requestMatchers("/featureflag/**").permitAll()
-                    // only the security question is public (login page); answer, alarm password etc. are not
-                    .requestMatchers("/settings/common-setting/" + SettingConstants.SECURITY_QUESTION).permitAll()
                     .requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
                     .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                     // kiosk sessions (shared tablet) reach only maintenance, operations and their own trophies, every other API is

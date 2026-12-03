@@ -161,7 +161,7 @@ test.describe('Hauptmenü', () => {
     await loginAs('admin')
     await page.goto('/settings')
     await expect(page.getByRole('tab')).toHaveText(['Administration', 'Dienstplan-Administration', 'Windenbuch'])
-    await expect(page.locator('[data-setting="security_feature_question"]')).toHaveValue('Lieblingsfarbe?')
+    await expect(page.locator('[data-setting="alarm_password"]')).toHaveValue('geheim')
     await expect(page.locator('[data-setting="min_participation_count"]')).toHaveCount(0)
     await page.getByRole('tab', { name: 'Dienstplan-Administration' }).click()
     await expect(page).toHaveURL(/\/settings\?tab=schedule$/)

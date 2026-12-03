@@ -281,6 +281,9 @@ mockNuxtImport('useAPI', () => {
         if (url === '/auth/signin' && options.body.username === 'unlinked@example.org') {
             // Vereinsflieger account without participant
             return { data: {}, error: { value: Object.assign(new Error('forbidden'), { statusCode: 403 }) } }
+        } else if (url === '/auth/signin' && options.body.username === 'unconfigured@example.org') {
+            // Vereinsflieger sign in without security question
+            return { data: {}, error: { value: Object.assign(new Error('unavailable'), { statusCode: 503 }) } }
         } else if (url === '/auth/signin' && options.body.password === 'wrong') {
             return { data: {}, error: { value: Object.assign(new Error('unauthorized'), { statusCode: 401 }) } }
         } else if (url === '/auth/signin') {
@@ -419,8 +422,6 @@ mockNuxtImport('useAPI', () => {
             }
         } else if (url === '/auth/signup') {
             return { data: { value: { message: 'Registration successful' } }, error: {} }
-        } else if (url.startsWith('/settings/common-setting/')) {
-            return { data: { value: { settingValue: 'Test Question' } }, error: {} }
         } else if (url === '/settings/countries') {
             return { data: { value: [{ id: 'de', name: 'Germany', states: [] }] }, error: {} }
         } else if (url.startsWith('/settings/states/')) {
@@ -434,8 +435,29 @@ mockNuxtImport('useAPI', () => {
                 return invalid ? { data: { value: null }, error: { value: { statusCode: 400 } } } : { data: { value: options.body }, error: {} }
             }
             return { data: { value: [{ id: 'cs1', settingKey: 'min_participation_count', settingValue: '4' }] }, error: {} }
+        } else if (url === '/auth/login-options') {
+            // Vereinsflieger sign in as soon as an API key is set, then with the security question; tests switch it with globalThis.__vfLogin
+            const vfLogin = (globalThis as any).__vfLogin === true
+            return { data: { value: { vfLogin, securityQuestion: vfLogin ? 'Test Question' : null } }, error: {} }
+        } else if (url === '/settings/vf-api-key/security-question') {
+            const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
+            Object.assign(state, { securityQuestion: options.body.question, securityAnswer: options.body.answer })
+            return { data: { value: { ...state } }, error: {} }
+        } else if (url === '/settings/vf-api-key') {
+            // like the backend: write only; the test sign in fails for the password 'wrong', 'offline' = not reachable;
+            // without security question 428
+            const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
+            if (options.method === 'PUT') {
+                if (!state.securityQuestion || !state.securityAnswer) return { data: { value: null }, error: { value: { statusCode: 428 } } }
+                if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
+                if (options.body.password === 'offline') return { data: { value: null }, error: { value: { statusCode: 502 } } }
+                Object.assign(state, { source: 'DATABASE', unreadable: false })
+            } else if (options.method === 'DELETE') {
+                state.source = 'NONE'
+            }
+            return { data: { value: { ...state } }, error: {} }
         } else if (url === '/settings/common-settings') {
-            const settings = [{ id: 'cs2', version: 0, settingKey: 'security_feature_question', settingValue: 'Lieblingsfarbe?' }]
+            const settings = [{ id: 'cs2', version: 0, settingKey: 'alarm_password', settingValue: 'geheim' }]
             return { data: { value: options.method === 'POST' ? options.body : settings }, error: {} }
         } else if (url.startsWith('/alarm/status/page')) {
             return {

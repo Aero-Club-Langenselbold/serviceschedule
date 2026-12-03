@@ -15,12 +15,10 @@ const signInKiosk = async (page: Page, username: string, pin: string) => {
 
 test.describe('Kiosk-Modus', () => {
   test('ersetzt das Passwort durch die PIN und blendet alle anderen Felder aus, auch mit Vereinsflieger-Anmeldung', async ({ page, api }) => {
-    api.state.features = [
-      { id: 'vfLoginFeature', description: '', active: true },
-      { id: 'securityQuestionFeature', description: '', active: true },
-    ]
+    api.state.vfLogin = true
     await page.goto('/login')
     await expect(field(page, 'Sicherheitscode (bei aktivierter 2FA)')).toBeVisible()
+    await expect(field(page, 'Antwort auf Sicherheitsfrage')).toBeVisible()
 
     await chooseKiosk(page)
     await expect(field(page, 'E-Mail-Adresse')).toBeVisible()

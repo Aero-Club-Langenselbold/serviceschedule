@@ -424,12 +424,44 @@ export default defineI18nLocale(async locale => {
         invalidValue: 'Please enter a number from 0 to 999 as the minimum number of available days.',
         minParticipationHint: 'Every participant has to enter at least this many days as available.',
         noAdminSettings: 'There are no settings here at the moment.',
+        vf: {
+          title: 'Vereinsflieger',
+          description: 'With an API key, members sign in with their Vereinsflieger account (with security question and 2FA code); without one, with a local password and registration. The key is stored encrypted and never shown again.',
+          question: {
+            title: 'Security question',
+            hint: 'Asked at the Vereinsflieger sign in before anything is sent to Vereinsflieger, so it keeps guesses away. It is required before an API key can be stored.',
+            question: 'Question',
+            answer: 'Answer',
+            save: 'Save security question',
+            saved: 'The security question was saved.',
+            missing: 'Set the security question first, only then an API key can be stored.',
+            missingActive: 'The Vereinsflieger sign in is active, but no security question is set. Nobody can sign in until it is set.'
+          },
+          source: {
+            DATABASE: 'API key set',
+            PROPERTIES: 'API key from the server configuration',
+            NONE: 'No API key: local sign in'
+          },
+          apiKey: 'API key',
+          newApiKey: 'New API key',
+          testHint: 'To check the key, you sign in once with your own Vereinsflieger account. It is only saved if that works.',
+          username: 'Vereinsflieger e-mail address',
+          password: 'Vereinsflieger password',
+          save: 'Check and save key',
+          saved: 'The API key was checked and saved.',
+          remove: 'Remove key',
+          removeHint: 'Afterwards the key of the server configuration applies, without one the local sign in.',
+          removeConfirm: 'Remove the stored API key? Afterwards the key of the server configuration applies, without one the local sign in.',
+          removed: 'The API key was removed.',
+          testFailed: 'The test sign in at Vereinsflieger failed. Check the key, the credentials and the 2FA code; the Vereinsflieger account has to be your own.',
+          unreachable: 'Vereinsflieger cannot be reached at the moment. Please try again later.',
+          noEncryption: 'No encryption key (app.settingsEncryptionKey) is set up on the server, so no API key can be stored here.',
+          unreadable: 'The stored API key cannot be decrypted (the encryption key of the server has changed). Nobody can sign in until a new key is entered.'
+        },
         name: 'Setting',
         value: 'Value',
         keys: {
           min_participation_count: 'Minimum number of available days',
-          security_feature_question: 'Security question',
-          security_feature_answer: 'Answer',
           alarm_password: 'Alarm system password'
         },
         countries: {
@@ -1352,7 +1384,8 @@ export default defineI18nLocale(async locale => {
       },
       error: {
         credentials: 'Invalid credentials',
-        noParticipant: 'Your account is not linked to a club member. Please contact the administrators.'
+        noParticipant: 'Your account is not linked to a club member. Please contact the administrators.',
+        signInUnavailable: 'Signing in is not possible at the moment because the sign in is not set up completely. Please contact the administrators.'
       }
     }
 })

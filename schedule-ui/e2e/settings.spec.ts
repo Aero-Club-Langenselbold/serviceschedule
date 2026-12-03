@@ -3,27 +3,31 @@ import { expect, test } from './support/test'
 test.describe('Einstellungen', () => {
   test('lädt Land, Bundesland und allgemeine Einstellungen', async ({ page, loginAs }) => {
     await loginAs('admin')
+    // the administration keeps the common settings
     await page.goto('/settings')
+    await expect(page.getByText('Sicherheitsfrage', { exact: true })).toBeVisible()
 
+    // country, state and the minimum number of days are in the tab of the service plans
+    await page.goto('/settings?tab=schedule')
     await expect(page.getByRole('combobox').first()).toContainText('Deutschland')
     await expect(page.getByRole('combobox').nth(1)).toContainText('Berlin')
     await expect(page.getByText('Minimale Anzahl an verfügbaren Tagen')).toBeVisible()
-    await expect(page.getByText('Sicherheitsfrage')).toBeVisible()
-    await expect(page.locator('input').first()).toHaveValue('3')
+    await expect(page.locator('[data-setting="min_participation_count"]')).toHaveValue('3')
   })
 
   test('speichert Änderungen', async ({ page, api, loginAs }) => {
     await loginAs('admin')
-    await page.goto('/settings')
-    await expect(page.locator('input').first()).toHaveValue('3')
+    await page.goto('/settings?tab=schedule')
+    const minimum = page.locator('[data-setting="min_participation_count"]')
+    await expect(minimum).toHaveValue('3')
 
-    await page.locator('input').first().fill('5')
+    await minimum.fill('5')
     await page.getByRole('combobox').nth(1).click()
     await page.getByRole('option', { name: 'Bayern' }).click()
-    await page.getByRole('button', { name: 'Speichern' }).click()
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
 
     await expect(page.getByText('Einstellungen erfolgreich gespeichert')).toBeVisible()
-    expect(api.sent('POST', '/settings/common-settings')[0]!.body[0]).toMatchObject({ settingKey: 'min_participation_count', settingValue: '5' })
+    expect(api.sent('PUT', '/settings/schedule')[0]!.body[0]).toMatchObject({ settingKey: 'min_participation_count', settingValue: '5' })
     expect(api.sent('POST', '/settings/selected-state')[0]!.body).toEqual({ country: { id: 'de' }, state: { id: 'by' } })
   })
 
@@ -31,8 +35,44 @@ test.describe('Einstellungen', () => {
     await loginAs('admin')
     api.fail('POST', /^\/settings\/common-settings$/)
     await page.goto('/settings')
-    await expect(page.locator('input').first()).toHaveValue('3')
-    await page.getByRole('button', { name: 'Speichern' }).click()
-    await expect(page.getByText('An error occurred while saving common settings.')).toBeVisible()
+    await expect(page.locator('[data-setting="alarm_password"]')).toHaveValue('geheim')
+    await page.locator('[data-admin-settings]').getByRole('button', { name: 'Speichern', exact: true }).click()
+    await expect(page.getByText('Fehler beim Speichern der Einstellungen')).toBeVisible()
+  })
+
+  test('speichert den Vereinsflieger-API-Key nach Sicherheitsfrage und Testanmeldung und stellt die Anmeldung um', async ({ page, api, loginAs }) => {
+    api.state.vfApiKey = { ...api.state.vfApiKey, securityQuestion: null, securityAnswer: null }
+    await loginAs('admin')
+    await page.goto('/settings')
+    const card = page.locator('[data-vf-api-key]')
+    await expect(card.getByText('Kein API-Key: lokale Anmeldung')).toBeVisible()
+
+    // the security question comes first
+    await expect(card.getByText('Lege zuerst die Sicherheitsfrage fest', { exact: false })).toBeVisible()
+    await expect(card.getByLabel('API-Key')).toHaveCount(0)
+    await card.getByLabel('Frage', { exact: true }).fill('Wie heißt die Winde?')
+    await card.getByLabel('Antwort', { exact: true }).fill('Herkules')
+    await card.getByRole('button', { name: 'Sicherheitsfrage speichern' }).click()
+    await expect(card.getByText('Die Sicherheitsfrage wurde gespeichert.')).toBeVisible()
+    expect(api.sent('PUT', '/settings/vf-api-key/security-question').at(-1)!.body).toEqual({ question: 'Wie heißt die Winde?', answer: 'Herkules' })
+
+    // a failed test sign in stores nothing
+    await card.getByLabel('API-Key').fill('neuer-key')
+    await card.getByLabel('Vereinsflieger-Passwort').fill('wrong')
+    await card.getByRole('button', { name: 'Key prüfen und speichern' }).click()
+    await expect(card.getByText('Die Testanmeldung bei Vereinsflieger ist fehlgeschlagen.', { exact: false })).toBeVisible()
+
+    await card.getByLabel('Vereinsflieger-Passwort').fill('geheim')
+    await card.getByRole('button', { name: 'Key prüfen und speichern' }).click()
+    await expect(card.getByText('Der API-Key wurde geprüft und gespeichert.')).toBeVisible()
+    await expect(card.getByText('API-Key gesetzt', { exact: true })).toBeVisible()
+    expect(api.sent('PUT', '/settings/vf-api-key').at(-1)!.body).toMatchObject({ apiKey: 'neuer-key', password: 'geheim' })
+    // the key is not shown again
+    await expect(card.getByLabel('Neuer API-Key')).toHaveValue('')
+
+    // the login page asks the security question now
+    await page.evaluate(() => localStorage.clear())
+    await page.goto('/login')
+    await expect(page.getByText('Wie heißt die Winde?')).toBeVisible()
   })
 })

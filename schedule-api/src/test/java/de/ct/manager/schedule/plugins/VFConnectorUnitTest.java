@@ -30,7 +30,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.ct.manager.schedule.authentication.LoginRequest;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
+import de.ct.manager.schedule.plugins.vf.VFLoginRequest;
 import de.ct.manager.schedule.plugins.vf.VFRequestTokenResponse;
 import de.ct.manager.schedule.plugins.vf.VFResponse;
 import de.ct.manager.schedule.plugins.vf.VFUserResponse;
@@ -58,12 +60,16 @@ public class VFConnectorUnitTest {
     @Mock
     private ParticipantRepository participantRepository;
 
+    @Mock
+    private VFApiKeyStore apiKeyStore;
+
     private VFConnector vfConnector;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        vfConnector = new VFConnector(restTemplate, VF_API_URL, "4711", userRepository, roleRepository, participantRepository);
+        when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
+        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, roleRepository, participantRepository);
         objectMapper = new JacksonConfig().objectMapper();
     }
 
@@ -181,5 +187,57 @@ public class VFConnectorUnitTest {
 
         assertEquals(VF_EMAIL, ((UserDetails) auth.getPrincipal()).getUsername());
         verify(userRepository, never()).save(any());
+    }
+
+    /** The appkey sent with the sign in at Vereinsflieger. */
+    private String sentAppkey() {
+        ArgumentCaptor<Object> request = ArgumentCaptor.forClass(Object.class);
+        verify(restTemplate).postForObject(eq(VF_API_URL + "/auth/signin"), request.capture(), eq(VFResponse.class));
+        return ((VFLoginRequest) request.getValue()).getAppkey();
+    }
+
+    @Test
+    void testSignInSendsTheCurrentApiKey() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("stored-key"));
+        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+
+        vfConnector.signIn(loginRequest());
+
+        assertEquals("stored-key", sentAppkey());
+    }
+
+    @Test
+    void testSignInWithoutApiKeyIsUnavailable() {
+        when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> vfConnector.signIn(loginRequest()));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, refused.getStatusCode());
+        verify(restTemplate, never()).getForObject(VF_API_URL + "/auth/accesstoken", VFRequestTokenResponse.class);
+    }
+
+    @Test
+    void testVerifySignsInWithTheGivenKeyAndLeavesTheAccountsAlone() throws Exception {
+        mockVereinsfliegerSignIn();
+
+        VFUserResponse user = vfConnector.verify("new-key", loginRequest());
+
+        assertEquals(VF_EMAIL, user.getEmail());
+        assertEquals("new-key", sentAppkey());
+        verify(apiKeyStore, never()).currentKey();
+        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).findByUsername(any());
+    }
+
+    @Test
+    void testVerifyFailsForRejectedCredentials() throws Exception {
+        mockVereinsfliegerSignIn();
+        VFResponse rejected = new VFResponse();
+        rejected.setHttpstatuscode(HttpStatus.UNAUTHORIZED.value());
+        when(restTemplate.postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class))).thenReturn(rejected);
+
+        assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () -> vfConnector.verify("wrong-key", loginRequest()));
     }
 }

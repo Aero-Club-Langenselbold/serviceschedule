@@ -6,7 +6,10 @@
       :ui="{ list: 'overflow-x-auto overflow-y-hidden', trigger: 'shrink-0 grow-0', label: 'whitespace-nowrap overflow-visible' }"
       data-settings-tabs
     />
-    <SettingsAdmin v-if="tab === 'admin'" />
+    <div v-if="tab === 'admin'" class="space-y-6">
+      <SettingsAdmin />
+      <SettingsVfApiKey />
+    </div>
     <SettingsSchedule v-else-if="tab === 'schedule'" />
     <SettingsWinch v-else-if="tab === 'winch'" />
   </AppPage>

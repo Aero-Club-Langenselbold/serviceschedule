@@ -53,18 +53,18 @@
             </template>
           </UInput>
         </UFormField>
-        <UFormField v-if="features.some(feature => feature.id === 'securityQuestionFeature')" :label="securityQuestion ?? ''" :aria-label="$t('login.securityAnswer')">
+        <UFormField v-if="vfLogin" :label="securityQuestion ?? $t('login.securityAnswer')" :aria-label="$t('login.securityAnswer')" data-security-answer>
           <UInput v-model="credentials.securityAnswer" type="text" trailing-icon="i-lucide-key" :aria-label="$t('login.securityAnswer')" class="w-full" />
         </UFormField>
-        <UFormField v-if="features.some(feature => feature.id === 'vfLoginFeature')" :label="$t('login.authSecret')">
+        <UFormField v-if="vfLogin" :label="$t('login.authSecret')">
           <UInput v-model="credentials.authSecret" type="text" inputmode="numeric" autocomplete="one-time-code" trailing-icon="i-lucide-key" class="w-full" />
         </UFormField>
-        <div v-if="!features.some(feature => feature.id === 'vfLoginFeature')" class="text-right text-sm">
+        <div v-if="!vfLogin" class="text-right text-sm">
           <ULink to="#">{{ $t('login.forgot') }}</ULink>
         </div>
         <UButton block size="lg" :label="$t('login.submit')" type="submit" :loading="working" />
         <UButton
-          v-if="!features.some(feature => feature.id === 'vfLoginFeature')"
+          v-if="!vfLogin"
           block
           size="lg"
           icon="i-lucide-user-plus"
@@ -86,11 +86,13 @@ const { t } = useI18n()
 const loginError = ref<string | null>(null)
 const userStore = useUserStore()
 const { login, loginKiosk } = userStore
-const featureStore = useFeatureStore()
-const { validateFeatures, features } = featureStore
+const { validateFeatures } = useFeatureStore()
 const { isLoggedIn } = storeToRefs(userStore)
+// Vereinsflieger sign in as soon as an API key is set (decided by the backend), then with security question and 2FA code
+const loginOptionsStore = useLoginOptionsStore()
+const { vfLogin, securityQuestion } = storeToRefs(loginOptionsStore)
 
-await validateFeatures()
+await Promise.all([validateFeatures(), loginOptionsStore.fetchLoginOptions()])
 
 const credentials = reactive({
   username: ref<string | number>(''),
@@ -98,19 +100,6 @@ const credentials = reactive({
   authSecret: ref<string | number>(''),
   securityAnswer: ref<string | number>('')
 })
-
-const securityQuestion = ref<string | null>(null)
-
-const fetchData = async () => {
-  if (features.some(feature => feature.id === 'securityQuestionFeature')) {
-    const { data: settingData, error: settingError } = await useAPI<any>('/settings/common-setting/security_feature_question', { method: 'GET' })
-    if (settingError.value) {
-      loginError.value = 'Error fetching settings data'
-    } else {
-      securityQuestion.value = settingData.value?.settingValue
-    }
-  }
-}
 
 const onSubmit = async () => {
   working.value = true
@@ -123,7 +112,8 @@ const onSubmit = async () => {
   .catch((error) => {
     // Log the error
     console.error('Login error:', error)
-    loginError.value = error instanceof LoginError && error.reason === 'noParticipant' ? t('error.noParticipant') : t('error.credentials')
+    const reason = error instanceof LoginError ? error.reason : 'invalid'
+    loginError.value = reason === 'noParticipant' ? t('error.noParticipant') : reason === 'unavailable' ? t('error.signInUnavailable') : t('error.credentials')
   })
   working.value = false
 }
@@ -165,10 +155,6 @@ const onKioskSubmit = async () => {
 const working = ref(false)
 const show = ref(false)
 const successMessage = ref<string | null>(null)
-
-watchEffect(() => {
-  fetchData()
-})
 </script>
 
 

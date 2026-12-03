@@ -66,8 +66,16 @@ test.describe('Anmeldung', () => {
     await expectPath(page, '/login')
   })
 
-  test('fragt bei aktivem Feature die Sicherheitsfrage ab', async ({ page, api }) => {
-    api.state.features = [{ id: 'securityQuestionFeature', description: '', active: true }]
+  test('fragt ohne Vereinsflieger-API-Key weder Sicherheitsfrage noch 2FA-Code ab', async ({ page }) => {
+    await page.goto('/login')
+    await expect(page.getByRole('link', { name: 'Registrieren' })).toBeVisible()
+    await expect(page.getByText('Wie heißt dein Haustier?')).toHaveCount(0)
+    await expect(field(page, 'Antwort auf Sicherheitsfrage')).toHaveCount(0)
+    await expect(field(page, 'Sicherheitscode (bei aktivierter 2FA)')).toHaveCount(0)
+  })
+
+  test('fragt mit Vereinsflieger-API-Key die Sicherheitsfrage ab', async ({ page, api }) => {
+    api.state.vfLogin = true
     await page.goto('/login')
 
     await expect(page.getByText('Wie heißt dein Haustier?')).toBeVisible()
@@ -78,8 +86,8 @@ test.describe('Anmeldung', () => {
     expect(api.sent('POST', '/auth/signin')[0]!.body.securityAnswer).toBe('Bello')
   })
 
-  test('verlangt bei aktivem 2FA-Feature den Code und blendet die Registrierung aus', async ({ page, api }) => {
-    api.state.features = [{ id: 'vfLoginFeature', description: '', active: true }]
+  test('verlangt mit Vereinsflieger-API-Key den 2FA-Code und blendet die Registrierung aus', async ({ page, api }) => {
+    api.state.vfLogin = true
     await page.goto('/login')
 
     await expect(field(page, 'Sicherheitscode (bei aktivierter 2FA)')).toBeVisible()

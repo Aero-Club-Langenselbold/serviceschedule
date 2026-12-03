@@ -8,6 +8,55 @@ mockNuxtImport('navigateTo', () => mockNavigateTo)
 
 const calls = () => (globalThis as any).__apiCalls as { url: string, options: any }[]
 
+describe('sign in method', () => {
+    afterEach(() => {
+        delete (globalThis as any).__vfLogin
+    })
+
+    it('asks the backend how members sign in', async () => {
+        await mountSuspended(Login, { route: '/login' })
+        expect(calls().some(call => call.url === '/auth/login-options')).toBe(true)
+    })
+
+    it('offers the local sign in with registration without Vereinsflieger API key', async () => {
+        const page = await mountSuspended(Login, { route: '/login' })
+        expect(page.text()).toContain('Register')
+        expect(page.text()).toContain('Forgot password?')
+        // security question and 2FA code belong to the Vereinsflieger sign in
+        expect(page.text()).not.toContain('Authentication Secret')
+        expect(page.find('[data-security-answer]').exists()).toBe(false)
+        expect(page.text()).not.toContain('Test Question')
+    })
+
+    it('asks the security question and the 2FA code and hides the registration once an API key is set', async () => {
+        (globalThis as any).__vfLogin = true
+        const page = await mountSuspended(Login, { route: '/login' })
+        expect(page.text()).toContain('Authentication Secret')
+        expect(page.find('[data-security-answer]').text()).toContain('Test Question')
+        expect(page.text()).not.toContain('Register')
+        expect(page.text()).not.toContain('Forgot password?')
+
+        await page.find('input[type="email"]').setValue('anna@example.org')
+        await page.find('input[type="password"]').setValue('secret')
+        await page.find('[data-security-answer] input').setValue('Blau')
+        await page.find('form').trigger('submit')
+        await flushPromises()
+        expect(calls().filter(call => call.url === '/auth/signin').at(-1)!.options.body).toMatchObject({ username: 'anna@example.org', securityAnswer: 'Blau' })
+        await useUserStore().logout()
+    })
+
+    it('tells that the Vereinsflieger sign in is not set up completely', async () => {
+        (globalThis as any).__vfLogin = true
+        const page = await mountSuspended(Login, { route: '/login' })
+        await page.find('input[type="email"]').setValue('unconfigured@example.org')
+        await page.find('input[type="password"]').setValue('secret')
+        await page.find('form').trigger('submit')
+        await flushPromises()
+        expect(page.text()).toContain('not set up completely')
+        expect(page.text()).not.toContain('Invalid credentials')
+    })
+})
+
 it ('Can render Login Page', async () => {
     const login = await mountSuspended(Login)
     expect(login.html()).toContain('Username')
@@ -58,6 +107,7 @@ describe('kiosk mode', () => {
         localStorage.removeItem('loginMode')
         localStorage.removeItem('features')
         useFeatureStore().features = []
+        delete (globalThis as any).__vfLogin
     })
 
     const typePin = async (page: Awaited<ReturnType<typeof mountSuspended>>, pin: string) => {
@@ -84,21 +134,19 @@ describe('kiosk mode', () => {
     })
 
     it('replaces the password by the PIN and drops every other field, also with the Vereinsflieger login', async () => {
-        // loaded by app.vue before the page opens
-        useFeatureStore().features = [
-            { id: 'vfLoginFeature', description: '', active: true },
-            { id: 'securityQuestionFeature', description: '', active: true }
-        ]
+        // an API key is set: Vereinsflieger sign in with security question and 2FA code
+        (globalThis as any).__vfLogin = true
         const page = await mountSuspended(Login, { route: '/login' })
         // the regular form asks for the 2FA code
         expect(page.text()).toContain('Authentication Secret')
+        expect(page.text()).toContain('Test Question')
 
         await chooseKiosk(page)
         expect(page.find('[data-kiosk-username]').exists()).toBe(true)
         expect(page.findAll('[data-kiosk-pin] input[data-slot="base"]')).toHaveLength(6)
         expect(page.text()).not.toContain('Password')
         expect(page.text()).not.toContain('Authentication Secret')
-        expect(page.text()).not.toContain('Sicherheitsfrage')
+        expect(page.text()).not.toContain('Test Question')
         expect(page.text()).not.toContain('Register')
         expect(page.text()).not.toContain('Forgot password?')
         // masked like a password

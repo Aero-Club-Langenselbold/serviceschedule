@@ -20,10 +20,11 @@ import type { ParticipantService } from '~/types/participantService'
 import type { Service } from '~/types/service'
 
 const { t, locale } = useI18n()
-const featureStore = useFeatureStore()
-const { validateFeatures, features } = featureStore
+// the registration key is only needed without the Vereinsflieger sign in
+const loginOptionsStore = useLoginOptionsStore()
+const { vfLogin } = storeToRefs(loginOptionsStore)
 
-await validateFeatures()
+await loginOptionsStore.fetchLoginOptions()
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -286,8 +287,8 @@ const columns = computed<TableColumn<Participant>[]>(() => {
     }
   ]
 
-  // push registration key only if the proper feature is disabled
-  if (!features || !features.some(feature => feature.id === 'vfLoginFeature')) {
+  // push the registration key only without the Vereinsflieger sign in
+  if (!vfLogin.value) {
     baseColumns.push({
       accessorKey: 'registrationKey',
       header: t('participants.registrationKey'),

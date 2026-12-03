@@ -5,8 +5,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import org.assertj.core.api.Assertions;
-import org.ff4j.FF4j;
-import org.ff4j.core.Feature;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import de.ct.manager.schedule.plugins.FeatureConstants;
+import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 @SuppressWarnings("null") // null warnings in assertions are false-positives
@@ -42,7 +40,7 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
     private KioskAuthService kioskAuthService;
 
     @Autowired
-    private FF4j ff4j;
+    private VFApiKeyStore vfApiKeyStore;
 
     @BeforeEach
     void setPins() {
@@ -56,11 +54,8 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
         kioskAuthService.resetAttempts();
         kioskAuthService.setClock(Clock.systemUTC());
         jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = NULL");
-        for (String feature : new String[] { FeatureConstants.VF_LOGIN_FEATURE, FeatureConstants.SECURITY_QUESTION_FEATURE }) {
-            if (ff4j.exist(feature)) {
-                ff4j.disable(feature);
-            }
-        }
+        // Vereinsflieger API key and security question
+        jdbcTemplate.update("DELETE FROM common_settings");
     }
 
     private ResponseEntity<String> signIn(String username, String pin) {
@@ -157,13 +152,9 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testDoesNotNeedTheSecurityAnswerOrTheVereinsfliegerLogin() {
-        for (String feature : new String[] { FeatureConstants.VF_LOGIN_FEATURE, FeatureConstants.SECURITY_QUESTION_FEATURE }) {
-            if (ff4j.exist(feature)) {
-                ff4j.enable(feature);
-            } else {
-                ff4j.createFeature(new Feature(feature, true));
-            }
-        }
+        // Vereinsflieger sign in: an API key is set
+        vfApiKeyStore.storeSecurityQuestion("Lieblingsfarbe?", "Blau");
+        vfApiKeyStore.store("4711");
 
         Assertions.assertThat(signIn(USER, PIN).getStatusCode()).isEqualTo(HttpStatus.OK);
     }

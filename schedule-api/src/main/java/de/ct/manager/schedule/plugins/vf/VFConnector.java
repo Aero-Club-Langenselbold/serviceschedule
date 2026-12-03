@@ -33,7 +33,8 @@ import io.github.resilience4j.decorators.Decorators;
 import lombok.extern.slf4j.Slf4j;
 
 /*
- * This class represents the connector to the German 'vereinsflieger.de' API. It is used for data fetching and authentication when the FeatureFlag 'vfLoginFeature' is enabled.
+ * This class represents the connector to the German 'vereinsflieger.de' API. It is used for data fetching and authentication when a
+ * Vereinsflieger API key is set ({@link VFApiKeyStore}).
  */
 @Component
 @Slf4j
@@ -41,17 +42,17 @@ public class VFConnector {
 
     private RestTemplate restTemplate;
     private String apiUrl;
-    private String apiKey;
+    private VFApiKeyStore apiKeyStore;
     private UserRepository userRepository;
     private RoleRepository roleRepository;
     private ParticipantRepository participantRepository;
     private CircuitBreaker circuitBreaker;
 
-    public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, @Value("${vf.api.key}") String apiKey, UserRepository userRepository, RoleRepository roleRepository,
+    public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, VFApiKeyStore apiKeyStore, UserRepository userRepository, RoleRepository roleRepository,
             ParticipantRepository participantRepository) {
         this.restTemplate = restTemplate;
         this.apiUrl = apiUrl;
-        this.apiKey = apiKey;
+        this.apiKeyStore = apiKeyStore;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.participantRepository = participantRepository;
@@ -96,8 +97,22 @@ public class VFConnector {
         }
     }
 
-    public Authentication signIn(LoginRequest loginRequest) {
-        log.info("VF signIn attempt for user: {}", loginRequest.getUsername());
+    /**
+     * Signs in at Vereinsflieger with the given API key and returns the Vereinsflieger user, without touching the local
+     * accounts. Used to check a new API key before it is stored. Wrong credentials or key: {@link BadCredentialsException};
+     * Vereinsflieger not reachable: {@link RuntimeException}.
+     */
+    public VFUserResponse verify(String apiKey, LoginRequest loginRequest) {
+        String accesstoken = authenticate(apiKey, loginRequest);
+        VFUserResponse userResponse = getUser(accesstoken);
+        if (userResponse == null || userResponse.getEmail() == null) {
+            throw new BadCredentialsException("Vereinsflieger returned no user");
+        }
+        return userResponse;
+    }
+
+    /** Signs in at Vereinsflieger and returns the access token of the session. */
+    private String authenticate(String apiKey, LoginRequest loginRequest) {
         String accesstoken = getRequestToken();
         if (accesstoken == null) {
             log.error("signIn aborted: access token is null");
@@ -109,9 +124,9 @@ public class VFConnector {
         }
 
         VFLoginRequest vfLoginRequest = new VFLoginRequest();
-        vfLoginRequest.setAppkey(this.apiKey);
+        vfLoginRequest.setAppkey(apiKey);
         vfLoginRequest.setUsername(loginRequest.getUsername());
-        vfLoginRequest.setPassword(DigestUtils.md5DigestAsHex(loginRequest.getPassword().getBytes()));
+        vfLoginRequest.setPassword(md5(loginRequest.getPassword()));
         vfLoginRequest.setAuthSecret(loginRequest.getAuthSecret());
         vfLoginRequest.setAccesstoken(accesstoken);
 
@@ -132,6 +147,19 @@ public class VFConnector {
                     loginResponse != null ? loginResponse.getHttpstatuscode() : "null");
             throw new BadCredentialsException("Invalid username or password");
         }
+        return accesstoken;
+    }
+
+    private static String md5(String password) {
+        return DigestUtils.md5DigestAsHex((password == null ? "" : password).getBytes());
+    }
+
+    public Authentication signIn(LoginRequest loginRequest) {
+        log.info("VF signIn attempt for user: {}", loginRequest.getUsername());
+        String apiKey = apiKeyStore.currentKey()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No Vereinsflieger API key set"));
+        String accesstoken = authenticate(apiKey, loginRequest);
+        String password = md5(loginRequest.getPassword());
 
         VFUserResponse userResponse = getUser(accesstoken);
         log.debug("VF getUser response: email={}", userResponse != null ? userResponse.getEmail() : "null");
@@ -167,11 +195,11 @@ public class VFConnector {
 
             UserDetails userDetails = new UserDetailsImpl(userResponse.getUid(),
                 userResponse.getEmail(),
-                vfLoginRequest.getPassword(),
+                password,
                 authorities
             );
 
-            return new UsernamePasswordAuthenticationToken(userDetails, vfLoginRequest.getPassword());
+            return new UsernamePasswordAuthenticationToken(userDetails, password);
         }
 
         log.error("VF signIn returned no user data for user: {}", loginRequest.getUsername());

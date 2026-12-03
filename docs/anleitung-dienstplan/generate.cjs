@@ -27,11 +27,8 @@ const NOW = new Date('2026-11-20T10:00:00+01:00')
 
 // ---------------------------------------------------------------- Beispieldaten (frei erfunden)
 
-// Wie in Produktion: Anmeldung über Vereinsflieger (VF-Modul) mit vereinsweiter Sicherheitsfrage.
-const FEATURES = [
-  { id: 'vfLoginFeature', description: 'Use Vereinsflieger.de for user authentication', active: true },
-  { id: 'securityQuestionFeature', description: 'Security question on login', active: true }
-]
+// Wie in Produktion: Anmeldung über Vereinsflieger (ein API-Key ist gesetzt), damit immer mit vereinsweiter Sicherheitsfrage.
+const FEATURES = []
 const SECURITY_QUESTION = 'Wie lautet das Kennzeichen der ASK-21B?'
 const USER = { id: 'u-maria', username: 'maria.muster@example.org', roles: ['ROLE_USER'], permissions: [] }
 const day = date => `${date}T00:00:00.000+00:00`
@@ -90,7 +87,7 @@ const answer = (method, url, body) => {
   const p = url.pathname.replace(/^.*\/api\/v1/, '')
   let m
   if (p === '/featureflag/active') return FEATURES
-  if (p === '/settings/common-setting/security_feature_question') return { settingValue: SECURITY_QUESTION }
+  if (p === '/auth/login-options') return { vfLogin: true, securityQuestion: SECURITY_QUESTION }
   if (p === '/auth/signin') return { ...USER, token: 'token', type: 'Bearer' }
   if (p.startsWith('/participant/fetchByMail/')) return maria
   if (p === '/plan/list') return plans

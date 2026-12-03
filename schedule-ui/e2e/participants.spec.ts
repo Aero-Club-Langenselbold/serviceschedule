@@ -121,8 +121,8 @@ test.describe('Teilnehmerliste', () => {
     expect(await page.evaluate(() => (window as any).copied)).toBe('KEY-p1')
   })
 
-  test('blendet den Schlüssel bei aktivem 2FA-Feature aus', async ({ page, api, loginAs }) => {
-    api.state.features = [{ id: 'vfLoginFeature', description: '', active: true }]
+  test('blendet den Schlüssel mit Vereinsflieger-Anmeldung aus', async ({ page, api, loginAs }) => {
+    api.state.vfLogin = true
     await loginAs('schedule')
     await page.goto('/participants/list')
     await expect(row(page, 'Albers')).toBeVisible()

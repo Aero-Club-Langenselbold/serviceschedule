@@ -7,26 +7,21 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
-import org.ff4j.FF4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import de.ct.manager.schedule.plugins.FeatureConstants;
-
 @Service
 public class SettingsService {
 
     private final SettingsRepository settingsRepository;
     private final CommonSettingsRepository commonSettingsRepository;
-    private final FF4j ff4j;
 
-    public SettingsService(SettingsRepository settingsRepository, CommonSettingsRepository commonSettingsRepository, FF4j ff4j) {
+    public SettingsService(SettingsRepository settingsRepository, CommonSettingsRepository commonSettingsRepository) {
         this.settingsRepository = settingsRepository;
         this.commonSettingsRepository = commonSettingsRepository;
-        this.ff4j = ff4j;
     }
 
     public SelectedState getSelectedState() {
@@ -66,11 +61,9 @@ public class SettingsService {
 
     /** The common settings of administrators: all but the ones of the service plans ({@link SettingConstants#SCHEDULE_KEYS}). */
     public List<CommonSettings> getAllCommonSettings() {
-        boolean securityQuestion = this.ff4j.check(FeatureConstants.SECURITY_QUESTION_FEATURE);
         return commonSettingsRepository.findAll(Sort.by("settingKey").descending()).stream()
                 .filter(commonSetting -> !SettingConstants.SCHEDULE_KEYS.contains(commonSetting.getSettingKey()))
-                .filter(commonSetting -> securityQuestion || (!commonSetting.getSettingKey().equals(SettingConstants.SECURITY_QUESTION)
-                        && !commonSetting.getSettingKey().equals(SettingConstants.SECURITY_ANSWER)))
+                .filter(commonSetting -> !SettingConstants.INTERNAL_KEYS.contains(commonSetting.getSettingKey()))
                 .toList();
     }
 
@@ -104,14 +97,21 @@ public class SettingsService {
         return getScheduleSettings();
     }
 
-    public CommonSettings getCommonSetting(String key ) {
-        return commonSettingsRepository.findSettingByKey(key).orElse(null);
-    }
-
     public List<CommonSettings> saveCommonSettings(List<CommonSettings> commonSettings) {
         // the settings of the service plans are saved with saveScheduleSettings
         if (commonSettings.stream().anyMatch(setting -> SettingConstants.SCHEDULE_KEYS.contains(setting.getSettingKey()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Settings of the service plans are saved in their own tab");
+        }
+        // settings with their own endpoint (e.g. the Vereinsflieger API key), also not overwritten through their id
+        for (CommonSettings setting : commonSettings) {
+            boolean internal = SettingConstants.INTERNAL_KEYS.contains(setting.getSettingKey())
+                    || (setting.getId() != null && commonSettingsRepository.findById(setting.getId())
+                            .map(stored -> SettingConstants.INTERNAL_KEYS.contains(stored.getSettingKey())
+                                    || SettingConstants.SCHEDULE_KEYS.contains(stored.getSettingKey()))
+                            .orElse(false));
+            if (internal) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This setting cannot be saved here");
+            }
         }
         return commonSettingsRepository.saveAll(commonSettings);
     }

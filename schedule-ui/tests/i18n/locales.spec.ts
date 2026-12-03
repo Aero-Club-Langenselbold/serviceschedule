@@ -36,7 +36,9 @@ const SAME_IN_BOTH = new Set([
   'request.status.name', 'request.type.bug', 'request.type.feature', 'maintenance.status.name', 'maintenance.priority.NORMAL',
   'maintenance.logbook.details', 'maintenance.inventory.minimum', 'operations.archive.status', 'profile.kiosk.pin',
   'users.roleNames.ROLE_ADMIN', 'statistics.person', 'statistics.period.showing', 'statistics.inventory.status',
-  'statistics.alarm.zone', 'statistics.alarm.zoneName', 'statistics.schedule.plan'
+  'statistics.alarm.zone', 'statistics.alarm.zoneName', 'statistics.schedule.plan',
+  // the product name
+  'settings.vf.title'
 ])
 
 describe('translations', () => {

@@ -85,23 +85,33 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
             "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-alarm', 0, 'alarm_password', 'geheim')"
     }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(statements = "DELETE FROM common_settings", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-    void testOnlyTheSecurityQuestionIsPublic() throws Exception {
-        // the login page asks the question without a session
-        ResponseEntity<String> question = restTemplate.getForEntity(createURLWithPort("settings/common-setting/security_feature_question"), String.class);
-        Assertions.assertThat(question.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(question.getBody()).get("settingValue").asText()).isEqualTo("Lieblingsfarbe?");
-
-        for (String key : List.of("security_feature_answer", "alarm_password", "min_participation_count")) {
+    void testNoCommonSettingIsPublic() throws Exception {
+        // the login page gets the security question from /auth/login-options (only with the Vereinsflieger sign in)
+        for (String key : List.of("security_feature_question", "security_feature_answer", "alarm_password", "min_participation_count")) {
             ResponseEntity<String> anonymous = restTemplate.getForEntity(createURLWithPort("settings/common-setting/" + key), String.class);
             Assertions.assertThat(anonymous.getStatusCode()).as(key).isEqualTo(HttpStatus.UNAUTHORIZED);
-            Assertions.assertThat(anonymous.getBody()).as(key).doesNotContain("Blau", "geheim");
-            // signed in, even as administrator, this endpoint answers only the public keys
-            for (UserRole role : List.of(UserRole.ROLE_USER, UserRole.ROLE_ADMIN)) {
-                ResponseEntity<String> signedIn = exchange(HttpMethod.GET, "common-setting/" + key, role, null);
-                Assertions.assertThat(signedIn.getStatusCode()).as(key + " " + role).isEqualTo(HttpStatus.NOT_FOUND);
-                Assertions.assertThat(signedIn.getBody()).as(key).doesNotContain("Blau", "geheim");
-            }
+            Assertions.assertThat(anonymous.getBody()).as(key).doesNotContain("Lieblingsfarbe", "Blau", "geheim");
         }
+    }
+
+    @Test
+    @Sql(statements = {
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-question', 0, 'security_feature_question', 'Lieblingsfarbe?')",
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-answer', 0, 'security_feature_answer', 'Blau')",
+            "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-alarm', 0, 'alarm_password', 'geheim')"
+    }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = "DELETE FROM common_settings", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testTheSecurityQuestionBelongsToTheVereinsfliegerSettings() throws Exception {
+        // maintained with the API key (it is required with one), not with the other common settings
+        ResponseEntity<String> common = exchange(HttpMethod.GET, "common-settings", UserRole.ROLE_ADMIN, null);
+        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsText("settingKey")).containsExactly("alarm_password");
+        for (String key : List.of("security_feature_question", "security_feature_answer")) {
+            Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_ADMIN,
+                    List.of(Map.of("settingKey", key, "settingValue", ""))).getStatusCode()).as(key).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_ADMIN,
+                List.of(Map.of("id", "cs-answer", "version", 0, "settingKey", "alarm_password", "settingValue", ""))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(settingValue("security_feature_answer")).isEqualTo("Blau");
     }
 
     @Test

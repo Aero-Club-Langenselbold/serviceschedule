@@ -44,12 +44,12 @@ it ('Explains an invalid minimum number of days', async () => {
 it ('Leaves the administration with the other common settings', async () => {
   await useUserStore().login({ username: 'testadmin', password: 'howwouldiknow' })
   const component = await mountSuspended(AdminSettings)
-  await vi.waitFor(() => expect(component.find('[data-setting="security_feature_question"]').exists()).toBe(true))
+  await vi.waitFor(() => expect(component.find('[data-setting="alarm_password"]').exists()).toBe(true))
   expect(component.find('[data-setting="min_participation_count"]').exists()).toBe(false)
   expect(component.text()).not.toContain('Country')
 
-  await component.find('[data-setting="security_feature_question"]').setValue('Lieblingstier?')
+  await component.find('[data-setting="alarm_password"]').setValue('neu')
   await component.find('form').trigger('submit')
   await vi.waitFor(() => expect(component.text()).toContain('Settings saved successfully'))
-  expect(lastCall('/settings/common-settings')!.options.body).toMatchObject([{ settingKey: 'security_feature_question', settingValue: 'Lieblingstier?' }])
+  expect(lastCall('/settings/common-settings')!.options.body).toMatchObject([{ settingKey: 'alarm_password', settingValue: 'neu' }])
 })

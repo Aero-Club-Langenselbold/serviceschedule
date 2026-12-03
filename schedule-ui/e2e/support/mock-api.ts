@@ -97,6 +97,10 @@ function createState() {
     plans: [openPlan, publishedPlan, emptyPlan] as any[],
     availabilities: [] as any[],
     features: [] as any[],
+    // Vereinsflieger sign in: the backend uses it as soon as an API key is set
+    vfLogin: false,
+    vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
+      { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
     importDiff: {
       newParticipants: [person('p9', 'Nora', 'Neu', 'ACTIVE', [early])],
       updatedParticipants: [{ ...anna, firstname: 'Annika' }],
@@ -117,7 +121,7 @@ function createState() {
     ],
     commonSettings: [
       { settingKey: 'min_participation_count', settingValue: '3' },
-      { settingKey: 'security_feature_question', settingValue: 'Lieblingsfarbe?' },
+      { settingKey: 'alarm_password', settingValue: 'geheim' },
     ],
     selectedState: { country: { id: 'de' }, state: { id: 'be' } },
     users: [
@@ -300,6 +304,26 @@ export class MockApi {
     let m: RegExpMatchArray | null
 
     if (key === 'GET /featureflag/active') return s.features
+    // the security question belongs to the Vereinsflieger sign in
+    if (key === 'GET /auth/login-options') return { vfLogin: s.vfLogin, securityQuestion: s.vfLogin ? s.vfApiKey.securityQuestion : null }
+    // write only like the backend: the test sign in fails for the password 'wrong'; without security question 428
+    if (key === 'GET /settings/vf-api-key') return s.vfApiKey
+    if (key === 'PUT /settings/vf-api-key/security-question') {
+      s.vfApiKey = { ...s.vfApiKey, securityQuestion: body.question, securityAnswer: body.answer }
+      return s.vfApiKey
+    }
+    if (key === 'PUT /settings/vf-api-key') {
+      if (!s.vfApiKey.securityQuestion || !s.vfApiKey.securityAnswer) return new HttpError(428)
+      if (body.password === 'wrong') return new HttpError(400)
+      s.vfApiKey = { ...s.vfApiKey, source: 'DATABASE', unreadable: false }
+      s.vfLogin = true
+      return s.vfApiKey
+    }
+    if (key === 'DELETE /settings/vf-api-key') {
+      s.vfApiKey = { ...s.vfApiKey, source: 'NONE' }
+      s.vfLogin = false
+      return s.vfApiKey
+    }
     if (key === 'POST /auth/signin') {
       const roles = ROLES[body.username]
       if (!roles || body.password === 'wrong') return new HttpError(401)
@@ -393,7 +417,6 @@ export class MockApi {
 
     // settings
     if (path.startsWith('/settings/holidays/')) return ['2027-01-06T00:00:00.000+00:00']
-    if (path.startsWith('/settings/common-setting/')) return { settingValue: 'Wie heißt dein Haustier?' }
     // like the backend: the settings of the service plans have their own endpoint (schedule administrators)
     const scheduleKeys = ['min_participation_count']
     if (key === 'GET /settings/common-settings') return s.commonSettings.filter((setting: any) => !scheduleKeys.includes(setting.settingKey))

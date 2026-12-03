@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
 import de.ct.manager.schedule.security.AuthEntryPointJwt;
 import de.ct.manager.schedule.security.JwtUtils;
@@ -64,6 +65,9 @@ public abstract class AbstractControllerUnitTest {
 
     @MockitoBean
     protected VFConnector vfConnector;
+
+    @MockitoBean
+    protected VFApiKeyStore vfApiKeyStore;
 
     @MockitoBean
     protected FF4j ff4j;
