@@ -20,12 +20,14 @@ import org.mockito.Mock;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.mockito.ArgumentCaptor;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.authentication.LoginRequest;
 import de.ct.manager.schedule.participant.Participant;
@@ -43,7 +45,8 @@ import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT) // stubs shared between tests, as before under SpringExtension
 public class VFConnectorUnitTest {
 
     private static final String VF_API_URL = "http://api.vflocal.de/rest";
@@ -70,7 +73,9 @@ public class VFConnectorUnitTest {
     void setUp() {
         when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
         vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, roleRepository, participantRepository);
-        objectMapper = new JacksonConfig().objectMapper();
+        tools.jackson.databind.json.JsonMapper.Builder builder = tools.jackson.databind.json.JsonMapper.builder();
+        new JacksonConfig().scheduleJsonMapperCustomizer().customize(builder);
+        objectMapper = builder.build();
     }
 
     @Test

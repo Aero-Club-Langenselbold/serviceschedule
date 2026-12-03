@@ -22,7 +22,7 @@ import org.springframework.test.context.jdbc.SqlMergeMode;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.User;

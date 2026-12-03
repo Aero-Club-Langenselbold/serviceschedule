@@ -14,8 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.jdbc.Sql;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -46,7 +46,7 @@ class PersonalScheduleIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode services = mapper.readTree(response.getBody());
         // the past service and the unpublished plan are left out, sorted by start
-        Assertions.assertThat(services.findValuesAsText("id")).containsExactly("ps-e3", "ps-e2");
+        Assertions.assertThat(services.findValuesAsString("id")).containsExactly("ps-e3", "ps-e2");
         JsonNode first = services.get(0);
         Assertions.assertThat(first.get("serviceName").asText()).isEqualTo("Flugleiter");
         Assertions.assertThat(first.get("planName").asText()).isEqualTo("Saison 2099");
@@ -60,7 +60,7 @@ class PersonalScheduleIntegrationTest extends AbstractIntegrationTest {
     @WithServices
     void testShowsPastServicesOnRequest() throws Exception {
         JsonNode services = mapper.readTree(get("?past=true", UserRole.ROLE_USER).getBody());
-        Assertions.assertThat(services.findValuesAsText("id")).containsExactly("ps-e1", "ps-e3", "ps-e2");
+        Assertions.assertThat(services.findValuesAsString("id")).containsExactly("ps-e1", "ps-e3", "ps-e2");
     }
 
     @Test

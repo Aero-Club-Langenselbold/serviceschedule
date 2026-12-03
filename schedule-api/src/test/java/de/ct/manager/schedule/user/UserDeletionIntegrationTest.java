@@ -20,7 +20,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -171,15 +171,15 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         JsonNode afterwards = defect(defectId);
         Assertions.assertThat(afterwards.at("/reportedBy/id").asText()).isEqualTo(MEMBER_ID);
         Assertions.assertThat(afterwards.at("/reportedBy/name").asText()).isEqualTo("Muster, Max");
-        Assertions.assertThat(afterwards.get("assignees").findValuesAsText("name")).containsExactly("Muster, Max");
+        Assertions.assertThat(afterwards.get("assignees").findValuesAsString("name")).containsExactly("Muster, Max");
 
         // gone from the users page and from the people a defect can be assigned to
         JsonNode page = json(asAdmin(HttpMethod.GET, "user/page?size=100", null));
-        Assertions.assertThat(page.get("content").findValuesAsText("id")).doesNotContain(MEMBER_ID);
+        Assertions.assertThat(page.get("content").findValuesAsString("id")).doesNotContain(MEMBER_ID);
         JsonNode searched = json(asAdmin(HttpMethod.GET, "user/page?size=100&search=muster", null));
         Assertions.assertThat(searched.get("content")).isEmpty();
         JsonNode assignable = json(asAdmin(HttpMethod.GET, "maintenance/defects/assignable-users", null));
-        Assertions.assertThat(assignable.findValuesAsText("id")).doesNotContain(MEMBER_ID);
+        Assertions.assertThat(assignable.findValuesAsString("id")).doesNotContain(MEMBER_ID);
         Assertions.assertThat(asAdmin(HttpMethod.PUT, "maintenance/defects/" + defectId, assign).getStatusCode())
                 .as("a deleted user may stay assigned").isEqualTo(HttpStatus.OK);
 
@@ -283,7 +283,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(entry.get("participant").isNull()).isTrue();
         Assertions.assertThat(entry.get("participantName").asText()).isEqualTo("Muster, Max");
         JsonNode statistics = json(asAdmin(HttpMethod.GET, "statistics/schedule?planId=7100", null));
-        Assertions.assertThat(statistics.get("participants").findValuesAsText("name")).contains("Muster, Max");
+        Assertions.assertThat(statistics.get("participants").findValuesAsString("name")).contains("Muster, Max");
         ResponseEntity<String> csv = asAdmin(HttpMethod.GET, "plan/download/csv/7100/7001", null);
         Assertions.assertThat(csv.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(csv.getBody()).contains("Muster, Max");

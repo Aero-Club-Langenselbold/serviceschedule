@@ -35,7 +35,7 @@ public record PhotoUpload(String contentType, String filename, byte[] data) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPEG, PNG, WebP and GIF images can be uploaded");
         }
         if (file.getSize() > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "The photo is larger than 10 MB");
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "The photo is larger than 10 MB");
         }
         try {
             return new PhotoUpload(contentType, filename(file.getOriginalFilename()), file.getBytes());

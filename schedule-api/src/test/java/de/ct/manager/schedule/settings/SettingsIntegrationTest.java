@@ -57,12 +57,12 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
 
         ResponseEntity<String> schedule = exchange(HttpMethod.GET, "schedule", UserRole.ROLE_USER, null);
         Assertions.assertThat(schedule.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(schedule.getBody()).findValuesAsText("settingKey")).containsExactly("min_participation_count");
+        Assertions.assertThat(objectMapper.readTree(schedule.getBody()).findValuesAsString("settingKey")).containsExactly("min_participation_count");
 
         ResponseEntity<String> saved = exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
                 List.of(Map.of("settingKey", "min_participation_count", "settingValue", " 6 ")));
         Assertions.assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(saved.getBody()).findValuesAsText("settingValue")).containsExactly("6");
+        Assertions.assertThat(objectMapper.readTree(saved.getBody()).findValuesAsString("settingValue")).containsExactly("6");
         Assertions.assertThat(settingValue("min_participation_count")).isEqualTo("6");
 
         // no other setting through this endpoint, not even with the id of the setting; only numbers
@@ -104,7 +104,7 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
     void testTheSecurityQuestionBelongsToTheVereinsfliegerSettings() throws Exception {
         // maintained with the API key (it is required with one), not with the other common settings
         ResponseEntity<String> common = exchange(HttpMethod.GET, "common-settings", UserRole.ROLE_ADMIN, null);
-        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsText("settingKey")).containsExactly("alarm_password");
+        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsString("settingKey")).containsExactly("alarm_password");
         for (String key : List.of("security_feature_question", "security_feature_answer")) {
             Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_ADMIN,
                     List.of(Map.of("settingKey", key, "settingValue", ""))).getStatusCode()).as(key).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -123,7 +123,7 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
     void testAdministratorsKeepTheOtherCommonSettings() throws Exception {
         ResponseEntity<String> common = exchange(HttpMethod.GET, "common-settings", UserRole.ROLE_ADMIN, null);
         Assertions.assertThat(common.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsText("settingKey")).containsExactly("alarm_password");
+        Assertions.assertThat(objectMapper.readTree(common.getBody()).findValuesAsString("settingKey")).containsExactly("alarm_password");
 
         // the setting of the service plans is saved in its own tab
         Assertions.assertThat(exchange(HttpMethod.POST, "common-settings", UserRole.ROLE_ADMIN,

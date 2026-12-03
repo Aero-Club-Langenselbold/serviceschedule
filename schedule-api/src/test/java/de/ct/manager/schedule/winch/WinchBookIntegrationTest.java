@@ -26,7 +26,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -406,7 +406,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(upload(createHeadersWithToken(USER), seil1, "kein Bild".getBytes(), "notiz.txt", MediaType.TEXT_PLAIN), HttpStatus.BAD_REQUEST);
         expectStatus(upload(createHeadersWithToken(USER), seil1, new byte[0], "leer.jpg", MediaType.IMAGE_JPEG), HttpStatus.BAD_REQUEST);
         expectStatus(upload(createHeadersWithToken(USER), seil1, new byte[WinchBookService.MAX_PHOTO_BYTES + 1], "riesig.jpg", MediaType.IMAGE_JPEG),
-                HttpStatus.PAYLOAD_TOO_LARGE);
+                HttpStatus.CONTENT_TOO_LARGE);
         expectStatus(upload(createHeadersWithToken(USER), "missing", JPEG, "seil.jpg", MediaType.IMAGE_JPEG), HttpStatus.NOT_FOUND);
 
         // uploaders and maintenance administrators delete
@@ -793,7 +793,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(call(HttpMethod.POST, "maintenance/aircraft/" + winch + "/defects", tablet, Map.of("title", "Seil ausgefranst", "priority", "NORMAL")),
                 HttpStatus.CREATED);
         JsonNode defects = json(call(HttpMethod.GET, "maintenance/defects?aircraftId=" + winch, tablet, null));
-        Assertions.assertThat(defects.findValuesAsText("title")).containsExactly("Seil ausgefranst");
+        Assertions.assertThat(defects.findValuesAsString("title")).containsExactly("Seil ausgefranst");
 
         // unlinking, and deleting the equipment unlinks it as well
         Map<String, Object> unlink = new HashMap<>();

@@ -26,7 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.data.util.Pair;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import de.ct.manager.schedule.participant.DateParticipantAvailability;
 import de.ct.manager.schedule.participant.DateParticipantAvailabilityRepository;
@@ -40,7 +40,7 @@ import de.ct.manager.schedule.service.ServiceDateRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 import lombok.Data;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 class PlanServiceUnitTest {
 
     @Mock

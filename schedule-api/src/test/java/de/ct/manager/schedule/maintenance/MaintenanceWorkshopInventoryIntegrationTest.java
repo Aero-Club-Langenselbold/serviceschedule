@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.jdbc.Sql;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -171,12 +171,12 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(open.get("workshopId").asText()).isEqualTo(autumn);
 
         JsonNode springBoard = json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks?workshopId=" + spring, USER, null));
-        Assertions.assertThat(springBoard.findValuesAsText("title")).containsExactly("Reifen wechseln");
+        Assertions.assertThat(springBoard.findValuesAsString("title")).containsExactly("Reifen wechseln");
         Assertions.assertThat(springBoard.get(0).get("status").asText()).isEqualTo("DONE");
         JsonNode autumnBoard = json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks?workshopId=" + autumn, USER, null));
-        Assertions.assertThat(autumnBoard.findValuesAsText("title")).containsExactly("Reifen prüfen");
+        Assertions.assertThat(autumnBoard.findValuesAsString("title")).containsExactly("Reifen prüfen");
         Assertions.assertThat(autumnBoard.get(0).get("status").asText()).isEqualTo("OPEN");
-        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks", USER, null)).findValuesAsText("title"))
+        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks", USER, null)).findValuesAsString("title"))
                 .containsExactly("Kratzer ausbessern");
 
         // every bar of the schedule carries the progress of its own visit
@@ -196,7 +196,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
 
         // deleting a visit keeps its tasks on the board without period
         Assertions.assertThat(call(HttpMethod.DELETE, "workshop/" + spring, ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks", USER, null)).findValuesAsText("title"))
+        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks", USER, null)).findValuesAsString("title"))
                 .containsExactlyInAnyOrder("Kratzer ausbessern", "Reifen wechseln");
     }
 

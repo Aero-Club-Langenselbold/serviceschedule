@@ -105,7 +105,7 @@ class AlarmIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testGetAlarms_unauthorized_noToken() {
-        HttpEntity<String> entity = new HttpEntity<>(null);
+        HttpEntity<String> entity = new HttpEntity<>((HttpHeaders) null);
 
         ResponseEntity<String> response = restTemplate.exchange(
                 createURLWithPort("alarm/page"),

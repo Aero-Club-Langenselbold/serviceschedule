@@ -14,7 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;

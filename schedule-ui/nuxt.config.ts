@@ -1,5 +1,18 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { ACHIEVEMENT_ICONS } from './achievement-icons'
+
+// Stamped when the app is built: the footer shows the year of the build and a build number
+// "<ISO date, local time of the build machine>-<hash>" (short git commit, or a hash of the build time outside a git checkout).
+const buildTime = new Date()
+const buildHash = (() => {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return createHash('sha1').update(buildTime.toISOString()).digest('hex').slice(0, 7)
+  }
+})()
 
 export default defineNuxtConfig({
   compatibilityDate: '2024-11-01',
@@ -55,7 +68,9 @@ export default defineNuxtConfig({
   ssr: false,
   runtimeConfig: {
       public: {
-          API_URL: process.env.API_URL ?? 'http://localhost:8080/api/v1/'
+          API_URL: process.env.API_URL ?? 'http://localhost:8080/api/v1/',
+          buildYear: buildTime.getFullYear(),
+          buildNumber: `${buildTime.toLocaleDateString('sv-SE')}-${buildHash}`
       }
   },
   experimental: {

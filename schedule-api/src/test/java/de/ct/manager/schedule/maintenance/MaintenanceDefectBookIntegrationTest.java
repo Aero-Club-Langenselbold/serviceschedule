@@ -20,7 +20,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -117,7 +117,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode all = json(call(HttpMethod.GET, "maintenance/defects", USER, null));
         Assertions.assertThat(all).hasSize(2);
-        Assertions.assertThat(all.findValuesAsText("aircraftLabel")).containsExactlyInAnyOrder("D-1234 · ASK 21", "Winde 1 · Winde");
+        Assertions.assertThat(all.findValuesAsString("aircraftLabel")).containsExactlyInAnyOrder("D-1234 · ASK 21", "Winde 1 · Winde");
 
         JsonNode ofWinch = json(call(HttpMethod.GET, "maintenance/defects?aircraftId=" + winch, USER, null));
         Assertions.assertThat(ofWinch).hasSize(1);
@@ -203,7 +203,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
                 defect("Bremse quietscht", Set.of(USER_ID, ADMIN_ID)));
         Assertions.assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String defect = json(created).at("/defect/id").asText();
-        Assertions.assertThat(json(created).at("/defect/assignees").findValuesAsText("name")).containsExactly("admin@test.de", "test@test.com");
+        Assertions.assertThat(json(created).at("/defect/assignees").findValuesAsString("name")).containsExactly("admin@test.de", "test@test.com");
         Assertions.assertThat(actions(json(created))).containsExactly("REPORTED", "ASSIGNED", "ASSIGNED");
 
         // the assignee sees the notification, administrators are not notified about their own assignment
@@ -253,7 +253,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(call(HttpMethod.GET, "maintenance/defects/assignable-users", USER, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         JsonNode users = json(call(HttpMethod.GET, "maintenance/defects/assignable-users", ADMIN, null));
-        Assertions.assertThat(users.findValuesAsText("name")).containsExactly("admin@test.de", "other@test.com", "test@test.com");
+        Assertions.assertThat(users.findValuesAsString("name")).containsExactly("admin@test.de", "other@test.com", "test@test.com");
 
         // the reporter edits, but does not assign
         Assertions.assertThat(call(HttpMethod.PUT, "maintenance/defects/" + defect, USER, defect("Kratzer", Set.of("9999"))).getStatusCode())
@@ -269,7 +269,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
 
         // taking the assignment back before it was read removes the notification and is logged
         JsonNode unassigned = json(call(HttpMethod.PUT, "maintenance/defects/" + defect, ADMIN, defect("Kratzer", Set.of(USER_ID))));
-        Assertions.assertThat(unassigned.at("/defect/assignees").findValuesAsText("id")).containsExactly(USER_ID);
+        Assertions.assertThat(unassigned.at("/defect/assignees").findValuesAsString("id")).containsExactly(USER_ID);
         Assertions.assertThat(actions(unassigned)).containsExactly("REPORTED", "ASSIGNED", "UNASSIGNED", "ASSIGNED");
         Assertions.assertThat(unassigned.at("/events/2/subject/name").asText()).isEqualTo("other@test.com");
         Assertions.assertThat(json(call(HttpMethod.GET, "notifications", otherUser(), null)).get("items")).isEmpty();

@@ -78,7 +78,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         Map<String, String> errors = new HashMap<>();
         errors.put("error", "The file is too large");
-        return new ResponseEntity<>(errors, HttpStatus.PAYLOAD_TOO_LARGE);
+        return new ResponseEntity<>(errors, HttpStatus.CONTENT_TOO_LARGE);
     }
 
     /** Multipart requests without the expected file. */

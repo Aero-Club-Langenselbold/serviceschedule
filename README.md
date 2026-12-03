@@ -4,14 +4,14 @@ An application to manage service schedules and participants – plus bug/feature
 
 | Part | Stack | Directory |
 | --- | --- | --- |
-| Backend | Spring Boot 3.5, Java 25, PostgreSQL, Flyway | [schedule-api/](schedule-api/) |
+| Backend | Spring Boot 4.2, Java 25, PostgreSQL 17, Flyway | [schedule-api/](schedule-api/) |
 | Frontend | Nuxt 4 (SPA), Nuxt UI 4, Pinia, i18n (de/en) | [schedule-ui/](schedule-ui/) |
 
 Notes on code structure, conventions, roles/rights and the maintenance module are in [CLAUDE.md](CLAUDE.md).
 
 ## Prerequisites
 
-- Java 25 (JDK), Maven 3.8+ (or the bundled wrapper `./mvnw`)
+- Java 25 (JDK), Maven 3.9+ (or the bundled wrapper `./mvnw`)
 - Node.js 22+ and pnpm
 - Docker or Podman (for the database or the whole stack)
 

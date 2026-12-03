@@ -16,6 +16,9 @@ export default defineI18nLocale(async locale => {
         november: 'November',
         december: 'December'
       },
+      footer: {
+        build: 'Build {number}'
+      },
       common: {
         save: 'Save',
         cancel: 'Cancel',

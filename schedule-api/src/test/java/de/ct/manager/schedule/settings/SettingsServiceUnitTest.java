@@ -12,12 +12,13 @@ import java.util.Optional;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 class SettingsServiceUnitTest {
 
     @Mock
@@ -61,7 +62,7 @@ class SettingsServiceUnitTest {
     void testGetCommonSettings() {
         List<CommonSettings> commonSettings = List.of(new CommonSettings("key", "value"));
 
-        when(commonSettingsRepository.findAll()).thenReturn(commonSettings);
+        when(commonSettingsRepository.findAll(Sort.by("settingKey").descending())).thenReturn(commonSettings);
 
         commonSettings = settingsService.getAllCommonSettings();
 

@@ -3,6 +3,8 @@ package de.ct.manager.schedule.util;
 import java.io.Serializable;
 import java.util.UUID;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
@@ -23,6 +25,9 @@ public abstract class AbstractPersistentEntity implements Serializable {
     @Column(length = 36)
     private String id = UUID.randomUUID().toString();
 
+    // Matches the migrations: version int4 DEFAULT 0 NOT NULL
     @Version
+    @ColumnDefault("0")
+    @Column(nullable = false)
     private Integer version;
 }

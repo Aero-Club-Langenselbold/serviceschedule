@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25
+FROM eclipse-temurin:25-jre
 
 RUN groupadd scheduler -g 1002 && useradd -ms /bin/bash scheduler -u 1001 -g 1002
 

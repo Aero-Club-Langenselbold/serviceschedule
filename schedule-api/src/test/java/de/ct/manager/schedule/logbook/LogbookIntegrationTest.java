@@ -25,7 +25,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -188,11 +188,11 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
     /** The body to save the entry again, with its version. */
     private static Map<String, Object> edit(JsonNode entry, Map<String, Object> changes) {
         Map<String, Object> body = entry(entry.get("aircraftId").asText(), LocalDate.parse(entry.get("date").asText()), entry.get("kind").asText(),
-                entry.get("summary").asText(), Set.copyOf(entry.get("performers").findValuesAsText("id")));
+                entry.get("summary").asText(), Set.copyOf(entry.get("performers").findValuesAsString("id")));
         List<Map<String, Object>> materials = new ArrayList<>();
         entry.get("materials").forEach(line -> materials.add(material(line.get("id").asText(), null, line.get("quantity").isNull() ? null : line.get("quantity").asInt())));
         body.put("materials", materials);
-        body.put("defectIds", Set.copyOf(entry.get("defects").findValuesAsText("id")));
+        body.put("defectIds", Set.copyOf(entry.get("defects").findValuesAsString("id")));
         body.put("version", entry.get("version").asInt());
         body.putAll(changes);
         return body;
@@ -234,7 +234,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(tyre.get("details").asText()).isEqualTo("Mit Drehmomentschlüssel");
         Assertions.assertThat(tyre.get("aircraftLabel").asText()).isEqualTo("D-1234 · ASK 21");
         Assertions.assertThat(tyre.at("/createdBy/id").asText()).isEqualTo(USER_ID);
-        Assertions.assertThat(tyre.get("performers").findValuesAsText("name")).containsExactly("test@test.com");
+        Assertions.assertThat(tyre.get("performers").findValuesAsString("name")).containsExactly("test@test.com");
         Assertions.assertThat(tyre.get("editable").asBoolean()).isTrue();
         Assertions.assertThat(tyre.get("deletable").asBoolean()).isTrue();
 
@@ -355,7 +355,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testPeopleAreAllUsersThatAreNotDeleted() throws Exception {
         JsonNode people = json(call(HttpMethod.GET, "maintenance/logbook/people", other(), null));
-        Assertions.assertThat(people.findValuesAsText("id")).contains(USER_ID, ADMIN_ID, OTHER_ID).doesNotContain("8888");
+        Assertions.assertThat(people.findValuesAsString("id")).contains(USER_ID, ADMIN_ID, OTHER_ID).doesNotContain("8888");
     }
 
     // --- defects
@@ -379,7 +379,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> provisional = entry(ask21, today().minusDays(3), "REPAIR", "Haube provisorisch geklebt", Set.of(USER_ID));
         provisional.put("defectIds", Set.of(crack));
         JsonNode first = create(createHeadersWithToken(USER), provisional);
-        Assertions.assertThat(first.get("defects").findValuesAsText("id")).containsExactly(crack);
+        Assertions.assertThat(first.get("defects").findValuesAsString("id")).containsExactly(crack);
         Assertions.assertThat(first.at("/defects/0/status").asText()).isEqualTo("OPEN");
         JsonNode crackDetail = defect(crack);
         Assertions.assertThat(crackDetail.at("/defect/status").asText()).isEqualTo("OPEN");
@@ -391,7 +391,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         final_.put("defectIds", Set.of(crack, tyre));
         final_.put("markDefectsDone", true);
         JsonNode second = create(other(), final_);
-        Assertions.assertThat(second.get("defects").findValuesAsText("status")).containsOnly("DONE");
+        Assertions.assertThat(second.get("defects").findValuesAsString("status")).containsOnly("DONE");
         crackDetail = defect(crack);
         Assertions.assertThat(crackDetail.at("/defect/status").asText()).isEqualTo("DONE");
         Assertions.assertThat(crackDetail.at("/defect/doneBy/id").asText()).isEqualTo(OTHER_ID);
@@ -424,7 +424,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         // deleting a defect only removes the link
         expectStatus(call(HttpMethod.DELETE, "maintenance/defects/" + crack, ADMIN, null), HttpStatus.NO_CONTENT);
         JsonNode afterDelete = json(call(HttpMethod.GET, "maintenance/logbook/" + second.get("id").asText(), USER, null));
-        Assertions.assertThat(afterDelete.get("defects").findValuesAsText("id")).containsExactly(tyre);
+        Assertions.assertThat(afterDelete.get("defects").findValuesAsString("id")).containsExactly(tyre);
     }
 
     // --- material
@@ -454,7 +454,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         // a fill level is only noted, units are booked out of the stock
         body.put("materials", List.of(material(null, oil, 3), material(null, grease, 5), material(null, battery, 2)));
         JsonNode entry = create(createHeadersWithToken(USER), body);
-        Assertions.assertThat(entry.get("materials").findValuesAsText("name")).containsExactly("Motoröl", "Mehrzweckfett", "Batterie");
+        Assertions.assertThat(entry.get("materials").findValuesAsString("name")).containsExactly("Motoröl", "Mehrzweckfett", "Batterie");
         Assertions.assertThat(entry.at("/materials/0/quantity").asInt()).isEqualTo(3);
         Assertions.assertThat(entry.at("/materials/0/unit").asText()).isEqualTo("Stk.");
         Assertions.assertThat(entry.at("/materials/1/quantity").isNull()).isTrue();
@@ -489,7 +489,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(entry.at("/materials/1/counting").isNull()).isTrue();
         ResponseEntity<String> again = call(HttpMethod.PUT, "maintenance/logbook/" + entry.get("id").asText(), USER, edit(entry, Map.of("summary", "Ölwechsel komplett")));
         expectStatus(again, HttpStatus.OK);
-        Assertions.assertThat(json(again).get("materials").findValuesAsText("name")).containsExactly("Motoröl", "Mehrzweckfett");
+        Assertions.assertThat(json(again).get("materials").findValuesAsString("name")).containsExactly("Motoröl", "Mehrzweckfett");
         // a line of another entry is unknown
         expectStatus(call(HttpMethod.PUT, "maintenance/logbook/" + entry.get("id").asText(), USER,
                 edit(json(again), Map.of("materials", List.of(material("unknown", null, 1))))), HttpStatus.BAD_REQUEST);

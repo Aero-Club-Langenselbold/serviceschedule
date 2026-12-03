@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlMergeMode;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -212,7 +212,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(reopened.get("status").asText()).isEqualTo("IN_PROGRESS");
         Assertions.assertThat(reopened.get("doneBy").isNull()).isTrue();
 
-        List<String> actions = reopened.get("history").findValuesAsText("action");
+        List<String> actions = reopened.get("history").findValuesAsString("action");
         Assertions.assertThat(actions).containsExactly("REOPENED", "UNSIGNED", "SIGNED", "FINISHED", "STARTED", "CREATED");
     }
 
@@ -224,13 +224,13 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         call(HttpMethod.PUT, "tasks/" + id + "/checklist/" + task.get("checklist").get(0).get("id").asText(), ADMIN, Map.of("done", true));
 
         JsonNode done = json(call(HttpMethod.POST, "tasks/" + id + "/finish", USER, null));
-        Assertions.assertThat(done.get("checklist").findValuesAsText("done")).containsOnly("true");
+        Assertions.assertThat(done.get("checklist").findValuesAsString("done")).containsOnly("true");
         // a step ticked before keeps who ticked it
         Assertions.assertThat(done.get("checklist").get(0).get("doneBy").get("name").asText()).isEqualTo("admin@test.de");
         Assertions.assertThat(done.get("checklist").get(1).get("doneBy").get("name").asText()).isEqualTo("test@test.com");
 
         // reopening leaves the steps ticked, the task is only back in progress
-        Assertions.assertThat(json(call(HttpMethod.POST, "tasks/" + id + "/reopen", USER, null)).get("checklist").findValuesAsText("done"))
+        Assertions.assertThat(json(call(HttpMethod.POST, "tasks/" + id + "/reopen", USER, null)).get("checklist").findValuesAsString("done"))
                 .containsOnly("true");
     }
 
@@ -241,7 +241,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode done = json(call(HttpMethod.PUT, "tasks/" + id + "/status", USER, Map.of("status", "DONE")));
         Assertions.assertThat(done.get("status").asText()).isEqualTo("DONE");
-        Assertions.assertThat(done.get("checklist").findValuesAsText("done")).containsExactly("true", "true");
+        Assertions.assertThat(done.get("checklist").findValuesAsString("done")).containsExactly("true", "true");
 
         JsonNode summary = json(call(HttpMethod.GET, "aircraft/" + aircraft + "/tasks", USER, null)).get(0);
         Assertions.assertThat(summary.get("checklistDone").asInt()).isEqualTo(2);
@@ -257,7 +257,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("UPDATE maintenance_task_checklist_item SET done = false, done_by_id = NULL, done_at = NULL WHERE task_id = ?", id);
 
         JsonNode signed = json(call(HttpMethod.POST, "tasks/" + id + "/sign", ADMIN, null));
-        Assertions.assertThat(signed.get("checklist").findValuesAsText("done")).containsExactly("true", "true");
+        Assertions.assertThat(signed.get("checklist").findValuesAsString("done")).containsExactly("true", "true");
         Assertions.assertThat(signed.get("checklist").get(0).get("doneBy").get("name").asText()).isEqualTo("admin@test.de");
     }
 
@@ -273,7 +273,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         JsonNode open = json(call(HttpMethod.PUT, "tasks/" + id + "/status", USER, Map.of("status", "OPEN")));
         Assertions.assertThat(open.get("status").asText()).isEqualTo("OPEN");
         Assertions.assertThat(open.get("doneBy").isNull()).isTrue();
-        Assertions.assertThat(open.get("history").findValuesAsText("action"))
+        Assertions.assertThat(open.get("history").findValuesAsString("action"))
                 .containsExactly("RESET", "REOPENED", "FINISHED", "STARTED", "CREATED");
 
         // dropping a task into its own column changes nothing

@@ -21,7 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -161,12 +161,12 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(winch.get("days").asLong()).isEqualTo(2);
         Assertions.assertThat(winch.get("launches").asLong()).isEqualTo(22);
-        Assertions.assertThat(winch.get("incidentTypes").findValuesAsText("name")).containsExactly("Seilriss", "Schlaufe");
+        Assertions.assertThat(winch.get("incidentTypes").findValuesAsString("name")).containsExactly("Seilriss", "Schlaufe");
         Assertions.assertThat(counts(winch.get("incidents"))).containsExactly(Map.entry("st-t1", 2L), Map.entry("st-t2", 1L));
 
         // the inactive rope without entries is left out
         JsonNode ropes = winch.get("ropes");
-        Assertions.assertThat(ropes.findValuesAsText("name")).containsExactly("Seil 1", "Seil 2");
+        Assertions.assertThat(ropes.findValuesAsString("name")).containsExactly("Seil 1", "Seil 2");
         Assertions.assertThat(ropes.get(0).get("days").asLong()).isEqualTo(2);
         Assertions.assertThat(ropes.get(0).get("launches").asLong()).isEqualTo(17);
         Assertions.assertThat(counts(ropes.get(0).get("incidents"))).containsExactly(Map.entry("st-t1", 2L), Map.entry("st-t2", 0L));
@@ -203,7 +203,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(checklists.get("averageApprovalHours").asDouble()).isEqualTo(2.0);
 
         JsonNode aircraft = checklists.get("aircraft");
-        Assertions.assertThat(aircraft.findValuesAsText("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
+        Assertions.assertThat(aircraft.findValuesAsString("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
         Assertions.assertThat(aircraft.get(0).get("startCompleted").asLong()).isEqualTo(1);
         Assertions.assertThat(aircraft.get(0).get("endCompleted").asLong()).isEqualTo(1);
         Assertions.assertThat(aircraft.get(0).get("total").asLong()).isEqualTo(2);
@@ -221,7 +221,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly(1L, 1L, 2L, 1L);
 
         Assertions.assertThat(checklists.get("notOkItems")).hasSize(2);
-        Assertions.assertThat(checklists.get("notOkItems").findValuesAsText("text")).containsOnly("Reifendruck");
+        Assertions.assertThat(checklists.get("notOkItems").findValuesAsString("text")).containsOnly("Reifendruck");
         Assertions.assertThat(checklists.get("notOkItems").get(0).get("count").asLong()).isEqualTo(1);
 
         Assertions.assertThat(counts(month(checklists.get("months"), "2025-05").get("counts"))).containsExactly(Map.entry("START", 1L), Map.entry("END", 1L));
@@ -244,7 +244,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(totals.get("logbookMaintenance").asLong()).isEqualTo(1);
 
         JsonNode visits = maintenance.get("visits");
-        Assertions.assertThat(visits.findValuesAsText("id")).containsExactly("st-s2", "st-s1");
+        Assertions.assertThat(visits.findValuesAsString("id")).containsExactly("st-s2", "st-s1");
         JsonNode finished = visits.get(1);
         Assertions.assertThat(finished.get("plannedDays").asLong()).isEqualTo(10);
         Assertions.assertThat(finished.get("actualStart").asText()).isEqualTo("2025-03-02");
@@ -258,7 +258,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(running.get("actualDays").isNull()).isTrue();
 
         JsonNode aircraft = maintenance.get("aircraft");
-        Assertions.assertThat(aircraft.findValuesAsText("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
+        Assertions.assertThat(aircraft.findValuesAsString("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
         Assertions.assertThat(aircraft.get(0).get("workshopDays").asLong()).isEqualTo(10);
         Assertions.assertThat(aircraft.get(0).get("averageActualDays").asDouble()).isEqualTo(7.0);
         Assertions.assertThat(aircraft.get(0).get("tasksDone").asLong()).isEqualTo(2);
@@ -299,7 +299,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(defects.at("/resolutionHoursByPriority/LOW").isNull()).isTrue();
 
         JsonNode aircraft = defects.get("aircraft");
-        Assertions.assertThat(aircraft.findValuesAsText("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
+        Assertions.assertThat(aircraft.findValuesAsString("label")).containsExactly("D-1234 · ASK 21", "D-5678 · LS 8");
         Assertions.assertThat(aircraft.get(0).get("reported").asLong()).isEqualTo(2);
         Assertions.assertThat(aircraft.get(0).get("openNow").asLong()).isEqualTo(1);
         Assertions.assertThat(aircraft.get(0).get("averageResolutionHours").asDouble()).isEqualTo(48.0);
@@ -308,7 +308,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(counts(defects.get("openAges")))
                 .containsExactly(Map.entry("UNDER_7", 1L), Map.entry("UNDER_30", 0L), Map.entry("UNDER_90", 0L), Map.entry("OVER_90", 1L));
-        Assertions.assertThat(defects.get("oldestOpen").findValuesAsText("id")).containsExactly("st-f2", "st-f5");
+        Assertions.assertThat(defects.get("oldestOpen").findValuesAsString("id")).containsExactly("st-f2", "st-f5");
         Assertions.assertThat(defects.get("oldestOpen").get(1).get("ageDays").asLong()).isEqualTo(3);
 
         Assertions.assertThat(counts(month(defects.get("months"), "2025-01").get("counts"))).containsExactly(Map.entry("REPORTED", 0L), Map.entry("RESOLVED", 1L));
@@ -324,11 +324,11 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(inventory.get("items").asLong()).isEqualTo(3);
         Assertions.assertThat(counts(inventory.get("byStatus"))).containsExactly(Map.entry("OK", 1L), Map.entry("LOW", 1L), Map.entry("EMPTY", 1L));
-        Assertions.assertThat(inventory.get("shortages").findValuesAsText("name")).containsExactly("Schrauben", "Öl");
+        Assertions.assertThat(inventory.get("shortages").findValuesAsString("name")).containsExactly("Schrauben", "Öl");
 
         // Öl: 10 → 8 (−2) → 6 logbook (−2) → 7 logbook back (+1) → 12 (+5) → 3 (−9); Schrauben: created in 2025 with 4 → 0
         JsonNode consumption = inventory.get("consumption");
-        Assertions.assertThat(consumption.findValuesAsText("name")).containsExactly("Öl", "Schrauben");
+        Assertions.assertThat(consumption.findValuesAsString("name")).containsExactly("Öl", "Schrauben");
         Assertions.assertThat(consumption.get(0).get("consumed").asLong()).isEqualTo(12);
         Assertions.assertThat(consumption.get(0).get("consumedBooked").asLong()).isEqualTo(1);
         Assertions.assertThat(consumption.get(0).get("restocked").asLong()).isEqualTo(5);
@@ -368,7 +368,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(alarm.get("activity").get(3).get(18).asLong()).isEqualTo(1);
 
         JsonNode keys = alarm.get("keys");
-        Assertions.assertThat(keys.findValuesAsText("key")).containsExactly("XXXXXF1234", "XXXXX99999");
+        Assertions.assertThat(keys.findValuesAsString("key")).containsExactly("XXXXXF1234", "XXXXX99999");
         Assertions.assertThat(keys.get(0).get("total").asLong()).isEqualTo(2);
         Assertions.assertThat(keys.get(0).get("lastUsed").asText()).isEqualTo("2025-01-03T08:01:00");
         Assertions.assertThat(alarm.toString()).doesNotContain("ABCDEF1234");
@@ -381,13 +381,13 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         JsonNode schedule = fetch("schedule" + YEAR_2025);
 
         Assertions.assertThat(schedule.get("publishedOnly").asBoolean()).isTrue();
-        Assertions.assertThat(schedule.get("services").findValuesAsText("name")).containsExactly("Flugleiter", "Windenfahrer");
+        Assertions.assertThat(schedule.get("services").findValuesAsString("name")).containsExactly("Flugleiter", "Windenfahrer");
         Assertions.assertThat(schedule.get("entries").asLong()).isEqualTo(5);
         Assertions.assertThat(schedule.get("activeParticipants").asLong()).isEqualTo(3);
         Assertions.assertThat(schedule.get("averagePerActiveParticipant").asDouble()).isEqualTo(1.0);
 
         JsonNode participants = schedule.get("participants");
-        Assertions.assertThat(participants.findValuesAsText("name")).containsExactly("Test, Tina", "Inaktiv, Ina", "Kollege, Kurt", "Muster, Max", "Null, Nina");
+        Assertions.assertThat(participants.findValuesAsString("name")).containsExactly("Test, Tina", "Inaktiv, Ina", "Kollege, Kurt", "Muster, Max", "Null, Nina");
         JsonNode tina = participants.get(0);
         Assertions.assertThat(tina.get("total").asLong()).isEqualTo(2);
         Assertions.assertThat(counts(tina.get("services"))).containsExactly(Map.entry("st-sv1", 2L), Map.entry("st-sv2", 0L));
@@ -407,10 +407,10 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(schedule.get("planId").isNull()).isTrue();
         Assertions.assertThat(schedule.has("months")).isFalse();
-        Assertions.assertThat(schedule.get("planOptions").findValuesAsText("name")).containsSubsequence("Entwurf 2025", "Saison 2025");
+        Assertions.assertThat(schedule.get("planOptions").findValuesAsString("name")).containsSubsequence("Entwurf 2025", "Saison 2025");
 
         JsonNode plans = schedule.get("plans");
-        Assertions.assertThat(plans.findValuesAsText("name")).containsExactly("Saison 2025");
+        Assertions.assertThat(plans.findValuesAsString("name")).containsExactly("Saison 2025");
         Assertions.assertThat(List.of(plans.get(0).get("serviceDays").asLong(), plans.get(0).get("required").asLong(), plans.get(0).get("assigned").asLong(),
                 plans.get(0).get("missing").asLong())).containsExactly(5L, 6L, 5L, 1L);
     }
@@ -421,9 +421,9 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(schedule.get("publishedOnly").asBoolean()).isFalse();
         Assertions.assertThat(schedule.get("entries").asLong()).isEqualTo(6);
-        Assertions.assertThat(schedule.get("plans").findValuesAsText("name")).containsExactly("Entwurf 2025", "Saison 2025");
+        Assertions.assertThat(schedule.get("plans").findValuesAsString("name")).containsExactly("Entwurf 2025", "Saison 2025");
         Assertions.assertThat(schedule.get("participants").get(0).get("total").asLong()).isEqualTo(2);
-        Assertions.assertThat(schedule.get("participants").findValuesAsText("name")).startsWith("Kollege, Kurt", "Test, Tina");
+        Assertions.assertThat(schedule.get("participants").findValuesAsString("name")).startsWith("Kollege, Kurt", "Test, Tina");
     }
 
     @Test
@@ -438,7 +438,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         JsonNode tina = schedule.get("participants").get(0);
         Assertions.assertThat(tina.get("name").asText()).isEqualTo("Test, Tina");
         Assertions.assertThat(counts(tina.get("services"))).containsExactly(Map.entry("st-sv1", 3L), Map.entry("st-sv2", 0L));
-        Assertions.assertThat(schedule.get("plans").findValuesAsText("name")).containsExactly("Saison 2025");
+        Assertions.assertThat(schedule.get("plans").findValuesAsString("name")).containsExactly("Saison 2025");
 
         JsonNode draft = fetch("schedule?planId=st-pl2");
         Assertions.assertThat(draft.get("entries").asLong()).isEqualTo(1);

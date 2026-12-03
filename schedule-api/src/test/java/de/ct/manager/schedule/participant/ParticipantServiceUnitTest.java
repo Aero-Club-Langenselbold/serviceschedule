@@ -22,7 +22,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import de.ct.manager.schedule.plan.PlanEntryRepository;
 import de.ct.manager.schedule.request.RequestRepository;
@@ -30,7 +32,8 @@ import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT) // stubs shared between tests, as before under SpringExtension
 class ParticipantServiceUnitTest {
 
     @Mock

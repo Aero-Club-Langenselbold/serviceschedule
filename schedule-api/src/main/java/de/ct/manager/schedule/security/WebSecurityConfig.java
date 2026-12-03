@@ -44,8 +44,10 @@ import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableMethodSecurity
+// DIRECT keeps the page format the UI reads (totalElements etc. at the top level). VIA_DTO was configured
+// before, but never applied: the hand-built ObjectMapper did not register Spring Data's Jackson module.
 @EnableSpringDataWebSupport(
-    pageSerializationMode = EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO
+    pageSerializationMode = EnableSpringDataWebSupport.PageSerializationMode.DIRECT
 )
 public class WebSecurityConfig {
 

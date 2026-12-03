@@ -371,7 +371,7 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
             new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN)), String.class);
 
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        com.fasterxml.jackson.databind.JsonNode unfilled = objectMapper.readTree(response.getBody());
+        tools.jackson.databind.JsonNode unfilled = objectMapper.readTree(response.getBody());
         // 2020-01-01 is staffed; nobody on 2020-01-02 and one of two people on 2020-01-03
         Assertions.assertThat(unfilled).hasSize(2);
         Assertions.assertThat(unfilled.get(0).get("date").asText()).isEqualTo("2020-01-02");

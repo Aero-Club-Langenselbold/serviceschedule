@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -71,8 +71,8 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
             .andDo(print())
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-            .andExpect(jsonPath("$.page.size", is(10)))
-            .andExpect(jsonPath("$.page.totalElements", is(100)))
+            .andExpect(jsonPath("$.size", is(10)))
+            .andExpect(jsonPath("$.totalElements", is(100)))
             .andExpect(jsonPath("$.content[0].lastname", is("Duck No. 0")));
     }
 

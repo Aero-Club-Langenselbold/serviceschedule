@@ -6,9 +6,9 @@ Notes for working on this repo.
 
 Member area of a gliding club (Aero-Club Langenselbold): service schedules (participants, services, plans, availabilities, PDF/CSV export), bug & feature requests with comments, an alarm system event log, user/permission administration and the **maintenance module** (aircraft, kanban tasks, task templates, defects/findings – the functionality of [vereins-wartung](https://github.com/Double-N-Studio/vereins-wartung), rebuilt on this stack).
 
-- `schedule-api/` – Spring Boot 3.5 backend (Java 25, Maven, PostgreSQL, Flyway, JPA/Hibernate, Spring Security with JWT), REST under context path `/api/v1`
+- `schedule-api/` – Spring Boot 4.2 backend (Java 25, Maven, PostgreSQL 17, Flyway, JPA/Hibernate 7, Spring Security 7 with JWT, Jackson 3), REST under context path `/api/v1`
 - `schedule-ui/` – Nuxt 4 SPA (`ssr: false`) with Nuxt UI 4, Pinia, `@nuxtjs/i18n` (de/en), Tailwind 4; deployed as static files (`nuxt generate`) behind nginx
-- Root: `docker-compose.yml` (db + api + nginx), `build-and-run.sh` (Podman), `docker-compose-local-db.yml` (only a local Postgres)
+- Root: `docker-compose.yml` (db `postgres:17` + api `eclipse-temurin:25-jre` + nginx `1.31-alpine`; keep `docker-compose-local-db.yml` on the same Postgres major, a new major needs dump/restore of the data), `build-and-run.sh` (Podman), `docker-compose-local-db.yml` (only a local Postgres)
 
 ## Commands
 
@@ -39,8 +39,10 @@ Run the backend tests when `schedule-api` changed and `pnpm test` when `schedule
 - Entities extend `util.AbstractPersistentEntity` (`id` = UUID string, `@Version version` for optimistic locking). `OptimisticLockingFailureException` becomes `409` in `GlobalExceptionHandler`.
 - **Schema changes only through Flyway** (`src/main/resources/db/migration/V<major>.<minor>__name.sql`, never edit an applied migration). Write SQL that runs on PostgreSQL *and* H2: the tests run Flyway on H2 first and then let Hibernate recreate the schema from the entities (`ddl-auto=create-drop`). So entity mappings must match the SQL (column names, lengths, `@OnDelete` for `ON DELETE CASCADE/SET NULL`), otherwise production and tests diverge.
 - Clean structures: foreign keys with explicit `ON DELETE` behaviour, check constraints for enums stored as strings, unique constraints, indexes on foreign keys used for lookups.
+- JSON is Jackson 3 (`tools.jackson.*`; annotations stay `com.fasterxml.jackson.annotation`), configured in `security/JacksonConfig` as a `JsonMapperBuilderCustomizer`. It keeps the behaviour of the former Jackson 2 mapper: `DETECT_PARAMETER_NAMES` off (else Jackson picks convenience constructors of entities), null for primitives allowed, enums via `toString` and case-insensitive. Pages are serialized `DIRECT` (`totalElements` … at the top level, what the UI reads), never switch to `VIA_DTO` without changing the UI.
+- `version` columns are `int4 DEFAULT 0 NOT NULL` in the migrations and `@ColumnDefault("0")`/`nullable = false` in `AbstractPersistentEntity` (test SQL scripts insert rows without a version).
 - Errors: throw `ResponseStatusException` (→ `{ error }` with the status) or `AccessDeniedException` (→ 403). Validation via `jakarta.validation` on request records (→ 400).
-- Integration tests extend `util.AbstractIntegrationTest` (real HTTP via `TestRestTemplate`, JWT for `test@test.com` = `ROLE_USER` or `admin@test.de` = `ROLE_ADMIN`, users from `scripts/test-users.sql`). Clean up your tables with `@Sql(..., AFTER_TEST_METHOD)`; with method level `@Sql` add `@SqlMergeMode(MERGE)` so the class level cleanup is not replaced. Delete rows referencing `auth_user` before the class teardown deletes the users.
+- Integration tests extend `util.AbstractIntegrationTest` (real HTTP via `TestRestTemplate`, `@AutoConfigureTestRestTemplate`, JWT for `test@test.com` = `ROLE_USER` or `admin@test.de` = `ROLE_ADMIN`, users from `scripts/test-users.sql`). Plain unit tests with `@Mock`/`@InjectMocks` use `@ExtendWith(MockitoExtension.class)` (the `SpringExtension` no longer initialises them). Clean up your tables with `@Sql(..., AFTER_TEST_METHOD)`; with method level `@Sql` add `@SqlMergeMode(MERGE)` so the class level cleanup is not replaced. Delete rows referencing `auth_user` before the class teardown deletes the users.
 
 ## Roles and rights
 
@@ -193,6 +195,7 @@ Members sign in on a shared tablet with e-mail address and PIN (`POST /auth/kios
 ## Frontend conventions
 
 - Pages use `AppPage` (title, description, `#actions`, error/success messages, width). Tables use `DataTable` (turns into cards below `md`). Delete confirmation via `ConfirmationDialog`. Lists of cards: `rounded-xl border border-default bg-default p-4`, like the home page tiles.
+- Footer (`components/footer.vue`): copyright year and build number come from `nuxt.config.ts`, stamped at build time (`runtimeConfig.public.buildYear`, `buildNumber` = `<local ISO date>-<git short hash>`, a hash of the build time without git). Never hard-code the year.
 - The club logo (`assets/logo.png`) replaces the app name at the top left of the header (`components/nav-menu.vue`).
 - Light theme only; colors via Nuxt UI semantic colors (`primary` teal, `neutral` stone …, see `app.config.ts`) and tokens (`text-muted`, `bg-elevated` …), no hex values. Touch-friendly sizes below `lg` come from `app.config.ts`.
 - API calls through `useAPI` (returns `{ data, error }`, never throws; `error.value.statusCode` for status specific handling). The plugin `plugins/api.ts` adds the JWT and redirects to `/login` on 401.

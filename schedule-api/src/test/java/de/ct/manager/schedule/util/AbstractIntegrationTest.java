@@ -4,7 +4,8 @@ import static de.ct.manager.schedule.util.TestUtils.createAuthorities;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -13,7 +14,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.context.jdbc.Sql;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import de.ct.manager.schedule.security.AuthEntryPointJwt;
 import de.ct.manager.schedule.security.JwtUtils;
@@ -29,6 +30,7 @@ import de.ct.manager.schedule.user.UserRole;
     UserDetailsServiceImpl.class
 })
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @Sql(scripts = "classpath:scripts/test-users.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Sql(statements = {"DELETE FROM request_comment", "DELETE FROM auth_user_permissions", "DELETE FROM auth_user_roles", "DELETE FROM auth_user", "DELETE FROM auth_role"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_CLASS)
 public abstract class AbstractIntegrationTest {
