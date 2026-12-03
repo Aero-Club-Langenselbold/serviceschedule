@@ -75,7 +75,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
-const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, formatWhen } = useMaintenance()
+const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, formatWhen, groupedAircraftItems } = useMaintenance()
 
 const defects = ref<Defect[]>([])
 const aircraft = ref<Aircraft[]>([])
@@ -103,8 +103,8 @@ const onlyMine = computed({
 })
 
 const aircraftItems = computed(() => [
-  { label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT },
-  ...aircraft.value.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
+  [{ label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT }],
+  ...groupedAircraftItems(aircraft.value, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
 ])
 
 const matchesStatus = (defect: Defect, filter: StatusFilter) => {

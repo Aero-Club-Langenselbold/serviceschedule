@@ -1,3 +1,5 @@
+/** What a maintained object is; templates and spare parts apply to exactly one category. */
+type EquipmentCategory = 'AIRCRAFT' | 'VEHICLE' | 'OTHER'
 type SkillLevel = 'BEGINNER' | 'EXPERIENCED' | 'WORKSHOP_LEAD'
 type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE'
 type DefectPriority = 'VERY_LOW' | 'LOW' | 'NORMAL' | 'HIGH'
@@ -16,8 +18,10 @@ type Person = {
     name: string | null
 }
 
+/** An aircraft, vehicle or other equipment (e.g. the winch), see `category`. */
 type Aircraft = {
     id: string
+    category: EquipmentCategory
     type: string
     registration: string
     /** The workshop period running today or else the next one, with its progress. */
@@ -27,7 +31,14 @@ type Aircraft = {
     openDefectCount: number
 }
 
+/** A type in use and the category of its aircraft/equipment (suggestions for templates and spare parts). */
+type AircraftTypeOption = {
+    category: EquipmentCategory
+    type: string
+}
+
 type AircraftInput = {
+    category: EquipmentCategory
     type: string
     registration: string
 }
@@ -81,7 +92,9 @@ type InventoryItem = {
     minQuantity: number | null
     unit: string | null
     comment: string | null
-    /** Only spare parts; empty means every aircraft. */
+    /** Only spare parts (null for consumables): the category they fit … */
+    category: EquipmentCategory | null
+    /** … and the types of it, empty means every type of the category. */
     aircraftTypes: string[]
     status: InventoryStockStatus
 }
@@ -102,6 +115,9 @@ type TaskTemplate = {
     description: string | null
     level: SkillLevel
     durationMinutes: number | null
+    /** The template applies to aircraft/equipment of this category … */
+    category: EquipmentCategory
+    /** … and of these types of it, empty means every type of the category. */
     aircraftTypes: string[]
     checklist: string[]
 }
@@ -157,6 +173,7 @@ type TaskHistoryEntry = {
 type TaskDetail = Omit<TaskSummary, 'templateId' | 'checklistTotal' | 'checklistDone' | 'noteCount'> & {
     aircraftLabel: string
     aircraftType: string
+    aircraftCategory: EquipmentCategory
     checklist: ChecklistItem[]
     notes: TaskNote[]
     materials: MaterialUsage[]
@@ -181,6 +198,7 @@ type Defect = {
     /** Registration and type, for lists across all aircraft. */
     aircraftLabel: string
     aircraftType: string
+    aircraftCategory: EquipmentCategory
     title: string
     description: string | null
     priority: DefectPriority
@@ -290,7 +308,7 @@ type LogbookEntryInput = {
 export type {
     LogbookKind, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
-    Aircraft, AircraftInput, WorkshopSlot, WorkshopSlotInput,
+    EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
     TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail

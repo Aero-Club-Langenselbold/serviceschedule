@@ -9,9 +9,9 @@ const line = (values: Partial<Line>): Line => ({
   usedAt: '2026-11-20T10:00:00Z', editable: true, ...values
 })
 
-const mountUsage = async (materials: Line[], locked = false, aircraftType = 'ASK 21') => {
+const mountUsage = async (materials: Line[], locked = false, aircraftType = 'ASK 21', aircraftCategory = 'AIRCRAFT') => {
   const send = vi.fn(async () => true)
-  const wrapper = await mountSuspended(MaterialUsage, { props: { materials, aircraftType, locked, busy: false, send } })
+  const wrapper = await mountSuspended(MaterialUsage, { props: { materials, aircraftType, aircraftCategory, locked, busy: false, send } })
   await flushPromises()
   return { wrapper, send }
 }
@@ -65,6 +65,13 @@ it ('Offers the inventory items fitting the aircraft and adds one', async () => 
   await wrapper.find('[data-add-material-form]').trigger('submit')
   await flushPromises()
   expect(send).toHaveBeenCalledWith('/materials', 'POST', { itemId: 'i1', quantity: 1 })
+})
+
+it ('Offers no spare parts of aircraft for other equipment', async () => {
+  const { wrapper } = await mountUsage([], false, 'Winde', 'OTHER')
+  const choices = (wrapper.findComponent({ name: 'USelectMenu' }).props('items') as { value: string }[]).map(item => item.value)
+  // consumables fit everything, the spare parts (i3–i5) all belong to aircraft
+  expect(choices).toEqual(['i1', 'i2'])
 })
 
 it ('Sends no quantity for fill levels', async () => {

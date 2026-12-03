@@ -54,6 +54,7 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
         item.put("counting", counting);
         item.put("quantity", quantity);
         item.put("unit", "COUNT".equals(counting) ? "l" : null);
+        item.put("category", "AIRCRAFT");
         item.put("aircraftTypes", aircraftTypes);
         return create("inventory", item);
     }
@@ -91,7 +92,7 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testMaterialOfTaskIsBookedOutOfAndBackIntoTheStock() throws Exception {
-        String aircraft = create("aircraft", Map.of("type", "ASK 21", "registration", "D-1234"));
+        String aircraft = create("aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         String oil = item("Motoröl", "CONSUMABLE", "COUNT", 10, null);
         String grease = item("Fett", "CONSUMABLE", "LEVEL", 2, null);
         String task = task(aircraft);
@@ -143,7 +144,7 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testOnlyTheRecorderAndAdministratorsChangeMaterial() throws Exception {
-        String aircraft = create("aircraft", Map.of("type", "ASK 21", "registration", "D-1234"));
+        String aircraft = create("aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         String oil = item("Motoröl", "CONSUMABLE", "COUNT", 10, null);
         String task = task(aircraft);
 
@@ -159,7 +160,7 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testInvalidMaterialIsRejected() throws Exception {
-        String aircraft = create("aircraft", Map.of("type", "ASK 21", "registration", "D-1234"));
+        String aircraft = create("aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         String oil = item("Motoröl", "CONSUMABLE", "COUNT", 10, null);
         String wheel = item("Rad LS 8", "SPARE_PART", "COUNT", 1, List.of("LS 8"));
         String task = task(aircraft);
@@ -184,8 +185,30 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testSparePartsFitOnlyTheirCategory() throws Exception {
+        String winch = create("aircraft", Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1"));
+        String aircraftPart = item("Batterie", "SPARE_PART", "COUNT", 2, null);
+        Map<String, Object> request = new HashMap<>(Map.of("name", "Sollbruchstelle", "kind", "SPARE_PART", "counting", "COUNT", "quantity", 5,
+                "category", "OTHER"));
+        String winchPart = create("inventory", request);
+        String task = task(winch);
+
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + task + "/materials", USER, usage(aircraftPart, 1)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + task + "/materials", USER, usage(winchPart, 1)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        // spare parts need a category, consumables never keep one
+        request.remove("category");
+        Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, request).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        request.put("kind", "CONSUMABLE");
+        request.put("category", "OTHER");
+        Assertions.assertThat(json(call(HttpMethod.POST, "inventory", ADMIN, request)).get("category").isNull()).isTrue();
+    }
+
+    @Test
     void testMaterialOfDefectIsLoggedAndBooked() throws Exception {
-        String aircraft = create("aircraft", Map.of("type", "ASK 21", "registration", "D-1234"));
+        String aircraft = create("aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         String tube = item("Schlauch", "SPARE_PART", "COUNT", 4, List.of("ASK 21"));
         String defect = defect(aircraft);
 

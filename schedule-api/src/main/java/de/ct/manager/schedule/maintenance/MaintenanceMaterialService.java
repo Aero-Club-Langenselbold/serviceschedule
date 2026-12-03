@@ -80,8 +80,7 @@ public class MaintenanceMaterialService {
     public MaintenanceMaterialUsage add(Target target, String itemId, Integer quantity, User actor) {
         MaintenanceInventoryItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item"));
-        String type = target.aircraft().getType();
-        if (item.getKind() == InventoryKind.SPARE_PART && !item.getAircraftTypes().isEmpty() && !item.getAircraftTypes().contains(type)) {
+        if (!item.fits(target.aircraft())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Spare part does not fit the aircraft type");
         }
         boolean counted = item.getCounting() == InventoryCounting.COUNT;

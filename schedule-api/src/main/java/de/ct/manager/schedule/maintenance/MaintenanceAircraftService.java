@@ -17,6 +17,7 @@ import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftTypeResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateImportRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.WorkshopSlotResponse;
@@ -61,7 +62,7 @@ public class MaintenanceAircraftService {
                 .collect(Collectors.toMap(MaintenanceDefectRepository.OpenDefectCounts::getAircraftId, MaintenanceDefectRepository.OpenDefectCounts::getTotal));
         Map<String, WorkshopSlotResponse> workshops = currentOrNextWorkshops();
 
-        return aircraftRepository.findAllByOrderByTypeAscRegistrationAsc().stream()
+        return aircraftRepository.findAllByOrderByCategoryAscTypeAscRegistrationAsc().stream()
                 .map(aircraft -> toResponse(aircraft, workshops.get(aircraft.getId()), unscheduled.getOrDefault(aircraft.getId(), 0L),
                         openDefects.getOrDefault(aircraft.getId(), 0L)))
                 .toList();
@@ -84,8 +85,11 @@ public class MaintenanceAircraftService {
     }
 
     @Transactional(readOnly = true)
-    public List<String> getTypes() {
-        return aircraftRepository.findAllTypes();
+    /** The types in use with their category (the same type name may appear in several categories). */
+    public List<AircraftTypeResponse> getTypes() {
+        return aircraftRepository.findAllTypes().stream()
+                .map(row -> new AircraftTypeResponse((EquipmentCategory) row[0], (String) row[1]))
+                .toList();
     }
 
     @Transactional
@@ -137,7 +141,7 @@ public class MaintenanceAircraftService {
         if (templates.size() != chosen.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown template");
         }
-        if (templates.stream().anyMatch(template -> !template.appliesTo(aircraft.getType()))) {
+        if (templates.stream().anyMatch(template -> !template.appliesTo(aircraft))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Template does not apply to the aircraft type");
         }
         var actor = access.currentUser(currentUser);
@@ -159,11 +163,12 @@ public class MaintenanceAircraftService {
     }
 
     private static void apply(MaintenanceAircraft aircraft, AircraftRequest request) {
+        aircraft.setCategory(request.category());
         aircraft.setType(request.type().strip());
         aircraft.setRegistration(request.registration().strip());
     }
 
     private static AircraftResponse toResponse(MaintenanceAircraft aircraft, WorkshopSlotResponse workshop, long unscheduledTasks, long openDefects) {
-        return new AircraftResponse(aircraft.getId(), aircraft.getType(), aircraft.getRegistration(), workshop, unscheduledTasks, openDefects);
+        return new AircraftResponse(aircraft.getId(), aircraft.getCategory(), aircraft.getType(), aircraft.getRegistration(), workshop, unscheduledTasks, openDefects);
     }
 }

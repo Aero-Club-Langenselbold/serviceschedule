@@ -18,6 +18,7 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.hibernate.annotations.ColumnDefault;
 
 /** Blueprint for tasks; administrators create the tasks of an aircraft from the templates that apply to its type. */
 @Entity
@@ -39,7 +40,12 @@ public class MaintenanceTemplate extends AbstractPersistentEntity {
     @Column
     private Integer durationMinutes;
 
-    /** Aircraft types the template applies to, empty means every aircraft. */
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'AIRCRAFT'")
+    @Column(length = 20, nullable = false)
+    private EquipmentCategory category = EquipmentCategory.AIRCRAFT;
+
+    /** Types of the category the template applies to, empty means every aircraft/equipment of the category. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "maintenance_template_aircraft_type", joinColumns = @JoinColumn(name = "template_id"))
     @Column(name = "aircraft_type", length = 100, nullable = false)
@@ -51,7 +57,8 @@ public class MaintenanceTemplate extends AbstractPersistentEntity {
     @Column(name = "text", length = 500, nullable = false)
     private List<String> checklist = new ArrayList<>();
 
-    public boolean appliesTo(String aircraftType) {
-        return aircraftTypes.isEmpty() || aircraftTypes.stream().anyMatch(type -> type.equalsIgnoreCase(aircraftType));
+    public boolean appliesTo(MaintenanceAircraft aircraft) {
+        return category == aircraft.getCategory()
+                && (aircraftTypes.isEmpty() || aircraftTypes.stream().anyMatch(type -> type.equalsIgnoreCase(aircraft.getType())));
     }
 }

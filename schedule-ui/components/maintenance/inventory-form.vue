@@ -12,10 +12,18 @@
           <UFormField :label="$t('maintenance.inventory.location')">
             <UInput v-model="location" :placeholder="$t('maintenance.inventory.locationPlaceholder')" maxlength="255" class="w-full" />
           </UFormField>
-          <UFormField v-if="form.kind === 'SPARE_PART'" :label="$t('maintenance.inventory.fits')" :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allAircraft')">
-            <USelectMenu v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allAircraft')" @create="addType" />
-          </UFormField>
         </div>
+        <template v-if="form.kind === 'SPARE_PART'">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="$t('maintenance.inventory.fitsCategory')" required>
+              <USelect v-model="category" :items="categoryItems" class="w-full" data-testid="inventory-category" />
+            </UFormField>
+            <UFormField :label="$t('maintenance.inventory.fits')" :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allTypes')">
+              <USelectMenu v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allTypes')" @create="addType" />
+            </UFormField>
+          </div>
+          <p class="-mt-3 text-xs text-muted">{{ $t('maintenance.inventory.fitsHint') }}</p>
+        </template>
         <UFormField :label="$t('maintenance.inventory.counting')">
           <URadioGroup v-model="counting" orientation="horizontal" variant="table" :items="countingItems" />
         </UFormField>
@@ -48,19 +56,19 @@
 </template>
 
 <script lang="ts" setup>
-import type { InventoryCounting, InventoryItem, InventoryItemInput, InventoryKind } from '~/types/maintenance'
+import type { AircraftTypeOption, EquipmentCategory, InventoryCounting, InventoryItem, InventoryItemInput, InventoryKind } from '~/types/maintenance'
 
-const props = defineProps<{ item?: InventoryItem | null, aircraftTypes: string[], kind?: InventoryKind }>()
+const props = defineProps<{ item?: InventoryItem | null, aircraftTypes: AircraftTypeOption[], kind?: InventoryKind }>()
 const emit = defineEmits<{ saved: [item: InventoryItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { levelName } = useMaintenance()
+const { levelName, categoryItems } = useMaintenance()
 
 const empty = (): InventoryItemInput => ({
   name: '', kind: props.kind ?? 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 0,
-  minQuantity: null, unit: null, comment: null, aircraftTypes: []
+  minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: []
 })
 const form = ref<InventoryItemInput>(empty())
 const location = ref('')
@@ -74,7 +82,21 @@ const saving = ref(false)
 const kindItems = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value => ({ label: t(`maintenance.inventory.kinds.${value}`), value })))
 const countingItems = computed(() => (['COUNT', 'LEVEL'] as const).map(value => ({ label: t(`maintenance.inventory.countings.${value}`), value })))
 const levelItems = computed(() => INVENTORY_LEVELS.map(value => ({ label: levelName(value), value })))
-const typeItems = computed(() => [...new Set([...props.aircraftTypes, ...createdTypes.value, ...form.value.aircraftTypes])].sort((a, b) => a.localeCompare(b)))
+// a consumable has no category; a spare part starts with aircraft and keeps its types only within its category
+const category = computed({
+  get: () => form.value.category ?? 'AIRCRAFT',
+  set: (value: EquipmentCategory) => {
+    if (value !== form.value.category) {
+      form.value.category = value
+      form.value.aircraftTypes = []
+      createdTypes.value = []
+    }
+  }
+})
+const typeItems = computed(() => [...new Set([
+  ...props.aircraftTypes.filter(option => option.category === category.value).map(option => option.type),
+  ...createdTypes.value, ...form.value.aircraftTypes
+])].sort((a, b) => a.localeCompare(b)))
 
 // Switching the counting starts with a sensible stock: "enough" for a level, nothing for a count.
 const counting = computed({
@@ -119,6 +141,7 @@ const save = async () => {
     unit: count ? unit.value.trim() || null : null,
     minQuantity: count ? minQuantity.value : null,
     comment: comment.value.trim() || null,
+    category: form.value.kind === 'SPARE_PART' ? category.value : null,
     aircraftTypes: form.value.kind === 'SPARE_PART' ? form.value.aircraftTypes : []
   }
   const { data, error } = props.item

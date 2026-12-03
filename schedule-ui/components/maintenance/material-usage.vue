@@ -54,7 +54,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { InventoryItem, MaterialUsage } from '~/types/maintenance'
+import type { EquipmentCategory, InventoryItem, MaterialUsage } from '~/types/maintenance'
 
 /**
  * Material of the inventory used for a task or a defect. The parent sends the changes (paths relative to the task or
@@ -63,6 +63,7 @@ import type { InventoryItem, MaterialUsage } from '~/types/maintenance'
 const props = defineProps<{
   materials: MaterialUsage[]
   aircraftType: string
+  aircraftCategory: EquipmentCategory
   locked: boolean
   busy: boolean
   send: (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: object) => Promise<boolean>
@@ -75,9 +76,9 @@ const itemId = ref<string | undefined>(undefined)
 const quantity = ref<number | null>(1)
 const drafts = ref<Record<string, number | null>>({})
 
-/** Items of the inventory that fit the aircraft (spare parts list their types, none = all). */
+/** Items of the inventory that fit the aircraft (spare parts: its category and types, no types = all of the category). */
 const choices = computed(() => items.value
-  .filter(item => item.kind !== 'SPARE_PART' || !item.aircraftTypes.length || item.aircraftTypes.includes(props.aircraftType))
+  .filter(item => itemFits(item, { category: props.aircraftCategory, type: props.aircraftType }))
   .map(item => ({ label: item.name, value: item.id })))
 const chosen = computed(() => items.value.find(item => item.id === itemId.value))
 const canAdd = computed(() => !!chosen.value && !props.busy && (chosen.value.counting !== 'COUNT' || (quantity.value ?? 0) >= 1))

@@ -100,7 +100,10 @@ it ('Links the winch book to the equipment of the defect book', async () => {
   expect(section.text()).toContain('Defect book')
   const select = section.findComponent({ name: 'USelect' })
   expect(select.props('modelValue')).toBe('w1')
-  expect((select.props('items') as { label: string }[]).map(item => item.label)).toContain('D-1234 · ASK 21')
+  // grouped by category: "none" first, then a group per category that starts with its label
+  const groups = select.props('items') as { type?: string, label: string }[][]
+  expect(groups.flat().map(item => item.label)).toContain('D-1234 · ASK 21')
+  expect(groups[1]![0]).toEqual({ type: 'label', label: 'Aircraft' })
 
   select.vm.$emit('update:modelValue', 'a1')
   await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/defect-aircraft')?.options.body).toEqual({ aircraftId: 'a1' }))

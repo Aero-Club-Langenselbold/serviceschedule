@@ -8,7 +8,8 @@ it ('Lists the templates with the aircraft types they apply to', async () => {
   const page = await mountSuspended(Templates, { global: { stubs: { ConfirmationDialog: true } } })
 
   await vi.waitFor(() => expect(page.html()).toContain('Rumpf reinigen'))
-  expect(page.html()).toContain('All aircraft')
+  const applies = page.findAll('[data-testid="template-applies"]').map(item => item.text())
+  expect(applies).toEqual(['Aircraft · all types', 'Aircraft · ASK 21'])
   expect(page.html()).toContain('2 steps')
   expect(page.html()).toContain('1 h')
   expect(page.html()).toContain('Haube polieren')

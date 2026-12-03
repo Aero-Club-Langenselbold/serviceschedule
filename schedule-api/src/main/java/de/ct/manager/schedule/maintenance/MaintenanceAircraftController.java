@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftTypeResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateImportRequest;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -42,7 +43,7 @@ public class MaintenanceAircraftController {
 
     @GetMapping("/types")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<List<String>> getTypes() {
+    public ResponseEntity<List<AircraftTypeResponse>> getTypes() {
         return ResponseEntity.ok(aircraftService.getTypes());
     }
 

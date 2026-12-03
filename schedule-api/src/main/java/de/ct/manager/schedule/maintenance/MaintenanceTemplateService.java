@@ -64,6 +64,7 @@ public class MaintenanceTemplateService {
         template.setDescription(MaintenanceTaskService.blankToNull(request.description()));
         template.setLevel(request.level());
         template.setDurationMinutes(request.durationMinutes());
+        template.setCategory(request.category());
 
         Set<String> types = request.aircraftTypes() == null ? Set.of()
                 : request.aircraftTypes().stream().map(String::strip).collect(Collectors.toSet());
@@ -76,6 +77,6 @@ public class MaintenanceTemplateService {
 
     private static TemplateResponse toResponse(MaintenanceTemplate template) {
         return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), template.getLevel(),
-                template.getDurationMinutes(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()));
+                template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()));
     }
 }

@@ -35,7 +35,7 @@ const UButton = resolveComponent('UButton')
 
 const { t } = useI18n()
 const { kindLabel, statusLabel, statusColor, kindItems, statusItems } = useOperations()
-const { formatDay } = useMaintenance()
+const { formatDay, groupedAircraftItems } = useMaintenance()
 
 const page = ref(1)
 const pageSize = ref(20)
@@ -44,8 +44,8 @@ const aircraft = ref<Aircraft[]>([])
 const errorMessage = ref<string | null>(null)
 const filters = reactive({ search: '', aircraft: ALL, kind: ALL, status: ALL, from: '', to: '' })
 
-const aircraftItems = computed(() => [{ label: t('operations.archive.allAircraft'), value: ALL },
-  ...aircraft.value.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))])
+const aircraftItems = computed(() => [[{ label: t('operations.archive.allAircraft'), value: ALL }],
+  ...groupedAircraftItems(aircraft.value, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))])
 const kindFilterItems = computed(() => [{ label: t('operations.archive.allKinds'), value: ALL }, ...kindItems.value])
 const statusFilterItems = computed(() => [{ label: t('operations.archive.allStatuses'), value: ALL }, ...statusItems.value])
 

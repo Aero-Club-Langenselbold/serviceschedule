@@ -775,7 +775,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testMaintenanceAdministratorsLinkTheWinchToTheDefectBook() throws Exception {
         Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", USER, null)).get("defectAircraft").isNull()).isTrue();
-        ResponseEntity<String> created = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("type", "Winde", "registration", "Winde 1"));
+        ResponseEntity<String> created = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1"));
         expectStatus(created, HttpStatus.CREATED);
         String winch = json(created).get("id").asText();
 

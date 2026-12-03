@@ -25,6 +25,7 @@ import de.ct.manager.schedule.logbook.LogbookKind;
 import de.ct.manager.schedule.logbook.LogbookService;
 import de.ct.manager.schedule.maintenance.DefectPriority;
 import de.ct.manager.schedule.maintenance.DefectStatus;
+import de.ct.manager.schedule.maintenance.EquipmentCategory;
 import de.ct.manager.schedule.maintenance.InventoryCounting;
 import de.ct.manager.schedule.maintenance.InventoryKind;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraftService;
@@ -101,7 +102,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         member = details("test@test.com");
         admin = details("admin@test.de");
         other = details("other@test.com");
-        aircraftId = aircraftService.create(new AircraftRequest("ASK 21", "D-1234"), admin).id();
+        aircraftId = aircraftService.create(new AircraftRequest(EquipmentCategory.AIRCRAFT, "ASK 21", "D-1234"), admin).id();
     }
 
     @AfterEach
@@ -250,7 +251,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTasksFromTemplatesCountAsCreated() {
-        String templateId = templateService.create(new TemplateRequest("Jahresnachprüfung", null, SkillLevel.BEGINNER, null, Set.of(), List.of()), admin).id();
+        String templateId = templateService.create(new TemplateRequest("Jahresnachprüfung", null, SkillLevel.BEGINNER, null, EquipmentCategory.AIRCRAFT, Set.of(), List.of()), admin).id();
         jdbcTemplate.update("DELETE FROM user_achievement");
 
         aircraftService.importTemplates(aircraftId, new TemplateImportRequest(null, List.of(templateId)), admin);
@@ -263,7 +264,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testLogbookEntryWithMaterialAndPhoto() {
         String itemId = inventoryService.create(new InventoryItemRequest("Politur", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                "Dosen", null, null), admin).id();
+                "Dosen", null, null, null), admin).id();
 
         String entryId = logbookService.create(new LogbookEntryRequest(aircraftId, today(), LogbookKind.REPAIR, "Haube poliert", null,
                 Set.of(MEMBER_ID), List.of(new MaterialRequest(null, itemId, 1)), Set.of(), false, null), member).id();
@@ -284,9 +285,9 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testALowerCountReportsTheUseOfInventory() {
         String counted = inventoryService.create(new InventoryItemRequest("Klebeband", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                null, null, null), admin).id();
+                null, null, null, null), admin).id();
         String level = inventoryService.create(new InventoryItemRequest("Fett", InventoryKind.CONSUMABLE, null, InventoryCounting.LEVEL,
-                InventoryCounting.LEVEL_FULL, null, null, null, null), admin).id();
+                InventoryCounting.LEVEL_FULL, null, null, null, null, null), admin).id();
 
         // counting up (a delivery) is no use
         inventoryService.count(counted, 8, member);

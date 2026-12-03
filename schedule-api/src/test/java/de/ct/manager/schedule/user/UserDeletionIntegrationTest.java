@@ -118,7 +118,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String createAircraft() throws Exception {
-        ResponseEntity<String> response = asAdmin(HttpMethod.POST, "maintenance/aircraft", Map.of("type", "ASK 21", "registration", "D-1234"));
+        ResponseEntity<String> response = asAdmin(HttpMethod.POST, "maintenance/aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return json(response).get("id").asText();
     }

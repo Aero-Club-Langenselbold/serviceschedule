@@ -9,14 +9,17 @@
           <URadioGroup v-model="form.level" orientation="horizontal" variant="table" :items="levelItems" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="$t('maintenance.duration.name')">
-            <USelect v-model="duration" :items="durationItems" class="w-full" />
+          <UFormField :label="$t('maintenance.templates.category')" required>
+            <USelect v-model="category" :items="categoryItems" class="w-full" data-testid="template-category" />
           </UFormField>
-          <UFormField :label="$t('maintenance.templates.aircraftTypes')" :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allAircraft')">
-            <USelectMenu v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allAircraft')" @create="addType" />
+          <UFormField :label="$t('maintenance.templates.aircraftTypes')" :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allTypes')">
+            <USelectMenu v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allTypes')" @create="addType" />
           </UFormField>
         </div>
         <p class="-mt-3 text-xs text-muted">{{ $t('maintenance.templates.aircraftTypesHint') }}</p>
+        <UFormField :label="$t('maintenance.duration.name')" class="sm:w-1/2 sm:pr-2">
+          <USelect v-model="duration" :items="durationItems" class="w-full" />
+        </UFormField>
         <UFormField :label="$t('maintenance.task.description')">
           <UTextarea v-model="description" :rows="2" autoresize class="w-full" :placeholder="$t('maintenance.task.descriptionPlaceholder')" />
         </UFormField>
@@ -35,17 +38,17 @@
 </template>
 
 <script lang="ts" setup>
-import type { TaskTemplate, TaskTemplateInput } from '~/types/maintenance'
+import type { AircraftTypeOption, EquipmentCategory, TaskTemplate, TaskTemplateInput } from '~/types/maintenance'
 
-const props = defineProps<{ template?: TaskTemplate | null, aircraftTypes: string[] }>()
+const props = defineProps<{ template?: TaskTemplate | null, aircraftTypes: AircraftTypeOption[] }>()
 const emit = defineEmits<{ saved: [template: TaskTemplate] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { durationItems, levelItems } = useMaintenance()
+const { durationItems, levelItems, categoryItems } = useMaintenance()
 
-const empty = (): TaskTemplateInput => ({ title: '', description: null, level: 'BEGINNER', durationMinutes: null, aircraftTypes: [], checklist: [] })
+const empty = (): TaskTemplateInput => ({ title: '', description: null, level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [] })
 const form = ref<TaskTemplateInput>(empty())
 const description = ref('')
 const checklist = ref('')
@@ -56,7 +59,22 @@ const duration = computed({
   set: (minutes: number) => { form.value.durationMinutes = fromDuration(minutes) }
 })
 
-const typeItems = computed(() => [...new Set([...props.aircraftTypes, ...createdTypes.value, ...form.value.aircraftTypes])].sort())
+// the types belong to the category, so choosing another one starts without types
+const category = computed({
+  get: () => form.value.category,
+  set: (value: EquipmentCategory) => {
+    if (value !== form.value.category) {
+      form.value.category = value
+      form.value.aircraftTypes = []
+      createdTypes.value = []
+    }
+  }
+})
+
+const typeItems = computed(() => [...new Set([
+  ...props.aircraftTypes.filter(option => option.category === form.value.category).map(option => option.type),
+  ...createdTypes.value, ...form.value.aircraftTypes
+])].sort())
 
 watch(open, (isOpen) => {
   if (isOpen) {

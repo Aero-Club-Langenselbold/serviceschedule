@@ -107,7 +107,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String createAircraft(String type, String registration) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("type", type, "registration", registration));
+        ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", type, "registration", registration));
         expectStatus(response, HttpStatus.CREATED);
         return json(response).get("id").asText();
     }
@@ -136,6 +136,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         body.put("counting", counting);
         body.put("quantity", quantity);
         body.put("unit", "COUNT".equals(counting) ? "Stk." : null);
+        body.put("category", "AIRCRAFT");
         body.put("aircraftTypes", aircraftTypes);
         ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/inventory", ADMIN, body);
         expectStatus(response, HttpStatus.CREATED);

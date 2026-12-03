@@ -1,6 +1,26 @@
-import type { Defect, DefectPriority, DefectStatus, InventoryItem, InventoryStockStatus, SkillLevel, TaskStatus } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectPriority, DefectStatus, EquipmentCategory, InventoryItem, InventoryStockStatus, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
+
+export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = ['AIRCRAFT', 'VEHICLE', 'OTHER']
+const CATEGORY_ICONS: Record<EquipmentCategory, string> = { AIRCRAFT: 'i-lucide-plane', VEHICLE: 'i-lucide-truck', OTHER: 'i-lucide-cog' }
+export const categoryIcon = (category: EquipmentCategory | null | undefined) => CATEGORY_ICONS[category ?? 'AIRCRAFT']
+
+type Equipment = Pick<Aircraft, 'category' | 'type'>
+
+/** A template applies to the aircraft/equipment of its category, of its types if it lists any (ignoring case, like the server). */
+export const templateApplies = (template: Pick<TaskTemplate, 'category' | 'aircraftTypes'>, aircraft: Equipment) =>
+    template.category === aircraft.category
+    && (!template.aircraftTypes.length || template.aircraftTypes.some(type => type.toLowerCase() === aircraft.type.toLowerCase()))
+
+/** Consumables fit everything, spare parts the aircraft/equipment of their category and types (none = every type). */
+export const itemFits = (item: Pick<InventoryItem, 'kind' | 'category' | 'aircraftTypes'>, aircraft: Equipment | null | undefined) =>
+    item.kind !== 'SPARE_PART'
+    || (!!aircraft && item.category === aircraft.category && (!item.aircraftTypes.length || item.aircraftTypes.includes(aircraft.type)))
+
+/** Sorts aircraft/equipment by category (in the order of EQUIPMENT_CATEGORIES), then by registration. */
+export const byCategory = <T extends Pick<Aircraft, 'category' | 'registration'>>(list: T[]) => [...list].sort((a, b) =>
+    EQUIPMENT_CATEGORIES.indexOf(a.category) - EQUIPMENT_CATEGORIES.indexOf(b.category) || a.registration.localeCompare(b.registration))
 
 export const SKILL_LEVELS: SkillLevel[] = ['BEGINNER', 'EXPERIENCED', 'WORKSHOP_LEAD']
 export const TASK_STATUSES: TaskStatus[] = ['OPEN', 'IN_PROGRESS', 'DONE']
@@ -28,6 +48,23 @@ const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', 
 /** Labels, colors and formatting shared by the maintenance pages. */
 export function useMaintenance() {
     const { t, locale } = useI18n()
+
+    const categoryLabel = (category: EquipmentCategory) => t(`maintenance.categories.${category}`)
+    const categoryItems = computed(() => EQUIPMENT_CATEGORIES.map(category => ({ label: categoryLabel(category), value: category, icon: categoryIcon(category) })))
+    /** "Flugzeug · ASK 21, LS 8" or "Flugzeug · alle Muster" for templates and spare parts. */
+    const appliesToLabel = (target: { category: EquipmentCategory | null, aircraftTypes: string[] }) =>
+        `${categoryLabel(target.category ?? 'AIRCRAFT')} · ${target.aircraftTypes.length ? target.aircraftTypes.join(', ') : t('maintenance.templates.allTypes')}`
+    /**
+     * Select items of aircraft/equipment grouped by category (Nuxt UI renders an array of arrays as groups with a separator);
+     * each group starts with a label row of its category.
+     */
+    const groupedAircraftItems = <T extends Pick<Aircraft, 'category' | 'registration'>, I>(list: T[], toItem: (aircraft: T) => I) => {
+        const sorted = byCategory(list)
+        return EQUIPMENT_CATEGORIES
+            .map(category => sorted.filter(aircraft => aircraft.category === category))
+            .filter(group => group.length)
+            .map(group => [{ type: 'label' as const, label: t(`maintenance.categoryGroups.${group[0]!.category}`) }, ...group.map(toItem)])
+    }
 
     const levelLabel = (level: SkillLevel) => t(`maintenance.level.${level}`)
     const statusLabel = (status: TaskStatus) => t(`maintenance.status.${status}`)
@@ -88,6 +125,7 @@ export function useMaintenance() {
     const priorityItems = computed(() => DEFECT_PRIORITIES.map(priority => ({ label: priorityLabel(priority), value: priority })))
 
     return {
+        categoryLabel, categoryItems, appliesToLabel, groupedAircraftItems,
         defectStatusLabel, defectStatusColor, isDefectOpen,
         levelLabel, statusLabel, priorityLabel, levelColor, statusColor, priorityColor,
         stockColor, levelName, formatStock, formatDuration, formatDay, formatPeriod, formatWhen, progressPercent, durationItems, levelItems, priorityItems

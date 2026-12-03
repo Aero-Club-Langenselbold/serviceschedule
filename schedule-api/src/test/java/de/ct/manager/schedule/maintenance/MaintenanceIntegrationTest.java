@@ -48,7 +48,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String createAircraft(String type, String registration) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.POST, "aircraft", ADMIN, Map.of("type", type, "registration", registration));
+        ResponseEntity<String> response = call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", type, "registration", registration));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return json(response).get("id").asText();
     }
@@ -59,6 +59,12 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         task.put("level", "BEGINNER");
         task.put("checklist", checklist);
         return task;
+    }
+
+    private Map<String, Object> template(String title, List<String> checklist) {
+        Map<String, Object> template = task(title, checklist);
+        template.put("category", "AIRCRAFT");
+        return template;
     }
 
     private JsonNode createTask(String aircraftId, String title, List<String> checklist) throws Exception {
@@ -76,7 +82,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testOnlyMaintenanceAdministratorsManageAircraft() throws Exception {
-        Assertions.assertThat(call(HttpMethod.POST, "aircraft", USER, Map.of("type", "ASK 21", "registration", "D-1234")).getStatusCode())
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", USER, Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
 
         String id = createAircraft("ASK 21", "D-1234");
@@ -92,6 +98,49 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testEveryAircraftHasACategory() throws Exception {
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("type", "ASK 21", "registration", "D-1234")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "BOAT", "type", "Jolle", "registration", "Jolle")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        createAircraft("ASK 21", "D-1234");
+        JsonNode winch = json(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1")));
+        Assertions.assertThat(winch.get("category").asText()).isEqualTo("OTHER");
+        JsonNode changed = json(call(HttpMethod.PUT, "aircraft/" + winch.get("id").asText(), ADMIN,
+                Map.of("category", "VEHICLE", "type", "Winde", "registration", "Winde 1")));
+        Assertions.assertThat(changed.get("category").asText()).isEqualTo("VEHICLE");
+
+        JsonNode types = json(call(HttpMethod.GET, "aircraft/types", USER, null));
+        Assertions.assertThat(types).hasSize(2);
+        Assertions.assertThat(types.get(0).get("category").asText()).isEqualTo("AIRCRAFT");
+        Assertions.assertThat(types.get(0).get("type").asText()).isEqualTo("ASK 21");
+        Assertions.assertThat(types.get(1).get("category").asText()).isEqualTo("VEHICLE");
+        Assertions.assertThat(types.get(1).get("type").asText()).isEqualTo("Winde");
+    }
+
+    @Test
+    void testTemplatesApplyOnlyToTheirCategory() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        String winch = json(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1")))
+                .get("id").asText();
+
+        // a template for every type of aircraft does not apply to other equipment
+        String forAircraft = json(call(HttpMethod.POST, "templates", ADMIN, template("Rumpf reinigen", List.of()))).get("id").asText();
+        Map<String, Object> other = template("Seil prüfen", List.of());
+        other.put("category", "OTHER");
+        JsonNode forOther = json(call(HttpMethod.POST, "templates", ADMIN, other));
+        Assertions.assertThat(forOther.get("category").asText()).isEqualTo("OTHER");
+
+        Assertions.assertThat(importTemplates(winch, null, List.of(forAircraft)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(importTemplates(ask21, null, List.of(forOther.get("id").asText())).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(json(importTemplates(winch, null, List.of(forOther.get("id").asText()))).get("created").asInt()).isEqualTo(1);
+
+        Assertions.assertThat(call(HttpMethod.POST, "templates", ADMIN, task("Ohne Kategorie", List.of())).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void testAnonymousUsersAreRejected() {
         Assertions.assertThat(call(HttpMethod.GET, "aircraft", null, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
@@ -99,7 +148,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Sql(statements = "INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')")
     void testTheMaintenanceRightUnlocksAdministration() {
-        Assertions.assertThat(call(HttpMethod.POST, "aircraft", USER, Map.of("type", "LS 8", "registration", "D-5678")).getStatusCode())
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", USER, Map.of("category", "AIRCRAFT", "type", "LS 8", "registration", "D-5678")).getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
         Assertions.assertThat(call(HttpMethod.GET, "templates", USER, null).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
@@ -108,9 +157,9 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     void testRegistrationsAreUnique() throws Exception {
         createAircraft("ASK 21", "D-1234");
 
-        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("type", "ASK 23", "registration", "d-1234")).getStatusCode())
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", "ASK 23", "registration", "d-1234")).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
-        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("type", " ", "registration", "D-9999")).getStatusCode())
+        Assertions.assertThat(call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", " ", "registration", "D-9999")).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
@@ -119,9 +168,9 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
         String ask21 = createAircraft("ASK 21", "D-1234");
         String ls8 = createAircraft("LS 8", "D-5678");
 
-        Map<String, Object> forAll = new HashMap<>(task("Rumpf reinigen", List.of("Innen", "Außen")));
+        Map<String, Object> forAll = new HashMap<>(template("Rumpf reinigen", List.of("Innen", "Außen")));
         forAll.put("durationMinutes", 60);
-        Map<String, Object> forAsk = new HashMap<>(task("Haube polieren", List.of()));
+        Map<String, Object> forAsk = new HashMap<>(template("Haube polieren", List.of()));
         forAsk.put("aircraftTypes", List.of("ASK 21"));
         String cleaningTemplate = json(call(HttpMethod.POST, "templates", ADMIN, forAll)).get("id").asText();
         String canopyTemplate = json(call(HttpMethod.POST, "templates", ADMIN, forAsk)).get("id").asText();
@@ -148,8 +197,8 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testOnlyTheChosenTemplatesBecomeTasks() throws Exception {
         String aircraft = createAircraft("ASK 21", "D-1234");
-        String cleaning = json(call(HttpMethod.POST, "templates", ADMIN, task("Rumpf reinigen", List.of()))).get("id").asText();
-        json(call(HttpMethod.POST, "templates", ADMIN, task("Haube polieren", List.of())));
+        String cleaning = json(call(HttpMethod.POST, "templates", ADMIN, template("Rumpf reinigen", List.of()))).get("id").asText();
+        json(call(HttpMethod.POST, "templates", ADMIN, template("Haube polieren", List.of())));
 
         Assertions.assertThat(json(importTemplates(aircraft, null, List.of(cleaning))).get("created").asInt()).isEqualTo(1);
         JsonNode tasks = json(call(HttpMethod.GET, "aircraft/" + aircraft + "/tasks", USER, null));
@@ -165,7 +214,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testDeletingATemplateKeepsItsTasks() throws Exception {
         String aircraft = createAircraft("ASK 21", "D-1234");
-        String template = json(call(HttpMethod.POST, "templates", ADMIN, task("Rumpf reinigen", List.of()))).get("id").asText();
+        String template = json(call(HttpMethod.POST, "templates", ADMIN, template("Rumpf reinigen", List.of()))).get("id").asText();
         importTemplates(aircraft, null, List.of(template));
 
         Assertions.assertThat(call(HttpMethod.DELETE, "templates/" + template, ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -434,6 +483,6 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode types = json(call(HttpMethod.GET, "aircraft/types", USER, null));
         Assertions.assertThat(types).hasSize(2);
-        Assertions.assertThat(types.get(0).asText()).isEqualTo("ASK 21");
+        Assertions.assertThat(types.get(0).get("type").asText()).isEqualTo("ASK 21");
     }
 }

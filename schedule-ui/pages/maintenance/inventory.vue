@@ -28,7 +28,7 @@
           <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             <span v-if="item.location" class="inline-flex items-center gap-1"><UIcon name="i-lucide-map-pin" class="size-3.5" />{{ item.location }}</span>
             <span v-if="item.kind === 'SPARE_PART'" class="inline-flex items-center gap-1">
-              <UIcon name="i-lucide-plane" class="size-3.5" />{{ item.aircraftTypes.length ? item.aircraftTypes.join(', ') : $t('maintenance.templates.allAircraft') }}
+              <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
             </span>
             <span v-if="item.counting === 'COUNT' && item.minQuantity !== null" class="inline-flex items-center gap-1">
               <UIcon name="i-lucide-arrow-down-to-line" class="size-3.5" />{{ $t('maintenance.inventory.minimum', { stock: formatStock({ ...item, quantity: item.minQuantity }) }) }}
@@ -80,7 +80,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { InventoryItem, InventoryKind } from '~/types/maintenance'
+import type { AircraftTypeOption, InventoryItem, InventoryKind } from '~/types/maintenance'
 
 definePageMeta({
   middleware: ['authenticated']
@@ -94,10 +94,10 @@ const router = useRouter()
 const { t, locale } = useI18n()
 const toast = useToast()
 const { canManageMaintenance } = storeToRefs(useUserStore())
-const { stockColor, levelName, formatStock } = useMaintenance()
+const { stockColor, levelName, formatStock, appliesToLabel, categoryLabel } = useMaintenance()
 
 const items = ref<InventoryItem[]>([])
-const aircraftTypes = ref<string[]>([])
+const aircraftTypes = ref<AircraftTypeOption[]>([])
 const loaded = ref(false)
 const errorMessage = ref<string | null>(null)
 const search = ref('')
@@ -116,17 +116,34 @@ const tabs = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value =>
   badge: items.value.filter(item => item.kind === value).length || undefined
 })))
 
+/** Filter values: a category ("AIRCRAFT") or a type of a category ("AIRCRAFT|ASK 21"). */
 const typeFilterItems = computed(() => [
-  { label: t('maintenance.inventory.allTypes'), value: ALL_TYPES },
-  ...[...new Set([...aircraftTypes.value, ...items.value.flatMap(item => item.aircraftTypes)])].sort((a, b) => a.localeCompare(b)).map(type => ({ label: type, value: type }))
+  [{ label: t('maintenance.inventory.allTypes'), value: ALL_TYPES }],
+  ...EQUIPMENT_CATEGORIES.map((category) => {
+    const types = [...new Set([
+      ...aircraftTypes.value.filter(option => option.category === category).map(option => option.type),
+      ...items.value.filter(item => item.category === category).flatMap(item => item.aircraftTypes)
+    ])].sort((a, b) => a.localeCompare(b))
+    return [
+      { label: categoryLabel(category), value: category, icon: categoryIcon(category) },
+      ...types.map(type => ({ label: type, value: `${category}|${type}`, class: 'ps-7' }))
+    ]
+  })
 ])
+const fitsFilter = (item: InventoryItem) => {
+  if (typeFilter.value === ALL_TYPES) {
+    return true
+  }
+  const [category, type] = typeFilter.value.split('|')
+  return item.category === category && (!type || !item.aircraftTypes.length || item.aircraftTypes.includes(type))
+}
 
 const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase(locale.value)
   return items.value
     .filter(item => item.kind === kind.value)
     .filter(item => !query || item.name.toLocaleLowerCase(locale.value).includes(query) || item.location?.toLocaleLowerCase(locale.value).includes(query))
-    .filter(item => kind.value !== 'SPARE_PART' || typeFilter.value === ALL_TYPES || !item.aircraftTypes.length || item.aircraftTypes.includes(typeFilter.value))
+    .filter(item => kind.value !== 'SPARE_PART' || fitsFilter(item))
     .filter(item => !shortOnly.value || item.status !== 'OK')
 })
 
@@ -205,7 +222,7 @@ const remove = async (item: InventoryItem) => {
 const fetchData = async () => {
   const [itemResult, typeResult] = await Promise.all([
     useAPI<InventoryItem[]>('/maintenance/inventory', { method: 'GET' }),
-    useAPI<string[]>('/maintenance/aircraft/types', { method: 'GET' })
+    useAPI<AircraftTypeOption[]>('/maintenance/aircraft/types', { method: 'GET' })
   ])
   errorMessage.value = itemResult.error.value ? t('maintenance.loadError') : null
   items.value = itemResult.data.value ?? []

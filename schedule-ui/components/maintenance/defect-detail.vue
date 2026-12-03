@@ -72,7 +72,7 @@
           <p v-else class="text-sm text-muted">{{ $t('maintenance.logbook.noEntriesOfDefect') }}</p>
         </section>
 
-        <MaintenanceMaterialUsage :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :locked="locked" :busy="busy" :send="send" />
+        <MaintenanceMaterialUsage :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :aircraft-category="defect.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
 
         <UAlert
           v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check"

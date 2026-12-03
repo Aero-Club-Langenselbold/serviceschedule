@@ -40,7 +40,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
     }
 
     private String createAircraft(String type, String registration) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.POST, "aircraft", ADMIN, Map.of("type", type, "registration", registration));
+        ResponseEntity<String> response = call(HttpMethod.POST, "aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", type, "registration", registration));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return json(response).get("id").asText();
     }
@@ -206,7 +206,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         LocalDate today = LocalDate.now();
         String spring = json(call(HttpMethod.POST, "workshop", ADMIN, slot(ask21, today.minusDays(60), today.minusDays(50)))).get("id").asText();
         String autumn = json(call(HttpMethod.POST, "workshop", ADMIN, slot(ask21, today, today.plusDays(7)))).get("id").asText();
-        String template = json(call(HttpMethod.POST, "templates", ADMIN, Map.of("title", "Rumpf reinigen", "level", "BEGINNER"))).get("id").asText();
+        String template = json(call(HttpMethod.POST, "templates", ADMIN, Map.of("title", "Rumpf reinigen", "level", "BEGINNER", "category", "AIRCRAFT"))).get("id").asText();
 
         Map<String, Object> request = new HashMap<>(Map.of("workshopId", spring, "templateIds", List.of(template)));
         Assertions.assertThat(json(call(HttpMethod.POST, "aircraft/" + ask21 + "/import-templates", ADMIN, request)).get("created").asInt()).isEqualTo(1);
@@ -227,6 +227,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         item.put("kind", kind);
         item.put("counting", counting);
         item.put("quantity", quantity);
+        item.put("category", "AIRCRAFT");
         return item;
     }
 

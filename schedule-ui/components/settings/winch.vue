@@ -32,6 +32,7 @@ import type { WinchSettings } from '~/types/winch'
 
 /** Ropes of the winch, kinds of incidents and the link to the defect book; for maintenance and operations administrators. */
 const { t } = useI18n()
+const { groupedAircraftItems } = useMaintenance()
 
 const toast = useToast()
 
@@ -41,8 +42,8 @@ const aircraft = ref<Aircraft[]>([])
 const savingLink = ref(false)
 
 const aircraftItems = computed(() => [
-  { label: t('winch.settings.noDefectAircraft'), value: NO_SELECTION },
-  ...aircraft.value.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
+  [{ label: t('winch.settings.noDefectAircraft'), value: NO_SELECTION }],
+  ...groupedAircraftItems(aircraft.value, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
 ])
 
 /** Links the winch book to the equipment of the defect book that is the winch. */

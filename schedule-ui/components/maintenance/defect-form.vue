@@ -42,7 +42,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { priorityItems } = useMaintenance()
+const { priorityItems, groupedAircraftItems } = useMaintenance()
 const { canManageMaintenance } = storeToRefs(useUserStore())
 
 const form = ref<Omit<DefectInput, 'assigneeIds'>>({ title: '', description: null, priority: 'NORMAL' })
@@ -52,7 +52,7 @@ const assigneeIds = ref<string[]>([])
 const users = ref<Person[]>([])
 const saving = ref(false)
 
-const aircraftItems = computed(() => (props.aircraft ?? []).map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
+const aircraftItems = computed(() => groupedAircraftItems(props.aircraft ?? [], item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 const userItems = computed(() => users.value.map(user => ({ label: user.name ?? '', value: user.id })))
 const targetAircraft = computed(() => props.aircraftId ?? chosenAircraft.value)
 const canSave = computed(() => !!form.value.title.trim() && (!!props.defect || !!targetAircraft.value))

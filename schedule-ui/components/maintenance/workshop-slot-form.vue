@@ -46,6 +46,7 @@ const emit = defineEmits<{ saved: [slot: WorkshopSlot], deleted: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
+const { groupedAircraftItems } = useMaintenance()
 const toast = useToast()
 
 const form = ref<WorkshopSlotInput>({ aircraftId: '', startDate: '', endDate: '', note: null })
@@ -53,7 +54,7 @@ const note = ref('')
 const saving = ref(false)
 const overlap = ref(false)
 
-const aircraftItems = computed(() => props.aircraft.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
+const aircraftItems = computed(() => groupedAircraftItems(props.aircraft, item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 
 watch(open, (isOpen) => {
   if (isOpen) {

@@ -26,12 +26,14 @@ public final class MaintenanceDtos {
     // --- aircraft
 
     public record AircraftRequest(
+            @NotNull EquipmentCategory category,
             @NotBlank @Size(max = 100) String type,
             @NotBlank @Size(max = 20) String registration) {
     }
 
     public record AircraftResponse(
             String id,
+            EquipmentCategory category,
             String type,
             String registration,
             /** The current workshop period or else the next one with its progress, null if none is planned. */
@@ -39,6 +41,10 @@ public final class MaintenanceDtos {
             /** Tasks on the board without workshop period. */
             long unscheduledTaskCount,
             long openDefectCount) {
+    }
+
+    /** A type in use and the category of its aircraft/equipment, suggestions for templates and spare parts. */
+    public record AircraftTypeResponse(EquipmentCategory category, String type) {
     }
 
     // --- workshop schedule
@@ -81,6 +87,9 @@ public final class MaintenanceDtos {
             @Size(max = 5000) String description,
             @NotNull SkillLevel level,
             @Positive @Max(10000) Integer durationMinutes,
+            /** The template applies to aircraft/equipment of this category, … */
+            @NotNull EquipmentCategory category,
+            /** … and of these types of it, empty = every type. */
             Set<@NotBlank @Size(max = 100) String> aircraftTypes,
             List<@NotBlank @Size(max = 500) String> checklist) {
     }
@@ -91,6 +100,7 @@ public final class MaintenanceDtos {
             String description,
             SkillLevel level,
             Integer durationMinutes,
+            EquipmentCategory category,
             List<String> aircraftTypes,
             List<String> checklist) {
     }
@@ -148,8 +158,9 @@ public final class MaintenanceDtos {
             String id,
             String aircraftId,
             String aircraftLabel,
-            /** Type of the aircraft, spare parts of the inventory fit types. */
+            /** Category and type of the aircraft, spare parts of the inventory fit them. */
             String aircraftType,
+            EquipmentCategory aircraftCategory,
             String workshopId,
             String title,
             String description,
@@ -203,8 +214,9 @@ public final class MaintenanceDtos {
             String aircraftId,
             /** Registration and type of the aircraft or equipment, for lists across all of them. */
             String aircraftLabel,
-            /** Type of the aircraft, spare parts of the inventory fit types. */
+            /** Category and type of the aircraft, spare parts of the inventory fit them. */
             String aircraftType,
+            EquipmentCategory aircraftCategory,
             String title,
             String description,
             DefectPriority priority,
@@ -257,6 +269,8 @@ public final class MaintenanceDtos {
             @PositiveOrZero @Max(1_000_000) Integer minQuantity,
             @Size(max = 30) String unit,
             @Size(max = 5000) String comment,
+            /** Required for spare parts, ignored for consumables. */
+            EquipmentCategory category,
             Set<@NotBlank @Size(max = 100) String> aircraftTypes) {
     }
 
@@ -273,6 +287,7 @@ public final class MaintenanceDtos {
             Integer minQuantity,
             String unit,
             String comment,
+            EquipmentCategory category,
             List<String> aircraftTypes,
             InventoryStockStatus status) {
     }

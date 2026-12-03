@@ -214,7 +214,7 @@ const statistics = (area: string, params: URLSearchParams) => {
         case 'inventory': return {
             ...period, items: 3, byStatus: { OK: 1, LOW: 1, EMPTY: 1 },
             shortages: [
-                { id: 'i2', name: 'Schrauben', kind: 'SPARE_PART', counting: 'COUNT', quantity: 0, minQuantity: null, unit: null, status: 'EMPTY' },
+                { id: 'i2', name: 'Schrauben', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, minQuantity: null, unit: null, status: 'EMPTY' },
                 { id: 'i1', name: 'Öl', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 3, minQuantity: 5, unit: 'l', status: 'LOW' }
             ],
             consumption: [{ id: 'i1', name: 'Öl', unit: 'l', consumed: 12, consumedBooked: 1, restocked: 5 }],
@@ -473,21 +473,21 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/aircraft') {
             return {
                 data: { value: [
-                    { id: 'a1', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 2 },
-                    { id: 'a2', type: 'LS 8', registration: 'D-5678', workshop: null, unscheduledTaskCount: 3, openDefectCount: 0 }
+                    { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 2 },
+                    { id: 'a2', category: 'AIRCRAFT', type: 'LS 8', registration: 'D-5678', workshop: null, unscheduledTaskCount: 3, openDefectCount: 0 }
                 ] },
                 error: {}
             }
         } else if (url === '/maintenance/templates') {
             return {
                 data: { value: [
-                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', level: 'BEGINNER', durationMinutes: 60, aircraftTypes: [], checklist: ['Innen', 'Außen'] },
-                    { id: 't2', title: 'Haube polieren', description: null, level: 'EXPERIENCED', durationMinutes: null, aircraftTypes: ['ASK 21'], checklist: [] }
+                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'] },
+                    { id: 't2', title: 'Haube polieren', description: null, level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [] }
                 ] },
                 error: {}
             }
         } else if (url === '/maintenance/aircraft/a1') {
-            return { data: { value: { id: 'a1', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 0 } }, error: {} }
+            return { data: { value: { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 0 } }, error: {} }
         } else if (url === '/maintenance/aircraft/a1/tasks') {
             // the board of the visit s1 (the default), the past visit s0 has one done task
             if (options.query?.workshopId === 's0') {
@@ -535,16 +535,16 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/workshop') {
             return { data: { value: workshopSlots() }, error: {} }
         } else if (url === '/maintenance/inventory') {
-            const item = { location: null, minQuantity: null, unit: null, comment: null, aircraftTypes: [] }
+            const item = { location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [] }
             return { data: { value: [
                 { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A', status: 'LOW' },
                 { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK' },
-                { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY' },
-                { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK' },
-                { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
+                { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY' },
+                { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK' },
+                { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
             ] }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/quantity$/.test(url)) {
-            return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, location: null, minQuantity: null, unit: null, comment: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
+            return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
         } else if (url === '/user/me/settings') {
             return { data: { value: { username: 'testuser', kioskPinSet: false } }, error: {} }
         } else if (url === '/user/me/kiosk-pin') {
@@ -712,7 +712,7 @@ mockNuxtImport('useAPI', () => {
             }
             return { data: { value: options.method === 'DELETE' ? null : logbookEntries().find(entry => entry.id === id) }, error: {} }
         } else if (url === '/maintenance/aircraft/types') {
-            return { data: { value: ['ASK 21', 'LS 8'] }, error: {} }
+            return { data: { value: [{ category: 'AIRCRAFT', type: 'ASK 21' }, { category: 'AIRCRAFT', type: 'LS 8' }] }, error: {} }
         }
         // Default fallback
         return { data: { value: null }, error: {} }

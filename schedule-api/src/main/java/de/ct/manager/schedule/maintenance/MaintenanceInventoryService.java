@@ -168,8 +168,13 @@ public class MaintenanceInventoryService {
         item.setUnit(level ? null : blankToNull(request.unit()));
         item.setComment(blankToNull(request.comment()));
 
-        // only spare parts fit aircraft types; replace the content, Hibernate tracks the collection instance
-        Set<String> types = request.kind() == InventoryKind.SPARE_PART && request.aircraftTypes() != null
+        // only spare parts fit a category and types of it; replace the content, Hibernate tracks the collection instance
+        boolean sparePart = request.kind() == InventoryKind.SPARE_PART;
+        if (sparePart && request.category() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A spare part needs a category");
+        }
+        item.setCategory(sparePart ? request.category() : null);
+        Set<String> types = sparePart && request.aircraftTypes() != null
                 ? request.aircraftTypes().stream().map(String::strip).collect(Collectors.toSet())
                 : Set.of();
         item.getAircraftTypes().clear();
@@ -183,6 +188,6 @@ public class MaintenanceInventoryService {
     private static InventoryItemResponse toResponse(MaintenanceInventoryItem item) {
         return new InventoryItemResponse(item.getId(), item.getName(), item.getKind(), item.getLocation(), item.getCounting(),
                 item.getQuantity(), item.getMinQuantity(), item.getUnit(), item.getComment(),
-                item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus());
+                item.getCategory(), item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus());
     }
 }

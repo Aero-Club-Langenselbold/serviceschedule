@@ -116,7 +116,7 @@ const KINDS: LogbookKind[] = ['MAINTENANCE', 'REPAIR']
 const { t } = useI18n()
 const toast = useToast()
 const { user } = storeToRefs(useUserStore())
-const { isDefectOpen, defectStatusLabel } = useMaintenance()
+const { isDefectOpen, defectStatusLabel, groupedAircraftItems } = useMaintenance()
 const { uploadPhotos } = useLogbookPhotos()
 
 const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -136,7 +136,7 @@ const materialToAdd = ref<string | undefined>(undefined)
 const saving = ref(false)
 
 const chosenAircraft = computed(() => props.aircraft.find(item => item.id === form.value.aircraftId))
-const aircraftItems = computed(() => props.aircraft.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
+const aircraftItems = computed(() => groupedAircraftItems(props.aircraft, item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 const kindItems = computed(() => KINDS.map(kind => ({ label: t(`maintenance.logbook.kinds.${kind}`), value: kind })))
 const peopleItems = computed(() => {
   const known = people.value.map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id }))
@@ -146,9 +146,9 @@ const peopleItems = computed(() => {
   return [...known, ...missing]
 })
 
-/** Items of the inventory that fit the aircraft (spare parts list their types, none = all) and are not listed yet. */
+/** Items of the inventory that fit the aircraft (spare parts: its category and types, no types = all of the category) and are not listed yet. */
 const itemChoices = computed(() => items.value
-  .filter(item => item.kind !== 'SPARE_PART' || !item.aircraftTypes.length || item.aircraftTypes.includes(chosenAircraft.value?.type ?? ''))
+  .filter(item => itemFits(item, chosenAircraft.value))
   .filter(item => !materials.value.some(line => line.itemId === item.id))
   .map(item => ({ label: item.name, value: item.id })))
 

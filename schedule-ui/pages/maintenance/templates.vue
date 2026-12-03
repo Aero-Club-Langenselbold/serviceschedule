@@ -14,7 +14,7 @@
           </div>
           <p v-if="template.description" class="line-clamp-2 text-sm text-muted">{{ template.description }}</p>
           <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-plane" class="size-3.5" />{{ template.aircraftTypes.length ? template.aircraftTypes.join(', ') : $t('maintenance.templates.allAircraft') }}</span>
+            <span class="inline-flex items-center gap-1" data-testid="template-applies"><UIcon :name="categoryIcon(template.category)" class="size-3.5" />{{ appliesToLabel(template) }}</span>
             <span v-if="template.durationMinutes" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-3.5" />{{ formatDuration(template.durationMinutes) }}</span>
             <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-checks" class="size-3.5" />{{ $t('maintenance.templates.steps', template.checklist.length) }}</span>
           </p>
@@ -35,7 +35,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { TaskTemplate } from '~/types/maintenance'
+import type { AircraftTypeOption, TaskTemplate } from '~/types/maintenance'
 
 definePageMeta({
   middleware: ['authenticated', 'maintenance-admin']
@@ -43,10 +43,10 @@ definePageMeta({
 
 const { t } = useI18n()
 const toast = useToast()
-const { levelLabel, levelColor, formatDuration } = useMaintenance()
+const { levelLabel, levelColor, formatDuration, appliesToLabel } = useMaintenance()
 
 const templates = ref<TaskTemplate[]>([])
-const aircraftTypes = ref<string[]>([])
+const aircraftTypes = ref<AircraftTypeOption[]>([])
 const loaded = ref(false)
 const errorMessage = ref<string | null>(null)
 const formOpen = ref(false)
@@ -55,7 +55,7 @@ const edited = ref<TaskTemplate | null>(null)
 const fetchData = async () => {
   const [templateResult, typeResult] = await Promise.all([
     useAPI<TaskTemplate[]>('/maintenance/templates', { method: 'GET' }),
-    useAPI<string[]>('/maintenance/aircraft/types', { method: 'GET' })
+    useAPI<AircraftTypeOption[]>('/maintenance/aircraft/types', { method: 'GET' })
   ])
   errorMessage.value = templateResult.error.value ? t('maintenance.loadError') : null
   templates.value = templateResult.data.value ?? []

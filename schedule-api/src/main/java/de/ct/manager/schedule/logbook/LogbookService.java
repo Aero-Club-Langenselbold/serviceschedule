@@ -35,7 +35,6 @@ import de.ct.manager.schedule.logbook.LogbookDtos.MaterialRequest;
 import de.ct.manager.schedule.logbook.LogbookDtos.MaterialResponse;
 import de.ct.manager.schedule.logbook.LogbookDtos.PhotoResponse;
 import de.ct.manager.schedule.maintenance.InventoryCounting;
-import de.ct.manager.schedule.maintenance.InventoryKind;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
@@ -299,7 +298,7 @@ public class LogbookService {
                 if (item == null) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
                 }
-                if (item.getKind() == InventoryKind.SPARE_PART && !item.getAircraftTypes().isEmpty() && !item.getAircraftTypes().contains(aircraft.getType())) {
+                if (!item.fits(aircraft)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The spare part does not fit the aircraft type");
                 }
                 material = new LogbookMaterial();

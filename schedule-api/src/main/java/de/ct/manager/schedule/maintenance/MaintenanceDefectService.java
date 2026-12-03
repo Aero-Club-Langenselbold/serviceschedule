@@ -418,7 +418,7 @@ public class MaintenanceDefectService {
         MaintenanceAircraft aircraft = defect.getAircraft();
         List<Person> assignees = defect.getAssignees().stream().map(names::of).filter(Objects::nonNull)
                 .sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER)).toList();
-        return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(), aircraft.getType(),
+        return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(), aircraft.getType(), aircraft.getCategory(),
                 defect.getTitle(), defect.getDescription(), defect.getPriority(), defect.getStatus(),
                 names.of(defect.getReportedBy()), defect.getReportedAt(), names.of(defect.getDoneBy()), defect.getDoneAt(),
                 names.of(defect.getSignedBy()), defect.getSignedAt(), assignees, isAssigned(defect, currentUser), commentCount,

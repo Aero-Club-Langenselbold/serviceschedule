@@ -131,8 +131,8 @@ function createState() {
     ] as any[],
     // maintenance: an aircraft and the winch, with the defect book and the notification about an assignment
     aircraft: [
-      { id: 'a1', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
-      { id: 'w1', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
+      { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
+      { id: 'w1', category: 'OTHER', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
     ] as any[],
     defects: [
       defect({ id: 'd1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', assignees: [{ id: 'u-user', name: 'User, Uta' }], assignedToMe: true }),
@@ -143,8 +143,8 @@ function createState() {
     // material of the inventory recorded on defects, by defect id
     defectMaterials: {} as Record<string, any[]>,
     inventory: [
-      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, aircraftTypes: [], status: 'OK' },
-      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, aircraftTypes: [], status: 'OK' },
+      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK' },
+      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK' },
     ] as any[],
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },

@@ -14,6 +14,9 @@ it ('Lists the aircraft with their progress for every user', async () => {
   expect(page.html()).toContain('2 open defects')
   expect(page.html()).toContain('3 tasks without workshop period')
   expect(page.html()).toContain('href="/maintenance/a2?visit=none"')
+  // only aircraft: one group without a category heading
+  expect(page.findAll('[data-category]').map(group => group.attributes('data-category'))).toEqual(['AIRCRAFT'])
+  expect(page.find('[data-category] h2').exists()).toBe(false)
 })
 
 it ('Links every running or upcoming workshop visit and finished ones only on request', async () => {

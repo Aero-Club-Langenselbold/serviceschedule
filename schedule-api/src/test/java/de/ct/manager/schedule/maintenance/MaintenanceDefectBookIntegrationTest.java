@@ -72,7 +72,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String createAircraft(String type, String registration) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("type", type, "registration", registration));
+        ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", type, "registration", registration));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return json(response).get("id").asText();
     }

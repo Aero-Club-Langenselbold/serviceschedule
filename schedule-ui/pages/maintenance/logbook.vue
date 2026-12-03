@@ -74,7 +74,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
-const { formatDay } = useMaintenance()
+const { formatDay, groupedAircraftItems } = useMaintenance()
 
 const entries = ref<LogbookEntry[]>([])
 const total = ref(0)
@@ -101,8 +101,8 @@ const page = computed({
 const filtered = computed(() => aircraftFilter.value !== ALL_AIRCRAFT || kindFilter.value !== ALL)
 
 const aircraftItems = computed(() => [
-  { label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT },
-  ...aircraft.value.map(item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
+  [{ label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT }],
+  ...groupedAircraftItems(aircraft.value, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
 ])
 
 const fetchEntries = async () => {

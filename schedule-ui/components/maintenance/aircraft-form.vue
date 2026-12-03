@@ -2,12 +2,15 @@
   <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')">
     <template #body>
       <form id="aircraft-form" class="space-y-5" @submit.prevent="save">
+        <UFormField :label="$t('maintenance.aircraft.category')" required>
+          <USelect v-model="form.category" :items="categoryItems" class="w-full" data-testid="aircraft-category" />
+        </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="$t('maintenance.aircraft.type')" required>
-            <UInput v-model="form.type" :placeholder="$t('maintenance.aircraft.typePlaceholder')" class="w-full" autofocus />
+          <UFormField :label="isAircraft ? $t('maintenance.aircraft.type') : $t('maintenance.aircraft.equipmentType')" required>
+            <UInput v-model="form.type" :placeholder="typePlaceholder" class="w-full" autofocus />
           </UFormField>
-          <UFormField :label="$t('maintenance.aircraft.registration')" required :error="registrationError ?? undefined">
-            <UInput v-model="form.registration" :placeholder="$t('maintenance.aircraft.registrationPlaceholder')" class="w-full" />
+          <UFormField :label="isAircraft ? $t('maintenance.aircraft.registration') : $t('maintenance.aircraft.name')" required :error="registrationError ?? undefined">
+            <UInput v-model="form.registration" :placeholder="registrationPlaceholder" class="w-full" />
           </UFormField>
         </div>
         <p class="text-xs text-muted">{{ $t('maintenance.aircraft.scheduleHint') }}</p>
@@ -31,8 +34,9 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
+const { categoryItems } = useMaintenance()
 
-const empty = (): AircraftInput => ({ type: '', registration: '' })
+const empty = (): AircraftInput => ({ category: 'AIRCRAFT', type: '', registration: '' })
 const form = ref<AircraftInput>(empty())
 const saving = ref(false)
 const registrationError = ref<string | null>(null)
@@ -40,11 +44,20 @@ const registrationError = ref<string | null>(null)
 watch(open, (isOpen) => {
   if (isOpen) {
     form.value = props.aircraft
-      ? { type: props.aircraft.type, registration: props.aircraft.registration }
+      ? { category: props.aircraft.category, type: props.aircraft.type, registration: props.aircraft.registration }
       : empty()
     registrationError.value = null
   }
 }, { immediate: true })
+
+// vehicles and other equipment have a model and a name instead of an aircraft type and a registration
+const isAircraft = computed(() => form.value.category === 'AIRCRAFT')
+const typePlaceholder = computed(() => isAircraft.value
+  ? t('maintenance.aircraft.typePlaceholder')
+  : t(`maintenance.aircraft.equipmentTypePlaceholder.${form.value.category}`))
+const registrationPlaceholder = computed(() => isAircraft.value
+  ? t('maintenance.aircraft.registrationPlaceholder')
+  : t(`maintenance.aircraft.namePlaceholder.${form.value.category}`))
 
 const valid = computed(() => !!form.value.type.trim() && !!form.value.registration.trim())
 

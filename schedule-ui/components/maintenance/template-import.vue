@@ -74,9 +74,7 @@ const chosen = ref(new Set<string>())
 const loading = ref(false)
 const saving = ref(false)
 
-// Templates without aircraft types apply to every aircraft.
-const applies = (template: TaskTemplate) => !template.aircraftTypes.length
-  || template.aircraftTypes.some(type => type.toLowerCase() === props.aircraft.type.toLowerCase())
+const applies = (template: TaskTemplate) => templateApplies(template, props.aircraft)
 const isExisting = (template: TaskTemplate) => props.existing.includes(template.id)
 const available = computed(() => templates.value.filter(template => !isExisting(template)))
 const allChosen = computed(() => available.value.length > 0 && available.value.every(template => chosen.value.has(template.id)))

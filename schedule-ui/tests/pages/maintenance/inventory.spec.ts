@@ -27,7 +27,8 @@ it ('Shows the spare parts with the aircraft types they fit and filters them', a
   expect(page.findAll('[data-item]')).toHaveLength(3)
   expect(page.find('[data-item="i3"]').text()).toContain('ASK 21')
   expect(page.find('[data-item="i3"]').text()).toContain('Empty')
-  expect(page.find('[data-item="i4"]').text()).toContain('All aircraft')
+  expect(page.find('[data-item="i3"]').text()).toContain('Aircraft · ASK 21')
+  expect(page.find('[data-item="i4"]').text()).toContain('Aircraft · all types')
 
   await page.find('input[placeholder="Search items"]').setValue('brems')
   expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i5'])

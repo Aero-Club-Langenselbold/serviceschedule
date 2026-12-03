@@ -470,7 +470,7 @@ public class MaintenanceTaskService {
         boolean locked = task.isSigned();
         MaintenanceAircraft aircraft = task.getAircraft();
 
-        return new TaskDetail(task.getId(), aircraft.getId(), aircraft.getType() + " · " + aircraft.getRegistration(), aircraft.getType(), slotId(task),
+        return new TaskDetail(task.getId(), aircraft.getId(), aircraft.getType() + " · " + aircraft.getRegistration(), aircraft.getType(), aircraft.getCategory(), slotId(task),
                 task.getTitle(), task.getDescription(), task.getLevel(), task.getStatus(), task.getDurationMinutes(), task.getDeadline(),
                 task.getTemplate() != null, defectRef(task.getDefect()),
                 names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt(),
