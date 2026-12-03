@@ -31,15 +31,9 @@ it ('Logs out with the button', async () => {
   expect(useUserStore().isLoggedIn).toBe(false)
 })
 
-it ('Offers the own trophies while the feature is switched on', async () => {
-  useFeatureStore().features = []
-  let header = await mountSuspended(KioskHeader, { route: '/maintenance' })
-  expect(header.find('[data-kiosk-achievements]').exists()).toBe(false)
-
-  useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
-  header = await mountSuspended(KioskHeader, { route: '/achievements' })
+it ('Offers the own trophies', async () => {
+  const header = await mountSuspended(KioskHeader, { route: '/achievements' })
   const button = header.find('[data-kiosk-achievements]')
   expect(button.attributes('href')).toBe('/achievements')
   expect(button.attributes('aria-label')).toBe('My trophies')
-  useFeatureStore().features = []
 })

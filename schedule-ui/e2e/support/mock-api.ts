@@ -96,7 +96,6 @@ function createState() {
     participants: [anna, ben, user],
     plans: [openPlan, publishedPlan, emptyPlan] as any[],
     availabilities: [] as any[],
-    features: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
     vfLogin: false,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
@@ -150,7 +149,7 @@ function createState() {
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
     ] as any[],
-    // trophies (the UI shows them only with the feature flag achievementsFeature): the catalog with what the caller
+    // trophies: the catalog with what the caller
     // unlocked, the ones still waiting for the toast and who granted what by hand
     achievements: [
       { key: 'FIRST_FLIGHT', category: 'GENERAL', icon: 'i-fluent-emoji-flat-saluting-face', name: { de: 'Erstflug', en: 'First flight' },
@@ -282,7 +281,7 @@ export class MockApi {
     this.caller = token ? `${token}@example.org` : ''
     this.kiosk = kiosk
     // like the backend: kiosk sessions reach only maintenance, operations and their trophies
-    if (kiosk && !/^\/(maintenance|operations|achievements|featureflag|auth)(\/|$)/.test(path)) {
+    if (kiosk && !/^\/(maintenance|operations|achievements|auth)(\/|$)/.test(path)) {
       return route.fulfill({ status: 403, headers, json: { error: 'Forbidden' } })
     }
     const answer = this.respond(request.method(), path, url.searchParams, body)
@@ -303,7 +302,6 @@ export class MockApi {
     const key = `${method} ${path}`
     let m: RegExpMatchArray | null
 
-    if (key === 'GET /featureflag/active') return s.features
     // the security question belongs to the Vereinsflieger sign in
     if (key === 'GET /auth/login-options') return { vfLogin: s.vfLogin, securityQuestion: s.vfLogin ? s.vfApiKey.securityQuestion : null }
     // write only like the backend: the test sign in fails for the password 'wrong'; without security question 428
@@ -598,7 +596,6 @@ export class MockApi {
     const achievementItem = (a: any, position: number) => a.unlockedAt
       ? { position, key: a.key, category: a.category, unlocked: true, unlockedAt: a.unlockedAt, icon: a.icon, name: a.name, description: a.description, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
       : { position, key: null, category: a.category, unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
-    if (path.startsWith('/achievements') && !s.features.some((f: any) => f.id === 'achievementsFeature')) return new HttpError(404)
     if (key === 'GET /achievements') {
       const items = s.achievements.map(achievementItem)
       const unlocked = items.filter((item: any) => item.unlocked)

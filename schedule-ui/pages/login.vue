@@ -86,13 +86,12 @@ const { t } = useI18n()
 const loginError = ref<string | null>(null)
 const userStore = useUserStore()
 const { login, loginKiosk } = userStore
-const { validateFeatures } = useFeatureStore()
 const { isLoggedIn } = storeToRefs(userStore)
 // Vereinsflieger sign in as soon as an API key is set (decided by the backend), then with security question and 2FA code
 const loginOptionsStore = useLoginOptionsStore()
 const { vfLogin, securityQuestion } = storeToRefs(loginOptionsStore)
 
-await Promise.all([validateFeatures(), loginOptionsStore.fetchLoginOptions()])
+await loginOptionsStore.fetchLoginOptions()
 
 const credentials = reactive({
   username: ref<string | number>(''),

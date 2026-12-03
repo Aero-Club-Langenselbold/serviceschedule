@@ -125,7 +125,7 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(pin.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
         // public endpoints stay open
-        Assertions.assertThat(get("featureflag/active", token)).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(get("auth/login-options", token)).isEqualTo(HttpStatus.OK);
     }
 
     @Test

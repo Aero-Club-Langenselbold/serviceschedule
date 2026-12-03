@@ -17,7 +17,6 @@ beforeEach(async () => {
   mockNavigateTo.mockClear()
   ;(globalThis as any).__apiCalls = []
   ;(globalThis as any).__unseenAchievements = []
-  useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
   await useUserStore().login({ username: 'testuser', password: 'password' })
 })
 
@@ -122,16 +121,6 @@ it ('Does not show the same trophy twice', async () => {
 
   expect(page().find('[data-achievement-toast]').exists()).toBe(false)
   expect(seenCalls()).toEqual(['/achievements/FIRST/seen'])
-  wrapper.unmount()
-})
-
-it ('Stays quiet while the feature is switched off', async () => {
-  useFeatureStore().features = []
-  ;(globalThis as any).__unseenAchievements = [unseen('FIRST', 'First')]
-  const wrapper = await mountToaster()
-
-  expect(page().find('[data-achievement-toast]').exists()).toBe(false)
-  expect(((globalThis as any).__apiCalls as { url: string }[]).some(call => call.url.startsWith('/achievements'))).toBe(false)
   wrapper.unmount()
 })
 

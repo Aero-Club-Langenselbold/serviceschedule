@@ -14,7 +14,6 @@ describe('Trophies page', () => {
   }
 
   beforeEach(async () => {
-    useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
     await useUserStore().login({ username: 'testuser', password: 'password' })
   })
 

@@ -18,7 +18,6 @@ describe('Users Page', () => {
         mockNavigateTo.mockClear()
         ;(globalThis as any).__apiCalls = []
         await useUserStore().login({ username: 'testadmin', password: 'password' })
-        useFeatureStore().features = []
     })
 
     it('lists the basic data of registered users', async () => {
@@ -167,12 +166,8 @@ describe('Users Page', () => {
         expect(wrapper.html()).toContain('testadmin')
     })
 
-    it('offers the trophies of every user while the feature is switched on', async () => {
-        let wrapper = await mountPage()
-        expect(wrapper.find('[data-achievements-user]').exists()).toBe(false)
-
-        useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
-        wrapper = await mountPage()
+    it('offers the trophies of every user', async () => {
+        const wrapper = await mountPage()
         expect(wrapper.find('[data-achievements-user="u1"]').exists()).toBe(true)
         expect(wrapper.find('[data-achievements-user="u2"]').exists()).toBe(true)
         expect(wrapper.find('[data-achievements-user="u1"]').text()).toBe('Trophies')

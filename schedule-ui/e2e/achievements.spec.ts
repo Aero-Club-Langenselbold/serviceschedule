@@ -2,10 +2,6 @@ import type { Page } from '@playwright/test'
 import type { MockApi } from './support/mock-api'
 import { expect, expectPath, field, openAccountMenu, test } from './support/test'
 
-const enable = (api: MockApi) => {
-  api.state.features = [{ id: 'achievementsFeature', description: '', active: true }]
-}
-
 const unlock = (api: MockApi, key: string) => {
   api.state.achievements.find(a => a.key === key)!.unlockedAt = '2026-12-01T10:00:00.000+00:00'
   api.state.unseenAchievements.push(key)
@@ -17,7 +13,6 @@ test.describe('Trophäen', () => {
   test('zeigt eine neue Trophäe groß an und führt zur Übersicht', async ({ page, api, loginAs }) => {
     // icons must come from the client bundle, nothing may be loaded at runtime (Iconify API, icon endpoint)
     await page.route(/iconify\.design|simplesvg\.com|unisvg\.com|\/api\/_nuxt_icon\//, route => route.abort())
-    enable(api)
     api.state.unseenAchievements.push('FIRST_FLIGHT')
     await loginAs('user')
     await page.goto('/')
@@ -58,7 +53,6 @@ test.describe('Trophäen', () => {
   })
 
   test('meldet eine Trophäe direkt nach der Aktion, die sie freigeschaltet hat', async ({ page, api, loginAs }) => {
-    enable(api)
     await loginAs('user')
     await page.goto('/')
     await expect(page.getByRole('button', { name: /Benachrichtigungen öffnen/ })).toBeVisible()
@@ -77,7 +71,6 @@ test.describe('Trophäen', () => {
   })
 
   test('zeigt die Rangliste ohne Namen, nur der eigene Platz ist markiert', async ({ page, api, loginAs }) => {
-    enable(api)
     await loginAs('user')
     await page.goto('/')
     await openAccountMenu(page)
@@ -94,7 +87,6 @@ test.describe('Trophäen', () => {
   })
 
   test('Administratoren vergeben und entziehen Trophäen von Hand', async ({ page, api, loginAs }) => {
-    enable(api)
     await loginAs('admin')
     await page.goto('/users/list')
 
@@ -115,7 +107,6 @@ test.describe('Trophäen', () => {
   })
 
   test('erscheint auch über einem offenen Modal und lässt es beim Schließen offen', async ({ page, api, loginAs }) => {
-    enable(api)
     await loginAs('admin')
     await page.goto('/users/list')
     await page.locator('[data-achievements-user="u-ben"]').locator('visible=true').click()
@@ -140,19 +131,7 @@ test.describe('Trophäen', () => {
     await expect(dialog).toBeVisible()
   })
 
-  test('bleibt ohne eingeschaltetes Feature unsichtbar', async ({ page, api, loginAs }) => {
-    await loginAs('user')
-    await page.goto('/achievements')
-    await expectPath(page, '/')
-
-    await openAccountMenu(page)
-    await expect(page.getByRole('menuitem', { name: /Meine Einstellungen/ })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Meine Trophäen' })).toHaveCount(0)
-    expect(api.sent('GET', /^\/achievements/)).toHaveLength(0)
-  })
-
   test('gibt es auch im Kiosk-Modus', async ({ page, api }) => {
-    enable(api)
     api.state.unseenAchievements.push('FIRST_FLIGHT')
     await page.goto('/login')
     await page.getByRole('tab', { name: 'Kiosk' }).click()

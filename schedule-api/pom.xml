@@ -34,8 +34,6 @@
 		<jsonwebtoken.version>0.13.0</jsonwebtoken.version>
 		<itext.version>9.3.0</itext.version>
 		<resilience4j.version>2.3.0</resilience4j.version>
-		<ff4j.version>1.9</ff4j.version>
-		<ff4j-web.version>2.1</ff4j-web.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -123,37 +121,6 @@
 			<version>${itext.version}</version>
 			<type>pom</type>
 		</dependency>
-
-		<dependency>
-            <groupId>org.ff4j</groupId>
-            <artifactId>ff4j-spring-boot-starter</artifactId>
-            <version>${ff4j.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>io.springfox</groupId>
-                    <artifactId>springfox-swagger2</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>io.springfox</groupId>
-                    <artifactId>springfox-swagger-ui</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>commons-collections</groupId>
-                    <artifactId>commons-collections</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.ff4j</groupId>
-            <artifactId>ff4j-web</artifactId>
-            <version>${ff4j-web.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.yaml</groupId>
-                    <artifactId>snakeyaml</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
 
 		<dependency>
 			<groupId>io.github.resilience4j</groupId>

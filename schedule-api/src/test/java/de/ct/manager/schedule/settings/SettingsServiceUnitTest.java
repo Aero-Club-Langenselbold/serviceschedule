@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.assertj.core.api.Assertions;
-import org.ff4j.FF4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,9 +25,6 @@ class SettingsServiceUnitTest {
 
     @Mock
     CommonSettingsRepository commonSettingsRepository;
-
-    @Mock
-    FF4j ff4j;
 
     @InjectMocks
     SettingsService settingsService;

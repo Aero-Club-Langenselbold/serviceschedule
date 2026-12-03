@@ -105,8 +105,6 @@ describe('kiosk mode', () => {
 
     afterEach(() => {
         localStorage.removeItem('loginMode')
-        localStorage.removeItem('features')
-        useFeatureStore().features = []
         delete (globalThis as any).__vfLogin
     })
 

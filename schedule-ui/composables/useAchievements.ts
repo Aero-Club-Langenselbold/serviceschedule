@@ -1,8 +1,5 @@
 import type { AchievementCategory, LocalizedText, Rarity } from '~/types/achievement'
 
-/** Feature flag of the trophies; while it is off nothing about them is shown (the backend answers 404). */
-export const ACHIEVEMENTS_FEATURE = 'achievementsFeature'
-
 /** Order of the groups on the trophy page. */
 export const ACHIEVEMENT_CATEGORIES: AchievementCategory[] = ['GENERAL', 'SCHEDULE', 'MAINTENANCE', 'OPERATIONS']
 
@@ -34,11 +31,10 @@ const RARITY_STRIPES: Record<Rarity, string> = {
 
 export function useAchievements() {
   const { t, locale } = useI18n()
-  const featureStore = useFeatureStore()
   const { isLoggedIn } = storeToRefs(useUserStore())
 
-  /** Trophies are shown to signed in users while the feature is switched on. */
-  const achievementsEnabled = computed(() => isLoggedIn.value && featureStore.isActive(ACHIEVEMENTS_FEATURE))
+  /** Trophies are shown to signed in users. */
+  const achievementsEnabled = computed(() => isLoggedIn.value)
 
   const text = (value: LocalizedText | null | undefined) => value ? (locale.value === 'en' ? value.en : value.de) : ''
   const rarityColor = (rarity: Rarity) => RARITY_COLORS[rarity]

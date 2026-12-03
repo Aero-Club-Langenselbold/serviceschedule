@@ -1,6 +1,6 @@
 # Aktionsplan: Mandantenfähigkeit (Vereine)
 
-Stand: 2026-12-03 – Planung, noch nichts umgesetzt (Vorarbeiten VF-API-Key und Sicherheitsfrage eingearbeitet).
+Stand: 2026-12-03 – Planung, noch nichts umgesetzt (Vorarbeiten VF-API-Key, Sicherheitsfrage und Entfernen von FF4j eingearbeitet).
 
 Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benutzer, Einstellungen und Branding und kann nicht auf Daten anderer Vereine zugreifen.
 
@@ -17,7 +17,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 | Vereinswahl (VF-Login) | Verein **vor** dem Login wählen, Anmeldung gegen den Vereinsflieger dieses Vereins |
 | Kiosk | Verein wird beim Kiosk-Login gewählt und im `localStorage` gemerkt |
 | Vereinsflieger | API-Key je Verein, verschlüsselt in den Vereinseinstellungen. VF-Login ist aktiv, sobald der Verein einen Key hat – **kein eigener Schalter**. Die Sicherheitsfrage gehört zum VF-Login: Pflicht mit Key, ohne Key nie gefragt; sie hält Rateversuche von VF fern. `vf.api.url` bleibt global (der Key bestimmt den VF-Verein, eine Club-ID wird nicht gebraucht) |
-| Vereinsübergreifend geteilt | Trophäen-Katalog (Code), Bug-/Feature-Wünsche, FF4j-Flags, Feiertags-Stammdaten (Land/Bundesland wählt jeder Verein) |
+| Vereinsübergreifend geteilt | Trophäen-Katalog (Code), Bug-/Feature-Wünsche, Feiertags-Stammdaten (Land/Bundesland wählt jeder Verein) |
 | Branding je Verein | Logo, Name und Kurzname, Primärfarbe (feste Palette), Favicon |
 | Module | Plattform-Admin schaltet Module je Verein frei; Alarm nur bei Aero-Club Langenselbold |
 | Plattform-Admin | neue globale Rolle; verwaltet Vereine, darf als Verein arbeiten (Impersonation), jeder Zugriff wird protokolliert |
@@ -26,7 +26,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 
 ### Aufgelöste Widersprüche
 
-- `achievementsFeature` ist ein globales FF4j-Flag. Da Module je Verein schaltbar sein sollen, wird es zum Modul (`tenant_module`). FF4j bleibt nur für Flags, die wirklich für alle gelten. `vfLoginFeature` und `securityQuestionFeature` sind bereits entfernt: Der VF-Login ergibt sich aus dem gesetzten Key, die Sicherheitsfrage aus dem VF-Login.
+- Feature-Flags gibt es nicht mehr: FF4j samt Tabellen ist entfernt (`V3.21`). Der VF-Login ergibt sich aus dem gesetzten Key, die Sicherheitsfrage aus dem VF-Login, und Trophäen sind immer aktiv. Was je Verein schaltbar sein soll, wird ein Modul (`tenant_module`); ein globales Flag-Framework wird dafür nicht gebraucht.
 - **Fallback `vf.api.key` aus den Properties:** Er gilt heute für die ganze Installation. Mit mehreren Vereinen würde er jeden Verein ohne eigenen Key auf den VF-Login des Aero-Club Langenselbold schalten. Deshalb trägt der Admin den Key in Produktion **vor Phase 1** in den Einstellungen ein. Er wandert dann mit `common_settings` zu Langenselbold. Der Property-Fallback wird spätestens in Phase 3 entfernt. Bis dahin gilt er höchstens für den Standardverein.
 
 ### Offene Punkte
@@ -43,7 +43,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
   - Frage und Antwort stehen ebenfalls in `INTERNAL_KEYS` und werden in der VF-Karte gepflegt (`PUT /settings/vf-api-key/security-question`). Kein Common Setting ist mehr öffentlich, den öffentlichen Endpunkt `GET /settings/common-setting/{key}` gibt es nicht mehr.
   - `vf_api_key` steht in `SettingConstants.INTERNAL_KEYS`: Der Wert ist AES-256-GCM-verschlüsselt (`util/SecretCipher`, Schlüssel `app.settingsEncryptionKey` aus der Umgebung, AAD = Setting-Key). Er ist nur über `/settings/vf-api-key` schreibbar und wird nie ausgeliefert.
 - VF: `vf.api.url` global in `application.properties`. Der API-Key kommt aus `common_settings` (`VFApiKeyStore`), Fallback `vf.api.key`. Der VF-Login ist aktiv, sobald ein Key da ist. Öffentlich ist nur `GET /auth/login-options` → `{ vfLogin, securityQuestion }`. Mit Key gilt: Ohne Sicherheitsfrage wird kein Key gespeichert (`428`), und der Login ist geschlossen (`503`). Die Antwort wird vor jedem VF-Aufruf geprüft.
-- FF4j-Flags: nur noch `achievementsFeature` (`vfLoginFeature` entfernt mit `V3.19`, `securityQuestionFeature` mit `V3.20`).
+- Keine Feature-Flags und kein FF4j mehr (`V3.19`, `V3.20`, Tabellen `feature_flags_*` gelöscht mit `V3.21`). Trophäen sind immer aktiv.
 - Admins können schon heute als anderer Benutzer arbeiten (`POST /user/{id}/impersonate`, JWT-Claim `impersonator`, Banner in `nav-menu.vue`).
 - Alarmanlage meldet sich per Header `X-Alarm-Passphrase` (`AlarmPassphraseFilter`, Wert aus `common_settings`).
 - Logo statisch in `schedule-ui/assets/logo.png`, Farben statisch in `app.config.ts`.
@@ -62,7 +62,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 2. **`auth_user` wird globale Identität:** E-Mail, Passwort, `deleted_at` und die neue globale Rolle `ROLE_PLATFORM_ADMIN`. Rollen, Rechte und PIN ziehen in die Mitgliedschaft um.
 3. **`tenant_id` (NOT NULL, FK auf `tenant` mit `ON DELETE CASCADE`, Index) an jede Vereinstabelle** – auch an Kindtabellen und `_aud`-Tabellen, damit RLS-Policies einheitlich sind und native Queries abgedeckt werden.
    - Betroffen: `participant*`, `service*`, `plan*`, `date_participant_availability`, `common_settings`, `selected_state`, alle `maintenance_*`, `operations_*`, `winch_*`, `alarm`, `alarm_device_status`, `user_notification`, `user_achievement`.
-   - **Nicht** betroffen: `country`, `state`, `holiday`, `state_holiday`, `request`, `request_comment`, `revinfo`, FF4j-Tabellen, `auth_user`, `auth_role`.
+   - **Nicht** betroffen: `country`, `state`, `holiday`, `state_holiday`, `request`, `request_comment`, `revinfo`, `auth_user`, `auth_role`.
 4. **Eindeutigkeiten je Verein:** z. B. `winch_day.date`, Seil- und Störungstypnamen, `operations_checklist (aircraft_id, kind, checklist_date)`, `common_settings.key`, `user_achievement (tenant_id, user_id, achievement_key)`. `winch_book_setting` und `selected_state` werden zu einer Zeile je Verein.
 5. **Bestandsmigration:**
    - Verein „Aero-Club Langenselbold“ mit fester ID anlegen und alle Zeilen damit befüllen.
@@ -83,7 +83,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
    - Dazu gehören auch die Pfade **vor** dem Login: `VFApiKeyStore` (VF-Login, `login-options`) bekommt den Verein als Parameter und setzt Kontext und RLS-Variable selbst, statt einen `TenantContext` aus dem JWT zu erwarten.
 4. **Verein über Thread-Grenzen tragen:** Trophäen-Vergabe nach dem Commit (neue Transaktion), `@Async` und Benachrichtigungen bekommen den Verein mit (Wrapper für Runnable/TransactionSynchronization). `@Scheduled`-Jobs (`UserCleanupJob`) laufen je Verein in einer Schleife.
 5. **Fremde Vereins-IDs → `404`** (nicht `403`), damit sich keine IDs erraten lassen. Native Queries und `LogbookEntryRepository#deleteDefectLinks`/`#deleteByAircraftId` gezielt prüfen. Querverweise im Request-Body (`aircraftId`, `itemId`, `assigneeIds`, `templateIds` …) müssen zum Verein gehören.
-6. **Module:** Annotation `@RequiresModule(Module.X)` auf Controllern → `404` bei nicht freigeschaltetem Modul; ersetzt die Prüfung über `achievementsFeature`. `GET /tenant/current` liefert Verein, Branding und aktive Module.
+6. **Module:** Annotation `@RequiresModule(Module.X)` auf Controllern → `404` bei nicht freigeschaltetem Modul; Heute sind Trophäen immer aktiv; `ACHIEVEMENTS` wird damit das erste abschaltbare Modul. `GET /tenant/current` liefert Verein, Branding und aktive Module.
 
 ## Phase 3 – Anmeldung, Vereinswechsel, Kiosk
 
@@ -119,7 +119,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 
 ## Phase 6 – Frontend
 
-- `stores/user.ts`: `memberships`, `activeTenant`, `switchTenant`, `isPlatformAdmin`. Neuer `tenant`-Store mit Branding und Modulen, ersetzt `useFeatureStore().isActive` für Module.
+- `stores/user.ts`: `memberships`, `activeTenant`, `switchTenant`, `isPlatformAdmin`. Neuer `tenant`-Store mit Branding und Modulen (blendet z. B. Trophäen aus, heute `useAchievements().achievementsEnabled`).
 - Login-Seite: VF-Vereinsauswahl, Vereinsauswahl nach dem Login, Vereinswahl im Kiosk-Tab.
 - Branding zur Laufzeit: `nav-menu.vue`, `kiosk-header.vue` und Login-Seite laden das Logo vom API statt aus `assets/logo.png`; Primärfarbe über `useAppConfig().ui.colors.primary`; Favicon über `useHead`; Seitentitel mit Vereinsname.
 - Backend-Ausgaben: PDF-/CSV-Export und ICS (`PRODID`, Kalendername) mit Vereinsname/Logo.
@@ -157,3 +157,4 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 |---|---|---|
 | 2026-12-03 | Feature-Flag `vfLoginFeature` entfernt (`V3.19`). VF-Login ist aktiv, sobald ein API-Key gesetzt ist: Admins speichern ihn in den Einstellungen (Common Setting `vf_api_key`, AES-256-GCM-verschlüsselt mit `app.settingsEncryptionKey`, nur schreibbar, Testanmeldung vor dem Speichern), Fallback `vf.api.key`. Öffentlich nur `GET /auth/login-options` → `{ vfLogin }`. Bausteine für später: `util/SecretCipher` (auch für den Appkey je Verein in `tenant_vf_config`), `VFApiKeyStore` (wird je Verein), `SettingConstants.INTERNAL_KEYS`. | 1 (`tenant_vf_config` entfällt, Key bleibt in `common_settings`; Neuverschlüsselung bei AAD mit Verein), 2 (Pfade vor dem Login brauchen den Verein ausdrücklich), 3 (VF-Login je Verein, Login-Seite mit lokalem Formular **und** VF-Button, Property-Fallback entfernen), 4 (VF-Karte in Tab „Verein“), 5 (Export ohne Geheimnisse). Neuer offener Punkt: Konten ohne nutzbares Passwort. Voraussetzung vor Phase 1: Key in Produktion über die Einstellungen eintragen. |
 | 2026-12-03 | Feature-Flag `securityQuestionFeature` entfernt (`V3.20`). Die Sicherheitsfrage gehört zum VF-Login: Pflicht, sobald ein Key gesetzt ist (Key nur mit Frage speicherbar, `428`; ohne Frage ist der VF-Login geschlossen, `503`). Sie wird vor jedem VF-Aufruf geprüft, ohne Key nie gefragt. Gepflegt wird sie in der VF-Karte, sie steht in `INTERNAL_KEYS`. Die Frage kommt über `login-options`, der öffentliche Endpunkt `GET /settings/common-setting/{key}` und `PUBLIC_KEYS` sind entfernt. | 1 (kein Schalter für die Sicherheitsfrage; Frage/Antwort wandern mit `common_settings`), 3 (`login-options` je Verein liefert dessen Frage; keine öffentlichen Settings-Endpunkte mehr), 4 (Frage in der VF-Karte im Tab „Verein“) |
+| 2026-12-03 | FF4j vollständig entfernt (Abhängigkeiten, `featureflag`-Paket, `/featureflag`, Frontend-Feature-Store), Tabellen `feature_flags_*` gelöscht (`V3.21`). Trophäen sind immer aktiv. | 1 (FF4j-Tabellen entfallen aus der Liste der globalen Tabellen), 2 (`@RequiresModule` ersetzt kein Flag mehr, Trophäen werden erst mit `tenant_module` abschaltbar), 6 (`useFeatureStore` gibt es nicht mehr, Module kommen aus dem neuen `tenant`-Store) |

@@ -117,7 +117,7 @@ import type { AchievementItem, AchievementOverview, Leaderboard } from '~/types/
  * every member by points without names, only the own line is marked. The tab lives in the URL (?tab=).
  */
 definePageMeta({
-  middleware: ['authenticated', 'achievements']
+  middleware: ['authenticated']
 })
 
 type Tab = 'trophies' | 'leaderboard'

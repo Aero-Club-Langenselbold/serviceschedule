@@ -7,7 +7,6 @@ const calls = () => ((globalThis as any).__apiCalls as { url: string, options: a
 
 beforeEach(async () => {
   ;(globalThis as any).__apiCalls = []
-  useFeatureStore().features = [{ id: ACHIEVEMENTS_FEATURE, description: '', active: true }]
   await useUserStore().login({ username: 'testadmin', password: 'password' })
 })
 

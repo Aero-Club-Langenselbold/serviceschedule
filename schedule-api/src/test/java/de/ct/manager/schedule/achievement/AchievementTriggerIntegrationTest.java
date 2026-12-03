@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.assertj.core.api.Assertions;
-import org.ff4j.FF4j;
-import org.ff4j.core.Feature;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +45,6 @@ import de.ct.manager.schedule.operations.ChecklistKind;
 import de.ct.manager.schedule.operations.OperationsChecklistService;
 import de.ct.manager.schedule.operations.OperationsDtos.ChecklistDetail;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
-import de.ct.manager.schedule.plugins.FeatureConstants;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
@@ -71,8 +68,6 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    @Autowired
-    private FF4j ff4j;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -99,7 +94,6 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        setFeature(true);
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, 'other@test.com', 'x')", OTHER_ID);
         jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, '00000000-0000-0000-0000-000000000001')", OTHER_ID);
         member = details("test@test.com");
@@ -110,7 +104,6 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        setFeature(false);
         for (String table : List.of("user_achievement", "user_notification",
                 "maintenance_logbook_photo_content", "maintenance_logbook_photo", "maintenance_logbook_material", "maintenance_logbook_defect",
                 "maintenance_logbook_performer", "maintenance_logbook_entry", "maintenance_inventory_history",
@@ -130,15 +123,6 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = ?", OTHER_ID);
     }
 
-    private void setFeature(boolean enabled) {
-        if (!ff4j.exist(FeatureConstants.ACHIEVEMENTS_FEATURE)) {
-            ff4j.createFeature(new Feature(FeatureConstants.ACHIEVEMENTS_FEATURE, enabled));
-        } else if (enabled) {
-            ff4j.enable(FeatureConstants.ACHIEVEMENTS_FEATURE);
-        } else {
-            ff4j.disable(FeatureConstants.ACHIEVEMENTS_FEATURE);
-        }
-    }
 
     private UserDetailsImpl details(String username) {
         return UserDetailsImpl.build(userRepository.findByUsername(username).orElseThrow());
@@ -429,15 +413,5 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(call(HttpMethod.POST, "auth/kiosk/signin", headers, "{\"username\":\"test@test.com\",\"pin\":\"123456\"}")
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactlyInAnyOrder(Achievements.KIOSK_PIN_SET, Achievements.KIOSK_SIGNED_IN);
-    }
-
-    @Test
-    void testNothingIsAwardedWhileSwitchedOff() {
-        setFeature(false);
-
-        defect(member);
-        task(SkillLevel.BEGINNER, List.of());
-
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_achievement", Integer.class)).isZero();
     }
 }

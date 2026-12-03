@@ -5,9 +5,6 @@ import java.util.UUID;
 import java.util.stream.StreamSupport;
 
 import org.assertj.core.api.Assertions;
-import org.ff4j.FF4j;
-import org.ff4j.core.Feature;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +24,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import de.ct.manager.schedule.plugins.FeatureConstants;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -38,7 +34,7 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 /**
  * Trophies with a catalog of three test achievements: awarding once, hiding locked ones, rarity by the share of users,
- * the toast, the anonymised leaderboard, granting by administrators, kiosk sessions and the feature flag.
+ * the toast, the anonymised leaderboard, granting by administrators and kiosk sessions.
  */
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 @SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
@@ -93,34 +89,17 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
     private JwtUtils jwtUtils;
 
     @Autowired
-    private FF4j ff4j;
-
-    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void setUp() {
-        setFeature(true);
         MEMBERS.forEach(id -> {
             jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", id, "member" + id + "@test.com");
             jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", id, ROLE_USER_ID);
         });
     }
 
-    @AfterEach
-    void switchOff() {
-        setFeature(false);
-    }
 
-    private void setFeature(boolean enabled) {
-        if (!ff4j.exist(FeatureConstants.ACHIEVEMENTS_FEATURE)) {
-            ff4j.createFeature(new Feature(FeatureConstants.ACHIEVEMENTS_FEATURE, enabled));
-        } else if (enabled) {
-            ff4j.enable(FeatureConstants.ACHIEVEMENTS_FEATURE);
-        } else {
-            ff4j.disable(FeatureConstants.ACHIEVEMENTS_FEATURE);
-        }
-    }
 
     /**
      * ALPHA: 6 of 10 users (common), BETA: 2 (uncommon), GAMMA: 1 (rare). Points: 9106 = 50, the test user and 9101 =
@@ -417,7 +396,7 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(call(HttpMethod.PUT, "achievements/users/9101/ALPHA", admin).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
-    // --- kiosk, sign in and feature flag
+    // --- kiosk and sign in
 
     @Test
     void testKioskSessionsSeeTheirTrophiesButCannotGrant() throws Exception {
@@ -436,21 +415,5 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testNeedsASignedInUser() {
         Assertions.assertThat(call(HttpMethod.GET, "achievements", createHeadersWithToken(null)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-    }
-
-    @Test
-    void testNothingHappensWhileSwitchedOff() {
-        setFeature(false);
-
-        achievementService.award(user(USER_ID), ALPHA);
-
-        Assertions.assertThat(countOf(USER_ID, ALPHA)).isZero();
-        Assertions.assertThat(achievementService.isEnabled()).isFalse();
-        HttpHeaders member = createHeadersWithToken(UserRole.ROLE_USER);
-        for (String path : List.of("achievements", "achievements/unseen", "achievements/leaderboard")) {
-            Assertions.assertThat(call(HttpMethod.GET, path, member).getStatusCode()).as(path).isEqualTo(HttpStatus.NOT_FOUND);
-        }
-        Assertions.assertThat(call(HttpMethod.GET, "achievements/users/" + USER_ID, createHeadersWithToken(UserRole.ROLE_ADMIN)).getStatusCode())
-                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

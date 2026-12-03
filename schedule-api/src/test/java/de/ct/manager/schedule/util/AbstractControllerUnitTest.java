@@ -5,7 +5,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
-import org.ff4j.FF4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -68,9 +67,6 @@ public abstract class AbstractControllerUnitTest {
 
     @MockitoBean
     protected VFApiKeyStore vfApiKeyStore;
-
-    @MockitoBean
-    protected FF4j ff4j;
 
     public void mockValidAuthentication(UserRole role) {
         UserDto user = TestUtils.getUserForRole(role);

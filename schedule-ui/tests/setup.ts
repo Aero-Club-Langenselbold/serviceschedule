@@ -415,11 +415,6 @@ mockNuxtImport('useAPI', () => {
                 },
                 error: {}
             }
-        } else if (url === '/featureflag/active') {
-            return {
-                data: { value: (globalThis as any).__featureFlags ?? [{ id: 'testFeature', description: 'Test Feature', active: true }] },
-                error: {}
-            }
         } else if (url === '/auth/signup') {
             return { data: { value: { message: 'Registration successful' } }, error: {} }
         } else if (url === '/settings/countries') {

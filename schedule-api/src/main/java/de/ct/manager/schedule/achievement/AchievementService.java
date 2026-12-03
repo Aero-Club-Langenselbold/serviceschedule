@@ -10,9 +10,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.ff4j.FF4j;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -20,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementDtos.AchievementItem;
 import de.ct.manager.schedule.achievement.AchievementDtos.AchievementOverview;
@@ -29,7 +26,6 @@ import de.ct.manager.schedule.achievement.AchievementDtos.Leaderboard;
 import de.ct.manager.schedule.achievement.AchievementDtos.LeaderboardRow;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
-import de.ct.manager.schedule.plugins.FeatureConstants;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -37,8 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Achievements ("Trophäen"): other modules call {@link #award} when a user earned one; every user unlocks every
- * achievement once. Rarity is the share of users (not deleted) holding an achievement. Everything is switched off with
- * the feature flag {@value FeatureConstants#ACHIEVEMENTS_FEATURE}: nothing is awarded and the endpoints answer 404.
+ * achievement once. Rarity is the share of users (not deleted) holding an achievement.
  */
 @Slf4j
 @Service
@@ -48,29 +43,23 @@ public class AchievementService {
     private final UserRepository userRepository;
     private final AchievementCatalog catalog;
     private final MaintenanceAccess access;
-    private final FF4j ff4j;
     private final TransactionTemplate newTransaction;
 
     public AchievementService(UserAchievementRepository achievementRepository, UserRepository userRepository, AchievementCatalog catalog,
-            MaintenanceAccess access, FF4j ff4j, PlatformTransactionManager transactionManager) {
+            MaintenanceAccess access, PlatformTransactionManager transactionManager) {
         this.achievementRepository = achievementRepository;
         this.userRepository = userRepository;
         this.catalog = catalog;
         this.access = access;
-        this.ff4j = ff4j;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    }
-
-    public boolean isEnabled() {
-        return ff4j.check(FeatureConstants.ACHIEVEMENTS_FEATURE);
     }
 
     // --- awarding (called by the other modules)
 
     /** {@link #award(User, String)} for the signed in user (also kiosk sessions). */
     public void award(UserDetailsImpl currentUser, String key) {
-        if (currentUser != null && isEnabled()) {
+        if (currentUser != null) {
             userRepository.findByUsername(currentUser.getUsername()).ifPresent(user -> award(user, key));
         }
     }
@@ -78,13 +67,13 @@ public class AchievementService {
     /**
      * Unlocks the achievement for the user unless they hold it already. Inside a transaction it is stored after the
      * commit in a transaction of its own, so an action that fails earns nothing and a failing award never breaks the
-     * action. Does nothing while the feature is switched off or for deleted users.
+     * action. Does nothing for deleted users.
      *
      * @throws IllegalArgumentException for a key that is not in the catalog (a programming error)
      */
     public void award(User user, String key) {
         requireKnown(key);
-        if (user == null || user.isDeleted() || !isEnabled()) {
+        if (user == null || user.isDeleted()) {
             return;
         }
         String userId = user.getId();
@@ -139,7 +128,6 @@ public class AchievementService {
 
     @Transactional(readOnly = true)
     public AchievementOverview getOverview(UserDetailsImpl currentUser) {
-        requireEnabled();
         User user = access.currentUser(currentUser);
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
@@ -156,7 +144,6 @@ public class AchievementService {
     /** Achievements unlocked since the user last saw the toast, oldest first. */
     @Transactional(readOnly = true)
     public List<AchievementItem> getUnseen(UserDetailsImpl currentUser) {
-        requireEnabled();
         User user = access.currentUser(currentUser);
         List<UserAchievement> unseen = achievementRepository.findAllByUserAndSeenAtIsNullOrderByUnlockedAtAscIdAsc(user).stream()
                 .filter(achievement -> catalog.contains(achievement.getAchievementKey())).toList();
@@ -173,7 +160,6 @@ public class AchievementService {
     /** The toast was shown; it does not come again (also not on other devices). */
     @Transactional
     public void markSeen(String key, UserDetailsImpl currentUser) {
-        requireEnabled();
         UserAchievement achievement = achievementRepository.findByUserAndAchievementKey(access.currentUser(currentUser), key)
                 .orElseThrow(() -> MaintenanceAccess.notFound("Achievement"));
         if (achievement.getSeenAt() == null) {
@@ -187,7 +173,6 @@ public class AchievementService {
      */
     @Transactional(readOnly = true)
     public Leaderboard getLeaderboard(UserDetailsImpl currentUser) {
-        requireEnabled();
         User user = access.currentUser(currentUser);
         Stats stats = stats();
         Map<String, List<String>> keysByUser = achievementRepository.findAllOfActiveUsers().stream()
@@ -226,7 +211,6 @@ public class AchievementService {
     /** All achievements of the catalog with the state of the user, for granting and revoking by hand. */
     @Transactional(readOnly = true)
     public List<AdminAchievement> getUserAchievements(String userId) {
-        requireEnabled();
         User user = findUser(userId);
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
@@ -243,7 +227,6 @@ public class AchievementService {
     /** Grants the achievement by hand (e.g. something done before the trophy existed); the user gets the toast. */
     @Transactional
     public List<AdminAchievement> grant(String userId, String key, UserDetailsImpl currentUser) {
-        requireEnabled();
         requireCatalogKey(key);
         User user = findUser(userId);
         unlock(user.getId(), key, access.currentUser(currentUser));
@@ -253,7 +236,6 @@ public class AchievementService {
     /** Takes back an achievement granted by mistake. */
     @Transactional
     public List<AdminAchievement> revoke(String userId, String key) {
-        requireEnabled();
         requireCatalogKey(key);
         User user = findUser(userId);
         achievementRepository.findByUserAndAchievementKey(user, key).ifPresent(achievementRepository::delete);
@@ -303,12 +285,6 @@ public class AchievementService {
 
     private User findUser(String userId) {
         return userRepository.findByIdAndDeletedAtIsNull(userId).orElseThrow(() -> MaintenanceAccess.notFound("User"));
-    }
-
-    private void requireEnabled() {
-        if (!isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Achievements are switched off");
-        }
     }
 
     private void requireKnown(String key) {
