@@ -101,7 +101,7 @@ public final class Achievements {
                     "Crash Kid", "Crash Kid",
                     "Melde einen Vorfall im Windenbuch.", "Report an incident in the winch book."),
             of(WINCH_TEN_INCIDENTS_A_DAY, AchievementCategory.OPERATIONS, "collision",
-                    "Windenficker", "Winch wrecker",
+                    "Windenrammler", "Winch wrecker",
                     "Melde an einem Tag 10 Vorfälle auf der Winde.", "Report 10 winch incidents on one day."),
             of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck",
                     "Aufgabenbeschaffungsmensch", "Task procurement officer",
