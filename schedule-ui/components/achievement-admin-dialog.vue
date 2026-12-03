@@ -11,8 +11,8 @@
             <UIcon :name="item.icon" class="size-5" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="font-medium text-highlighted">{{ text(item.name) }}</p>
-            <p class="text-sm text-muted">{{ text(item.description) }}</p>
+            <p class="font-medium text-highlighted">{{ item.name }}</p>
+            <p class="text-sm text-muted">{{ item.description }}</p>
             <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <UBadge :color="rarityColor(item.rarity)" variant="subtle" size="sm" :label="rarityLabel(item.rarity)" />
               <span>{{ $t('achievements.percentOfUsers', { percent: formatPercent(item.percent) }) }}</span>
@@ -24,7 +24,7 @@
             </div>
           </div>
           <USwitch
-            :model-value="item.unlocked" :disabled="saving" :aria-label="text(item.name)" :data-admin-achievement-switch="item.key"
+            :model-value="item.unlocked" :disabled="saving" :aria-label="item.name" :data-admin-achievement-switch="item.key"
             @update:model-value="(value: boolean) => toggle(item, value)"
           />
         </li>
@@ -45,9 +45,9 @@ const props = defineProps<{
   userLabel: string
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
-const { text, rarityColor, rarityMedal, rarityLabel, formatPercent, formatDate } = useAchievements()
+const { rarityColor, rarityMedal, rarityLabel, formatPercent, formatDate } = useAchievements()
 
 const open = ref(false)
 const loaded = ref(false)
@@ -76,7 +76,7 @@ const toggle = async (item: AdminAchievement, granted: boolean) => {
   }
   items.value = data.value ?? items.value
   toast.add({
-    title: t(granted ? 'achievements.admin.grantSuccess' : 'achievements.admin.revokeSuccess', { name: text(item.name) }),
+    title: t(granted ? 'achievements.admin.grantSuccess' : 'achievements.admin.revokeSuccess', { name: item.name }),
     icon: 'i-lucide-circle-check',
     color: 'primary'
   })
@@ -84,6 +84,13 @@ const toggle = async (item: AdminAchievement, granted: boolean) => {
 
 watch(open, (isOpen) => {
   if (isOpen) {
+    load()
+  }
+})
+
+// names and conditions come in the language of the UI
+watch(locale, () => {
+  if (open.value) {
     load()
   }
 })

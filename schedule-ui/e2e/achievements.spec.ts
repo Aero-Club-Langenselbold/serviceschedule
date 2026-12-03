@@ -52,6 +52,21 @@ test.describe('Trophäen', () => {
     await expect(page.locator('[data-achievement-toast]')).toHaveCount(0)
   })
 
+  test('lädt Namen und Bedingungen in der Sprache der Oberfläche', async ({ page, api, loginAs }) => {
+    // the backend answers in the language of Accept-Language (the mock does the same), the UI sends its own
+    api.state.achievements.find(a => a.key === 'FIRST_FLIGHT')!.unlockedAt = '2026-12-01T10:00:00.000+00:00'
+    await loginAs('user')
+    await page.goto('/achievements')
+    const trophy = page.locator('[data-achievement="FIRST_FLIGHT"]')
+    await expect(trophy).toContainText('Erstflug')
+    await expect(trophy).toContainText('Zum ersten Mal angemeldet')
+
+    await page.getByRole('button', { name: 'Sprache wählen' }).click()
+    await page.getByRole('menuitem', { name: 'English' }).click()
+    await expect(trophy).toContainText('First flight')
+    await expect(trophy).toContainText('Signed in for the first time')
+  })
+
   test('meldet eine Trophäe direkt nach der Aktion, die sie freigeschaltet hat', async ({ page, api, loginAs }) => {
     await loginAs('user')
     await page.goto('/')

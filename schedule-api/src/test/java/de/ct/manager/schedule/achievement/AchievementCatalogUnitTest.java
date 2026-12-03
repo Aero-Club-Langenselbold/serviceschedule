@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 class AchievementCatalogUnitTest {
 
     private static AchievementDefinition definition(String key) {
-        return new AchievementDefinition(key, AchievementCategory.GENERAL, "i-lucide-star", new LocalizedText("Name", "Name"),
-                new LocalizedText("Beschreibung", "Description"));
+        return new AchievementDefinition(key, AchievementCategory.GENERAL, "i-lucide-star");
     }
 
     @Test
@@ -49,9 +48,15 @@ class AchievementCatalogUnitTest {
     }
 
     @Test
-    void testTextsAreNeededInBothLanguages() {
-        Assertions.assertThatThrownBy(() -> new LocalizedText("Nur Deutsch", null)).isInstanceOf(NullPointerException.class);
-        Assertions.assertThatThrownBy(() -> new AchievementDefinition("KEY", null, "i-lucide-star", new LocalizedText("a", "a"),
-                new LocalizedText("b", "b"))).isInstanceOf(NullPointerException.class);
+    void testCategoryAndIconAreNeeded() {
+        Assertions.assertThatThrownBy(() -> new AchievementDefinition("KEY", null, "i-lucide-star")).isInstanceOf(NullPointerException.class);
+        Assertions.assertThatThrownBy(() -> new AchievementDefinition("KEY", AchievementCategory.GENERAL, null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void testTextsNeedNameAndDescription() {
+        Assertions.assertThatThrownBy(() -> new AchievementText("Name", null)).isInstanceOf(NullPointerException.class);
+        Assertions.assertThatThrownBy(() -> new AchievementText(null, "Beschreibung")).isInstanceOf(NullPointerException.class);
     }
 }

@@ -69,6 +69,8 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
     @Autowired
+    private AchievementTexts achievementTexts;
+    @Autowired
     private UserRepository userRepository;
     @Autowired
     private MaintenanceAircraftService aircraftService;
@@ -153,13 +155,24 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
         Assertions.assertThat(Achievements.ALL).hasSize(21);
-        Assertions.assertThat(Achievements.ALL).allSatisfy(definition -> {
-            Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-");
-            Assertions.assertThat(definition.name().de()).isNotBlank();
-            Assertions.assertThat(definition.name().en()).isNotBlank();
-            Assertions.assertThat(definition.description().de()).isNotBlank();
-            Assertions.assertThat(definition.description().en()).isNotBlank();
-        });
+        Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
+                Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
+    }
+
+    /** The migration holds name and description of every achievement in German and English (the real table, H2). */
+    @Test
+    void testTheMigrationHasTheTextsOfEveryAchievement() {
+        Assertions.assertThat(achievementTexts.languages()).containsExactlyInAnyOrder("de", "en");
+        Assertions.assertThat(achievementTexts.missingFallback()).isEmpty();
+        for (String language : List.of("de", "en")) {
+            List<String> keys = jdbcTemplate.queryForList("SELECT achievement_key FROM achievement_text WHERE language = ? "
+                    + "AND name <> '' AND description <> ''", String.class, language);
+            Assertions.assertThat(keys).as(language)
+                    .containsExactlyInAnyOrderElementsOf(Achievements.ALL.stream().map(AchievementDefinition::key).toList());
+        }
+        Assertions.assertThat(achievementTexts.of(Achievements.DEFECT_REPORTED, "de").name()).isEqualTo("Hast du's kaputt gemacht?");
+        Assertions.assertThat(achievementTexts.of(Achievements.DEFECT_REPORTED, "en").name()).isEqualTo("Did you break it?");
+        Assertions.assertThat(achievementTexts.of(Achievements.DEFECT_REPORTED, "fr").name()).isEqualTo("Did you break it?");
     }
 
     // --- defect book

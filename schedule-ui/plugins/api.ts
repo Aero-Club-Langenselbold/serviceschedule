@@ -9,6 +9,11 @@ export default defineNuxtPlugin((nuxtApp) => {
             if (session?.value?.token) {
                 options.headers.set('Authorization', `Bearer ${session.value?.token}`)
             }
+            // the language of the UI, not the one of the browser: texts from the backend (trophies) follow it
+            const locale = (nuxtApp.$i18n as { locale?: Ref<string> } | undefined)?.locale?.value
+            if (locale) {
+                options.headers.set('Accept-Language', locale)
+            }
         },
         onResponse({ request, options, response }) {
             // an action that changed something may have earned a trophy: the toaster checks at once

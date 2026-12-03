@@ -42,14 +42,16 @@ public class AchievementService {
     private final UserAchievementRepository achievementRepository;
     private final UserRepository userRepository;
     private final AchievementCatalog catalog;
+    private final AchievementTexts texts;
     private final MaintenanceAccess access;
     private final TransactionTemplate newTransaction;
 
     public AchievementService(UserAchievementRepository achievementRepository, UserRepository userRepository, AchievementCatalog catalog,
-            MaintenanceAccess access, PlatformTransactionManager transactionManager) {
+            AchievementTexts texts, MaintenanceAccess access, PlatformTransactionManager transactionManager) {
         this.achievementRepository = achievementRepository;
         this.userRepository = userRepository;
         this.catalog = catalog;
+        this.texts = texts;
         this.access = access;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -126,15 +128,21 @@ public class AchievementService {
 
     // --- the signed in user
 
+    /**
+     * The trophies of the signed in user.
+     *
+     * @param acceptLanguage {@code Accept-Language} header of the request, picks the language of the texts
+     */
     @Transactional(readOnly = true)
-    public AchievementOverview getOverview(UserDetailsImpl currentUser) {
+    public AchievementOverview getOverview(UserDetailsImpl currentUser, String acceptLanguage) {
         User user = access.currentUser(currentUser);
+        String language = texts.language(acceptLanguage);
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
         List<AchievementItem> items = new ArrayList<>();
         List<AchievementDefinition> definitions = catalog.all();
         for (int position = 0; position < definitions.size(); position++) {
-            items.add(toItem(position, definitions.get(position), own.get(definitions.get(position).key()), stats));
+            items.add(toItem(position, definitions.get(position), own.get(definitions.get(position).key()), stats, language));
         }
         int unlocked = (int) items.stream().filter(AchievementItem::unlocked).count();
         int points = items.stream().filter(AchievementItem::unlocked).mapToInt(AchievementItem::points).sum();
@@ -143,7 +151,7 @@ public class AchievementService {
 
     /** Achievements unlocked since the user last saw the toast, oldest first. */
     @Transactional(readOnly = true)
-    public List<AchievementItem> getUnseen(UserDetailsImpl currentUser) {
+    public List<AchievementItem> getUnseen(UserDetailsImpl currentUser, String acceptLanguage) {
         User user = access.currentUser(currentUser);
         List<UserAchievement> unseen = achievementRepository.findAllByUserAndSeenAtIsNullOrderByUnlockedAtAscIdAsc(user).stream()
                 .filter(achievement -> catalog.contains(achievement.getAchievementKey())).toList();
@@ -151,9 +159,10 @@ public class AchievementService {
             return List.of();
         }
         Stats stats = stats();
+        String language = texts.language(acceptLanguage);
         return unseen.stream().map(achievement -> {
             AchievementDefinition definition = catalog.find(achievement.getAchievementKey()).orElseThrow();
-            return toItem(catalog.position(definition.key()), definition, achievement, stats);
+            return toItem(catalog.position(definition.key()), definition, achievement, stats, language);
         }).toList();
     }
 
@@ -210,15 +219,17 @@ public class AchievementService {
 
     /** All achievements of the catalog with the state of the user, for granting and revoking by hand. */
     @Transactional(readOnly = true)
-    public List<AdminAchievement> getUserAchievements(String userId) {
+    public List<AdminAchievement> getUserAchievements(String userId, String acceptLanguage) {
         User user = findUser(userId);
+        String language = texts.language(acceptLanguage);
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
         Names names = access.names(own.values().stream().map(UserAchievement::getGrantedBy).filter(Objects::nonNull).toList());
         return catalog.all().stream().map(definition -> {
             UserAchievement achievement = own.get(definition.key());
             double percent = stats.percent(definition.key());
-            return new AdminAchievement(definition.key(), definition.category(), definition.icon(), definition.name(), definition.description(),
+            AchievementText text = texts.of(definition.key(), language);
+            return new AdminAchievement(definition.key(), definition.category(), definition.icon(), text.name(), text.description(),
                     round(percent), Rarity.of(percent), achievement != null, achievement == null ? null : achievement.getUnlockedAt(),
                     achievement == null ? null : names.of(achievement.getGrantedBy()));
         }).toList();
@@ -226,21 +237,21 @@ public class AchievementService {
 
     /** Grants the achievement by hand (e.g. something done before the trophy existed); the user gets the toast. */
     @Transactional
-    public List<AdminAchievement> grant(String userId, String key, UserDetailsImpl currentUser) {
+    public List<AdminAchievement> grant(String userId, String key, UserDetailsImpl currentUser, String acceptLanguage) {
         requireCatalogKey(key);
         User user = findUser(userId);
         unlock(user.getId(), key, access.currentUser(currentUser));
-        return getUserAchievements(userId);
+        return getUserAchievements(userId, acceptLanguage);
     }
 
     /** Takes back an achievement granted by mistake. */
     @Transactional
-    public List<AdminAchievement> revoke(String userId, String key) {
+    public List<AdminAchievement> revoke(String userId, String key, String acceptLanguage) {
         requireCatalogKey(key);
         User user = findUser(userId);
         achievementRepository.findByUserAndAchievementKey(user, key).ifPresent(achievementRepository::delete);
         achievementRepository.flush();
-        return getUserAchievements(userId);
+        return getUserAchievements(userId, acceptLanguage);
     }
 
     // --- helpers
@@ -251,15 +262,16 @@ public class AchievementService {
                 .collect(Collectors.toMap(UserAchievement::getAchievementKey, Function.identity()));
     }
 
-    private AchievementItem toItem(int position, AchievementDefinition definition, UserAchievement achievement, Stats stats) {
+    private AchievementItem toItem(int position, AchievementDefinition definition, UserAchievement achievement, Stats stats, String language) {
         double percent = stats.percent(definition.key());
         Rarity rarity = Rarity.of(percent);
         if (achievement == null) {
             return new AchievementItem(position, null, definition.category(), false, null, null, null, null, round(percent), rarity,
                     rarity.getPoints());
         }
+        AchievementText text = texts.of(definition.key(), language);
         return new AchievementItem(position, definition.key(), definition.category(), true, achievement.getUnlockedAt(), definition.icon(),
-                definition.name(), definition.description(), round(percent), rarity, rarity.getPoints());
+                text.name(), text.description(), round(percent), rarity, rarity.getPoints());
     }
 
     private Stats stats() {

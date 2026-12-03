@@ -3,13 +3,10 @@ import type { Person } from '~/types/maintenance'
 export type AchievementCategory = 'GENERAL' | 'SCHEDULE' | 'MAINTENANCE' | 'OPERATIONS'
 export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'ULTRA_RARE'
 
-/** Names and descriptions come from the backend in both languages (locked ones are never sent). */
-export interface LocalizedText {
-  de: string
-  en: string
-}
-
-/** An achievement of the signed in user; key, icon, name, description and date are null while it is locked. */
+/**
+ * An achievement of the signed in user; key, icon, name, description and date are null while it is locked. Name and
+ * description come in the language of the UI (Accept-Language), English if the backend has no texts in it.
+ */
 export interface AchievementItem {
   position: number
   key: string | null
@@ -17,8 +14,8 @@ export interface AchievementItem {
   unlocked: boolean
   unlockedAt: string | null
   icon: string | null
-  name: LocalizedText | null
-  description: LocalizedText | null
+  name: string | null
+  description: string | null
   percent: number
   rarity: Rarity
   points: number
@@ -50,8 +47,8 @@ export interface AdminAchievement {
   key: string
   category: AchievementCategory
   icon: string
-  name: LocalizedText
-  description: LocalizedText
+  name: string
+  description: string
   percent: number
   rarity: Rarity
   unlocked: boolean

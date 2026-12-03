@@ -233,6 +233,8 @@ export class MockApi {
   private failures: { method: string, path: RegExp, status: number, body: any }[] = []
   private caller = ''
   private kiosk = false
+  /** language of the caller (Accept-Language), for the texts of the trophies */
+  private language = ''
 
   /** Makes matching requests answer with the given error until the test ends. */
   fail(method: string, path: RegExp, status = 500, body: any = { message: 'Serverfehler' }) {
@@ -280,6 +282,7 @@ export class MockApi {
     const token = authorization.replace(/^Bearer (token|kiosk)-/, '')
     this.caller = token ? `${token}@example.org` : ''
     this.kiosk = kiosk
+    this.language = (request.headers()['accept-language'] ?? '').split(/[-,;]/)[0]!.trim().toLowerCase()
     // like the backend: kiosk sessions reach only maintenance, operations and their trophies
     if (kiosk && !/^\/(maintenance|operations|achievements|auth)(\/|$)/.test(path)) {
       return route.fulfill({ status: 403, headers, json: { error: 'Forbidden' } })
@@ -593,8 +596,10 @@ export class MockApi {
 
     // trophies: locked ones never carry key, name or condition; points by rarity
     const points: Record<string, number> = { COMMON: 10, UNCOMMON: 20, RARE: 50, ULTRA_RARE: 100 }
+    // like the backend: texts in the language of Accept-Language, else English
+    const localized = (text: Record<string, string>) => text[this.language] ?? text.en
     const achievementItem = (a: any, position: number) => a.unlockedAt
-      ? { position, key: a.key, category: a.category, unlocked: true, unlockedAt: a.unlockedAt, icon: a.icon, name: a.name, description: a.description, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
+      ? { position, key: a.key, category: a.category, unlocked: true, unlockedAt: a.unlockedAt, icon: a.icon, name: localized(a.name), description: localized(a.description), percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
       : { position, key: null, category: a.category, unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: a.percent, rarity: a.rarity, points: points[a.rarity] }
     if (key === 'GET /achievements') {
       const items = s.achievements.map(achievementItem)
@@ -622,7 +627,7 @@ export class MockApi {
       if (m[2] && method === 'PUT' && !granted.includes(m[2])) granted.push(m[2])
       if (m[2] && method === 'DELETE') s.achievementGrants[m[1]!] = granted.filter(k => k !== m![2])
       const now = s.achievementGrants[m[1]!]!
-      return s.achievements.map(a => ({ key: a.key, category: a.category, icon: a.icon, name: a.name, description: a.description, percent: a.percent, rarity: a.rarity,
+      return s.achievements.map(a => ({ key: a.key, category: a.category, icon: a.icon, name: localized(a.name), description: localized(a.description), percent: a.percent, rarity: a.rarity,
         unlocked: now.includes(a.key), unlockedAt: now.includes(a.key) ? time('2026-12-01', '10:00') : null, grantedBy: now.includes(a.key) ? { id: 'u-admin', name: 'admin@example.org' } : null }))
     }
 

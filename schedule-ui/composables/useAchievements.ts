@@ -1,4 +1,4 @@
-import type { AchievementCategory, LocalizedText, Rarity } from '~/types/achievement'
+import type { AchievementCategory, Rarity } from '~/types/achievement'
 
 /** Order of the groups on the trophy page. */
 export const ACHIEVEMENT_CATEGORIES: AchievementCategory[] = ['GENERAL', 'SCHEDULE', 'MAINTENANCE', 'OPERATIONS']
@@ -36,7 +36,6 @@ export function useAchievements() {
   /** Trophies are shown to signed in users. */
   const achievementsEnabled = computed(() => isLoggedIn.value)
 
-  const text = (value: LocalizedText | null | undefined) => value ? (locale.value === 'en' ? value.en : value.de) : ''
   const rarityColor = (rarity: Rarity) => RARITY_COLORS[rarity]
   const rarityMedal = (rarity: Rarity) => RARITY_MEDALS[rarity]
   const rarityStripe = (rarity: Rarity) => RARITY_STRIPES[rarity]
@@ -46,7 +45,7 @@ export function useAchievements() {
     ? new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'de-DE', { dateStyle: 'medium' }).format(new Date(value))
     : ''
 
-  return { achievementsEnabled, text, rarityColor, rarityMedal, rarityStripe, rarityLabel, formatPercent, formatDate }
+  return { achievementsEnabled, rarityColor, rarityMedal, rarityStripe, rarityLabel, formatPercent, formatDate }
 }
 
 /**

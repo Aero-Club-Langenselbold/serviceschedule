@@ -11,13 +11,6 @@ describe('useAchievements', () => {
     expect(achievementsEnabled.value).toBe(true)
   })
 
-  it('picks the text in the language of the UI', () => {
-    const { text } = useAchievements()
-    // the tests run in English
-    expect(text({ de: 'Erstflug', en: 'First flight' })).toBe('First flight')
-    expect(text(null)).toBe('')
-  })
-
   it('names and colors the rarities from common to ultra rare', () => {
     const { rarityLabel, rarityColor, rarityMedal, rarityStripe } = useAchievements()
     expect(RARITIES.map(rarityLabel)).toEqual(['Common', 'Uncommon', 'Rare', 'Ultra rare'])

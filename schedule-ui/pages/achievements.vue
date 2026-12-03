@@ -51,9 +51,9 @@
             </span>
             <div class="min-w-0 flex-1">
               <p class="font-semibold" :class="item.unlocked ? 'text-highlighted' : 'text-muted'">
-                {{ item.unlocked ? text(item.name) : $t('achievements.hidden.name') }}
+                {{ item.unlocked ? item.name : $t('achievements.hidden.name') }}
               </p>
-              <p class="mt-0.5 text-sm text-muted">{{ item.unlocked ? text(item.description) : $t('achievements.hidden.description') }}</p>
+              <p class="mt-0.5 text-sm text-muted">{{ item.unlocked ? item.description : $t('achievements.hidden.description') }}</p>
               <p v-if="item.unlockedAt" class="mt-1 text-xs text-muted">{{ $t('achievements.unlockedAt', { date: formatDate(item.unlockedAt) }) }}</p>
               <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <UBadge :color="rarityColor(item.rarity)" variant="subtle" size="sm" :label="rarityLabel(item.rarity)" data-rarity />
@@ -122,10 +122,10 @@ definePageMeta({
 
 type Tab = 'trophies' | 'leaderboard'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { text, rarityColor, rarityMedal, rarityLabel, formatPercent, formatDate } = useAchievements()
+const { rarityColor, rarityMedal, rarityLabel, formatPercent, formatDate } = useAchievements()
 
 const errorMessage = ref<string | null>(null)
 const overview = ref<AchievementOverview | null>(null)
@@ -162,4 +162,6 @@ const load = async () => {
 }
 
 onMounted(load)
+// names and conditions come in the language of the UI
+watch(locale, load)
 </script>

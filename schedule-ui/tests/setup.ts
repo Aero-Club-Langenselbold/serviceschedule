@@ -131,10 +131,10 @@ const logbookFromBody = (body: any, id: string) => ({
 // globalThis.__unseenAchievements (none unless a test sets them).
 const achievementItems = () => [
     { position: 0, key: 'FIRST_FLIGHT', category: 'GENERAL', unlocked: true, unlockedAt: '2026-11-20T10:00:00Z', icon: 'i-lucide-plane',
-      name: { de: 'Erstflug', en: 'First flight' }, description: { de: 'Zum ersten Mal angemeldet', en: 'Signed in for the first time' }, percent: 80, rarity: 'COMMON', points: 10 },
+      name: 'First flight', description: 'Signed in for the first time', percent: 80, rarity: 'COMMON', points: 10 },
     { position: 1, key: null, category: 'GENERAL', unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: 2.5, rarity: 'ULTRA_RARE', points: 100 },
     { position: 2, key: 'DEFECT_HUNTER', category: 'MAINTENANCE', unlocked: true, unlockedAt: '2026-11-25T10:00:00Z', icon: 'i-lucide-search',
-      name: { de: 'Mängeljäger', en: 'Defect hunter' }, description: { de: 'Zehn Mängel gemeldet', en: 'Reported ten defects' }, percent: 12.5, rarity: 'RARE', points: 50 },
+      name: 'Defect hunter', description: 'Reported ten defects', percent: 12.5, rarity: 'RARE', points: 50 },
     { position: 3, key: null, category: 'OPERATIONS', unlocked: false, unlockedAt: null, icon: null, name: null, description: null, percent: 30, rarity: 'UNCOMMON', points: 20 }
 ]
 const achievementOverview = () => ({ userCount: 40, total: 4, unlocked: 2, points: 60, items: achievementItems() })
@@ -150,7 +150,7 @@ const achievementLeaderboard = () => ({
 })
 const adminAchievements = () => achievementItems().map((item, index) => ({
     key: item.key ?? `SECRET_${index}`, category: item.category, icon: item.icon ?? 'i-lucide-star',
-    name: item.name ?? { de: `Geheim ${index}`, en: `Secret ${index}` }, description: item.description ?? { de: 'Bedingung', en: 'Condition' },
+    name: item.name ?? `Secret ${index}`, description: item.description ?? 'Condition',
     percent: item.percent, rarity: item.rarity, unlocked: item.unlocked, unlockedAt: item.unlockedAt,
     grantedBy: item.key === 'DEFECT_HUNTER' ? { id: 'u2', name: 'testadmin' } : null
 }))

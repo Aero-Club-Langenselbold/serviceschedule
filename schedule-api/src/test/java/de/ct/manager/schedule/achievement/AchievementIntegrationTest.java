@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.achievement;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
@@ -34,7 +35,8 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 /**
  * Trophies with a catalog of three test achievements: awarding once, hiding locked ones, rarity by the share of users,
- * the toast, the anonymised leaderboard, granting by administrators and kiosk sessions.
+ * the toast, the anonymised leaderboard, granting by administrators, kiosk sessions and the language of the texts
+ * (GAMMA has no German text, it falls back to English).
  */
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 @SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
@@ -62,14 +64,23 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
         @Primary
         AchievementCatalog testAchievementCatalog() {
             return new AchievementCatalog(List.of(
-                    definition(ALPHA, AchievementCategory.GENERAL, "Erster!", "First!"),
-                    definition(BETA, AchievementCategory.MAINTENANCE, "Schrauber", "Mechanic"),
-                    definition(GAMMA, AchievementCategory.OPERATIONS, "Windenkönig", "Winch king")));
+                    new AchievementDefinition(ALPHA, AchievementCategory.GENERAL, "i-lucide-trophy"),
+                    new AchievementDefinition(BETA, AchievementCategory.MAINTENANCE, "i-lucide-trophy"),
+                    new AchievementDefinition(GAMMA, AchievementCategory.OPERATIONS, "i-lucide-trophy")));
         }
 
-        private static AchievementDefinition definition(String key, AchievementCategory category, String de, String en) {
-            return new AchievementDefinition(key, category, "i-lucide-trophy", new LocalizedText(de, en),
-                    new LocalizedText("Bedingung " + key, "Condition " + key));
+        @Bean
+        @Primary
+        AchievementTexts testAchievementTexts(AchievementCatalog testAchievementCatalog) {
+            return new AchievementTexts(Map.of(
+                    "de", Map.of(
+                            ALPHA, new AchievementText("Erster!", "Bedingung " + ALPHA),
+                            BETA, new AchievementText("Schrauber", "Bedingung " + BETA)),
+                    "en", Map.of(
+                            ALPHA, new AchievementText("First!", "Condition " + ALPHA),
+                            BETA, new AchievementText("Mechanic", "Condition " + BETA),
+                            GAMMA, new AchievementText("Winch king", "Condition " + GAMMA))),
+                    testAchievementCatalog);
         }
     }
 
@@ -133,7 +144,16 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode get(String path, UserRole role) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.GET, path, createHeadersWithToken(role));
+        return get(path, role, "de");
+    }
+
+    /** GET with the language of the UI in Accept-Language; null sends no header. */
+    private JsonNode get(String path, UserRole role, String acceptLanguage) throws Exception {
+        HttpHeaders headers = createHeadersWithToken(role);
+        if (acceptLanguage != null) {
+            headers.set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage);
+        }
+        ResponseEntity<String> response = call(HttpMethod.GET, path, headers);
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         return objectMapper.readTree(response.getBody());
     }
@@ -224,10 +244,36 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(unlocked.get("key").asText()).isEqualTo(BETA);
         Assertions.assertThat(unlocked.get("category").asText()).isEqualTo("MAINTENANCE");
         Assertions.assertThat(unlocked.get("icon").asText()).isEqualTo("i-lucide-trophy");
-        Assertions.assertThat(unlocked.get("name").get("de").asText()).isEqualTo("Schrauber");
-        Assertions.assertThat(unlocked.get("name").get("en").asText()).isEqualTo("Mechanic");
-        Assertions.assertThat(unlocked.get("description").get("en").asText()).isEqualTo("Condition BETA");
+        Assertions.assertThat(unlocked.get("name").asText()).isEqualTo("Schrauber");
+        Assertions.assertThat(unlocked.get("description").asText()).isEqualTo("Bedingung BETA");
         Assertions.assertThat(unlocked.get("unlockedAt").isNull()).isFalse();
+    }
+
+    // --- languages
+
+    @Test
+    void testTextsComeInTheLanguageOfTheRequestElseInEnglish() throws Exception {
+        insertSeen(USER_ID, BETA);
+        insertSeen(USER_ID, GAMMA);
+
+        JsonNode english = get("achievements", UserRole.ROLE_USER, "en");
+        Assertions.assertThat(item(english, 1).get("name").asText()).isEqualTo("Mechanic");
+        Assertions.assertThat(item(english, 1).get("description").asText()).isEqualTo("Condition BETA");
+
+        // a language without texts, no header and a malformed header: English
+        for (String language : new String[] { "fr", null, "%%%" }) {
+            JsonNode overview = get("achievements", UserRole.ROLE_USER, language);
+            Assertions.assertThat(item(overview, 1).get("name").asText()).as(language).isEqualTo("Mechanic");
+        }
+        // the first listed language that has texts, regions do not matter
+        Assertions.assertThat(item(get("achievements", UserRole.ROLE_USER, "fr-FR, de-AT;q=0.8, en;q=0.5"), 1).get("name").asText())
+                .isEqualTo("Schrauber");
+
+        // GAMMA has no German text: English instead, the others stay German
+        JsonNode german = get("achievements", UserRole.ROLE_USER, "de");
+        Assertions.assertThat(item(german, 1).get("name").asText()).isEqualTo("Schrauber");
+        Assertions.assertThat(item(german, 2).get("name").asText()).isEqualTo("Winch king");
+        Assertions.assertThat(item(german, 2).get("description").asText()).isEqualTo("Condition GAMMA");
     }
 
     @Test
@@ -290,7 +336,8 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
         // oldest first, with everything the toast shows
         Assertions.assertThat(unseen.get(0).get("key").asText()).isEqualTo(GAMMA);
         Assertions.assertThat(unseen.get(0).get("position").asInt()).isEqualTo(2);
-        Assertions.assertThat(unseen.get(0).get("name").get("de").asText()).isEqualTo("Windenkönig");
+        Assertions.assertThat(unseen.get(0).get("name").asText()).isEqualTo("Winch king");
+        Assertions.assertThat(get("achievements/unseen", UserRole.ROLE_USER).get(1).get("name").asText()).isEqualTo("Erster!");
         Assertions.assertThat(unseen.get(0).get("rarity").asText()).isNotBlank();
         // not for the other users
         Assertions.assertThat(get("achievements/unseen", UserRole.ROLE_ADMIN)).isEmpty();
@@ -352,7 +399,9 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(list).hasSize(3);
         // administrators see every achievement with its condition
         Assertions.assertThat(list.get(2).get("key").asText()).isEqualTo(GAMMA);
-        Assertions.assertThat(list.get(2).get("description").get("de").asText()).isEqualTo("Bedingung GAMMA");
+        Assertions.assertThat(list.get(1).get("description").asText()).isEqualTo("Bedingung BETA");
+        Assertions.assertThat(list.get(2).get("description").asText()).isEqualTo("Condition GAMMA");
+        Assertions.assertThat(get("achievements/users/" + USER_ID, UserRole.ROLE_ADMIN, "en").get(1).get("name").asText()).isEqualTo("Mechanic");
         Assertions.assertThat(list.get(0).get("unlocked").asBoolean()).isTrue();
         Assertions.assertThat(list.get(0).get("grantedBy").isNull()).isTrue();
         Assertions.assertThat(list.get(2).get("unlocked").asBoolean()).isFalse();

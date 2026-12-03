@@ -15,11 +15,12 @@ public final class AchievementDtos {
      * name, description and date are null, so the condition never reaches the browser.
      *
      * @param position place in the catalog, a stable id for locked achievements
+     * @param name     in the language of the request (else English)
      * @param percent  share of the users holding it, rounded to one decimal
      * @param points   what it counts on the leaderboard (by its current rarity)
      */
     public record AchievementItem(int position, String key, AchievementCategory category, boolean unlocked, Instant unlockedAt, String icon,
-            LocalizedText name, LocalizedText description, double percent, Rarity rarity, int points) {
+            String name, String description, double percent, Rarity rarity, int points) {
     }
 
     /** The trophy overview of the signed in user. */
@@ -34,8 +35,8 @@ public final class AchievementDtos {
     public record Leaderboard(long userCount, Integer ownRank, List<LeaderboardRow> rows) {
     }
 
-    /** An achievement of a user as administrators see it: everything, unlocked or not. */
-    public record AdminAchievement(String key, AchievementCategory category, String icon, LocalizedText name, LocalizedText description,
+    /** An achievement of a user as administrators see it: everything, unlocked or not; texts in the language of the request. */
+    public record AdminAchievement(String key, AchievementCategory category, String icon, String name, String description,
             double percent, Rarity rarity, boolean unlocked, Instant unlockedAt, Person grantedBy) {
     }
 }

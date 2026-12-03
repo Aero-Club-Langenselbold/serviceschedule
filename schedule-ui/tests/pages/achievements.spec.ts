@@ -29,6 +29,24 @@ describe('Trophies page', () => {
     expect(wrapper.find('[data-summary-rank]').text()).toBe('Place 2 of 4')
   })
 
+  it('loads the texts again when the language changes', async () => {
+    ;(globalThis as any).__apiCalls = []
+    await mountPage()
+    const overviewCalls = () => ((globalThis as any).__apiCalls as { url: string }[]).filter(call => call.url === '/achievements').length
+    const before = overviewCalls()
+    expect(before).toBeGreaterThan(0)
+
+    const i18n = useNuxtApp().$i18n as any
+    try {
+      await i18n.setLocale('de')
+      await flushPromises()
+      // pages mounted by earlier tests of this file reload too, so only "more than before" is certain
+      expect(overviewCalls()).toBeGreaterThan(before)
+    } finally {
+      await i18n.setLocale('en')
+    }
+  })
+
   it('groups the trophies by area in a fixed order', async () => {
     const wrapper = await mountPage()
     const groups = wrapper.findAll('[data-achievement-group]')

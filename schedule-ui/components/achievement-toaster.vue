@@ -27,8 +27,8 @@
               <UIcon name="i-lucide-trophy" class="size-3.5" />
               {{ $t('achievements.toast.unlocked') }}
             </p>
-            <p class="mt-1 text-lg leading-snug font-semibold text-highlighted" data-achievement-toast-name>{{ text(current.name) }}</p>
-            <p class="mt-0.5 text-sm text-muted">{{ text(current.description) }}</p>
+            <p class="mt-1 text-lg leading-snug font-semibold text-highlighted" data-achievement-toast-name>{{ current.name }}</p>
+            <p class="mt-0.5 text-sm text-muted">{{ current.description }}</p>
             <div class="mt-2 flex flex-wrap items-center gap-2">
               <UBadge :color="rarityColor(current.rarity)" variant="subtle" :label="rarityLabel(current.rarity)" />
               <span class="text-xs text-muted">{{ $t('achievements.percentOfUsers', { percent: formatPercent(current.percent) }) }}</span>
@@ -69,7 +69,7 @@ const props = withDefaults(defineProps<{
 const REFRESH_MS = 60_000
 
 const route = useRoute()
-const { achievementsEnabled, text, rarityColor, rarityMedal, rarityStripe, rarityLabel, formatPercent } = useAchievements()
+const { achievementsEnabled, rarityColor, rarityMedal, rarityStripe, rarityLabel, formatPercent } = useAchievements()
 const achievementCheck = useAchievementCheck()
 
 const current = ref<AchievementItem | null>(null)

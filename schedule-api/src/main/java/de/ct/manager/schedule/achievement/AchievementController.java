@@ -2,6 +2,7 @@ package de.ct.manager.schedule.achievement;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,14 +34,18 @@ public class AchievementController {
         this.achievementService = achievementService;
     }
 
+    // Names and descriptions come in the language of the Accept-Language header (the UI sends its own), else English.
+
     @GetMapping
-    public ResponseEntity<AchievementOverview> getOverview(@AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(achievementService.getOverview(currentUser));
+    public ResponseEntity<AchievementOverview> getOverview(@AuthenticationPrincipal UserDetailsImpl currentUser,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(achievementService.getOverview(currentUser, acceptLanguage));
     }
 
     @GetMapping("/unseen")
-    public ResponseEntity<List<AchievementItem>> getUnseen(@AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(achievementService.getUnseen(currentUser));
+    public ResponseEntity<List<AchievementItem>> getUnseen(@AuthenticationPrincipal UserDetailsImpl currentUser,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(achievementService.getUnseen(currentUser, acceptLanguage));
     }
 
     @PutMapping("/{key}/seen")
@@ -55,20 +61,23 @@ public class AchievementController {
 
     @GetMapping("/users/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<AdminAchievement>> getUserAchievements(@PathVariable String userId) {
-        return ResponseEntity.ok(achievementService.getUserAchievements(userId));
+    public ResponseEntity<List<AdminAchievement>> getUserAchievements(@PathVariable String userId,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(achievementService.getUserAchievements(userId, acceptLanguage));
     }
 
     @PutMapping("/users/{userId}/{key}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<AdminAchievement>> grant(@PathVariable String userId, @PathVariable String key,
-            @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(achievementService.grant(userId, key, currentUser));
+            @AuthenticationPrincipal UserDetailsImpl currentUser,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(achievementService.grant(userId, key, currentUser, acceptLanguage));
     }
 
     @DeleteMapping("/users/{userId}/{key}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<AdminAchievement>> revoke(@PathVariable String userId, @PathVariable String key) {
-        return ResponseEntity.ok(achievementService.revoke(userId, key));
+    public ResponseEntity<List<AdminAchievement>> revoke(@PathVariable String userId, @PathVariable String key,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+        return ResponseEntity.ok(achievementService.revoke(userId, key, acceptLanguage));
     }
 }

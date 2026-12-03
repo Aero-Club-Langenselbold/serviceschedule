@@ -8,7 +8,7 @@ mockNuxtImport('navigateTo', () => mockNavigateTo)
 
 const unseen = (key: string, en: string, rarity = 'RARE', percent = 12.5) => ({
   position: 0, key, category: 'GENERAL', unlocked: true, unlockedAt: '2026-12-01T10:00:00Z', icon: 'i-lucide-plane',
-  name: { de: en, en }, description: { de: 'Beschreibung', en: `Did ${en}` }, percent, rarity, points: 50
+  name: en, description: `Did ${en}`, percent, rarity, points: 50
 })
 const seenCalls = () => ((globalThis as any).__apiCalls as { url: string, options: any }[])
   .filter(call => call.url.endsWith('/seen')).map(call => call.url)
