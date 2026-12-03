@@ -34,7 +34,9 @@ import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
+import de.ct.manager.schedule.plugins.vf.VFAccessDeniedException;
 import de.ct.manager.schedule.plugins.vf.VFLoginRequest;
+import de.ct.manager.schedule.plugins.vf.VFMember;
 import de.ct.manager.schedule.plugins.vf.VFRequestTokenResponse;
 import de.ct.manager.schedule.plugins.vf.VFResponse;
 import de.ct.manager.schedule.plugins.vf.VFUserResponse;
@@ -244,5 +246,50 @@ public class VFConnectorUnitTest {
         when(restTemplate.postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class))).thenReturn(rejected);
 
         assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () -> vfConnector.verify("wrong-key", loginRequest()));
+    }
+
+    @Test
+    void testListMembersReadsTheMemberListAndSignsOut() throws Exception {
+        mockVereinsfliegerSignIn();
+        String body = Files.readString(Paths.get("src/test/resources/plugins/vf/member_list_response.json"));
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class))).thenReturn(body);
+
+        java.util.List<VFMember> members = vfConnector.listMembers(loginRequest());
+
+        assertEquals(2, members.size());
+        VFMember max = members.get(0);
+        assertEquals("Powers", max.lastname());
+        assertEquals(java.time.LocalDate.of(1980, 4, 12), max.birthday());
+        assertEquals(java.time.LocalDate.of(2015, 3, 1), max.memberBegin());
+        assertEquals(null, max.memberEnd());
+        assertEquals(java.util.List.of("Windenfahrer", "Fluglehrer"), max.functions());
+        assertEquals(java.util.List.of("Segelflug"), max.sectors());
+        VFMember erika = members.get(1);
+        assertEquals(null, erika.email());
+        assertEquals(null, erika.memberBegin());
+        assertEquals(java.util.List.of("Motorflug", "Segelflug"), erika.sectors());
+        assertEquals(java.util.List.of(), erika.functions());
+        verify(restTemplate).delete(org.mockito.ArgumentMatchers.startsWith(VF_API_URL + "/auth/signout/"));
+    }
+
+    @Test
+    void testListMembersWithoutTheRightIsDeniedAndSignsOut() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class)))
+                .thenThrow(org.springframework.web.client.HttpClientErrorException.create(HttpStatus.FORBIDDEN, "Forbidden", null, null, null));
+
+        assertThrows(VFAccessDeniedException.class, () -> vfConnector.listMembers(loginRequest()));
+        verify(restTemplate).delete(org.mockito.ArgumentMatchers.startsWith(VF_API_URL + "/auth/signout/"));
+    }
+
+    @Test
+    void testListMembersWithWrongCredentialsFails() throws Exception {
+        mockVereinsfliegerSignIn();
+        VFResponse refused = new VFResponse();
+        refused.setHttpstatuscode(HttpStatus.FORBIDDEN.value());
+        when(restTemplate.postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class))).thenReturn(refused);
+
+        assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () -> vfConnector.listMembers(loginRequest()));
+        verify(restTemplate, never()).postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class));
     }
 }

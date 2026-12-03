@@ -1,6 +1,11 @@
 package de.ct.manager.schedule.plugins.vf;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -15,6 +20,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.util.DigestUtils;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +37,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.decorators.Decorators;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /*
  * This class represents the connector to the German 'vereinsflieger.de' API. It is used for data fetching and authentication when a
@@ -47,6 +55,7 @@ public class VFConnector {
     private RoleRepository roleRepository;
     private ParticipantRepository participantRepository;
     private CircuitBreaker circuitBreaker;
+    private final ObjectMapper memberListMapper = new ObjectMapper();
 
     public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, VFApiKeyStore apiKeyStore, UserRepository userRepository, RoleRepository roleRepository,
             ParticipantRepository participantRepository) {
@@ -227,6 +236,157 @@ public class VFConnector {
             log.error("Failed to retrieve VF user info. Circuit breaker state: {}. Error: {}",
                     circuitBreaker.getState(), e.getMessage(), e);
             throw e;
+        }
+    }
+
+    /**
+     * Reads the member list of the club ({@code user/list}). Signs in with the given credentials (the account needs the
+     * Vereinsflieger right "Mitgliederdaten bearbeiten") and the current API key, and signs out again afterwards.
+     * Wrong credentials: {@link BadCredentialsException}; the account lacks the right: {@link VFAccessDeniedException};
+     * no API key: {@code 503}; Vereinsflieger not reachable: {@link RuntimeException}.
+     */
+    public List<VFMember> listMembers(LoginRequest loginRequest) {
+        String apiKey = apiKeyStore.currentKey()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No Vereinsflieger API key set"));
+        String accesstoken;
+        try {
+            accesstoken = authenticate(apiKey, loginRequest);
+        } catch (HttpClientErrorException e) {
+            // Vereinsflieger answers a failed sign in with 403
+            log.warn("VF signin for the member list failed for user {}: HTTP {}", loginRequest.getUsername(), e.getStatusCode().value());
+            throw new BadCredentialsException("Invalid username or password");
+        }
+        try {
+            VFRequest request = new VFRequest();
+            request.setAccesstoken(accesstoken);
+            Supplier<String> listCall = () -> restTemplate.postForObject(apiUrl + "/user/list", request, String.class);
+            String body;
+            try {
+                body = Decorators.ofSupplier(listCall).withCircuitBreaker(circuitBreaker).decorate().get();
+            } catch (HttpClientErrorException e) {
+                if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) {
+                    log.warn("VF refused the member list for user {}: HTTP {}", loginRequest.getUsername(), e.getStatusCode().value());
+                    throw new VFAccessDeniedException("Vereinsflieger refused the member list");
+                }
+                throw e;
+            }
+            List<VFMember> members = parseMembers(body);
+            log.info("Read {} members from Vereinsflieger", members.size());
+            return members;
+        } finally {
+            signOut(accesstoken);
+        }
+    }
+
+    /** Ends the Vereinsflieger session; failures are only logged. */
+    private void signOut(String accesstoken) {
+        try {
+            restTemplate.delete(apiUrl + "/auth/signout/" + accesstoken);
+        } catch (RuntimeException e) {
+            log.warn("VF signout failed: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Parses the answer of {@code user/list}. Vereinsflieger returns an object with the members under numeric keys
+     * ({@code "0"}, {@code "1"} …) next to {@code httpstatuscode}; a plain array is accepted as well.
+     */
+    List<VFMember> parseMembers(String body) {
+        if (body == null || body.isBlank()) {
+            return List.of();
+        }
+        JsonNode root = memberListMapper.readTree(body);
+        JsonNode status = root.get("httpstatuscode");
+        if (status != null && !status.isNull()) {
+            int code = status.asInt();
+            if (code == 401 || code == 403) {
+                throw new VFAccessDeniedException("Vereinsflieger refused the member list");
+            }
+            if (code != HttpStatus.OK.value()) {
+                throw new IllegalStateException("Vereinsflieger answered the member list with " + code);
+            }
+        }
+        List<VFMember> members = new ArrayList<>();
+        for (JsonNode node : root) {
+            if (!node.isObject()) {
+                continue;
+            }
+            members.add(new VFMember(
+                    text(node, "uid"),
+                    text(node, "firstname"),
+                    text(node, "lastname"),
+                    text(node, "email"),
+                    date(node, "birthday"),
+                    date(node, "memberbegin"),
+                    date(node, "memberend"),
+                    text(node, "memberstatus"),
+                    strings(node, "roles"),
+                    strings(node, "sector"),
+                    strings(node, "functions")));
+        }
+        return members;
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || value.isContainer()) {
+            return null;
+        }
+        String text = value.asString().trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE, DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+
+    /** A date as {@code yyyy-MM-dd} (a time part is ignored) or {@code dd.MM.yyyy}; empty and {@code 0000-00-00} are {@code null}. */
+    static LocalDate date(JsonNode node, String field) {
+        String text = text(node, field);
+        if (text == null || text.startsWith("0000")) {
+            return null;
+        }
+        String date = text.length() > 10 ? text.substring(0, 10) : text;
+        for (DateTimeFormatter format : DATE_FORMATS) {
+            try {
+                return LocalDate.parse(date, format);
+            } catch (DateTimeParseException e) {
+                // next format
+            }
+        }
+        log.warn("Unreadable date in the Vereinsflieger field {}", field);
+        return null;
+    }
+
+    /** A string array; also accepts a comma separated string or objects (their first text value). */
+    private static List<String> strings(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        if (value.isContainer()) {
+            for (JsonNode element : value) {
+                if (element.isObject()) {
+                    for (JsonNode inner : element) {
+                        if (inner.isValueNode() && !inner.isNull()) {
+                            add(result, inner.asString());
+                            break;
+                        }
+                    }
+                } else if (element.isValueNode() && !element.isNull()) {
+                    add(result, element.asString());
+                }
+            }
+        } else {
+            Arrays.stream(value.asString().split(",")).forEach(part -> add(result, part));
+        }
+        return result;
+    }
+
+    private static void add(List<String> list, String value) {
+        String trimmed = value == null ? "" : value.trim();
+        if (!trimmed.isEmpty() && !list.contains(trimmed)) {
+            list.add(trimmed);
         }
     }
 }

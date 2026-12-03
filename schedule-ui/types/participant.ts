@@ -11,6 +11,8 @@ type Participant = {
     minAssignments: number
     maxAssignments: number
     registrationKey: string
+    // entry date (ISO date), read from Vereinsflieger at the import
+    memberSince?: string | null
     participantServices: ParticipantService[] | undefined
     services: undefined
 }

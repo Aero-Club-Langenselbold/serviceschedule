@@ -1,13 +1,83 @@
 <template>
   <AppPage :title="$t('participants.import')" back="/participants/list" :back-label="$t('nav.participants.list')" :error-message="errorMessage" :success-message="successMessage" width="full">
-    <form class="mb-6 flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center" enctype="multipart/form-data" @submit.prevent="upload">
-      <UInput type="file" accept=".csv" class="w-full sm:max-w-md" :aria-label="$t('participants.importFile')" v-on:change="onFileChange" />
-      <UButton type="submit" icon="i-lucide-upload" :loading="saving">
-        {{ $t('participants.import') }}
-      </UButton>
-    </form>
+    <div class="mb-6 grid gap-4" :class="loginOptions.vfLogin ? 'lg:grid-cols-2' : ''">
+      <form class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4" enctype="multipart/form-data" data-csv-import @submit.prevent="upload">
+        <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.csvTitle') }}</h2>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <UInput type="file" accept=".csv" class="w-full sm:max-w-md" :aria-label="$t('participants.importFile')" v-on:change="onFileChange" />
+          <UButton type="submit" icon="i-lucide-upload" :loading="saving">
+            {{ $t('participants.import') }}
+          </UButton>
+        </div>
+      </form>
+
+      <!-- only with a Vereinsflieger API key (the backend refuses the import without one) -->
+      <form v-if="loginOptions.vfLogin" class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4" data-vf-import @submit.prevent="importFromVereinsflieger">
+        <div class="space-y-1">
+          <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.title') }}</h2>
+          <p class="text-sm text-muted">{{ $t('participants.vf.hint') }}</p>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <UFormField :label="$t('participants.vf.username')" required>
+            <UInput v-model="vfForm.username" type="email" autocomplete="off" class="w-full" data-vf-import-input="username" />
+          </UFormField>
+          <UFormField :label="$t('participants.vf.password')" required>
+            <UInput v-model="vfForm.password" type="password" autocomplete="off" class="w-full" data-vf-import-input="password" />
+          </UFormField>
+          <UFormField :label="$t('login.authSecret')">
+            <UInput v-model="vfForm.authSecret" type="text" inputmode="numeric" autocomplete="one-time-code" class="w-full" data-vf-import-input="authSecret" />
+          </UFormField>
+        </div>
+        <div>
+          <UButton type="submit" icon="i-lucide-cloud-download" :loading="vfLoading" :disabled="!vfComplete" data-vf-import-submit>
+            {{ $t('participants.vf.submit') }}
+          </UButton>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="imported && (diff?.skippedMembers?.length || diff?.attributeMappings?.length)" class="mb-6 grid gap-4 lg:grid-cols-2">
+      <div v-if="diff?.attributeMappings?.length" class="rounded-xl border border-default bg-default p-4" data-vf-mappings>
+        <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.mappingsTitle') }}</h2>
+        <p class="mb-3 text-sm text-muted">{{ $t('participants.vf.mappingsHint') }}</p>
+        <ul class="divide-y divide-default text-sm">
+          <li v-for="mapping in diff.attributeMappings" :key="mapping.kind + mapping.value" class="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <span>
+              <UBadge variant="subtle" color="neutral" class="mr-2">{{ $t('participants.vf.kinds.' + mapping.kind) }}</UBadge>
+              {{ mapping.value }} <span class="text-muted">({{ mapping.members }})</span>
+            </span>
+            <span v-if="mapping.service" class="font-medium text-highlighted">→ {{ mapping.service }}</span>
+            <span v-else class="text-muted">{{ $t('participants.vf.noService') }}</span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="diff?.skippedMembers?.length" class="rounded-xl border border-default bg-default p-4" data-vf-skipped>
+        <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.skippedTitle', { count: diff.skippedMembers.length }) }}</h2>
+        <ul class="mt-2 divide-y divide-default text-sm">
+          <li v-for="(member, index) in diff.skippedMembers" :key="index" class="flex flex-wrap justify-between gap-2 py-1.5">
+            <span>{{ member.name || $t('common.unknownUser') }}<span v-if="member.email" class="text-muted"> · {{ member.email }}</span></span>
+            <span class="text-muted">{{ $t('participants.vf.reasons.' + member.reason, { status: member.status || $t('participants.vf.noStatus') }) }}</span>
+          </li>
+        </ul>
+      </div>
+    </div>
 
     <div v-if="imported">
+      <div v-if="pendingCount > 0" class="mb-4 flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center sm:justify-between" data-accept-all-box>
+        <p class="text-sm">{{ $t('participants.acceptAll.summary', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
+        <UModal v-model:open="acceptAllOpen" :title="$t('participants.acceptAll.title')">
+          <UButton icon="i-lucide-check-check" :loading="acceptingAll" data-accept-all>
+            {{ $t('participants.acceptAll.button', { count: pendingCount }) }}
+          </UButton>
+          <template #body>
+            <p class="mb-4 text-sm">{{ $t('participants.acceptAll.confirm', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <UButton :label="$t('common.cancel')" color="neutral" variant="outline" @click="acceptAllOpen = false" />
+              <UButton :label="$t('participants.acceptAll.title')" icon="i-lucide-check-check" data-accept-all-confirm @click="acceptAll" />
+            </div>
+          </template>
+        </UModal>
+      </div>
       <DataTable :data="listData?.content" :columns="columns" />
       <div class="mt-4 flex justify-center">
         <UPagination v-model:page="page" :sibling-count="1" :items-per-page="pageSize" :total="listData?.totalElements" @update:page="fetchData" />
@@ -36,6 +106,81 @@ const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 
 const imported = ref(false)
+
+const loginOptions = useLoginOptionsStore()
+const { user } = storeToRefs(useUserStore())
+const vfForm = reactive({ username: user.value?.username ?? '', password: '', authSecret: '' })
+const vfLoading = ref(false)
+const vfComplete = computed(() => vfForm.username.trim() !== '' && vfForm.password !== '')
+
+onMounted(() => loginOptions.fetchLoginOptions())
+
+// new and changed participants of the import that are not taken over yet
+const pendingCount = computed(() => (diff.value?.newParticipants.length ?? 0) + (diff.value?.updatedParticipants.length ?? 0))
+const acceptAllOpen = ref(false)
+const acceptingAll = ref(false)
+
+// Takes over every new and changed participant at once (missing ones stay, they are removed one by one)
+const acceptAll = async () => {
+  acceptAllOpen.value = false
+  if (!diff.value || pendingCount.value === 0) {
+    return
+  }
+  acceptingAll.value = true
+  try {
+    const pending = [...diff.value.newParticipants, ...diff.value.updatedParticipants]
+    const participants = pending.map(participant => ({
+      firstname: participant.firstname,
+      lastname: participant.lastname,
+      email: participant.email,
+      dateOfBirth: participant.dateOfBirth,
+      memberSince: participant.memberSince ?? null,
+      serviceIds: participant.participantServices?.map(ps => ps.service.id) ?? []
+    }))
+    const { data, error } = await useAPI<{ created: number, updated: number }>('/participant/import/accept', { method: 'POST', body: { participants } })
+    if (error.value || !data.value) {
+      toast.add({ title: t('participants.importFailure'), icon: 'i-lucide-circle-x', color: 'error' })
+      return
+    }
+    diff.value.unchangedParticipants = [...diff.value.unchangedParticipants, ...pending]
+    diff.value.newParticipants = []
+    diff.value.updatedParticipants = []
+    page.value = 1
+    await fetchData()
+    toast.add({ title: t('participants.acceptAll.success', data.value), icon: 'i-lucide-circle-check', color: 'primary' })
+  } finally {
+    acceptingAll.value = false
+  }
+}
+
+// Reads the member list from Vereinsflieger; the result is shown like a CSV import, nothing is saved yet
+const importFromVereinsflieger = async () => {
+  vfLoading.value = true
+  successMessage.value = null
+  try {
+    const { data, error } = await useAPI<ParticipantDiff>('/participant/import/vereinsflieger', {
+      method: 'POST',
+      body: { username: vfForm.username.trim(), password: vfForm.password, authSecret: vfForm.authSecret.trim() || null }
+    })
+    if (error.value || !data.value) {
+      const status = error.value?.statusCode
+      errorMessage.value = t(status === 400 ? 'participants.vf.signInFailed'
+        : status === 403 ? 'participants.vf.forbidden'
+        : status === 409 ? 'participants.vf.noKey'
+        : 'participants.vf.unavailable')
+      return
+    }
+    vfForm.password = ''
+    vfForm.authSecret = ''
+    diff.value = data.value
+    errorMessage.value = null
+    page.value = 1
+    await fetchData()
+    imported.value = true
+  } finally {
+    vfLoading.value = false
+  }
+}
 
 const page = ref(1)
 const pageSize = ref(20)
@@ -116,6 +261,7 @@ const columns = computed<TableColumn<Participant>[]>(() => {
                 row.original.lastname = updatedParticipant?.lastname || row.original.lastname
                 row.original.dateOfBirth = updatedParticipant?.dateOfBirth || row.original.dateOfBirth
                 row.original.services = updatedParticipant?.services || row.original.services
+                row.original.memberSince = updatedParticipant?.memberSince || row.original.memberSince
                 await useAPI('/participant/save', { method: 'POST', body: JSON.stringify(row.original), headers: { 'Content-Type': 'application/json' }})
                 diff.value!.updatedParticipants = diff.value!.updatedParticipants.filter(participant => participant.email !== row.original.email)
                 await fetchData()
@@ -275,6 +421,20 @@ const columns = computed<TableColumn<Participant>[]>(() => {
             month: '2-digit',
             year: 'numeric'
           })
+      }
+    }, {
+      accessorKey: 'memberSince',
+      header: t('participants.memberSince'),
+      cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
+        const format = (value?: string | null) => value ? new Date(value).toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+        const updatedParticipant = diff.value?.updatedParticipants.find(participant => participant.email === row.original.email)
+        if (updatedParticipant?.memberSince && updatedParticipant.memberSince !== row.original.memberSince) {
+          return h('div', { class: 'flex flex-col' }, [
+            h('span', { class: 'text-muted line-through' }, format(row.original.memberSince)),
+            h('span', { class: 'font-semibold text-highlighted' }, format(updatedParticipant.memberSince)),
+          ])
+        }
+        return format(row.original.memberSince)
       }
     }, {
       accessorKey: 'status',

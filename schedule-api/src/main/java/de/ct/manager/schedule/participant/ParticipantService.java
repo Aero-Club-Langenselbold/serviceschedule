@@ -16,7 +16,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.plan.PlanEntryRepository;
 import de.ct.manager.schedule.request.RequestRepository;
@@ -115,7 +117,7 @@ public class ParticipantService {
 
     public ParticipantDiff importParticipants(MultipartFile file) {
         ParticipantDiff participantDiff = new ParticipantDiff();
-        List<String> csvEmails = new ArrayList<>();
+        List<Participant> imported = new ArrayList<>();
         try (var reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.ISO_8859_1))) {
             reader.lines().skip(1).forEach(line -> {
                 String[] columns = line.replace("\"", "").split(";");
@@ -127,7 +129,6 @@ public class ParticipantService {
                 String firstName = nameParts.length > 1 ? nameParts[1] : "";
                 LocalDate dateOfBirth = LocalDate.parse(columns[2], DateTimeFormatter.ofPattern("dd.MM.yyyy"));
                 String email = columns[3];
-                csvEmails.add(email);
 
                 List<de.ct.manager.schedule.service.Service> serviceList = new ArrayList<>();
                 if (columns.length > 5) {
@@ -151,23 +152,82 @@ public class ParticipantService {
                 participant.setMinAssignments(2);
                 participant.setMaxAssignments(5);
 
-                participantRepository.findByEmail(email).ifPresentOrElse(existingParticipant -> {
-                    if (!existingParticipant.equalsForDiff(participant)) {
-                        participantDiff.getUpdatedParticipants().add(participant);
-                    } else {
-                        participantDiff.getUnchangedParticipants().add(participant);
-                    }
-                }, () -> participantDiff.getNewParticipants().add(participant));
+                imported.add(participant);
             });
         } catch (IOException e) {
             throw new RuntimeException("Failed to read CSV file", e);
         }
 
-        List<Participant> allParticipants = participantRepository.findAll();
-        allParticipants.stream()
-            .filter(participant -> !csvEmails.contains(participant.getEmail()))
+        return compare(participantDiff, imported);
+    }
+
+    /**
+     * Sorts imported participants into new, changed and unchanged ones (by e-mail) and lists the existing participants
+     * missing in the import. Nothing is saved.
+     */
+    public ParticipantDiff compare(ParticipantDiff participantDiff, List<Participant> imported) {
+        List<String> importedEmails = new ArrayList<>();
+        for (Participant participant : imported) {
+            importedEmails.add(participant.getEmail());
+            participantRepository.findByEmail(participant.getEmail()).ifPresentOrElse(existingParticipant -> {
+                if (!existingParticipant.equalsForDiff(participant)) {
+                    participantDiff.getUpdatedParticipants().add(participant);
+                } else {
+                    participantDiff.getUnchangedParticipants().add(participant);
+                }
+            }, () -> participantDiff.getNewParticipants().add(participant));
+        }
+
+        participantRepository.findAll().stream()
+            .filter(participant -> !importedEmails.contains(participant.getEmail()))
             .forEach(participantDiff.getMissingParticipants()::add);
 
         return participantDiff;
+    }
+
+    /**
+     * Takes over the new and changed participants of an import in one go, like accepting each row on the import page:
+     * existing participants (same e-mail) keep id, status, limits, availabilities and the auto assign flag of services
+     * they keep; new ones get the defaults of the import (2–5 assignments). Unknown service ids are {@code 400}.
+     */
+    @Transactional
+    public ImportAcceptResult acceptImport(List<ImportedParticipant> imported) {
+        int created = 0;
+        int updated = 0;
+        for (ImportedParticipant entry : imported) {
+            List<de.ct.manager.schedule.service.Service> services = (entry.serviceIds() == null ? List.<String>of() : entry.serviceIds()).stream()
+                .distinct()
+                .map(id -> serviceRepository.findById(id)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service " + id)))
+                .toList();
+            Participant participant = participantRepository.findByEmail(entry.email().trim()).orElse(null);
+            if (participant == null) {
+                participant = new Participant();
+                participant.setEmail(entry.email().trim());
+                participant.setRegistrationKey(UUID.randomUUID().toString());
+                participant.setMinAssignments(2);
+                participant.setMaxAssignments(5);
+                participant.setServices(services);
+                created++;
+            } else {
+                // keep the assignments (and their auto assign flag) of services that stay
+                participant.getParticipantServices().removeIf(ps -> !services.contains(ps.getService()));
+                for (de.ct.manager.schedule.service.Service service : services) {
+                    if (!participant.getServices().contains(service)) {
+                        participant.addService(service);
+                    }
+                }
+                updated++;
+            }
+            participant.setFirstname(entry.firstname().trim());
+            participant.setLastname(entry.lastname().trim());
+            participant.setDateOfBirth(entry.dateOfBirth());
+            if (entry.memberSince() != null) {
+                participant.setMemberSince(entry.memberSince());
+            }
+            participantRepository.save(participant);
+        }
+        log.info("Import taken over: {} participants created, {} updated", created, updated);
+        return new ImportAcceptResult(created, updated);
     }
 }

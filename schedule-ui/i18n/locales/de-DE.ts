@@ -291,6 +291,43 @@ export default defineI18nLocale(async locale => {
         importFile: 'CSV-Datei auswählen',
         importSuccess: 'Teilnehmer erfolgreich importiert',
         importFailure: 'Fehler beim Importieren der Teilnehmer',
+        vf: {
+          csvTitle: 'CSV-Datei',
+          title: 'Aus Vereinsflieger',
+          hint: 'Ruft die Mitgliederliste aus Vereinsflieger ab. Das Konto braucht dort das Recht „Mitgliederdaten bearbeiten“. Die Zugangsdaten werden nicht gespeichert.',
+          username: 'Vereinsflieger-Benutzername',
+          password: 'Vereinsflieger-Passwort',
+          submit: 'Mitglieder abrufen',
+          signInFailed: 'Die Anmeldung bei Vereinsflieger ist fehlgeschlagen. Prüfe Zugangsdaten und 2FA-Code.',
+          forbidden: 'Das Vereinsflieger-Konto darf die Mitgliederliste nicht lesen (Recht „Mitgliederdaten bearbeiten“ fehlt).',
+          noKey: 'Es ist kein Vereinsflieger-API-Key hinterlegt.',
+          unavailable: 'Vereinsflieger ist nicht erreichbar.',
+          mappingsTitle: 'Zuordnung zu Diensten',
+          mappingsHint: 'Funktionen, Rollen und Sparten aus Vereinsflieger werden dem Dienst mit gleichem Namen zugeordnet (Groß-/Kleinschreibung egal). Dazu kommen die Dienste, die bei jedem Import hinzugefügt werden.',
+          noService: 'kein Dienst',
+          skippedTitle: 'Nicht importiert ({count})',
+          kinds: {
+            FUNCTION: 'Funktion',
+            ROLE: 'Rolle',
+            SECTOR: 'Sparte'
+          },
+          noStatus: 'ohne',
+          reasons: {
+            STATUS: 'Status: {status}',
+            NO_EMAIL: 'keine E-Mail-Adresse',
+            NO_BIRTHDAY: 'kein Geburtsdatum',
+            LEFT: 'ausgetreten',
+            DUPLICATE_EMAIL: 'E-Mail-Adresse doppelt'
+          }
+        },
+        memberSince: 'Mitglied seit',
+        acceptAll: {
+          title: 'Alle übernehmen',
+          button: 'Alle übernehmen ({count})',
+          summary: '{created} neue und {updated} geänderte Teilnehmer sind noch nicht übernommen.',
+          confirm: '{created} neue Teilnehmer werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Eintrittsdatum und Dienste). Im Import fehlende Teilnehmer bleiben erhalten.',
+          success: '{created} Teilnehmer angelegt, {updated} aktualisiert'
+        },
         registrationKeyCopied: 'Der Registrierungsschlüssel wurde in die Zwischenablage kopiert.',
         diff: {
           success: 'Keine Änderungen',

@@ -291,6 +291,43 @@ export default defineI18nLocale(async locale => {
         importFile: 'Choose CSV file',
         importSuccess: 'Participants imported successfully',
         importFailure: 'Error importing participants',
+        vf: {
+          csvTitle: 'CSV file',
+          title: 'From Vereinsflieger',
+          hint: 'Reads the member list from Vereinsflieger. The account needs the right "Mitgliederdaten bearbeiten" there. The credentials are not stored.',
+          username: 'Vereinsflieger username',
+          password: 'Vereinsflieger password',
+          submit: 'Fetch members',
+          signInFailed: 'The sign in at Vereinsflieger failed. Check the credentials and the 2FA code.',
+          forbidden: 'The Vereinsflieger account may not read the member list (right "Mitgliederdaten bearbeiten" missing).',
+          noKey: 'No Vereinsflieger API key is set.',
+          unavailable: 'Vereinsflieger cannot be reached.',
+          mappingsTitle: 'Mapping to services',
+          mappingsHint: 'Functions, roles and sectors of Vereinsflieger are mapped to the service of the same name (case is ignored), plus the services added at every import.',
+          noService: 'no service',
+          skippedTitle: 'Not imported ({count})',
+          kinds: {
+            FUNCTION: 'Function',
+            ROLE: 'Role',
+            SECTOR: 'Sector'
+          },
+          noStatus: 'none',
+          reasons: {
+            STATUS: 'status: {status}',
+            NO_EMAIL: 'no e-mail address',
+            NO_BIRTHDAY: 'no date of birth',
+            LEFT: 'left the club',
+            DUPLICATE_EMAIL: 'duplicate e-mail address'
+          }
+        },
+        memberSince: 'Member since',
+        acceptAll: {
+          title: 'Accept all',
+          button: 'Accept all ({count})',
+          summary: '{created} new and {updated} changed participants are not taken over yet.',
+          confirm: '{created} new participants are created and {updated} existing ones updated (name, date of birth, entry date and services). Participants missing in the import are kept.',
+          success: '{created} participants created, {updated} updated'
+        },
         registrationKeyCopied: 'The registration key has been copied to the clipboard.',
         diff: {
           success: 'No changes',

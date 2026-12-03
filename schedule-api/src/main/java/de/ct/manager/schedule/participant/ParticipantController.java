@@ -19,6 +19,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import de.ct.manager.schedule.plugins.vf.VFMemberImportRequest;
+import de.ct.manager.schedule.plugins.vf.VFMemberImportService;
+import jakarta.validation.Valid;
+import java.security.Principal;
+
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -26,9 +31,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class ParticipantController {
 
     private final ParticipantService participantService;
+    private final VFMemberImportService vfMemberImportService;
 
-    public ParticipantController(ParticipantService participantService) {
+    public ParticipantController(ParticipantService participantService, VFMemberImportService vfMemberImportService) {
         this.participantService = participantService;
+        this.vfMemberImportService = vfMemberImportService;
     }
 
     @GetMapping("/list")
@@ -79,5 +86,23 @@ public class ParticipantController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    /**
+     * Reads the Vereinsflieger member list with the given credentials and compares it with the participants, like the
+     * CSV import. {@code 409} without Vereinsflieger API key, {@code 400} sign in failed, {@code 403} the account may
+     * not read the member list, {@code 502} Vereinsflieger not reachable.
+     */
+    @PostMapping("/import/vereinsflieger")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<ParticipantDiff> importFromVereinsflieger(@Valid @RequestBody VFMemberImportRequest request, Principal principal) {
+        return ResponseEntity.ok(vfMemberImportService.importMembers(request, principal.getName()));
+    }
+
+    /** Takes over the new and changed participants of an import result in one go ("Alle übernehmen"). */
+    @PostMapping("/import/accept")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<ImportAcceptResult> acceptImport(@Valid @RequestBody ImportAcceptRequest request) {
+        return ResponseEntity.ok(participantService.acceptImport(request.participants()));
     }
 }

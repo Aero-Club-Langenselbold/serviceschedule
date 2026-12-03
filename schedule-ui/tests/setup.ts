@@ -401,6 +401,23 @@ mockNuxtImport('useAPI', () => {
             return options.method === 'POST'
                 ? { data: { value: { id: 'c2', content: options.body.content, createdAt: '2026-11-02T10:00:00Z', author: 'Albers, Anna' } }, error: {} }
                 : { data: { value: [{ id: 'c1', content: 'Tritt bei mir auch auf', createdAt: '2026-11-01T10:00:00Z', author: 'Becker, Ben' }] }, error: {} }
+        } else if (url.startsWith('/participant/page')) {
+            const donald = { id: 'p1', firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', dateOfBirth: '1934-06-09', memberSince: null,
+                status: 'ACTIVE', minAssignments: 2, maxAssignments: 5, participantServices: [] }
+            return { data: { value: { content: [donald], totalElements: 1, totalPages: 1, number: 0, size: 20 } }, error: {} }
+        } else if (url === '/participant/import/accept') {
+            return { data: { value: { created: options.body.participants.length, updated: 0 } }, error: {} }
+        } else if (url === '/participant/import/vereinsflieger') {
+            // like the backend: the sign in fails for the password 'wrong', an account without the right 'noright' gets 403
+            if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
+            if (options.body.username === 'noright@test.de') return { data: { value: null }, error: { value: { statusCode: 403 } } }
+            const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01',
+                status: 'ACTIVE', minAssignments: 2, maxAssignments: 5, participantServices: [] }
+            return { data: { value: {
+                newParticipants: [daisy], updatedParticipants: [], unchangedParticipants: [], missingParticipants: [],
+                skippedMembers: [{ name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv' }, { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'STATUS', status: 'Fördernd' }],
+                attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'SECTOR', value: 'Segelflug', members: 5, service: null }]
+            } }, error: {} }
         } else if (url.startsWith('/participant/fetchByMail/')) {
             const username = url.split('/').pop()
             return {

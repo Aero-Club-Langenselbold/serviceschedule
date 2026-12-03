@@ -53,6 +53,9 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
     @MockitoBean
     private RequestRepository requestRepository;
 
+    @MockitoBean
+    private de.ct.manager.schedule.plugins.vf.VFMemberImportService vfMemberImportService;
+
     @Test
     void testPageParticipants() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);

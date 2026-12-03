@@ -63,6 +63,10 @@ public class Participant extends AbstractPersistentEntity {
     @Column(length = 36)
     private String registrationKey;
 
+    /** Entry date into the club (Eintrittsdatum), read from Vereinsflieger at the import; optional. */
+    @Column(name = "member_since")
+    private LocalDate memberSince;
+
     @OneToMany(mappedBy = "participant", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ParticipantServiceEntity> participantServices = new ArrayList<>();
 
@@ -128,6 +132,8 @@ public class Participant extends AbstractPersistentEntity {
             this.getEmail().equals(other.getEmail()) &&
             this.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
             .equals(other.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) &&
+            // the CSV import knows no entry date: only a known one counts as a change
+            (other.getMemberSince() == null || other.getMemberSince().equals(this.getMemberSince())) &&
             this.getServices().size() == other.getServices().size() &&
             this.getServices().stream().allMatch(service -> other.getServices().stream().anyMatch(otherService -> service.equals(otherService)));
     }

@@ -1,0 +1,30 @@
+{
+    "0": {
+        "uid": "1001",
+        "firstname": "Max",
+        "lastname": "Powers",
+        "email": "max.powers@worlddominationtour.com",
+        "birthday": "1980-04-12",
+        "memberbegin": "2015-03-01",
+        "memberend": "0000-00-00",
+        "memberstatus": "Aktiv",
+        "roles": ["Mitglied"],
+        "sector": ["Segelflug"],
+        "functions": ["Windenfahrer", "Fluglehrer"],
+        "iban": "DE00000000000000000000"
+    },
+    "1": {
+        "uid": "1002",
+        "firstname": "Erika",
+        "lastname": "Muster",
+        "email": "",
+        "birthday": "1990-01-01",
+        "memberbegin": "",
+        "memberend": "",
+        "memberstatus": "Passiv",
+        "roles": [],
+        "sector": "Motorflug, Segelflug",
+        "functions": null
+    },
+    "httpstatuscode": 200
+}
