@@ -68,14 +68,11 @@ const menu = computed(() => {
   const items: any[] = []
   const schedules: any[] = []
   if (canManageSchedule.value) {
+    // adding and importing are reached through the buttons of the list pages
     schedules.push(
       { label: t('nav.participants.list'), icon: 'i-lucide-users', to: '/participants/list' },
-      { label: t('nav.participants.add'), icon: 'i-lucide-user-plus', to: '/participants/add' },
-      { label: t('nav.participants.import'), icon: 'i-lucide-upload', to: '/participants/import' },
       { label: t('nav.service.list'), icon: 'i-lucide-briefcase', to: '/service/list' },
-      { label: t('nav.service.add'), icon: 'i-lucide-plus', to: '/service/add' },
-      { label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' },
-      { label: t('nav.plan.add'), icon: 'i-lucide-calendar-plus', to: '/plan/add' }
+      { label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' }
     )
   } else if (hasRole('ROLE_USER')) {
     schedules.push({ label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' })

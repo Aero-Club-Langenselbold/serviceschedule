@@ -109,7 +109,7 @@ export default defineI18nLocale(async locale => {
         empty: 'Es gibt noch keine Trophäen.',
         loadError: 'Die Trophäen konnten nicht geladen werden.',
         leaderboard: {
-          description: 'Alle Mitglieder nach den Punkten ihrer Trophäen. Niemand sieht Namen – nur dein eigener Platz ist markiert.',
+          description: 'Rangliste der Mitglieder basierend auf ihren Trophäenpunkten.',
           rank: 'Platz',
           member: 'Mitglied',
           achievements: 'Trophäen',
@@ -190,8 +190,7 @@ export default defineI18nLocale(async locale => {
         contact: 'Kontakt',
         participants: {
           list: 'Teilnehmer anzeigen',
-          add: 'Teilnehmer hinzufügen',
-          import: 'Teilnehmer importieren'
+          add: 'Teilnehmer hinzufügen'
         },
         service: {
           list: 'Dienste anzeigen',

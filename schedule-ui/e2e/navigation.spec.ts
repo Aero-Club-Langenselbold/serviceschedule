@@ -101,7 +101,9 @@ test.describe('Hauptmenü', () => {
   })
 
   const scheduleEntries: [Role, string[], string[]][] = [
-    ['admin', ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstpläne anzeigen', 'Dienstplan hinzufügen'], []],
+    // adding and importing are only reached through the list pages
+    ['admin', ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstpläne anzeigen'],
+      ['Teilnehmer hinzufügen', 'Teilnehmer importieren', 'Dienst hinzufügen', 'Dienstplan hinzufügen']],
     ['schedule', ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstpläne anzeigen'], []],
     ['delegate', ['Teilnehmer anzeigen', 'Dienste anzeigen'], []],
     ['user', ['Dienstpläne anzeigen'], ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstplan hinzufügen']],
