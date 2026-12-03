@@ -172,6 +172,29 @@ const columns = computed<TableColumn<Participant>[]>(() => {
           })
       }
     }, {
+      accessorKey: 'memberSince',
+      meta: { label: t('participants.memberSince') },
+      header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t('participants.memberSince'), 'memberSince'),
+      cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
+        const rowId = row.original.id
+        const isEditing = ref(editingState[rowId] || false)
+        const value = row.getValue('memberSince') as string | null | undefined
+
+        return isEditing.value ?
+          h(UInput, {
+            modelValue: editedRows[rowId]?.memberSince ?? '',
+            type: 'date',
+            class: 'min-w-36',
+            'onUpdate:modelValue': (value: string) => {
+              if (!editedRows[rowId]) {
+                editedRows[rowId] = { ...row.original }
+              }
+              editedRows[rowId].memberSince = value || null
+            }
+          }) :
+          (value ? new Date(value).toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
+      }
+    }, {
       accessorKey: 'status',
       meta: { label: t('participants.status') },
       header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t('participants.status'), 'status'),

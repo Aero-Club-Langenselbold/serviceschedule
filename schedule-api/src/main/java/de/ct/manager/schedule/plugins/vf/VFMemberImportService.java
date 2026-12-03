@@ -34,8 +34,8 @@ import lombok.extern.slf4j.Slf4j;
  * Participant import from the Vereinsflieger member list: the counterpart of the CSV import
  * ({@link ParticipantService#importParticipants}), with the same result and the same defaults. Nothing is saved.
  * <p>
- * Services: a member gets every service whose name equals (ignoring case) one of their Vereinsflieger functions, roles
- * or sectors (e.g. the function "Windenfahrer" → service "Windenfahrer"), plus every service added at import. The
+ * Services: a member gets every service whose name equals (ignoring case) one of their Vereinsflieger functions (roles
+ * and sectors are not used) (e.g. the function "Windenfahrer" → service "Windenfahrer"), plus every service added at import. The
  * result lists every value found and the service it maps to, so the administrator sees which names to align.
  * <p>
  * Only members with one of the {@link #IMPORTED_STATUSES} are imported ("Fördernd" and any other status not).
@@ -108,50 +108,67 @@ public class VFMemberImportService {
 
         for (VFMember member : members) {
             String email = member.email() == null ? null : member.email().trim();
+            if (email != null && email.isEmpty()) {
+                email = null;
+            }
+            SkipReason reason = null;
             if (!IMPORTED_STATUSES.contains(normalize(member.memberStatus()).replaceAll("\\s+", " "))) {
-                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, SkipReason.STATUS, member.memberStatus()));
-                continue;
-            }
-            if (member.memberEnd() != null && member.memberEnd().isBefore(today)) {
-                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, SkipReason.LEFT, member.memberStatus()));
-                continue;
-            }
-            if (email == null || email.isEmpty()) {
-                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), null, SkipReason.NO_EMAIL, member.memberStatus()));
-                continue;
-            }
-            if (!seenEmails.add(email.toLowerCase(Locale.ROOT))) {
-                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, SkipReason.DUPLICATE_EMAIL, member.memberStatus()));
-                continue;
-            }
-            if (member.birthday() == null) {
-                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, SkipReason.NO_BIRTHDAY, member.memberStatus()));
-                continue;
+                reason = SkipReason.STATUS;
+            } else if (member.memberEnd() != null && member.memberEnd().isBefore(today)) {
+                reason = SkipReason.LEFT;
+            } else if (email == null) {
+                reason = SkipReason.NO_EMAIL;
+            } else if (seenEmails.contains(email.toLowerCase(Locale.ROOT))) {
+                reason = SkipReason.DUPLICATE_EMAIL;
+            } else if (member.birthday() == null) {
+                reason = SkipReason.NO_BIRTHDAY;
             }
 
-            Set<de.ct.manager.schedule.service.Service> memberServices = new java.util.LinkedHashSet<>();
-            collect(AttributeKind.FUNCTION, member.functions(), servicesByName, memberServices, counts, mappingTemplate);
-            collect(AttributeKind.ROLE, member.roles(), servicesByName, memberServices, counts, mappingTemplate);
-            collect(AttributeKind.SECTOR, member.sectors(), servicesByName, memberServices, counts, mappingTemplate);
-            services.stream().filter(de.ct.manager.schedule.service.Service::isAddAtImport).forEach(memberServices::add);
-
-            Participant participant = new Participant();
-            participant.setFirstname(member.firstname() == null ? "" : member.firstname());
-            participant.setLastname(member.lastname() == null ? "" : member.lastname());
-            // keep the spelling of an existing participant, the import page matches rows by e-mail
-            participant.setEmail(participantRepository.findFirstByEmailIgnoreCase(email).map(Participant::getEmail).orElse(email));
-            participant.setDateOfBirth(Date.from(member.birthday().atStartOfDay(ZoneId.systemDefault()).toInstant()));
-            participant.setMemberSince(member.memberBegin());
-            participant.setRegistrationKey(UUID.randomUUID().toString());
-            participant.setServices(services.stream().filter(memberServices::contains).toList());
-            participant.setMinAssignments(2);
-            participant.setMaxAssignments(5);
-            imported.add(participant);
+            if (reason == null) {
+                seenEmails.add(email.toLowerCase(Locale.ROOT));
+                imported.add(toParticipant(member, email, services, servicesByName, counts, mappingTemplate));
+            } else {
+                // members skipped for their status or because they left can still be taken over one by one
+                boolean takeable = (reason == SkipReason.STATUS || reason == SkipReason.LEFT) && email != null && member.birthday() != null;
+                diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, reason, member.memberStatus(),
+                        takeable ? toParticipant(member, email, services, servicesByName, null, null) : null));
+            }
         }
+
+        // a skipped member sharing the e-mail of an imported one cannot become a participant of its own
+        diff.setSkippedMembers(new ArrayList<>(diff.getSkippedMembers().stream()
+                .map(skipped -> skipped.participant() != null && seenEmails.contains(skipped.email().toLowerCase(Locale.ROOT))
+                        ? new SkippedMember(skipped.name(), skipped.email(), skipped.reason(), skipped.status(), null)
+                        : skipped)
+                .toList()));
 
         mappingTemplate.forEach((key, mapping) -> diff.getAttributeMappings()
                 .add(new AttributeMapping(mapping.kind(), mapping.value(), counts.get(key)[0], mapping.service())));
         return participantService.compare(diff, imported);
+    }
+
+    /**
+     * The participant a member becomes, with the defaults of the import. {@code counts}/{@code mappings} collect the
+     * attribute mapping of imported members ({@code null} for skipped ones).
+     */
+    private Participant toParticipant(VFMember member, String email, List<de.ct.manager.schedule.service.Service> services,
+            Map<String, de.ct.manager.schedule.service.Service> servicesByName, Map<String, int[]> counts, Map<String, AttributeMapping> mappings) {
+        Set<de.ct.manager.schedule.service.Service> memberServices = new java.util.LinkedHashSet<>();
+        collect(AttributeKind.FUNCTION, member.functions(), servicesByName, memberServices, counts, mappings);
+        services.stream().filter(de.ct.manager.schedule.service.Service::isAddAtImport).forEach(memberServices::add);
+
+        Participant participant = new Participant();
+        participant.setFirstname(member.firstname() == null ? "" : member.firstname());
+        participant.setLastname(member.lastname() == null ? "" : member.lastname());
+        // keep the spelling of an existing participant, the import page matches rows by e-mail
+        participant.setEmail(participantRepository.findFirstByEmailIgnoreCase(email).map(Participant::getEmail).orElse(email));
+        participant.setDateOfBirth(Date.from(member.birthday().atStartOfDay(ZoneId.systemDefault()).toInstant()));
+        participant.setMemberSince(member.memberBegin());
+        participant.setRegistrationKey(UUID.randomUUID().toString());
+        participant.setServices(services.stream().filter(memberServices::contains).toList());
+        participant.setMinAssignments(2);
+        participant.setMaxAssignments(5);
+        return participant;
     }
 
     private static void collect(AttributeKind kind, List<String> values, Map<String, de.ct.manager.schedule.service.Service> servicesByName,
@@ -160,6 +177,9 @@ public class VFMemberImportService {
             de.ct.manager.schedule.service.Service service = servicesByName.get(normalize(value));
             if (service != null) {
                 memberServices.add(service);
+            }
+            if (counts == null) {
+                continue;
             }
             String key = kind + ":" + normalize(value);
             counts.computeIfAbsent(key, k -> new int[1])[0]++;

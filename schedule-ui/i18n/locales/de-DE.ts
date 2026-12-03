@@ -303,13 +303,14 @@ export default defineI18nLocale(async locale => {
           noKey: 'Es ist kein Vereinsflieger-API-Key hinterlegt.',
           unavailable: 'Vereinsflieger ist nicht erreichbar.',
           mappingsTitle: 'Zuordnung zu Diensten',
-          mappingsHint: 'Funktionen, Rollen und Sparten aus Vereinsflieger werden dem Dienst mit gleichem Namen zugeordnet (Groß-/Kleinschreibung egal). Dazu kommen die Dienste, die bei jedem Import hinzugefügt werden.',
+          mappingsHint: 'Funktionen aus Vereinsflieger (nicht Rollen oder Sparten) werden dem Dienst mit gleichem Namen zugeordnet (Groß-/Kleinschreibung egal). Dazu kommen die Dienste, die bei jedem Import hinzugefügt werden.',
           noService: 'kein Dienst',
-          skippedTitle: 'Nicht importiert ({count})',
+          skippedShow: 'Nicht importierte Mitglieder anzeigen ({count})',
+          skippedHide: 'Nicht importierte Mitglieder ausblenden ({count})',
+          skippedHint: 'Mitglieder, die wegen ihres Status oder Austritts nicht importiert wurden, kannst du auswählen und trotzdem übernehmen. Ohne E-Mail-Adresse oder Geburtsdatum geht das nicht.',
+          skippedAccept: 'Ausgewählte übernehmen ({count})',
           kinds: {
-            FUNCTION: 'Funktion',
-            ROLE: 'Rolle',
-            SECTOR: 'Sparte'
+            FUNCTION: 'Funktion'
           },
           noStatus: 'ohne',
           reasons: {

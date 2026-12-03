@@ -96,8 +96,9 @@ class VFMemberImportServiceUnitTest {
         Assertions.assertThat(max.getServices()).containsExactly(winch, kitchen);
         Assertions.assertThat(diff.getAttributeMappings()).contains(
                 new AttributeMapping(AttributeKind.FUNCTION, "windenfahrer ", 1, "Windenfahrer"),
-                new AttributeMapping(AttributeKind.FUNCTION, "Schatzmeister", 1, null),
-                new AttributeMapping(AttributeKind.SECTOR, "Segelflug", 1, null));
+                new AttributeMapping(AttributeKind.FUNCTION, "Schatzmeister", 1, null));
+        // roles and sectors are not mapped, not even to a service of the same name
+        Assertions.assertThat(diff.getAttributeMappings()).extracting(AttributeMapping::value).containsExactly("windenfahrer ", "Schatzmeister");
     }
 
     @Test
@@ -175,5 +176,40 @@ class VFMemberImportServiceUnitTest {
                         Assertions.tuple("f@test.de", SkipReason.STATUS, "Fördernd"),
                         Assertions.tuple("g@test.de", SkipReason.STATUS, "Ehrenmitglied"),
                         Assertions.tuple("h@test.de", SkipReason.STATUS, null));
+    }
+
+    @Test
+    void testMembersSkippedForTheirStatusOrExitCanBeTakenOverOneByOne() {
+        ParticipantDiff diff = importing(
+                new VFMember("1", "Gerd", "Gönner", "gerd@test.de", LocalDate.of(1960, 1, 1), LocalDate.of(2001, 1, 1), null, "Fördernd",
+                        List.of(), List.of(), List.of("Windenfahrer")),
+                member("left@test.de", LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),
+                withStatus(null, "Fördernd"),
+                withStatus("shared@test.de", "Fördernd"),
+                withStatus("shared@test.de", "Aktiv"),
+                member("nobirthday@test.de", null, null, List.of()));
+
+        Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail).containsExactly("shared@test.de");
+        Participant gerd = diff.getSkippedMembers().get(0).participant();
+        Assertions.assertThat(gerd.getEmail()).isEqualTo("gerd@test.de");
+        Assertions.assertThat(gerd.getMemberSince()).isEqualTo(LocalDate.of(2001, 1, 1));
+        Assertions.assertThat(gerd.getServices()).containsExactly(winch, kitchen);
+        Assertions.assertThat(diff.getSkippedMembers().get(1).participant()).isNotNull();
+        // no e-mail, e-mail of an imported member, no birthday
+        Assertions.assertThat(diff.getSkippedMembers().subList(2, 5)).allSatisfy(skipped -> Assertions.assertThat(skipped.participant()).isNull());
+        // skipped members are not part of the mapping
+        Assertions.assertThat(diff.getAttributeMappings()).extracting(AttributeMapping::value).doesNotContain("Windenfahrer");
+    }
+
+    @Test
+    void testOnlyFunctionsAssignServicesNotRolesOrSectors() {
+        Service glider = service("Segelflug", false);
+        Service member = service("Mitglied", false);
+        when(serviceRepository.findAll()).thenReturn(List.of(winch, glider, member));
+
+        // member(...) has the role "Mitglied" and the sector "Segelflug"
+        ParticipantDiff diff = importing(member("max@test.de", LocalDate.of(1980, 4, 12), null, List.of("Windenfahrer")));
+
+        Assertions.assertThat(diff.getNewParticipants().get(0).getServices()).containsExactly(winch);
     }
 }

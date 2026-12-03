@@ -303,13 +303,14 @@ export default defineI18nLocale(async locale => {
           noKey: 'No Vereinsflieger API key is set.',
           unavailable: 'Vereinsflieger cannot be reached.',
           mappingsTitle: 'Mapping to services',
-          mappingsHint: 'Functions, roles and sectors of Vereinsflieger are mapped to the service of the same name (case is ignored), plus the services added at every import.',
+          mappingsHint: 'Functions of Vereinsflieger (not roles or sectors) are mapped to the service of the same name (case is ignored), plus the services added at every import.',
           noService: 'no service',
-          skippedTitle: 'Not imported ({count})',
+          skippedShow: 'Show members not imported ({count})',
+          skippedHide: 'Hide members not imported ({count})',
+          skippedHint: 'Members not imported because of their status or exit can be selected and taken over anyway. Without e-mail address or date of birth that is not possible.',
+          skippedAccept: 'Take over selected ({count})',
           kinds: {
-            FUNCTION: 'Function',
-            ROLE: 'Role',
-            SECTOR: 'Sector'
+            FUNCTION: 'Function'
           },
           noStatus: 'none',
           reasons: {

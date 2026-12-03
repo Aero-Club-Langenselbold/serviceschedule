@@ -1,5 +1,5 @@
 <template>
-  <AppPage :title="$t('participants.import')" back="/participants/list" :back-label="$t('nav.participants.list')" :error-message="errorMessage" :success-message="successMessage" width="full">
+  <AppPage :title="$t('participants.import')" back="/participants/list" :back-label="$t('nav.participants.list')" :error-message="errorMessage" :success-message="successMessage" width="wide">
     <div class="mb-6 grid gap-4" :class="loginOptions.vfLogin ? 'lg:grid-cols-2' : ''">
       <form class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4" enctype="multipart/form-data" data-csv-import @submit.prevent="upload">
         <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.csvTitle') }}</h2>
@@ -36,30 +36,55 @@
       </form>
     </div>
 
-    <div v-if="imported && (diff?.skippedMembers?.length || diff?.attributeMappings?.length)" class="mb-6 grid gap-4 lg:grid-cols-2">
-      <div v-if="diff?.attributeMappings?.length" class="rounded-xl border border-default bg-default p-4" data-vf-mappings>
-        <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.mappingsTitle') }}</h2>
-        <p class="mb-3 text-sm text-muted">{{ $t('participants.vf.mappingsHint') }}</p>
-        <ul class="divide-y divide-default text-sm">
-          <li v-for="mapping in diff.attributeMappings" :key="mapping.kind + mapping.value" class="flex flex-wrap items-center justify-between gap-2 py-1.5">
-            <span>
-              <UBadge variant="subtle" color="neutral" class="mr-2">{{ $t('participants.vf.kinds.' + mapping.kind) }}</UBadge>
-              {{ mapping.value }} <span class="text-muted">({{ mapping.members }})</span>
+    <div v-if="imported && diff?.attributeMappings?.length" class="mb-6 rounded-xl border border-default bg-default p-4" data-vf-mappings>
+      <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.mappingsTitle') }}</h2>
+      <p class="mb-3 text-sm text-muted">{{ $t('participants.vf.mappingsHint') }}</p>
+      <ul class="grid gap-x-8 text-sm md:grid-cols-2 xl:grid-cols-3">
+        <li v-for="mapping in diff.attributeMappings" :key="mapping.kind + mapping.value" class="flex flex-wrap items-center justify-between gap-2 border-b border-default py-1.5">
+          <span>
+            <UBadge variant="subtle" color="neutral" class="mr-2">{{ $t('participants.vf.kinds.' + mapping.kind) }}</UBadge>
+            {{ mapping.value }} <span class="text-muted">({{ mapping.members }})</span>
+          </span>
+          <span v-if="mapping.service" class="font-medium text-highlighted">→ {{ mapping.service }}</span>
+          <span v-else class="text-muted">{{ $t('participants.vf.noService') }}</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- members that were not imported: hidden until asked for, those with enough data can be taken over one by one -->
+    <div v-if="imported && diff?.skippedMembers?.length" class="mb-6 rounded-xl border border-default bg-default p-4" data-vf-skipped>
+      <UButton
+        color="neutral"
+        variant="link"
+        class="-ml-2.5"
+        :icon="skippedOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+        :label="$t(skippedOpen ? 'participants.vf.skippedHide' : 'participants.vf.skippedShow', { count: diff.skippedMembers.length })"
+        data-vf-skipped-toggle
+        @click="skippedOpen = !skippedOpen"
+      />
+      <template v-if="skippedOpen">
+        <p class="mb-3 text-sm text-muted">{{ $t('participants.vf.skippedHint') }}</p>
+        <ul class="grid gap-x-8 text-sm md:grid-cols-2 xl:grid-cols-3">
+          <li v-for="(member, index) in diff.skippedMembers" :key="index" class="flex items-center gap-3 border-b border-default py-1.5" :data-vf-skipped-member="index">
+            <UCheckbox
+              :model-value="selectedSkipped.includes(index)"
+              :disabled="!member.participant"
+              :aria-label="member.name"
+              :data-vf-skipped-select="index"
+              @update:model-value="(checked: boolean | 'indeterminate') => toggleSkipped(index, checked === true)"
+            />
+            <span class="min-w-0 flex-1">
+              {{ member.name || $t('common.unknownUser') }}<span v-if="member.email" class="text-muted"> · {{ member.email }}</span>
             </span>
-            <span v-if="mapping.service" class="font-medium text-highlighted">→ {{ mapping.service }}</span>
-            <span v-else class="text-muted">{{ $t('participants.vf.noService') }}</span>
+            <span class="shrink-0 text-muted">{{ $t('participants.vf.reasons.' + member.reason, { status: member.status || $t('participants.vf.noStatus') }) }}</span>
           </li>
         </ul>
-      </div>
-      <div v-if="diff?.skippedMembers?.length" class="rounded-xl border border-default bg-default p-4" data-vf-skipped>
-        <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.skippedTitle', { count: diff.skippedMembers.length }) }}</h2>
-        <ul class="mt-2 divide-y divide-default text-sm">
-          <li v-for="(member, index) in diff.skippedMembers" :key="index" class="flex flex-wrap justify-between gap-2 py-1.5">
-            <span>{{ member.name || $t('common.unknownUser') }}<span v-if="member.email" class="text-muted"> · {{ member.email }}</span></span>
-            <span class="text-muted">{{ $t('participants.vf.reasons.' + member.reason, { status: member.status || $t('participants.vf.noStatus') }) }}</span>
-          </li>
-        </ul>
-      </div>
+        <div class="mt-3 flex justify-end">
+          <UButton icon="i-lucide-user-plus" :disabled="selectedSkipped.length === 0" :loading="acceptingSkipped" data-vf-skipped-accept @click="acceptSkipped">
+            {{ $t('participants.vf.skippedAccept', { count: selectedSkipped.length }) }}
+          </UButton>
+        </div>
+      </template>
     </div>
 
     <div v-if="imported">
@@ -115,6 +140,58 @@ const vfComplete = computed(() => vfForm.username.trim() !== '' && vfForm.passwo
 
 onMounted(() => loginOptions.fetchLoginOptions())
 
+// not imported members: collapsed; selection by index into diff.skippedMembers
+const skippedOpen = ref(false)
+const selectedSkipped = ref<number[]>([])
+const acceptingSkipped = ref(false)
+
+// one participant per e-mail: selecting a member deselects others with the same address
+const toggleSkipped = (index: number, checked: boolean) => {
+  const email = diff.value?.skippedMembers?.[index]?.email?.toLowerCase()
+  const others = selectedSkipped.value.filter(other => other !== index
+    && diff.value?.skippedMembers?.[other]?.email?.toLowerCase() !== email)
+  selectedSkipped.value = checked ? [...others, index] : others
+}
+
+const toAcceptRequest = (participant: Participant) => ({
+  firstname: participant.firstname,
+  lastname: participant.lastname,
+  email: participant.email,
+  dateOfBirth: participant.dateOfBirth,
+  memberSince: participant.memberSince ?? null,
+  serviceIds: participant.participantServices?.map(ps => ps.service.id) ?? []
+})
+
+// Takes over the selected not imported members; they leave the list and no longer count as missing
+const acceptSkipped = async () => {
+  const skipped = diff.value?.skippedMembers ?? []
+  const chosen = selectedSkipped.value.map(index => skipped[index]).filter(member => member?.participant)
+  if (!diff.value || chosen.length === 0) {
+    return
+  }
+  acceptingSkipped.value = true
+  try {
+    const { data, error } = await useAPI<{ created: number, updated: number }>('/participant/import/accept', {
+      method: 'POST',
+      body: { participants: chosen.map(member => toAcceptRequest(member!.participant!)) }
+    })
+    if (error.value || !data.value) {
+      toast.add({ title: t('participants.importFailure'), icon: 'i-lucide-circle-x', color: 'error' })
+      return
+    }
+    const emails = chosen.map(member => member!.participant!.email.toLowerCase())
+    diff.value.skippedMembers = skipped.filter(member => !chosen.includes(member))
+    diff.value.missingParticipants = diff.value.missingParticipants.filter(participant => !emails.includes(participant.email.toLowerCase()))
+    diff.value.unchangedParticipants = [...diff.value.unchangedParticipants, ...chosen.map(member => member!.participant!)]
+    selectedSkipped.value = []
+    page.value = 1
+    await fetchData()
+    toast.add({ title: t('participants.acceptAll.success', data.value), icon: 'i-lucide-circle-check', color: 'primary' })
+  } finally {
+    acceptingSkipped.value = false
+  }
+}
+
 // new and changed participants of the import that are not taken over yet
 const pendingCount = computed(() => (diff.value?.newParticipants.length ?? 0) + (diff.value?.updatedParticipants.length ?? 0))
 const acceptAllOpen = ref(false)
@@ -129,14 +206,7 @@ const acceptAll = async () => {
   acceptingAll.value = true
   try {
     const pending = [...diff.value.newParticipants, ...diff.value.updatedParticipants]
-    const participants = pending.map(participant => ({
-      firstname: participant.firstname,
-      lastname: participant.lastname,
-      email: participant.email,
-      dateOfBirth: participant.dateOfBirth,
-      memberSince: participant.memberSince ?? null,
-      serviceIds: participant.participantServices?.map(ps => ps.service.id) ?? []
-    }))
+    const participants = pending.map(toAcceptRequest)
     const { data, error } = await useAPI<{ created: number, updated: number }>('/participant/import/accept', { method: 'POST', body: { participants } })
     if (error.value || !data.value) {
       toast.add({ title: t('participants.importFailure'), icon: 'i-lucide-circle-x', color: 'error' })
@@ -173,6 +243,8 @@ const importFromVereinsflieger = async () => {
     vfForm.password = ''
     vfForm.authSecret = ''
     diff.value = data.value
+    selectedSkipped.value = []
+    skippedOpen.value = false
     errorMessage.value = null
     page.value = 1
     await fetchData()

@@ -37,6 +37,10 @@ it ('Fetches the member list and shows it like a CSV import, with mapping and sk
   expect(sent.options.body).toEqual({ username: 'testadmin', password: 'secret', authSecret: '123456' })
   expect(page.find('[data-vf-mappings]').text()).toContain('Windenfahrer')
   expect(page.find('[data-vf-mappings]').text()).toContain('no service')
+  // the members not imported are hidden until asked for
+  expect(page.find('[data-vf-skipped]').text()).toContain('Show members not imported (2)')
+  expect(page.find('[data-vf-skipped]').text()).not.toContain('Muster, Erika')
+  await page.find('[data-vf-skipped-toggle]').trigger('click')
   expect(page.find('[data-vf-skipped]').text()).toContain('Muster, Erika')
   expect(page.find('[data-vf-skipped]').text()).toContain('no e-mail address')
   expect(page.find('[data-vf-skipped]').text()).toContain('status: Fördernd')
@@ -73,5 +77,27 @@ it ('Takes over all new and changed participants with one click', async () => {
   const sent = calls().filter(call => call.url === '/participant/import/accept').pop()!
   expect(sent.options.body.participants).toEqual([{
     firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01', serviceIds: []
+  }])
+})
+
+it ('Takes over selected members that were not imported', async () => {
+  const page = await mountImport(true)
+  await page.find('input[data-vf-import-input="password"]').setValue('secret')
+  await page.find('[data-vf-import]').trigger('submit')
+  await vi.waitFor(() => expect(page.find('[data-vf-skipped-toggle]').exists()).toBe(true))
+  await page.find('[data-vf-skipped-toggle]').trigger('click')
+
+  // without e-mail nothing can be taken over
+  expect(page.find('[data-vf-skipped-select="0"]').attributes('disabled')).toBeDefined()
+  expect(page.find('[data-vf-skipped-accept]').attributes('disabled')).toBeDefined()
+  await page.find('[data-vf-skipped-select="1"]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-vf-skipped-accept]').attributes('disabled')).toBeUndefined())
+  expect(page.find('[data-vf-skipped-accept]').text()).toContain('Take over selected (1)')
+
+  await page.find('[data-vf-skipped-accept]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-vf-skipped]').text()).not.toContain('Gönner, Gerd'))
+  const sent = calls().filter(call => call.url === '/participant/import/accept').pop()!
+  expect(sent.options.body.participants).toEqual([{
+    firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', dateOfBirth: '1940-01-01', memberSince: null, serviceIds: []
   }])
 })

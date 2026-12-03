@@ -415,8 +415,11 @@ mockNuxtImport('useAPI', () => {
                 status: 'ACTIVE', minAssignments: 2, maxAssignments: 5, participantServices: [] }
             return { data: { value: {
                 newParticipants: [daisy], updatedParticipants: [], unchangedParticipants: [], missingParticipants: [],
-                skippedMembers: [{ name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv' }, { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'STATUS', status: 'Fördernd' }],
-                attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'SECTOR', value: 'Segelflug', members: 5, service: null }]
+                skippedMembers: [
+                    { name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv', participant: null },
+                    { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'STATUS', status: 'Fördernd', participant: { ...daisy, id: 'gerd', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberSince: null } }
+                ],
+                attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'FUNCTION', value: 'Schatzmeister', members: 1, service: null }]
             } }, error: {} }
         } else if (url.startsWith('/participant/fetchByMail/')) {
             const username = url.split('/').pop()
