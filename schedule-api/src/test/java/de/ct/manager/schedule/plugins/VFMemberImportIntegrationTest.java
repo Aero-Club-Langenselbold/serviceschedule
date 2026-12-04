@@ -50,7 +50,7 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
     @Sql(statements = "DELETE FROM participant", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testScheduleAdministratorsImportTheMemberList() {
         when(apiKeyStore.isEnabled()).thenReturn(true);
-        when(vfConnector.listMembers(any())).thenReturn(List.of(
+        when(vfConnector.listMembers(any(LoginRequest.class))).thenReturn(List.of(
                 new VFMember("1", "Donald", "Duck", "DONALD@angermanagementissues.com", LocalDate.of(1934, 6, 9), LocalDate.of(1950, 1, 1),
                         null, "Aktiv", List.of(), List.of(), List.of("Windenfahrer")),
                 new VFMember("2", "Daisy", "Duck", "daisy@test.de", LocalDate.of(1940, 1, 1), null, null, "Aktiv", List.of(), List.of(), List.of())));
@@ -75,7 +75,7 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
         when(apiKeyStore.isEnabled()).thenReturn(false);
 
         Assertions.assertThat(importMembers(UserRole.ROLE_ADMIN, CREDENTIALS).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        verify(vfConnector, never()).listMembers(any());
+        verify(vfConnector, never()).listMembers(any(LoginRequest.class));
     }
 
     @Test
@@ -84,7 +84,26 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(importMembers(UserRole.ROLE_USER, CREDENTIALS).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         Assertions.assertThat(importMembers(UserRole.ROLE_ADMIN, Map.of("username", "admin@test.de")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        verify(vfConnector, never()).listMembers(any());
+        verify(vfConnector, never()).listMembers(any(LoginRequest.class));
+    }
+
+    @Test
+    void testWithoutCredentialsTheSessionOfTheSignInIsUsed() {
+        when(apiKeyStore.isEnabled()).thenReturn(true);
+        when(vfConnector.listMembers("admin@test.de")).thenReturn(List.of());
+
+        Assertions.assertThat(importMembers(UserRole.ROLE_ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(importMembers(UserRole.ROLE_ADMIN, Map.of()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(vfConnector, org.mockito.Mockito.times(2)).listMembers("admin@test.de");
+        verify(vfConnector, never()).listMembers(any(LoginRequest.class));
+    }
+
+    @Test
+    void testWithoutUsableSessionTheCredentialsAreAskedFor() {
+        when(apiKeyStore.isEnabled()).thenReturn(true);
+        when(vfConnector.listMembers("admin@test.de")).thenThrow(new de.ct.manager.schedule.plugins.vf.VFSessionExpiredException("x"));
+
+        Assertions.assertThat(importMembers(UserRole.ROLE_ADMIN, Map.of()).getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
     }
 
     @Test

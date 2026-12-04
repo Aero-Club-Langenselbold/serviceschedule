@@ -7,7 +7,10 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -56,6 +59,13 @@ public class VFConnector {
     private ParticipantRepository participantRepository;
     private CircuitBreaker circuitBreaker;
     private final ObjectMapper memberListMapper = new ObjectMapper();
+
+    /**
+     * Vereinsflieger sessions of the app sign in by username (lower case), kept in memory so a later member import does
+     * not ask for the credentials again (the 2FA code cannot be reused). Only the access token is kept, never the
+     * password. Vereinsflieger ends a session on its own; then the import asks for the credentials again.
+     */
+    private final Map<String, String> sessions = new ConcurrentHashMap<>();
 
     public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, VFApiKeyStore apiKeyStore, UserRepository userRepository, RoleRepository roleRepository,
             ParticipantRepository participantRepository) {
@@ -202,6 +212,9 @@ public class VFConnector {
                 authorities = UserDetailsImpl.authoritiesOf(user.get());
             }
 
+            // keep the session for the member import (the sign in of an earlier login of the same user is replaced)
+            sessions.put(sessionKey(userResponse.getEmail()), accesstoken);
+
             UserDetails userDetails = new UserDetailsImpl(userResponse.getUid(),
                 userResponse.getEmail(),
                 password,
@@ -257,25 +270,69 @@ public class VFConnector {
             throw new BadCredentialsException("Invalid username or password");
         }
         try {
-            VFRequest request = new VFRequest();
-            request.setAccesstoken(accesstoken);
-            Supplier<String> listCall = () -> restTemplate.postForObject(apiUrl + "/user/list", request, String.class);
-            String body;
-            try {
-                body = Decorators.ofSupplier(listCall).withCircuitBreaker(circuitBreaker).decorate().get();
-            } catch (HttpClientErrorException e) {
-                if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) {
-                    log.warn("VF refused the member list for user {}: HTTP {}", loginRequest.getUsername(), e.getStatusCode().value());
-                    throw new VFAccessDeniedException("Vereinsflieger refused the member list");
-                }
-                throw e;
-            }
-            List<VFMember> members = parseMembers(body);
-            log.info("Read {} members from Vereinsflieger", members.size());
-            return members;
+            return readMemberList(accesstoken);
         } finally {
             signOut(accesstoken);
         }
+    }
+
+    /**
+     * Reads the member list with the Vereinsflieger session kept from the app sign in of the given user, without asking
+     * for credentials again. No session kept or Vereinsflieger ended it: {@link VFSessionExpiredException} (the session
+     * is forgotten); the account lacks the right: {@link VFAccessDeniedException} (the session is kept);
+     * Vereinsflieger not reachable: {@link RuntimeException}. The session stays open for further imports.
+     */
+    public List<VFMember> listMembers(String username) {
+        String key = sessionKey(username);
+        String accesstoken = sessions.get(key);
+        if (accesstoken == null) {
+            throw new VFSessionExpiredException("No Vereinsflieger session for " + username);
+        }
+        try {
+            return readMemberList(accesstoken);
+        } catch (VFAccessDeniedException e) {
+            // 401/403 means either "session ended" or "right missing": the user info tells them apart
+            if (sessionValid(accesstoken, username)) {
+                throw e;
+            }
+            sessions.remove(key, accesstoken);
+            log.info("VF session of {} has ended, the member import needs the credentials again", username);
+            throw new VFSessionExpiredException("The Vereinsflieger session has ended");
+        }
+    }
+
+    /** Whether Vereinsflieger still knows the session as the one of the given user. */
+    private boolean sessionValid(String accesstoken, String username) {
+        try {
+            VFUserResponse user = getUser(accesstoken);
+            return user != null && user.getEmail() != null && user.getEmail().equalsIgnoreCase(username);
+        } catch (HttpClientErrorException e) {
+            return false;
+        }
+    }
+
+    private static String sessionKey(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** {@code user/list} with the given session; 401/403 (as HTTP status or in the body): {@link VFAccessDeniedException}. */
+    private List<VFMember> readMemberList(String accesstoken) {
+        VFRequest request = new VFRequest();
+        request.setAccesstoken(accesstoken);
+        Supplier<String> listCall = () -> restTemplate.postForObject(apiUrl + "/user/list", request, String.class);
+        String body;
+        try {
+            body = Decorators.ofSupplier(listCall).withCircuitBreaker(circuitBreaker).decorate().get();
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) {
+                log.warn("VF refused the member list: HTTP {}", e.getStatusCode().value());
+                throw new VFAccessDeniedException("Vereinsflieger refused the member list");
+            }
+            throw e;
+        }
+        List<VFMember> members = parseMembers(body);
+        log.info("Read {} members from Vereinsflieger", members.size());
+        return members;
     }
 
     /** Ends the Vereinsflieger session; failures are only logged. */

@@ -409,6 +409,8 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { created: options.body.participants.length, updated: 0 } }, error: {} }
         } else if (url === '/participant/import/vereinsflieger') {
             // like the backend: the sign in fails for the password 'wrong', an account without the right 'noright' gets 403
+            // without credentials the session of the sign in is used; __vfSessionExpired simulates an ended one
+            if (!options.body.username && (globalThis as any).__vfSessionExpired) return { data: { value: null }, error: { value: { statusCode: 428 } } }
             if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
             if (options.body.username === 'noright@test.de') return { data: { value: null }, error: { value: { statusCode: 403 } } }
             const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01',
@@ -464,7 +466,9 @@ mockNuxtImport('useAPI', () => {
             const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
             if (options.method === 'PUT') {
                 if (!state.securityQuestion || !state.securityAnswer) return { data: { value: null }, error: { value: { statusCode: 428 } } }
-                if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
+                // without credentials the session of the sign in is used; __vfSessionExpired simulates an ended one
+            if (!options.body.username && (globalThis as any).__vfSessionExpired) return { data: { value: null }, error: { value: { statusCode: 428 } } }
+            if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
                 if (options.body.password === 'offline') return { data: { value: null }, error: { value: { statusCode: 502 } } }
                 Object.assign(state, { source: 'DATABASE', unreadable: false })
             } else if (options.method === 'DELETE') {

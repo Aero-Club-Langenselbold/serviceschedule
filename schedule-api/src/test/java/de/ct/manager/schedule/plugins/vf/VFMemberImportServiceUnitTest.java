@@ -3,6 +3,8 @@ package de.ct.manager.schedule.plugins.vf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import de.ct.manager.schedule.authentication.LoginRequest;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -77,7 +79,7 @@ class VFMemberImportServiceUnitTest {
     }
 
     private ParticipantDiff importing(VFMember... members) {
-        when(connector.listMembers(any())).thenReturn(List.of(members));
+        when(connector.listMembers(any(LoginRequest.class))).thenReturn(List.of(members));
         return importService.importMembers(new VFMemberImportRequest("admin@test.de", "secret", null), "admin@test.de");
     }
 
@@ -138,14 +140,33 @@ class VFMemberImportServiceUnitTest {
 
     @Test
     void testErrorsOfVereinsflieger() {
-        org.mockito.Mockito.doThrow(new BadCredentialsException("x")).when(connector).listMembers(any());
+        org.mockito.Mockito.doThrow(new BadCredentialsException("x")).when(connector).listMembers(any(LoginRequest.class));
         assertStatus(HttpStatus.BAD_REQUEST);
-        org.mockito.Mockito.doThrow(new VFAccessDeniedException("x")).when(connector).listMembers(any());
+        org.mockito.Mockito.doThrow(new VFAccessDeniedException("x")).when(connector).listMembers(any(LoginRequest.class));
         assertStatus(HttpStatus.FORBIDDEN);
-        org.mockito.Mockito.doThrow(new RuntimeException("down")).when(connector).listMembers(any());
+        org.mockito.Mockito.doThrow(new RuntimeException("down")).when(connector).listMembers(any(LoginRequest.class));
         assertStatus(HttpStatus.BAD_GATEWAY);
         when(apiKeyStore.isEnabled()).thenReturn(false);
         assertStatus(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void testWithoutCredentialsTheSessionOfTheSignInIsUsed() {
+        when(connector.listMembers("admin@test.de")).thenReturn(List.of(member("max@test.de", LocalDate.of(1980, 4, 12), null, List.of())));
+
+        Assertions.assertThat(importService.importMembers(null, "admin@test.de").getNewParticipants()).hasSize(1);
+        Assertions.assertThat(importService.importMembers(new VFMemberImportRequest(" ", null, null), "admin@test.de").getNewParticipants()).hasSize(1);
+        org.mockito.Mockito.verify(connector, org.mockito.Mockito.never()).listMembers(any(LoginRequest.class));
+    }
+
+    @Test
+    void testWithoutUsableSessionTheCredentialsAreRequired() {
+        org.mockito.Mockito.doThrow(new VFSessionExpiredException("x")).when(connector).listMembers("admin@test.de");
+
+        Assertions.assertThatThrownBy(() -> importService.importMembers(null, "admin@test.de"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> Assertions.assertThat(e.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED));
+        Assertions.assertThatThrownBy(() -> importService.importMembers(new VFMemberImportRequest("admin@test.de", "", null), "admin@test.de"))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> Assertions.assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
     private void assertStatus(HttpStatus status) {

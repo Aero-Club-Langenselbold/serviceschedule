@@ -17,7 +17,8 @@
           <h2 class="font-semibold text-highlighted">{{ $t('participants.vf.title') }}</h2>
           <p class="text-sm text-muted">{{ $t('participants.vf.hint') }}</p>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <!-- by default the Vereinsflieger session of the sign in is used; credentials only when it has ended or for another account -->
+        <div v-if="vfCredentials" class="grid gap-3 sm:grid-cols-2">
           <UFormField :label="$t('participants.vf.username')" required>
             <UInput v-model="vfForm.username" type="email" autocomplete="off" class="w-full" data-vf-import-input="username" />
           </UFormField>
@@ -28,10 +29,17 @@
             <UInput v-model="vfForm.authSecret" type="text" inputmode="numeric" autocomplete="one-time-code" class="w-full" data-vf-import-input="authSecret" />
           </UFormField>
         </div>
-        <div>
-          <UButton type="submit" icon="i-lucide-cloud-download" :loading="vfLoading" :disabled="!vfComplete" data-vf-import-submit>
-            {{ $t('participants.vf.submit') }}
+        <div class="flex flex-wrap items-center gap-2">
+          <UButton type="submit" icon="i-lucide-cloud-download" :loading="vfLoading" :disabled="vfCredentials && !vfComplete" data-vf-import-submit>
+            {{ $t(vfCredentials ? 'participants.vf.submit' : 'participants.vf.submitSession') }}
           </UButton>
+          <UButton
+            color="neutral"
+            variant="link"
+            :label="$t(vfCredentials ? 'participants.vf.useSession' : 'participants.vf.useCredentials')"
+            data-vf-import-mode
+            @click="vfCredentials = !vfCredentials"
+          />
         </div>
       </form>
     </div>
@@ -137,6 +145,8 @@ const { user } = storeToRefs(useUserStore())
 const vfForm = reactive({ username: user.value?.username ?? '', password: '', authSecret: '' })
 const vfLoading = ref(false)
 const vfComplete = computed(() => vfForm.username.trim() !== '' && vfForm.password !== '')
+// false: the Vereinsflieger session of the sign in is used, true: the credentials of the form
+const vfCredentials = ref(false)
 
 onMounted(() => loginOptions.fetchLoginOptions())
 
@@ -230,11 +240,18 @@ const importFromVereinsflieger = async () => {
   try {
     const { data, error } = await useAPI<ParticipantDiff>('/participant/import/vereinsflieger', {
       method: 'POST',
-      body: { username: vfForm.username.trim(), password: vfForm.password, authSecret: vfForm.authSecret.trim() || null }
+      body: vfCredentials.value
+        ? { username: vfForm.username.trim(), password: vfForm.password, authSecret: vfForm.authSecret.trim() || null }
+        : {}
     })
     if (error.value || !data.value) {
       const status = error.value?.statusCode
-      errorMessage.value = t(status === 400 ? 'participants.vf.signInFailed'
+      // the session of the sign in has ended (or the own account lacks the right): ask for credentials
+      if (!vfCredentials.value && (status === 428 || status === 403)) {
+        vfCredentials.value = true
+      }
+      errorMessage.value = t(status === 428 ? 'participants.vf.sessionExpired'
+        : status === 400 ? 'participants.vf.signInFailed'
         : status === 403 ? 'participants.vf.forbidden'
         : status === 409 ? 'participants.vf.noKey'
         : 'participants.vf.unavailable')

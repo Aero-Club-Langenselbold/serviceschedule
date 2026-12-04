@@ -294,7 +294,11 @@ export default defineI18nLocale(async locale => {
         vf: {
           csvTitle: 'CSV file',
           title: 'From Vereinsflieger',
-          hint: 'Reads the member list from Vereinsflieger. The account needs the right "Mitgliederdaten bearbeiten" there. The credentials are not stored.',
+          hint: 'Reads the member list from Vereinsflieger with your sign in to this site. The account needs the right "Mitgliederdaten bearbeiten" there. Credentials are not stored.',
+          submitSession: 'Fetch members with my sign in',
+          useCredentials: 'Use another account',
+          useSession: 'Use my sign in',
+          sessionExpired: 'Your Vereinsflieger session has expired. Please enter your Vereinsflieger credentials to fetch the list.',
           username: 'Vereinsflieger username',
           password: 'Vereinsflieger password',
           submit: 'Fetch members',

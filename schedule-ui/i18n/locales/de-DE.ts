@@ -294,7 +294,11 @@ export default defineI18nLocale(async locale => {
         vf: {
           csvTitle: 'CSV-Datei',
           title: 'Aus Vereinsflieger',
-          hint: 'Ruft die Mitgliederliste aus Vereinsflieger ab. Das Konto braucht dort das Recht „Mitgliederdaten bearbeiten“. Die Zugangsdaten werden nicht gespeichert.',
+          hint: 'Ruft die Mitgliederliste aus Vereinsflieger ab, mit deiner Anmeldung an dieser Seite. Das Konto braucht dort das Recht „Mitgliederdaten bearbeiten“. Zugangsdaten werden nicht gespeichert.',
+          submitSession: 'Mitglieder mit meiner Anmeldung abrufen',
+          useCredentials: 'Anderes Konto verwenden',
+          useSession: 'Meine Anmeldung verwenden',
+          sessionExpired: 'Deine Vereinsflieger-Sitzung ist abgelaufen. Bitte melde dich für den Abruf erneut mit deinen Vereinsflieger-Zugangsdaten an.',
           username: 'Vereinsflieger-Benutzername',
           password: 'Vereinsflieger-Passwort',
           submit: 'Mitglieder abrufen',

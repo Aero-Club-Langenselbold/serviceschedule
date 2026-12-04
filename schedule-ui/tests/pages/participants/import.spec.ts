@@ -13,6 +13,38 @@ const mountImport = async (vfLogin: boolean) => {
 
 afterEach(() => {
   delete (globalThis as any).__vfLogin
+  delete (globalThis as any).__vfSessionExpired
+})
+
+const useCredentials = async (page: Awaited<ReturnType<typeof mountImport>>) => {
+  await page.find('[data-vf-import-mode]').trigger('click')
+  await vi.waitFor(() => expect(page.find('input[data-vf-import-input="password"]').exists()).toBe(true))
+}
+
+it ('Fetches the member list with the session of the sign in, without credentials', async () => {
+  const page = await mountImport(true)
+  expect(page.find('input[data-vf-import-input="password"]').exists()).toBe(false)
+  expect(page.find('[data-vf-import-submit]').text()).toContain('Fetch members with my sign in')
+
+  await page.find('[data-vf-import]').trigger('submit')
+
+  await vi.waitFor(() => expect(page.find('[data-vf-mappings]').exists()).toBe(true))
+  const sent = calls().filter(call => call.url === '/participant/import/vereinsflieger').pop()!
+  expect(sent.options.body).toEqual({})
+})
+
+it ('Asks for the credentials once the Vereinsflieger session has ended', async () => {
+  (globalThis as any).__vfSessionExpired = true
+  const page = await mountImport(true)
+  await page.find('[data-vf-import]').trigger('submit')
+
+  await vi.waitFor(() => expect(page.text()).toContain('Your Vereinsflieger session has expired'))
+  expect(page.find('input[data-vf-import-input="password"]').exists()).toBe(true)
+  await page.find('input[data-vf-import-input="password"]').setValue('secret')
+  await page.find('[data-vf-import]').trigger('submit')
+  await vi.waitFor(() => expect(page.find('[data-vf-mappings]').exists()).toBe(true))
+  expect(calls().filter(call => call.url === '/participant/import/vereinsflieger').pop()!.options.body)
+    .toEqual({ username: 'testadmin', password: 'secret', authSecret: null })
 })
 
 it ('Offers the Vereinsflieger import only with an API key', async () => {
@@ -24,6 +56,7 @@ it ('Offers the Vereinsflieger import only with an API key', async () => {
 it ('Fetches the member list and shows it like a CSV import, with mapping and skipped members', async () => {
   const page = await mountImport(true)
   expect(page.find('[data-vf-import]').exists()).toBe(true)
+  await useCredentials(page)
   // the signed in user is preset, nothing can be sent without password
   expect((page.find('input[data-vf-import-input="username"]').element as HTMLInputElement).value).toBe('testadmin')
   expect(page.find('[data-vf-import-submit]').attributes('disabled')).toBeDefined()
@@ -52,6 +85,7 @@ it ('Fetches the member list and shows it like a CSV import, with mapping and sk
 
 it ('Explains a failed sign in and a missing right', async () => {
   const page = await mountImport(true)
+  await useCredentials(page)
   await page.find('input[data-vf-import-input="password"]').setValue('wrong')
   await page.find('[data-vf-import]').trigger('submit')
   await vi.waitFor(() => expect(page.text()).toContain('The sign in at Vereinsflieger failed'))
@@ -64,7 +98,6 @@ it ('Explains a failed sign in and a missing right', async () => {
 
 it ('Takes over all new and changed participants with one click', async () => {
   const page = await mountImport(true)
-  await page.find('input[data-vf-import-input="password"]').setValue('secret')
   await page.find('[data-vf-import]').trigger('submit')
   await vi.waitFor(() => expect(page.find('[data-accept-all]').exists()).toBe(true))
   expect(page.find('[data-accept-all]').text()).toContain('Accept all (1)')
@@ -82,7 +115,6 @@ it ('Takes over all new and changed participants with one click', async () => {
 
 it ('Takes over selected members that were not imported', async () => {
   const page = await mountImport(true)
-  await page.find('input[data-vf-import-input="password"]').setValue('secret')
   await page.find('[data-vf-import]').trigger('submit')
   await vi.waitFor(() => expect(page.find('[data-vf-skipped-toggle]').exists()).toBe(true))
   await page.find('[data-vf-skipped-toggle]').trigger('click')

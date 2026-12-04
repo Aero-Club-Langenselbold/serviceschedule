@@ -69,17 +69,27 @@ public class VFMemberImportService {
     }
 
     /**
-     * Reads the member list with the given Vereinsflieger credentials and compares it with the participants.
-     * {@code 409} without API key, {@code 400} if the sign in fails, {@code 403} if the account may not read the member
+     * Reads the member list with the given Vereinsflieger credentials, or without credentials with the Vereinsflieger
+     * session of the app sign in of {@code username}, and compares it with the participants. {@code 409} without API
+     * key, {@code 428} without credentials and no usable session (enter them), {@code 400} credentials without password
+     * or the sign in fails, {@code 403} if the account may not read the member
      * list, {@code 502} if Vereinsflieger cannot be reached.
      */
     public ParticipantDiff importMembers(VFMemberImportRequest request, String username) {
         if (!apiKeyStore.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No Vereinsflieger API key set");
         }
+        boolean withCredentials = request != null && request.hasCredentials();
+        if (withCredentials && (request.password() == null || request.password().isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The password is required");
+        }
         List<VFMember> members;
         try {
-            members = connector.listMembers(new LoginRequest(request.username().trim(), request.password(), request.authSecret(), null));
+            members = withCredentials
+                    ? connector.listMembers(new LoginRequest(request.username().trim(), request.password(), request.authSecret(), null))
+                    : connector.listMembers(username);
+        } catch (VFSessionExpiredException e) {
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "The Vereinsflieger credentials are required");
         } catch (BadCredentialsException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The sign in at Vereinsflieger failed");
         } catch (VFAccessDeniedException e) {

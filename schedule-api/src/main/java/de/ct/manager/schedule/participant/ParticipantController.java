@@ -89,13 +89,14 @@ public class ParticipantController {
     }
 
     /**
-     * Reads the Vereinsflieger member list with the given credentials and compares it with the participants, like the
-     * CSV import. {@code 409} without Vereinsflieger API key, {@code 400} sign in failed, {@code 403} the account may
-     * not read the member list, {@code 502} Vereinsflieger not reachable.
+     * Reads the Vereinsflieger member list and compares it with the participants, like the CSV import. Without
+     * credentials (no body or no username) the Vereinsflieger session of the caller's sign in is used. {@code 409}
+     * without Vereinsflieger API key, {@code 428} no usable session (send credentials), {@code 400} sign in failed,
+     * {@code 403} the account may not read the member list, {@code 502} Vereinsflieger not reachable.
      */
     @PostMapping("/import/vereinsflieger")
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
-    public ResponseEntity<ParticipantDiff> importFromVereinsflieger(@Valid @RequestBody VFMemberImportRequest request, Principal principal) {
+    public ResponseEntity<ParticipantDiff> importFromVereinsflieger(@RequestBody(required = false) VFMemberImportRequest request, Principal principal) {
         return ResponseEntity.ok(vfMemberImportService.importMembers(request, principal.getName()));
     }
 

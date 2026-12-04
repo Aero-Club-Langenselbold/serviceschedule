@@ -39,6 +39,7 @@ import de.ct.manager.schedule.plugins.vf.VFLoginRequest;
 import de.ct.manager.schedule.plugins.vf.VFMember;
 import de.ct.manager.schedule.plugins.vf.VFRequestTokenResponse;
 import de.ct.manager.schedule.plugins.vf.VFResponse;
+import de.ct.manager.schedule.plugins.vf.VFSessionExpiredException;
 import de.ct.manager.schedule.plugins.vf.VFUserResponse;
 import de.ct.manager.schedule.security.JacksonConfig;
 import de.ct.manager.schedule.user.Role;
@@ -291,5 +292,60 @@ public class VFConnectorUnitTest {
 
         assertThrows(org.springframework.security.authentication.BadCredentialsException.class, () -> vfConnector.listMembers(loginRequest()));
         verify(restTemplate, never()).postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class));
+    }
+
+    /** Signs in through the app, which keeps the Vereinsflieger session of the user. */
+    private void signInThroughTheApp() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+        vfConnector.signIn(loginRequest());
+        org.mockito.Mockito.clearInvocations(restTemplate);
+    }
+
+    @Test
+    void testListMembersWithTheSessionOfTheSignInNeedsNoNewSignIn() throws Exception {
+        signInThroughTheApp();
+        String body = Files.readString(Paths.get("src/test/resources/plugins/vf/member_list_response.json"));
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class))).thenReturn(body);
+
+        assertEquals(2, vfConnector.listMembers(VF_EMAIL.toUpperCase()).size());
+        assertEquals(2, vfConnector.listMembers(VF_EMAIL).size());
+
+        verify(restTemplate, never()).postForObject(eq(VF_API_URL + "/auth/signin"), any(), eq(VFResponse.class));
+        verify(restTemplate, never()).getForObject(VF_API_URL + "/auth/accesstoken", VFRequestTokenResponse.class);
+        // the session stays open for the next import
+        verify(restTemplate, never()).delete(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void testListMembersWithoutSessionNeedsTheCredentials() {
+        assertThrows(VFSessionExpiredException.class, () -> vfConnector.listMembers(VF_EMAIL));
+        verify(restTemplate, never()).postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class));
+    }
+
+    @Test
+    void testAnEndedSessionIsForgottenAndNeedsTheCredentials() throws Exception {
+        signInThroughTheApp();
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class)))
+                .thenThrow(org.springframework.web.client.HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "Unauthorized", null, null, null));
+        when(restTemplate.postForObject(eq(VF_API_URL + "/auth/getuser"), any(), eq(VFUserResponse.class)))
+                .thenThrow(org.springframework.web.client.HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "Unauthorized", null, null, null));
+
+        assertThrows(VFSessionExpiredException.class, () -> vfConnector.listMembers(VF_EMAIL));
+        org.mockito.Mockito.clearInvocations(restTemplate);
+        // forgotten: Vereinsflieger is not asked again
+        assertThrows(VFSessionExpiredException.class, () -> vfConnector.listMembers(VF_EMAIL));
+        verify(restTemplate, never()).postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class));
+    }
+
+    @Test
+    void testAValidSessionWithoutTheRightIsDeniedAndKept() throws Exception {
+        signInThroughTheApp();
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class)))
+                .thenThrow(org.springframework.web.client.HttpClientErrorException.create(HttpStatus.FORBIDDEN, "Forbidden", null, null, null));
+
+        assertThrows(VFAccessDeniedException.class, () -> vfConnector.listMembers(VF_EMAIL));
+        assertThrows(VFAccessDeniedException.class, () -> vfConnector.listMembers(VF_EMAIL));
     }
 }
