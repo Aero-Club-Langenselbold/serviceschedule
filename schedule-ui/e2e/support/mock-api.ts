@@ -40,7 +40,7 @@ const day = (date: string) => `${date}T00:00:00.000+00:00`
 const time = (date: string, hhmm: string) => `${date}T${hhmm}:00.000+00:00`
 
 const setting = {
-  rangeFrom: '01-01', rangeTo: '12-01', mandatoryAssignees: 2,
+  rangeFrom: '01-01', rangeTo: '11-30', mandatoryAssignees: 2,
   saturdays: true, sundays: true, publicHolidays: false, startTime: '09:00', endTime: '17:00',
 }
 
@@ -368,6 +368,7 @@ export class MockApi {
 
     // services
     if (key === 'GET /service/list') return s.services
+    if ((m = path.match(/^\/service\/fetch\/(.+)$/)) && method === 'GET') return s.services.find(x => x.id === m![1]) ?? new HttpError(404)
     if (key === 'POST /service/save') {
       const saved = typeof body === 'string' ? JSON.parse(body) : body
       const index = s.services.findIndex(x => x.id === saved.id)

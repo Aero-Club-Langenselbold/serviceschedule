@@ -61,6 +61,36 @@ class ServiceServiceUnitTest {
     }
 
     @Test
+    void testDayOfYear() {
+        Assertions.assertThat(ServiceService.isDayOfYear("04-01")).isTrue();
+        Assertions.assertThat(ServiceService.isDayOfYear("10-15")).isTrue();
+        Assertions.assertThat(ServiceService.isDayOfYear("02-29")).isTrue();
+        Assertions.assertThat(ServiceService.isDayOfYear("12-31")).isTrue();
+        Assertions.assertThat(ServiceService.isDayOfYear("02-30")).isFalse();
+        Assertions.assertThat(ServiceService.isDayOfYear("04-31")).isFalse();
+        Assertions.assertThat(ServiceService.isDayOfYear("13-01")).isFalse();
+        Assertions.assertThat(ServiceService.isDayOfYear("4-1")).isFalse();
+        Assertions.assertThat(ServiceService.isDayOfYear("")).isFalse();
+        Assertions.assertThat(ServiceService.isDayOfYear(null)).isFalse();
+    }
+
+    @Test
+    void testCreateOrUpdateServiceRejectsInvalidRange() {
+        Service service = new Service();
+        service.setServicename("Fancy Service");
+        ServiceSettings settings = new ServiceSettings();
+        settings.setRangeFrom("04-01");
+        settings.setRangeTo("02-30");
+        settings.setStartTime(java.time.LocalTime.of(9, 0));
+        settings.setEndTime(java.time.LocalTime.of(17, 0));
+        service.setSettings(java.util.Set.of(settings));
+
+        Assertions.assertThatThrownBy(() -> serviceService.createOrUpdateService(service))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("400");
+    }
+
+    @Test
     void testDeleteService() {
         Service service = new Service();
         service.setServicename("Fancy Service");

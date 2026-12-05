@@ -52,6 +52,13 @@ Run the backend tests when `schedule-api` changed and `pnpm test` when `schedule
 - Frontend mirrors this in `stores/user.ts` (`isAdmin`, `canManageSchedule`, `canManageAlarm`, `canManageMaintenance`, `canManageOperations`, `canManageChecklists`) and in route middlewares (`middleware/*-admin.ts`). A new right also needs: i18n names under `users.permissionNames`.
 - The frontend only hides controls; the backend enforces every rule.
 
+## Services
+
+Package `service`, pages `pages/service/` (`list`, `add`, `edit/[id]`), components `components/service/` (`form.vue` shared by add/edit, `settings-editor.vue`, `day-of-year-input.vue`, `year-timeline.vue`), helpers `composables/useServiceSettings.ts`.
+
+- A service has any number of settings (`service_settings`): yearly range `rangeFrom`/`rangeTo` as `MM-DD` (day accurate, **both inclusive**, repeating every year; `to < from` = over the turn of the year, `02-29` = end of February), days (Saturdays/Sundays/public holidays), start/end time, `mandatoryAssignees`. `V3.25__service_settings_inclusive_day_range.sql` turned the former exclusive month starts into inclusive ends (`11-01` → `10-31`). `ServiceService` validates (`400`): valid `MM-DD`, times set, assignees ≥ 0.
+- The plan editor (`pages/plan/details/[id].vue`) proposes service dates from the settings via `settingFor` (first matching setting, dates are UTC midnight). The overview lists every setting with a year timeline and warns when settings of a service overlap (same kind of day, common day of the year), because only one of them is used.
+
 ## Plan generation and requests
 
 - After `POST /plan/generate/{id}` the plan list fetches `GET /plan/unfilled/{id}` (services of the plan with fewer people than `mandatoryAssignees`, by day) and shows them in `components/plan-unfilled-dialog.vue`.

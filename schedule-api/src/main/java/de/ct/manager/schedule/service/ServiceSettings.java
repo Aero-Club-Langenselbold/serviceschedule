@@ -23,11 +23,11 @@ public class ServiceSettings extends AbstractPersistentEntity {
 
     @Column(length = 5)
     @NotNull
-    private String rangeFrom; // Format: MM-DD
+    private String rangeFrom; // Format: MM-DD, first day of the yearly range
 
     @Column(length = 5)
     @NotNull
-    private String rangeTo; // Format: MM-DD
+    private String rangeTo; // Format: MM-DD, last day (inclusive); before rangeFrom = range over the turn of the year
 
     @Column
     private int mandatoryAssignees;

@@ -187,7 +187,7 @@ const createNewPage = async () => {
       return holidayDate.toDateString() === currentDate.toDateString()
     })
 
-    if (currentDate.getDay() === 6 || currentDate.getDay() === 0 || isHoliday) { // Saturday or Sunday or Holiday
+    if (currentDate.getUTCDay() === 6 || currentDate.getUTCDay() === 0 || isHoliday) { // Saturday or Sunday or Holiday
       const clonedDate = new Date(currentDate)
       dates.value.push({
         localeString: clonedDate.toLocaleDateString(locale.value, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric' }),
@@ -214,25 +214,12 @@ const createNewPage = async () => {
   )
 }
 
+// The dates of the editor are UTC midnight; only weekend days and public holidays are listed.
 const getSettings = (service: any, date: string) => {
   const currentDate = new Date(date)
-  const currentYear = currentDate.getFullYear()
-  const isSaturday = currentDate.getDay() === 6
-  const isSunday = currentDate.getDay() === 0
-  const isHoliday = !isSaturday && !isSunday
-
-  const s = service.settings.find((setting: any) => {
-    let rangeFrom = new Date(`${currentYear}-${setting.rangeFrom}`)
-    let rangeTo = new Date(`${currentYear}-${setting.rangeTo}`)
-    if (rangeFrom.getTime() > rangeTo.getTime()) {
-      rangeTo.setFullYear(currentYear + 1)
-    }
-    const isWithinRange = currentDate >= rangeFrom && currentDate < rangeTo
-    const isValidDay = (isSaturday && setting.saturdays) || (isSunday && setting.sundays) || (isHoliday && setting.publicHolidays)
-    return isWithinRange && isValidDay
-  })
-
-  return s
+  const weekday = currentDate.getUTCDay()
+  const dayType = weekday === 6 ? 'saturdays' : weekday === 0 ? 'sundays' : 'publicHolidays'
+  return settingFor(service.settings, currentDate, dayType)
 }
 
 const addDate = () => {

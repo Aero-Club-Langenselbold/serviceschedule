@@ -156,4 +156,49 @@ class ServiceIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(response.getBody()).isNotNull();
         Assertions.assertThat(response.getBody().getServicename()).isEqualTo("Even funkier Service");
     }
+
+    @Test
+    @Sql(statements = {"DELETE FROM service_settings", "DELETE FROM service"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testSaveDayAccurateRange() throws Exception {
+        Service service = new Service();
+        service.setServicename("Season service");
+        service.setSettings(java.util.Set.of(settings("04-01", "10-15")));
+
+        HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        ResponseEntity<Service> response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, new ParameterizedTypeReference<Service>() {});
+
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(response.getBody().getSettings()).singleElement()
+            .satisfies(s -> {
+                Assertions.assertThat(s.getRangeFrom()).isEqualTo("04-01");
+                Assertions.assertThat(s.getRangeTo()).isEqualTo("10-15");
+            });
+    }
+
+    @Test
+    @Sql(statements = {"DELETE FROM service_settings", "DELETE FROM service"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testSaveRejectsInvalidRange() throws Exception {
+        Service service = new Service();
+        service.setServicename("Broken service");
+        service.setSettings(java.util.Set.of(settings("04-01", "04-31")));
+
+        HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        ResponseEntity<String> response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, String.class);
+
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    private static ServiceSettings settings(String from, String to) {
+        ServiceSettings settings = new ServiceSettings();
+        settings.setRangeFrom(from);
+        settings.setRangeTo(to);
+        settings.setMandatoryAssignees(2);
+        settings.setSaturdays(true);
+        settings.setSundays(true);
+        settings.setStartTime(java.time.LocalTime.of(9, 0));
+        settings.setEndTime(java.time.LocalTime.of(17, 0));
+        return settings;
+    }
 }
