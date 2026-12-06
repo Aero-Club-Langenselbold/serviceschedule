@@ -10,7 +10,10 @@
       <SettingsAdmin />
       <SettingsVfApiKey />
     </div>
-    <SettingsSchedule v-else-if="tab === 'schedule'" />
+    <div v-else-if="tab === 'schedule'" class="space-y-6">
+      <SettingsSchedule />
+      <SettingsMemberStatuses />
+    </div>
     <SettingsWinch v-else-if="tab === 'winch'" />
   </AppPage>
 </template>

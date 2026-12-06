@@ -1,4 +1,4 @@
-import type { Aircraft, Defect, DefectPriority, DefectStatus, EquipmentCategory, InventoryItem, InventoryStockStatus, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectPriority, DefectStatus, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -44,6 +44,8 @@ const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROG
 const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info', VERY_LOW: 'neutral' }
 const DEFECT_STATUS_COLORS: Record<DefectStatus | 'SIGNED', BadgeColor> = { OPEN: 'error', IN_PROGRESS: 'warning', DONE: 'success', REJECTED: 'neutral', SIGNED: 'primary' }
 const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', LOW: 'warning', EMPTY: 'error' }
+const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary' }
+const LOGBOOK_KIND_ICONS: Record<LogbookKind, string> = { REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck' }
 
 /** Labels, colors and formatting shared by the maintenance pages. */
 export function useMaintenance() {
@@ -112,6 +114,15 @@ export function useMaintenance() {
 
     const formatPeriod = (start: string | null | undefined, end: string | null | undefined) => `${formatDay(start)} – ${formatDay(end)}`
 
+    const logbookKindColor = (kind: LogbookKind) => LOGBOOK_KIND_COLORS[kind]
+    const logbookKindIcon = (kind: LogbookKind) => LOGBOOK_KIND_ICONS[kind]
+
+    /** A change of the stock with sign and unit, e.g. "−3 Dosen" or "+2"; levels by name. */
+    const formatChange = (item: Pick<InventoryItem, 'counting' | 'unit'>, change: number) => {
+        const sign = change > 0 ? '+' : change < 0 ? '−' : '±'
+        return [`${sign}${Math.abs(change).toLocaleString(locale.value)}`, item.counting === 'COUNT' ? item.unit : null].filter(Boolean).join(' ')
+    }
+
     /** Share of ticked checklist steps in percent, rounded down so 100 % only shows when everything is done. */
     const progressPercent = (aircraft: { stepCount: number, stepDoneCount: number }) =>
         aircraft.stepCount ? Math.floor(aircraft.stepDoneCount * 100 / aircraft.stepCount) : 0
@@ -128,6 +139,6 @@ export function useMaintenance() {
         categoryLabel, categoryItems, appliesToLabel, groupedAircraftItems,
         defectStatusLabel, defectStatusColor, isDefectOpen,
         levelLabel, statusLabel, priorityLabel, levelColor, statusColor, priorityColor,
-        stockColor, levelName, formatStock, formatDuration, formatDay, formatPeriod, formatWhen, progressPercent, durationItems, levelItems, priorityItems
+        stockColor, levelName, formatStock, formatChange, logbookKindColor, logbookKindIcon, formatDuration, formatDay, formatPeriod, formatWhen, progressPercent, durationItems, levelItems, priorityItems
     }
 }

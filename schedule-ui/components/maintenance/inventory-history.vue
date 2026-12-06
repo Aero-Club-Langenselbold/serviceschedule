@@ -9,7 +9,7 @@
           <div class="min-w-0">
             <p class="text-default">
               <span class="font-medium text-highlighted">{{ $t(`maintenance.inventory.actions.${entry.action}`) }}</span>
-              <template v-if="item && entry.quantity !== null"> · {{ formatStock({ ...item, quantity: entry.quantity }) }}</template>
+              <template v-if="item && amount(entry)"> · <span class="tabular-nums" data-history-amount>{{ amount(entry) }}</span></template>
             </p>
             <p class="text-xs text-muted">{{ entry.actor?.name ?? $t('maintenance.task.unknownUser') }} · {{ formatWhen(entry.createdAt) }}</p>
           </div>
@@ -25,11 +25,40 @@ import type { InventoryHistoryAction, InventoryHistoryEntry, InventoryItem } fro
 const props = defineProps<{ item: InventoryItem | null }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const { formatStock, formatWhen } = useMaintenance()
+const { t } = useI18n()
+const { formatStock, formatChange, formatWhen } = useMaintenance()
 
 const entries = ref<InventoryHistoryEntry[]>([])
 const loading = ref(false)
-const icons: Record<InventoryHistoryAction, string> = { CREATED: 'i-lucide-plus', UPDATED: 'i-lucide-pencil', COUNTED: 'i-lucide-hash' }
+const icons: Record<InventoryHistoryAction, string> = {
+  CREATED: 'i-lucide-plus', UPDATED: 'i-lucide-pencil', COUNTED: 'i-lucide-hash', STOCKTAKEN: 'i-lucide-clipboard-check',
+  LOGBOOK_CONSUMED: 'i-lucide-package-minus', TASK_CONSUMED: 'i-lucide-package-minus', DEFECT_CONSUMED: 'i-lucide-package-minus', WINCH_CONSUMED: 'i-lucide-package-minus',
+  LOGBOOK_RETURNED: 'i-lucide-package-plus', TASK_RETURNED: 'i-lucide-package-plus', DEFECT_RETURNED: 'i-lucide-package-plus', WINCH_RETURNED: 'i-lucide-package-plus'
+}
+const BOOKED: InventoryHistoryAction[] = ['LOGBOOK_CONSUMED', 'TASK_CONSUMED', 'DEFECT_CONSUMED', 'WINCH_CONSUMED',
+  'LOGBOOK_RETURNED', 'TASK_RETURNED', 'DEFECT_RETURNED', 'WINCH_RETURNED']
+
+/**
+ * Material taken out or booked back shows only how much ("−3 Dosen"), not what is left; counts show the stock found
+ * and the difference, creating and editing the stock.
+ */
+const amount = (entry: InventoryHistoryEntry) => {
+  const item = props.item
+  if (!item) {
+    return ''
+  }
+  if (BOOKED.includes(entry.action)) {
+    return entry.change === null ? '' : formatChange(item, entry.change)
+  }
+  if (entry.quantity === null) {
+    return ''
+  }
+  const stock = formatStock({ ...item, quantity: entry.quantity })
+  if ((entry.action === 'COUNTED' || entry.action === 'STOCKTAKEN') && entry.change !== null && item.counting === 'COUNT') {
+    return t('maintenance.inventory.countedChange', { stock, change: entry.change > 0 ? `+${entry.change}` : entry.change < 0 ? `−${-entry.change}` : '±0' })
+  }
+  return stock
+}
 
 watch(open, async (isOpen) => {
   if (!isOpen || !props.item) {

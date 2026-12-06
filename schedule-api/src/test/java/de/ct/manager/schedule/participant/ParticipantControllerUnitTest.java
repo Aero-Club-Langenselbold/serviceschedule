@@ -40,9 +40,13 @@ import de.ct.manager.schedule.util.AbstractControllerUnitTest;
 
 @WebMvcTest(ParticipantController.class)
 @Import({
-    ParticipantService.class
+    ParticipantService.class,
+    de.ct.manager.schedule.participant.MemberStatusService.class
 })
 class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
+
+    @MockitoBean
+    private de.ct.manager.schedule.participant.MemberStatusRepository memberStatusRepository;
 
     @MockitoBean
     private ServiceRepository serviceRepository;
@@ -61,7 +65,7 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
         PageRequest pr = PageRequest.of(2, 10, Direction.DESC, "name");
 
-        when(participantRepository.findAll(pr)).thenReturn(generatePageResponse());
+        when(participantRepository.findMembers(pr, "", false, List.of(""), false)).thenReturn(generatePageResponse());
 
         mockMvc.perform(
             get("/participant/page")

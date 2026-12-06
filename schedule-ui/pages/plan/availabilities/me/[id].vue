@@ -10,6 +10,11 @@
   >
     <Spinner v-if="loading" />
 
+    <!-- only members with a service are on the plans -->
+    <p v-else-if="!onSchedule" class="rounded-xl border border-default bg-default p-4 text-sm text-muted" data-not-on-schedule>
+      {{ $t('availabilities.notOnSchedule') }}
+    </p>
+
     <template v-else>
       <ul class="space-y-3">
         <li v-for="row in data" :key="row.date" class="rounded-xl border border-default bg-default p-4" data-testid="availability">
@@ -87,6 +92,7 @@ const saving = ref(false)
 const dirty = ref(false)
 
 const data = ref<Row[]>([])
+const onSchedule = ref(true)
 const availableServices = ref<Record<string, Service[]>>({})
 
 const options = [
@@ -133,7 +139,10 @@ const fetchData = async () => {
     const { data: availabilityData, error: availabilityError } = await useAPI<ParticipantAvailability[]>(`/plan/participantAvailability/fetch/${id}/${participantData.value?.id}`, { method: 'GET' })
     if (participantError.value || planError.value || availabilityError.value) {
       errorMessage.value = "error while fetching data"
+    } else if (!participantData.value?.participantServices?.length) {
+      onSchedule.value = false
     } else {
+      onSchedule.value = true
       planData.value?.serviceDates.sort((a: ServiceDate, b: ServiceDate) => new Date(a.date).getTime() - new Date(b.date).getTime())
       // Eliminate duplicate entries
       const uniqueDates = new Set<string>()
@@ -154,7 +163,8 @@ const fetchData = async () => {
             status = 'no'
           }
         } else {
-          status = participantData.value?.status === 'ACTIVE' ? 'yes' : 'no'
+          // the default answer of the member (their status, unless overridden)
+          status = participantData.value?.defaultAvailability === 'AVAILABLE' ? 'yes' : 'no'
         }
 
         if (status === 'please') {
@@ -213,7 +223,7 @@ const savePreferences = async () => {
       errorMessage.value = 'An error occurred while saving the preferences.'
     } else {
       await fetchData()
-      successMessage.value = 'Preferences saved successfully.'
+      successMessage.value = t('availabilities.success')
     }
   } catch (err) {
     errorMessage.value = 'An error occurred while saving the preferences.'

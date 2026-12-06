@@ -81,6 +81,23 @@ describe('User Store', () => {
         expect(userStore.canManageChecklists).toBe(false)
     })
 
+    it('the member list is for schedule administrators and member administrators', async () => {
+        await userStore.login({ username: 'testmemberadmin', password: 'password' })
+        expect(userStore.canManageMembers).toBe(true)
+        expect(userStore.canManageSchedule).toBe(false)
+
+        await userStore.login({ username: 'testscheduleadmin', password: 'password' })
+        expect(userStore.canManageMembers).toBe(true)
+
+        await userStore.login({ username: 'testadmin', password: 'password' })
+        expect(userStore.canManageMembers).toBe(true)
+
+        for (const username of ['testuser', 'testalarmadmin', 'testoperationsadmin']) {
+            await userStore.login({ username, password: 'password' })
+            expect(userStore.canManageMembers).toBe(false)
+        }
+    })
+
     it('logout clears user state', async () => {
         await userStore.login({ username: 'testuser', password: 'password' })
         await userStore.logout()

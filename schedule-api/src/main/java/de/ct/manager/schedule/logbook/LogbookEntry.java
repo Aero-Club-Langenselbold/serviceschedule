@@ -15,6 +15,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.winch.WinchDay;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,6 +26,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
@@ -32,7 +34,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/** An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day. */
+/**
+ * An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day, or a day of the
+ * winch book (written and kept up to date by the winch book, see {@link #winchDay}).
+ */
 @Entity
 @Table(name = "maintenance_logbook_entry")
 @Data
@@ -45,6 +50,17 @@ public class LogbookEntry extends AbstractPersistentEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private MaintenanceAircraft aircraft;
+
+    /**
+     * The day of the winch book this entry shows; null for entries written in the logbook. Such an entry is written by
+     * the winch book only and removed with the day.
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "winch_day_id", unique = true)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private WinchDay winchDay;
 
     @Column(name = "entry_date", nullable = false)
     private LocalDate date;
@@ -111,4 +127,9 @@ public class LogbookEntry extends AbstractPersistentEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<LogbookMaterial> materials = new ArrayList<>();
+
+    /** Written by the winch book, not in the logbook. */
+    public boolean isFromWinchBook() {
+        return winchDay != null;
+    }
 }

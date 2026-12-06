@@ -74,7 +74,7 @@
         <section class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">{{ $t('maintenance.logbook.photos') }}</h3>
-            <UButton icon="i-lucide-camera" color="neutral" variant="outline" size="sm" :label="$t('maintenance.logbook.addPhotos')" data-pick-photos @click="fileInput?.click()" />
+            <PhotoPicker :label="$t('maintenance.logbook.addPhotos')" data-pick-photos @files="photos.push(...$event)" />
           </div>
           <p v-if="entry?.photos.length" class="text-xs text-muted">{{ $t('maintenance.logbook.photosSaved', entry.photos.length) }}</p>
           <ul v-if="photos.length" class="flex flex-wrap gap-2" data-queued-photos>
@@ -85,7 +85,6 @@
               </UBadge>
             </li>
           </ul>
-          <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" data-photo-input @change="queuePhotos">
         </section>
       </form>
     </template>
@@ -128,7 +127,6 @@ const form = ref<Omit<LogbookEntryInput, 'details' | 'materials' | 'version'>>({
 const details = ref('')
 const materials = ref<MaterialLine[]>([])
 const photos = ref<File[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 const people = ref<Person[]>([])
 const items = ref<InventoryItem[]>([])
 const defects = ref<Defect[]>([])
@@ -223,11 +221,6 @@ watch(open, (isOpen) => {
   loadChoices()
 }, { immediate: true })
 
-const queuePhotos = (event: Event) => {
-  const input = event.target as HTMLInputElement
-  photos.value.push(...(input.files ?? []))
-  input.value = ''
-}
 
 const save = async () => {
   if (!canSave.value) {

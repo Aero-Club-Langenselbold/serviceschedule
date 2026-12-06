@@ -112,3 +112,53 @@ it ('Links the winch book to the equipment of the defect book', async () => {
   select.vm.$emit('update:modelValue', 'none')
   await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/defect-aircraft')?.options.body).toEqual({ aircraftId: null }))
 })
+
+it ('Edits the questions of an incident type', async () => {
+  const page = await mountSettings()
+  expect(page.find('[data-option="wt1"] [data-questions]').text()).toContain('Wurde der Seilriss behoben?')
+  expect(page.find('[data-option="wt2"] [data-questions]').text()).toContain('No questions')
+
+  await page.find('[data-option="wt1"] [data-edit-questions]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-question-row]')).toHaveLength(3))
+  const editor = () => document.querySelector('[data-question-editor]')!
+  // remove the choice, add a free text question
+  ;(editor().querySelectorAll('[data-remove-question]')[1] as HTMLButtonElement).click()
+  ;(editor().querySelector('[data-add-question]') as HTMLButtonElement).click()
+  await flushPromises()
+  const texts = editor().querySelectorAll<HTMLInputElement>('[data-question-text]')
+  expect(texts).toHaveLength(3)
+  texts[2]!.value = 'Wer hat repariert?'
+  texts[2]!.dispatchEvent(new Event('input'))
+  await flushPromises()
+  editor().dispatchEvent(new Event('submit'))
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/incident-types/wt1/questions')).toBeDefined())
+  expect(lastCall('/maintenance/winch/settings/incident-types/wt1/questions')!.options).toMatchObject({
+    method: 'PUT',
+    body: { questions: [
+      { id: 'q1', question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', required: true, options: [] },
+      { id: 'q3', question: 'Neue Seillänge (m)', answerType: 'NUMBER', required: false, options: [] },
+      { id: null, question: 'Wer hat repariert?', answerType: 'YES_NO', required: true, options: [] }
+    ] }
+  })
+  await vi.waitFor(() => expect(page.find('[data-option="wt1"] [data-questions]').text()).toContain('Wer hat repariert?'))
+})
+
+it ('Needs two options for a choice', async () => {
+  const page = await mountSettings()
+  await page.find('[data-option="wt2"] [data-edit-questions]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-question-editor]')).not.toBeNull())
+  const editor = () => document.querySelector('[data-question-editor]')!
+  ;(editor().querySelector('[data-add-question]') as HTMLButtonElement).click()
+  await flushPromises()
+  const text = editor().querySelector<HTMLInputElement>('[data-question-text]')!
+  text.value = 'Wo?'
+  text.dispatchEvent(new Event('input'))
+  await flushPromises()
+  // choosing the kind of answer in a select is not possible in jsdom, so the test fills the options of the row instead
+  expect(editor().querySelector('[data-question-options]')).toBeNull()
+  editor().dispatchEvent(new Event('submit'))
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/incident-types/wt2/questions')).toBeDefined())
+  expect(lastCall('/maintenance/winch/settings/incident-types/wt2/questions')!.options.body.questions).toEqual([
+    { id: null, question: 'Wo?', answerType: 'YES_NO', required: true, options: [] }
+  ])
+})

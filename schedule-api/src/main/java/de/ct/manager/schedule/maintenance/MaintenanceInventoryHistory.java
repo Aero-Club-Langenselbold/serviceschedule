@@ -19,7 +19,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/** What happened to an inventory item; {@code quantity} is the stock after the action. */
+/**
+ * What happened to an inventory item. {@code quantityChange} is what the action changed (negative: taken out), the
+ * history shows it; {@code quantity} is the stock after the action (for the statistics).
+ */
 @Entity
 @Table(name = "maintenance_inventory_history")
 @Data
@@ -46,6 +49,10 @@ public class MaintenanceInventoryHistory extends AbstractPersistentEntity {
 
     @Column
     private Integer quantity;
+
+    /** Stock after minus stock before the action; null when the item was created. */
+    @Column(name = "quantity_change")
+    private Integer quantityChange;
 
     @Column(nullable = false)
     private Instant createdAt = Instant.now();

@@ -20,6 +20,8 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryRespon
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryQuantityRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingResponse;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
@@ -52,6 +54,13 @@ public class MaintenanceInventoryController {
     public ResponseEntity<InventoryItemResponse> count(@PathVariable String id, @Valid @RequestBody InventoryQuantityRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(inventoryService.count(id, request.quantity(), currentUser));
+    }
+
+    /** A stocktaking: maintenance administrators correct the stock of the counted items to what they really found. */
+    @PostMapping("/stocktaking")
+    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    public ResponseEntity<StocktakingResponse> stocktaking(@Valid @RequestBody StocktakingRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(inventoryService.stocktaking(request.counts(), currentUser));
     }
 
     @PostMapping

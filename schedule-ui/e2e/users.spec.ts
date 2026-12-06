@@ -211,7 +211,7 @@ test.describe('Rechte im Hauptmenü', () => {
   test('zeigt Inhabern des Rechts die Verwaltung der Dienstpläne', async ({ page, loginAs }) => {
     await loginAs('delegate')
     await page.goto('/')
-    await expect(page.getByRole('main').getByRole('link', { name: 'Teilnehmer anzeigen' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Mitgliederliste' })).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Ereignisprotokoll' })).toHaveCount(0)
   })
 })

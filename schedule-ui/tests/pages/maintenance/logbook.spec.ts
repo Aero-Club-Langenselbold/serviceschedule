@@ -17,7 +17,7 @@ const lastListCall = () => calls().filter(call => call.url.startsWith('/maintena
 
 it ('Lists the logbook of all aircraft and equipment, latest first', async () => {
   const page = await mountLogbook()
-  expect(shownIds(page)).toEqual(['lb1', 'lb2', 'lb3'])
+  expect(shownIds(page)).toEqual(['lb1', 'lb2', 'lb3', 'lb-winch'])
   const first = page.find('[data-entry="lb1"]').text()
   expect(first).toContain('Haube geklebt')
   expect(first).toContain('Repair')
@@ -27,6 +27,22 @@ it ('Lists the logbook of all aircraft and equipment, latest first', async () =>
   expect(first).toContain('1 defect')
   expect(first).toContain('1 photo')
   expect(page.find('[data-entry="lb2"]').text()).toContain('Maintenance')
+  // the days of the winch book are entries of the winch
+  expect(page.find('[data-entry="lb-winch"]').text()).toContain('Winch book')
+  expect(page.find('[data-entry="lb-winch"]').text()).toContain('Windenbetrieb: 14 Starts')
+})
+
+it ('Shows a day of the winch book read only and opens it in the winch book', async () => {
+  const page = await mountLogbook('/maintenance/logbook?entry=lb-winch', 'testmaintenanceadmin')
+  await vi.waitFor(() => expect(document.querySelector('[data-logbook-detail]')).not.toBeNull())
+  const detail = document.querySelector('[data-logbook-detail]')!
+  expect(detail.querySelector('[data-winch-entry]')!.textContent).toContain('comes from the winch book')
+  expect(detail.querySelector('[data-open-winch-day]')!.getAttribute('href')).toBe('/maintenance/winch/days/2026-09-15')
+  expect(detail.querySelector('[data-entry-details]')!.textContent).toContain('Seil 1 – 14 Starts')
+  // nothing to edit, delete or add photos to here
+  expect(detail.querySelector('[data-edit-entry]')).toBeNull()
+  expect(detail.querySelector('[data-add-photo]')).toBeNull()
+  expect(page.find('[data-kind-filter="WINCH_BOOK"]').text()).toBe('Winch book')
 })
 
 it ('Filters by aircraft or equipment and by kind through the URL', async () => {

@@ -20,8 +20,10 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -50,9 +52,23 @@ public class Participant extends AbstractPersistentEntity {
     @NotNull
     private Date dateOfBirth;
 
+    /** Actual member status of the club (Vereinsflieger "Mitgliedsstatus", e.g. "Aktiv"); see {@link MemberStatus}. */
+    @Column(name = "member_status", length = MemberStatus.NAME_LENGTH)
+    @Size(max = MemberStatus.NAME_LENGTH)
+    private String memberStatus;
+
+    /** Default answer on the plans overriding the one of the member status; {@code null} = the one of the status. */
     @Enumerated(EnumType.STRING)
-    @Column(length = 15)
-    private Status status = Status.ACTIVE;
+    @Column(name = "availability_override", length = 15)
+    private DefaultAvailability availabilityOverride;
+
+    /**
+     * Default answer the member has (override, else the one of the status); only set for responses
+     * ({@link MemberStatusService#withDefaultAvailability}), never stored.
+     */
+    @Transient
+    @EqualsAndHashCode.Exclude
+    private DefaultAvailability defaultAvailability;
 
     @Column
     private int minAssignments = 0;
@@ -77,6 +93,12 @@ public class Participant extends AbstractPersistentEntity {
     @JsonIgnore
     @OneToMany(mappedBy = "participant", fetch = FetchType.LAZY, orphanRemoval = true)
     private List<PlanEntry> planEntries = new ArrayList<>();
+
+    /** On the service plans: at least one service. */
+    @JsonIgnore
+    public boolean isOnSchedule() {
+        return participantServices != null && !participantServices.isEmpty();
+    }
 
     public String getFullname() {
         return lastname + ", " + firstname;
@@ -122,19 +144,46 @@ public class Participant extends AbstractPersistentEntity {
             ", lastname='" + lastname + '\'' +
             ", email='" + email + '\'' +
             ", dateOfBirth=" + dateOfBirth +
-            ", status=" + status +
+            ", memberStatus=" + memberStatus +
             '}';
     }
 
     public boolean equalsForDiff(Participant other) {
-        return this.getFirstname().equals(other.getFirstname()) &&
-            this.getLastname().equals(other.getLastname()) &&
-            this.getEmail().equals(other.getEmail()) &&
-            this.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
-            .equals(other.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) &&
-            // the CSV import knows no entry date: only a known one counts as a change
-            (other.getMemberSince() == null || other.getMemberSince().equals(this.getMemberSince())) &&
-            this.getServices().size() == other.getServices().size() &&
-            this.getServices().stream().allMatch(service -> other.getServices().stream().anyMatch(otherService -> service.equals(otherService)));
+        return changedFields(other).isEmpty();
+    }
+
+    /**
+     * The fields an import ({@code other}) would change: {@code firstname}, {@code lastname}, {@code email},
+     * {@code dateOfBirth}, {@code memberSince}, {@code memberStatus}, {@code services}. An entry date or member status
+     * the import does not know ({@code null}) is no change; the member status is compared ignoring case and spaces.
+     */
+    public List<String> changedFields(Participant other) {
+        List<String> fields = new ArrayList<>();
+        if (!getFirstname().equals(other.getFirstname())) {
+            fields.add("firstname");
+        }
+        if (!getLastname().equals(other.getLastname())) {
+            fields.add("lastname");
+        }
+        if (!getEmail().equals(other.getEmail())) {
+            fields.add("email");
+        }
+        if (!toLocalDate(getDateOfBirth()).equals(toLocalDate(other.getDateOfBirth()))) {
+            fields.add("dateOfBirth");
+        }
+        if (other.getMemberSince() != null && !other.getMemberSince().equals(getMemberSince())) {
+            fields.add("memberSince");
+        }
+        if (other.getMemberStatus() != null && !MemberStatus.key(other.getMemberStatus()).equals(MemberStatus.key(getMemberStatus()))) {
+            fields.add("memberStatus");
+        }
+        if (getServices().size() != other.getServices().size() || !getServices().stream().allMatch(service -> other.getServices().contains(service))) {
+            fields.add("services");
+        }
+        return fields;
+    }
+
+    private static LocalDate toLocalDate(Date date) {
+        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

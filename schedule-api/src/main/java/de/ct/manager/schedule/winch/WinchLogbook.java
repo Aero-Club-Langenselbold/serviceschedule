@@ -1,0 +1,247 @@
+package de.ct.manager.schedule.winch;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import de.ct.manager.schedule.logbook.LogbookEntry;
+import de.ct.manager.schedule.logbook.LogbookEntryRepository;
+import de.ct.manager.schedule.logbook.LogbookKind;
+import de.ct.manager.schedule.logbook.LogbookMaterial;
+import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
+import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
+import de.ct.manager.schedule.user.User;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Writes the days of the winch book into the logbook of the winch, the equipment the winch book is linked to (settings).
+ * Every day has one entry of the kind {@link LogbookKind#WINCH_BOOK}: summary (launches, incidents), details (remarks,
+ * incidents with their answers and material, photos), the winch drivers as performers and the material of the incidents
+ * (only listed, the incidents booked it). The winch book calls {@link #sync} after every change of a day, so the entry
+ * always shows the day as it is; it is removed with the day. Without a link there are no such entries; linking (or
+ * changing the link) writes the entries of all days anew. The texts are German, like everything the club writes into
+ * the logbook.
+ */
+@Component
+@Slf4j
+public class WinchLogbook {
+
+    private static final int MAX_SUMMARY = 200;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final LogbookEntryRepository entryRepository;
+    private final WinchBookSettingRepository settingRepository;
+    private final WinchDayRepository dayRepository;
+    private final WinchIncidentRepository incidentRepository;
+    private final WinchPhotoRepository photoRepository;
+    private final WinchRopeDayRepository ropeDayRepository;
+    private final WinchLaunchCountRepository launchRepository;
+    private final MaintenanceAccess access;
+    private final ZoneId zone;
+
+    public WinchLogbook(LogbookEntryRepository entryRepository, WinchBookSettingRepository settingRepository, WinchDayRepository dayRepository,
+            WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository, WinchRopeDayRepository ropeDayRepository,
+            WinchLaunchCountRepository launchRepository, MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+        this.entryRepository = entryRepository;
+        this.settingRepository = settingRepository;
+        this.dayRepository = dayRepository;
+        this.incidentRepository = incidentRepository;
+        this.photoRepository = photoRepository;
+        this.ropeDayRepository = ropeDayRepository;
+        this.launchRepository = launchRepository;
+        this.access = access;
+        this.zone = ZoneId.of(zone);
+    }
+
+    /** The equipment the winch book is linked to, or null. */
+    public MaintenanceAircraft winch() {
+        return settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getDefectAircraft).orElse(null);
+    }
+
+    /** The id of the logbook entry of a day, null if there is none. */
+    public String entryId(WinchDay day) {
+        return entryRepository.findByWinchDay(day).map(LogbookEntry::getId).orElse(null);
+    }
+
+    /** Writes the entry of a day as the day is now; actor: who changed the day (null when written for all days). */
+    public void sync(WinchDay day, User actor) {
+        MaintenanceAircraft winch = winch();
+        Optional<LogbookEntry> existing = entryRepository.findByWinchDay(day);
+        if (winch == null) {
+            existing.ifPresent(entryRepository::delete);
+            return;
+        }
+        LogbookEntry entry = existing.orElseGet(() -> {
+            LogbookEntry created = new LogbookEntry();
+            created.setWinchDay(day);
+            created.setCreatedBy(actor);
+            return created;
+        });
+        if (existing.isPresent()) {
+            entry.setUpdatedBy(actor);
+            entry.setUpdatedAt(Instant.now());
+        }
+        write(entry, day, winch);
+        entryRepository.saveAndFlush(entry);
+    }
+
+    /** Before a day is removed: its entry goes too (the database cascades as well). */
+    public void remove(WinchDay day) {
+        entryRepository.findByWinchDay(day).ifPresent(entry -> {
+            entryRepository.delete(entry);
+            entryRepository.flush();
+        });
+    }
+
+    /** After the link changed: the entries of all days are written anew for the linked equipment (or removed). */
+    public void rewriteAll() {
+        List<LogbookEntry> entries = entryRepository.findAllByWinchDayIsNotNull();
+        entryRepository.deleteAll(entries);
+        entryRepository.flush();
+        if (winch() != null) {
+            dayRepository.findAll().forEach(day -> sync(day, null));
+        }
+        log.info("Wrote the winch book into the logbook anew");
+    }
+
+    /** Days of the winch book without logbook entry (e.g. written before the logbook held them) get theirs at start. */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void writeMissing() {
+        if (winch() == null) {
+            return;
+        }
+        Set<String> written = new HashSet<>(entryRepository.findWinchDayIds());
+        List<WinchDay> missing = dayRepository.findAll().stream().filter(day -> !written.contains(day.getId())).toList();
+        missing.forEach(day -> sync(day, null));
+        if (!missing.isEmpty()) {
+            log.info("Wrote {} days of the winch book into the logbook", missing.size());
+        }
+    }
+
+    // --- the content of the entry
+
+    private void write(LogbookEntry entry, WinchDay day, MaintenanceAircraft winch) {
+        List<WinchIncident> incidents = incidentRepository.findAllByDayOrderByCreatedAt(day);
+        List<WinchPhoto> photos = photoRepository.findAllByDayOrderByUploadedAt(day);
+        List<WinchRopeDay> remarks = ropeDayRepository.findAllByDay(day);
+        Map<String, Integer> launches = launchRepository.findAllByDay(day).stream()
+                .collect(Collectors.toMap(count -> count.getRope().getId(), WinchLaunchCount::getLaunches));
+
+        Names names = access.names(incidents.stream().map(WinchIncident::getDriver).toList());
+        Map<String, WinchRope> ropes = new LinkedHashMap<>();
+        Stream.of(incidents.stream().map(WinchIncident::getRope), photos.stream().map(WinchPhoto::getRope), remarks.stream().map(WinchRopeDay::getRope),
+                launchRepository.findAllByDay(day).stream().map(WinchLaunchCount::getRope))
+                .flatMap(Function.identity())
+                .sorted(Comparator.comparingInt(WinchRope::getPosition).thenComparing(WinchRope::getName))
+                .forEach(rope -> ropes.putIfAbsent(rope.getId(), rope));
+
+        int launchTotal = launches.values().stream().mapToInt(Integer::intValue).sum();
+        entry.setAircraft(winch);
+        entry.setDate(day.getDate());
+        entry.setKind(LogbookKind.WINCH_BOOK);
+        entry.setSummary(summary(launchTotal, incidents));
+        entry.setDetails(details(day, ropes.values(), launches, incidents, photos, remarks, names));
+        // compared by id: a driver may be a proxy here and the loaded entity there, which do not equal each other
+        Set<String> drivers = day.getDrivers().stream().map(User::getId).collect(Collectors.toSet());
+        entry.getPerformers().removeIf(user -> !drivers.contains(user.getId()));
+        Set<String> performers = entry.getPerformers().stream().map(User::getId).collect(Collectors.toSet());
+        day.getDrivers().stream().filter(user -> !performers.contains(user.getId())).forEach(entry.getPerformers()::add);
+        writeMaterials(entry, incidents);
+    }
+
+    private static String summary(int launches, List<WinchIncident> incidents) {
+        List<String> parts = new ArrayList<>();
+        if (launches > 0) {
+            parts.add(launches + (launches == 1 ? " Start" : " Starts"));
+        }
+        if (!incidents.isEmpty()) {
+            Set<String> types = incidents.stream().map(incident -> incident.getType().getName()).collect(Collectors.toCollection(LinkedHashSet::new));
+            parts.add(incidents.size() + (incidents.size() == 1 ? " Vorfall" : " Vorfälle") + " (" + String.join(", ", types) + ")");
+        }
+        String summary = "Windenbetrieb" + (parts.isEmpty() ? "" : ": " + String.join(", ", parts));
+        return summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…";
+    }
+
+    private String details(WinchDay day, Iterable<WinchRope> ropes, Map<String, Integer> launches, List<WinchIncident> incidents, List<WinchPhoto> photos,
+            List<WinchRopeDay> remarks, Names names) {
+        List<String> blocks = new ArrayList<>();
+        if (day.getRemark() != null) {
+            blocks.add("Bemerkung des Tages: " + day.getRemark());
+        }
+        for (WinchRope rope : ropes) {
+            List<String> lines = new ArrayList<>();
+            int ropeLaunches = launches.getOrDefault(rope.getId(), 0);
+            lines.add(rope.getName() + (ropeLaunches > 0 ? " – " + ropeLaunches + (ropeLaunches == 1 ? " Start" : " Starts") : ""));
+            incidents.stream().filter(incident -> incident.getRope().getId().equals(rope.getId())).forEach(incident -> {
+                String driver = Optional.ofNullable(names.of(incident.getDriver())).map(person -> person.name()).orElse(null);
+                lines.add("• " + TIME.format(incident.getCreatedAt().atZone(zone)) + " " + incident.getType().getName()
+                        + (driver == null ? "" : " (" + driver + ")") + (incident.getComment() == null ? "" : ": " + incident.getComment()));
+                incident.getAnswers().forEach(answer -> lines.add("  " + answer.getQuestion() + " " + answerText(answer)));
+                if (!incident.getMaterials().isEmpty()) {
+                    lines.add("  Material: " + incident.getMaterials().stream().map(WinchIncidentMaterial::label).collect(Collectors.joining(", ")));
+                }
+            });
+            remarks.stream().filter(remark -> remark.getRope().getId().equals(rope.getId()) && remark.getRemark() != null)
+                    .forEach(remark -> lines.add("• Bemerkung: " + remark.getRemark()));
+            long photoCount = photos.stream().filter(photo -> photo.getRope().getId().equals(rope.getId())).count();
+            if (photoCount > 0) {
+                lines.add("• " + photoCount + (photoCount == 1 ? " Foto" : " Fotos") + " im Windenbuch");
+            }
+            blocks.add(String.join("\n", lines));
+        }
+        return blocks.isEmpty() ? null : String.join("\n\n", blocks);
+    }
+
+    /** Yes/no in German, everything else as entered. */
+    static String answerText(WinchIncidentAnswer answer) {
+        if (answer.getAnswerType() == WinchAnswerType.YES_NO) {
+            return "YES".equals(answer.getAnswer()) ? "Ja" : "Nein";
+        }
+        return answer.getAnswer();
+    }
+
+    /** The material of all incidents of the day, one line per item; only listed, the incidents booked it. */
+    private static void writeMaterials(LogbookEntry entry, List<WinchIncident> incidents) {
+        Map<String, LogbookMaterial> lines = new LinkedHashMap<>();
+        incidents.stream().flatMap(incident -> incident.getMaterials().stream()).forEach(material -> {
+            String key = material.getItem() != null ? material.getItem().getId() : material.getItemName() + "|" + material.getUnit();
+            LogbookMaterial line = lines.computeIfAbsent(key, ignored -> {
+                LogbookMaterial created = new LogbookMaterial();
+                created.setEntry(entry);
+                created.setItem(material.getItem());
+                created.setItemName(material.getItemName());
+                created.setUnit(material.getUnit());
+                return created;
+            });
+            if (material.getQuantity() != null) {
+                line.setQuantity((line.getQuantity() == null ? 0 : line.getQuantity()) + material.getQuantity());
+            }
+        });
+        entry.getMaterials().clear();
+        int position = 0;
+        for (LogbookMaterial line : lines.values()) {
+            line.setPosition(position++);
+            entry.getMaterials().add(line);
+        }
+    }
+}

@@ -28,6 +28,7 @@ import java.security.Principal;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/participant")
+/** Members (participants): schedule administrators and member administrators ("Mitglieder-Admin"). */
 public class ParticipantController {
 
     private final ParticipantService participantService;
@@ -39,22 +40,23 @@ public class ParticipantController {
     }
 
     @GetMapping("/list")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<List<Participant>> listParticipants() {
         return ResponseEntity.ok(participantService.listParticipants());
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<Page<Participant>> listParticipants(@SortDefault.SortDefaults({
                 @SortDefault(sort = "lastname", direction = org.springframework.data.domain.Sort.Direction.ASC),
                 @SortDefault(sort = "firstname", direction = org.springframework.data.domain.Sort.Direction.ASC)
-            }) @PageableDefault(size = 20) final Pageable pageable, @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(participantService.listParticipants(pageable, search));
+            }) @PageableDefault(size = 20) final Pageable pageable, @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<String> hideStatus, @RequestParam(defaultValue = "false") boolean hideNoStatus) {
+        return ResponseEntity.ok(participantService.listParticipants(pageable, search, hideStatus, hideNoStatus));
     }
 
     @GetMapping("/fetch/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<Participant> getParticipant(@PathVariable String id) {
         return ResponseEntity.ok(participantService.getParticipant(id));
     }
@@ -66,20 +68,20 @@ public class ParticipantController {
     }
 
     @PostMapping("/save")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<Participant> createOrUpdateParticipant(@RequestBody Participant participant) {
         return ResponseEntity.ok(participantService.createOrUpdateParticipant(participant));
     }
 
     @DeleteMapping("/delete/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<Void> deleteParticipant(@PathVariable String id) {
         participantService.deleteParticipant(id);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/import")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<ParticipantDiff> importParticipants(@RequestBody MultipartFile file) {
         try {
             return ResponseEntity.ok(participantService.importParticipants(file));
@@ -95,14 +97,14 @@ public class ParticipantController {
      * {@code 403} the account may not read the member list, {@code 502} Vereinsflieger not reachable.
      */
     @PostMapping("/import/vereinsflieger")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<ParticipantDiff> importFromVereinsflieger(@RequestBody(required = false) VFMemberImportRequest request, Principal principal) {
         return ResponseEntity.ok(vfMemberImportService.importMembers(request, principal.getName()));
     }
 
     /** Takes over the new and changed participants of an import result in one go ("Alle übernehmen"). */
     @PostMapping("/import/accept")
-    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<ImportAcceptResult> acceptImport(@Valid @RequestBody ImportAcceptRequest request) {
         return ResponseEntity.ok(participantService.acceptImport(request.participants()));
     }

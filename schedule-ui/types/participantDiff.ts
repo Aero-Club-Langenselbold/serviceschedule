@@ -3,10 +3,10 @@ import type { Participant } from './participant'
 type SkippedMember = {
     name: string
     email: string | null
-    reason: 'STATUS' | 'NO_EMAIL' | 'NO_BIRTHDAY' | 'LEFT' | 'DUPLICATE_EMAIL'
+    reason: 'NO_EMAIL' | 'NO_BIRTHDAY' | 'LEFT' | 'DUPLICATE_EMAIL'
     // member status in Vereinsflieger (e.g. "Fördernd")
     status: string | null
-    // what the member would become; only for members skipped for their status or exit with e-mail and birthday
+    // what the member would become; only for members who left, with e-mail and birthday
     participant: Participant | null
 }
 
@@ -18,14 +18,25 @@ type AttributeMapping = {
     service: string | null
 }
 
+/** A field an import changes. */
+type ChangedField = 'firstname' | 'lastname' | 'email' | 'dateOfBirth' | 'memberSince' | 'memberStatus' | 'services'
+
+/** A changed participant: the member as stored (incl. changes made in the member list) and the fields the import changes. */
+type ParticipantChange = {
+    email: string
+    existing: Participant
+    fields: ChangedField[]
+}
+
 type ParticipantDiff = {
     newParticipants: Participant[]
     updatedParticipants: Participant[]
     unchangedParticipants: Participant[]
     missingParticipants: Participant[]
+    changes: ParticipantChange[]
     // Vereinsflieger import only (empty for the CSV import)
     skippedMembers?: SkippedMember[]
     attributeMappings?: AttributeMapping[]
 }
 
-export type { ParticipantDiff, SkippedMember, AttributeMapping }
+export type { ParticipantDiff, SkippedMember, AttributeMapping, ParticipantChange, ChangedField }

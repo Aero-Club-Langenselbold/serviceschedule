@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -292,6 +293,19 @@ public final class MaintenanceDtos {
             InventoryStockStatus status) {
     }
 
-    public record InventoryHistoryResponse(String id, InventoryHistoryAction action, Integer quantity, Person actor, Instant createdAt) {
+    /** quantity: the stock after the action; change: what the action changed (negative = taken out), null on creation. */
+    public record InventoryHistoryResponse(String id, InventoryHistoryAction action, Integer quantity, Integer change, Person actor, Instant createdAt) {
+    }
+
+    /** One counted item of a stocktaking: the stock really found. */
+    public record StocktakingCount(@NotBlank @Size(max = 36) String itemId, @NotNull @PositiveOrZero @Max(1_000_000) Integer quantity) {
+    }
+
+    /** The items counted in a stocktaking; items not listed stay as they are. */
+    public record StocktakingRequest(@NotEmpty List<@Valid @NotNull StocktakingCount> counts) {
+    }
+
+    /** counted: items in the request, corrected: of those, the ones whose stock was different. */
+    public record StocktakingResponse(int counted, int corrected, List<InventoryItemResponse> items) {
     }
 }

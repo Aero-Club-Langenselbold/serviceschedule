@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, user } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, user } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -68,9 +68,7 @@ const menu = computed(() => {
   const items: any[] = []
   const schedules: any[] = []
   if (canManageSchedule.value) {
-    // adding and importing are reached through the buttons of the list pages
     schedules.push(
-      { label: t('nav.participants.list'), icon: 'i-lucide-users', to: '/participants/list' },
       { label: t('nav.service.list'), icon: 'i-lucide-briefcase', to: '/service/list' },
       { label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' }
     )
@@ -86,6 +84,18 @@ const menu = computed(() => {
       icon: 'i-lucide-calendar-days',
       defaultOpen: true,
       children: schedules
+    })
+  }
+  // the members of the club (schedule and member administrators); adding and importing are reached through the buttons
+  // of the list
+  if (canManageMembers.value) {
+    items.push({
+      label: t('nav.members.menu'),
+      icon: 'i-lucide-users',
+      defaultOpen: true,
+      children: [
+        { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' }
+      ]
     })
   }
   // Every signed in user works on maintenance tasks and defects, writes the logbook and counts the inventory; the templates are for

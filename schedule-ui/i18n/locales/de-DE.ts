@@ -188,9 +188,10 @@ export default defineI18nLocale(async locale => {
         notifications: 'Benachrichtigungen',
         about: 'About',
         contact: 'Kontakt',
-        participants: {
-          list: 'Teilnehmer anzeigen',
-          add: 'Teilnehmer hinzufügen'
+        members: {
+          menu: 'Mitglieder',
+          list: 'Mitgliederliste',
+          add: 'Mitglied hinzufügen'
         },
         service: {
           list: 'Dienste anzeigen',
@@ -262,35 +263,49 @@ export default defineI18nLocale(async locale => {
       },
       participants: {
         filter: 'Filter',
-        add: 'Neuen Teilnehmer hinzufügen',
+        add: 'Neues Mitglied hinzufügen',
         actions: 'Aktionen',
         firstname: 'Vorname',
         lastname: 'Nachname',
         fullname: 'Name',
         email: 'Email',
         dateOfBirth: 'Geburtsdatum',
-        status: 'Status',
+        status: 'Mitgliedsstatus',
+        noStatus: 'ohne Status',
+        hideStatus: 'Status ausblenden',
+        hideStatusPlaceholder: 'Status ausblenden …',
+        statusPlaceholder: 'z. B. Aktiv',
+        schedule: 'Dienstplan',
+        scheduleHint: 'Mitglieder mit mindestens einem Dienst stehen im Dienstplan. Ihre Standardantwort für nicht beantwortete Termine kommt aus dem Mitgliedsstatus (Einstellungen › Dienstplan-Administration) und lässt sich pro Mitglied überschreiben.',
+        notOnSchedule: 'nicht im Dienstplan',
+        available: 'Ich kann',
+        unavailable: 'Ich kann nicht',
+        overridden: 'überschrieben',
+        statusDefault: 'Standard des Status ({value})',
         maxAssignments: 'Maximale Dienste/Dienstplan',
         minAssignments: 'Minimale Dienste/Dienstplan',
         registrationKey: 'Registrierungsschlüssel',
         services: 'Zugeordnete Dienste',
         save: 'Speichern',
-        success: 'Teilnehmer erfolgreich gespeichert',
-        error: 'Fehler beim Speichern des Teilnehmers',
-        exists: 'Teilnehmer existiert bereits',
-        list: 'Teilnehmerliste',
-        active: 'Aktiver Teilnehmer',
-        inactive: 'Passiver Teilnehmer',
+        success: 'Mitglied erfolgreich gespeichert',
+        error: 'Fehler beim Speichern des Mitglieds',
+        exists: 'Mitglied existiert bereits',
+        list: 'Mitgliederliste',
         autoAssign: 'Automatisch zuordnen',
-        statusInfo: 'Aktive Teilnehmer (bzw. Mitglieder) werden automatisch bei neuen Dienstplänen für alle verfügbaren Tage berücksichtigt. Passive Teilnehmer (bzw. Mitglieder) werden nur für Tage berücksichtigt, für die sie sich explizit eintragen.',
-        updateFailure: 'Fehler beim Aktualisieren des Teilnehmers',
-        updateSuccess: 'Teilnehmer erfolgreich aktualisiert',
-        deleteSuccess: 'Teilnehmer erfolgreich gelöscht',
-        deleteFailure: 'Fehler beim Löschen des Teilnehmers',
-        import: 'Teilnehmer importieren',
+        scheduleInfo: 'Mit mindestens einem Dienst steht das Mitglied im Dienstplan. Für Termine, die es nicht beantwortet, gilt die Standardantwort seines Mitgliedsstatus, außer du überschreibst sie hier.',
+        updateFailure: 'Fehler beim Aktualisieren des Mitglieds',
+        updateSuccess: 'Mitglied erfolgreich aktualisiert',
+        deleteSuccess: 'Mitglied erfolgreich gelöscht',
+        deleteFailure: 'Fehler beim Löschen des Mitglieds',
+        import: 'Mitglieder importieren',
         importFile: 'CSV-Datei auswählen',
-        importSuccess: 'Teilnehmer erfolgreich importiert',
-        importFailure: 'Fehler beim Importieren der Teilnehmer',
+        importSuccess: 'Mitglied erfolgreich importiert',
+        importFailure: 'Fehler beim Importieren der Mitglieder',
+        importHint: 'Es werden alle Mitglieder mit ihrem Status übernommen. Dienste erhalten nur Mitglieder, deren Status laut Dienstplan-Administration in den Dienstplan aufgenommen wird. Beim Übernehmen werden die Dienste eines Mitglieds durch die des Imports ersetzt.',
+        showUnchanged: 'Unveränderte Mitglieder anzeigen ({count})',
+        hideUnchanged: 'Unveränderte Mitglieder ausblenden ({count})',
+        noChanges: 'Der Import enthält keine Änderungen.',
+        accept: 'Übernehmen',
         vf: {
           csvTitle: 'CSV-Datei',
           title: 'Aus Vereinsflieger',
@@ -311,14 +326,13 @@ export default defineI18nLocale(async locale => {
           noService: 'kein Dienst',
           skippedShow: 'Nicht importierte Mitglieder anzeigen ({count})',
           skippedHide: 'Nicht importierte Mitglieder ausblenden ({count})',
-          skippedHint: 'Mitglieder, die wegen ihres Status oder Austritts nicht importiert wurden, kannst du auswählen und trotzdem übernehmen. Ohne E-Mail-Adresse oder Geburtsdatum geht das nicht.',
+          skippedHint: 'Ausgetretene Mitglieder kannst du auswählen und trotzdem übernehmen. Ohne E-Mail-Adresse oder Geburtsdatum geht das nicht.',
           skippedAccept: 'Ausgewählte übernehmen ({count})',
           kinds: {
             FUNCTION: 'Funktion'
           },
           noStatus: 'ohne',
           reasons: {
-            STATUS: 'Status: {status}',
             NO_EMAIL: 'keine E-Mail-Adresse',
             NO_BIRTHDAY: 'kein Geburtsdatum',
             LEFT: 'ausgetreten',
@@ -329,9 +343,9 @@ export default defineI18nLocale(async locale => {
         acceptAll: {
           title: 'Alle übernehmen',
           button: 'Alle übernehmen ({count})',
-          summary: '{created} neue und {updated} geänderte Teilnehmer sind noch nicht übernommen.',
-          confirm: '{created} neue Teilnehmer werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Eintrittsdatum und Dienste). Im Import fehlende Teilnehmer bleiben erhalten.',
-          success: '{created} Teilnehmer angelegt, {updated} aktualisiert'
+          summary: '{created} neue und {updated} geänderte Mitglieder sind noch nicht übernommen.',
+          confirm: '{created} neue Mitglieder werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Eintrittsdatum, Mitgliedsstatus und Dienste – auch von Hand geänderte Dienste werden ersetzt). Im Import fehlende Mitglieder bleiben erhalten.',
+          success: '{created} Mitglieder angelegt, {updated} aktualisiert'
         },
         registrationKeyCopied: 'Der Registrierungsschlüssel wurde in die Zwischenablage kopiert.',
         diff: {
@@ -476,7 +490,11 @@ export default defineI18nLocale(async locale => {
         selectAll: 'Alle auswählen',
         save: 'Speichern',
         success: 'Verfügbarkeiten erfolgreich gespeichert',
-        invalid: 'Minimale Anzahl an verfügbaren Tagen: '
+        invalid: 'Minimale Anzahl an verfügbaren Tagen: ',
+        loadError: 'Die Verfügbarkeiten konnten nicht geladen werden.',
+        saveError: 'Die Verfügbarkeiten konnten nicht gespeichert werden.',
+        notOnSchedule: 'Dir ist kein Dienst zugeordnet, deshalb stehst du nicht im Dienstplan.',
+        empty: 'Noch kein Mitglied steht im Dienstplan: Mitglieder brauchen mindestens einen Dienst.'
       },
       settings: {
         title: 'Einstellungen',
@@ -494,6 +512,22 @@ export default defineI18nLocale(async locale => {
         loadError: 'Die Einstellungen konnten nicht geladen werden.',
         invalidValue: 'Bitte gib als minimale Anzahl an verfügbaren Tagen eine Zahl von 0 bis 999 ein.',
         minParticipationHint: 'Mindestens so viele Tage muss jeder Teilnehmer als verfügbar eintragen.',
+        memberStatuses: {
+          title: 'Mitgliedsstatus und Dienstplan',
+          hint: 'Mitglieder mit einem Status, der in den Dienstplan aufgenommen wird, erhalten beim Import ihre Dienste (Funktionen aus Vereinsflieger und Dienste, die bei jedem Import hinzugefügt werden). Die Standardantwort gilt für Termine, die ein Mitglied nicht beantwortet; in der Mitgliederliste lässt sie sich pro Mitglied überschreiben. Status ohne Einstellung werden nicht aufgenommen und können nicht.',
+          name: 'Bezeichnung',
+          addToSchedule: 'In Dienstplan aufnehmen',
+          defaultAvailable: 'Standard: Ich kann',
+          notConfigured: 'nicht eingestellt',
+          members: 'kein Mitglied | 1 Mitglied | {n} Mitglieder',
+          add: 'Status hinzufügen',
+          remove: 'Status „{name}“ entfernen',
+          configure: 'Einstellen',
+          save: 'Status speichern',
+          success: 'Mitgliedsstatus gespeichert',
+          invalid: 'Jeder Status braucht einen Namen (höchstens 50 Zeichen), und jeder Name darf nur einmal vorkommen.',
+          empty: 'Noch keine Status eingestellt.'
+        },
         noAdminSettings: 'Hier gibt es derzeit keine Einstellungen.',
         vf: {
           title: 'Vereinsflieger',
@@ -870,7 +904,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Flugzeug/Gerät',
           allKinds: 'Alle',
           kind: 'Art',
-          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung' },
+          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung', WINCH_BOOK: 'Windenbuch' },
           date: 'Datum',
           futureDate: 'Einträge können nicht in der Zukunft liegen.',
           summary: 'Was wurde gemacht?',
@@ -904,6 +938,8 @@ export default defineI18nLocale(async locale => {
           updatedBy: 'zuletzt bearbeitet von {name} · {date}',
           entriesOfDefect: 'Logbuch',
           noEntriesOfDefect: 'Noch nicht im Logbuch dokumentiert.',
+          winchBookHint: 'Dieser Eintrag kommt aus dem Windenbuch und ändert sich mit jedem Eintrag dort.',
+          openWinchDay: 'Im Windenbuch öffnen',
           document: 'Im Logbuch dokumentieren'
         },
         schedule: {
@@ -980,7 +1016,29 @@ export default defineI18nLocale(async locale => {
           historyOf: 'Verlauf: {name}',
           loadingHistory: 'Verlauf wird geladen …',
           noHistory: 'Noch kein Verlauf.',
-          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt', LOGBOOK_CONSUMED: 'Verbraucht (Logbuch)', LOGBOOK_RETURNED: 'Zurückgebucht (Logbuch)', TASK_CONSUMED: 'Verbraucht (Aufgabe)', TASK_RETURNED: 'Zurückgebucht (Aufgabe)', DEFECT_CONSUMED: 'Verbraucht (Mangel)', DEFECT_RETURNED: 'Zurückgebucht (Mangel)' }
+          countedChange: '{stock} ({change})',
+          actions: { CREATED: 'Angelegt', UPDATED: 'Bearbeitet', COUNTED: 'Gezählt', LOGBOOK_CONSUMED: 'Verbraucht (Logbuch)', LOGBOOK_RETURNED: 'Zurückgebucht (Logbuch)', TASK_CONSUMED: 'Verbraucht (Aufgabe)', TASK_RETURNED: 'Zurückgebucht (Aufgabe)', DEFECT_CONSUMED: 'Verbraucht (Mangel)', DEFECT_RETURNED: 'Zurückgebucht (Mangel)', WINCH_CONSUMED: 'Verbraucht (Windenbuch)', WINCH_RETURNED: 'Zurückgebucht (Windenbuch)', STOCKTAKEN: 'Inventur' }
+        },
+        stocktaking: {
+          title: 'Inventur',
+          description: 'Bestand nach Lagerort durchgehen und mit der echten Zählung abgleichen. Gespeichert wird erst am Ende, alles auf einmal.',
+          progress: '{counted} von {total} gezählt',
+          openOnly: 'Nur noch nicht gezählte',
+          allCounted: 'Alles gezählt – jetzt speichern.',
+          noLocation: 'Ohne Lagerort',
+          expected: 'Soll: {stock}',
+          changed: 'abweichend',
+          matches: 'stimmt',
+          counted: 'Ist',
+          countedOf: 'Gezählter Bestand von {name}',
+          confirm: 'Stimmt',
+          reset: 'Zählung von {name} zurücksetzen',
+          summary: '{counted} gezählt, davon {differences} mit Abweichung.',
+          discard: 'Verwerfen',
+          save: 'Inventur speichern',
+          confirmTitle: 'Inventur speichern?',
+          confirmText: '{counted} Artikel wurden gezählt. Bei {differences} wird der Bestand auf die Zählung korrigiert; alle gezählten Artikel bekommen einen Eintrag im Verlauf.',
+          saved: 'Inventur gespeichert: {counted} gezählt, {corrected} korrigiert.'
         },
         templates: {
           title: 'Aufgaben-Vorlagen',
@@ -996,6 +1054,11 @@ export default defineI18nLocale(async locale => {
           allTypes: 'alle Muster',
           steps: 'Keine Schritte | 1 Schritt | {count} Schritte'
         }
+      },
+      photos: {
+        take: 'Foto aufnehmen',
+        choose: 'Aus Galerie',
+        upload: 'Foto hochladen'
       },
       winch: {
         title: 'Windenbuch',
@@ -1055,19 +1118,6 @@ export default defineI18nLocale(async locale => {
           tooLarge: 'Das Foto ist zu groß (höchstens 10 MB).',
           notAccepted: '{name} kann nicht hochgeladen werden: nur JPEG-, PNG-, WebP- und GIF-Bilder bis 10 MB.'
         },
-        history: {
-          open: 'Vorige Einträge',
-          title: 'Vorige Einträge',
-          description: 'Alle Tage im Windenbuch, die neuesten zuerst.',
-          year: 'Jahr',
-          date: 'Datum',
-          incidents: 'Vorfälle',
-          noIncidents: 'Keine Vorfälle',
-          launches: 'Starts',
-          extras: 'Fotos & Bemerkungen',
-          remarks: 'Bemerkungen',
-          openDay: 'Ansehen'
-        },
         settings: {
           title: 'Windenbuch-Einstellungen',
           description: 'Seile der Winde und die Vorfälle, die im Windenbuch erfasst werden können.',
@@ -1107,7 +1157,37 @@ export default defineI18nLocale(async locale => {
           title: 'Checklisten der Winde',
           open: 'Checkliste von heute'
         },
-        logbook: 'Logbuch der Winde'
+        logbook: 'Logbuch der Winde',
+        logbookEntry: 'Im Logbuch',
+        unlinked: 'Frühere Tage stehen im Logbuch der Winde. Dafür muss ein Windenbuch-Admin die Winde in den Einstellungen mit dem Mängelbuch verknüpfen.',
+        unlinkedAdmin: 'Frühere Tage stehen im Logbuch der Winde. Verknüpfe dazu in den Windenbuch-Einstellungen die Winde mit dem Mängelbuch.',
+        questions: {
+          required: 'Bitte beantworten.',
+          number: 'Bitte eine Zahl eingeben.',
+          yes: 'Ja',
+          no: 'Nein',
+          none: 'Keine Fragen',
+          edit: 'Fragen | 1 Frage | {count} Fragen',
+          title: 'Fragen zu „{type}“',
+          hint: 'Diese Fragen beantwortet der Windenfahrer beim Erfassen des Vorfalls. Pflichtfragen müssen beantwortet werden. Bereits gegebene Antworten bleiben unverändert erhalten.',
+          placeholder: 'z. B. Wurde der Seilriss behoben?',
+          question: 'Frage {number}',
+          remove: 'Frage entfernen',
+          answerType: 'Antwortart',
+          answerTypes: { YES_NO: 'Ja/Nein', TEXT: 'Freitext', NUMBER: 'Zahl', CHOICE: 'Auswahl' },
+          requiredLabel: 'Pflichtfrage',
+          options: 'Antwortmöglichkeiten',
+          optionsHint: 'Eine Möglichkeit pro Zeile.',
+          optionsMissing: 'Mindestens zwei Möglichkeiten angeben.',
+          add: 'Frage hinzufügen',
+          saved: 'Fragen gespeichert'
+        },
+        materials: {
+          title: 'Verbrauchtes Material (optional)',
+          add: 'Material aus dem Inventar',
+          hint: 'Stückzahlen werden aus dem Inventar abgebucht, Füllstände nur vermerkt.',
+          stock: 'Bestand: {stock}'
+        }
       },
       operations: {
         loadError: 'Die Checklisten konnten nicht geladen werden.',
@@ -1264,7 +1344,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_SCHEDULE_MANAGE: 'Dienstpläne verwalten',
           PERMISSION_ALARM_MANAGE: 'Alarmanlage verwalten',
           PERMISSION_MAINTENANCE_MANAGE: 'Wartung verwalten',
-          PERMISSION_OPERATIONS_MANAGE: 'Betriebsadmin'
+          PERMISSION_OPERATIONS_MANAGE: 'Betriebsadmin',
+          PERMISSION_MEMBER_MANAGE: 'Mitglieder-Admin'
         }
       },
       statistics: {

@@ -111,11 +111,16 @@ INSERT INTO alarm (id, version, alarm_timestamp, system_timestamp, rfid_id, inte
 INSERT INTO service (id, version, servicename, add_at_import) VALUES
     ('st-sv1', 0, 'Flugleiter', false),
     ('st-sv2', 0, 'Windenfahrer', false);
-INSERT INTO participant (id, version, firstname, lastname, email, status, date_of_birth, max_assignments, min_assignments) VALUES
-    ('st-p1', 0, 'Tina', 'Test', 'test@test.com', 'ACTIVE', '1990-01-01', 0, 0),
-    ('st-p2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'ACTIVE', '1980-01-01', 0, 0),
-    ('st-p3', 0, 'Ina', 'Inaktiv', 'ina@example.org', 'INACTIVE', '1980-01-01', 0, 0),
-    ('st-p4', 0, 'Nina', 'Null', 'nina@example.org', 'ACTIVE', '1980-01-01', 0, 0);
+INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) VALUES
+    ('st-p1', 0, 'Tina', 'Test', 'test@test.com', 'AVAILABLE', '1990-01-01', 0, 0),
+    ('st-p2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01', 0, 0),
+    ('st-p3', 0, 'Ina', 'Inaktiv', 'ina@example.org', NULL, '1980-01-01', 0, 0),
+    ('st-p4', 0, 'Nina', 'Null', 'nina@example.org', 'AVAILABLE', '1980-01-01', 0, 0);
+-- on the plans = at least one service; Ina has none (no longer on the plans)
+INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES
+    ('st-p1', 'st-sv1', true),
+    ('st-p2', 'st-sv2', true),
+    ('st-p4', 'st-sv1', true);
 INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES
     ('st-pl1', 0, 'Saison 2025', NULL, '2025-03-01 00:00:00', '2025-10-31 00:00:00', true),
     ('st-pl2', 0, 'Entwurf 2025', NULL, '2025-07-01 00:00:00', '2025-07-31 00:00:00', false);

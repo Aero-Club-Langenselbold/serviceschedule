@@ -103,7 +103,10 @@ describe('Trophies page', () => {
     expect(own[0]!.text()).toContain('60 points')
     expect(rows[0]!.text()).toContain('Member')
     expect(rows[3]!.text()).toContain('no points')
-    expect(leaderboard.text()).toContain('Nobody sees names')
+    expect(leaderboard.text()).toContain('Leaderboard of members based on their trophy points.')
+    // anonymised: every other line only says "Member"
+    rows.filter(row => row.attributes('data-leaderboard-me') === undefined)
+      .forEach(row => expect(row.text()).toMatch(/^\d+\.\s*Member\d/))
   })
 
   it('switches to the leaderboard from the summary', async () => {

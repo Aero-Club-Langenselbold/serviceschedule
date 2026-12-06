@@ -57,9 +57,11 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        for (String table : List.of("winch_book_setting", "user_notification", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
-                "winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_launch_count", "winch_day_driver", "winch_day",
-                "winch_rope", "winch_incident_type", "auth_user_permissions")) {
+        for (String table : List.of("winch_book_setting", "user_notification", "maintenance_logbook_material", "maintenance_logbook_performer",
+                "maintenance_logbook_entry", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
+                "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident", "winch_rope_day",
+                "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type",
+                "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = '9999'");
@@ -470,52 +472,250 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(call(HttpMethod.GET, "maintenance/winch/days/" + yesterday, USER, null), HttpStatus.NOT_FOUND);
     }
 
+    /** Creates the winch as equipment of the defect book and links the winch book to it; answers its id. */
+    private String linkWinch() throws Exception {
+        ResponseEntity<String> created = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1"));
+        expectStatus(created, HttpStatus.CREATED);
+        String winch = json(created).get("id").asText();
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, Map.of("aircraftId", winch)), HttpStatus.OK);
+        return winch;
+    }
+
+    private JsonNode winchLogbook(String winch) throws Exception {
+        ResponseEntity<String> response = call(HttpMethod.GET, "maintenance/logbook?aircraftId=" + winch, USER, null);
+        expectStatus(response, HttpStatus.OK);
+        return json(response).get("content");
+    }
+
     @Test
-    void testListsTheDaysOfAYearNewestFirst() throws Exception {
+    void testTheDaysAppearInTheLogbookOfTheWinchAndFollowEveryChange() throws Exception {
         JsonNode settings = setUpWinch();
         String seil1 = idOf(settings.get("ropes"), "Seil 1");
-        String seil2 = idOf(settings.get("ropes"), "Seil 2");
         String riss = idOf(settings.get("incidentTypes"), "Seilriss");
-        String schlaufe = idOf(settings.get("incidentTypes"), "Schlaufe");
-        int year = today().getYear();
-        earlierDay("d-old", LocalDate.of(year - 2, 5, 1), seil1, riss);
-        // on the 1st of January that day is today
-        boolean firstOfJanuary = today().getDayOfYear() == 1;
-        if (!firstOfJanuary) {
-            earlierDay("d-jan", LocalDate.of(year, 1, 1), seil1, riss);
+        LocalDate earlier = today().minusDays(3);
+        earlierDay("d-earlier", earlier, seil1, riss);
+
+        // linking writes the days written so far
+        String winch = linkWinch();
+        JsonNode entries = winchLogbook(winch);
+        Assertions.assertThat(entries).hasSize(1);
+        JsonNode old = entries.get(0);
+        Assertions.assertThat(old.get("date").asText()).isEqualTo(earlier.toString());
+        Assertions.assertThat(old.get("kind").asText()).isEqualTo("WINCH_BOOK");
+        Assertions.assertThat(old.get("winchBook").asBoolean()).isTrue();
+        Assertions.assertThat(old.get("summary").asText()).isEqualTo("Windenbetrieb: 1 Vorfall (Seilriss)");
+        Assertions.assertThat(old.get("details").asText()).contains("Bemerkung des Tages: Viel Seitenwind", "Seil 1", "Seilriss (test@test.com)");
+        Assertions.assertThat(names(old.get("performers"), "/name")).containsExactly("test@test.com");
+
+        // every change of today is written into its entry
+        expectStatus(countLaunch(createHeadersWithToken(USER), seil1), HttpStatus.OK);
+        JsonNode page = json(countLaunch(other(), seil1));
+        String entryId = page.get("logbookEntryId").asText();
+        Assertions.assertThat(page.at("/winch/id").asText()).isEqualTo(winch);
+        JsonNode entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("date").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts");
+        Assertions.assertThat(names(entry.get("performers"), "/name")).containsExactly("other@test.com", "test@test.com");
+
+        expectStatus(addIncident(createHeadersWithToken(USER), seil1, riss, "am Seilende"), HttpStatus.CREATED);
+        page = json(remark("maintenance/winch/days/" + today() + "/ropes/" + seil1 + "/remark", createHeadersWithToken(USER), "Seil getauscht", null));
+        entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts, 1 Vorfall (Seilriss)");
+        Assertions.assertThat(entry.get("details").asText()).contains("Seil 1 – 2 Starts", "Seilriss (test@test.com): am Seilende", "• Bemerkung: Seil getauscht");
+        // the entry is the same one, not written anew
+        Assertions.assertThat(page.get("logbookEntryId").asText()).isEqualTo(entryId);
+        Assertions.assertThat(entry.get("updatedBy").get("name").asText()).isEqualTo("test@test.com");
+
+        // nobody changes it in the logbook, not even administrators, and nobody writes such entries there
+        Assertions.assertThat(entry.get("editable").asBoolean()).isFalse();
+        Assertions.assertThat(entry.get("deletable").asBoolean()).isFalse();
+        expectStatus(call(HttpMethod.DELETE, "maintenance/logbook/" + entryId, ADMIN, null), HttpStatus.CONFLICT);
+        Map<String, Object> request = new HashMap<>();
+        request.put("aircraftId", winch);
+        request.put("date", today().toString());
+        request.put("kind", "WINCH_BOOK");
+        request.put("summary", "Windenbetrieb");
+        request.put("performerIds", List.of(USER_ID));
+        expectStatus(call(HttpMethod.PUT, "maintenance/logbook/" + entryId, ADMIN, request), HttpStatus.CONFLICT);
+        expectStatus(call(HttpMethod.POST, "maintenance/logbook", ADMIN, request), HttpStatus.BAD_REQUEST);
+
+        // a day without entries left disappears from the logbook
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/d-earlier-i", ADMIN, null), HttpStatus.OK);
+        JsonNode earlierPage = json(call(HttpMethod.GET, "maintenance/winch/days/" + earlier, USER, null));
+        expectStatus(remark("maintenance/winch/days/" + earlier + "/remark", createHeadersWithToken(ADMIN), "", earlierPage.at("/remark/version").asInt()),
+                HttpStatus.OK);
+        Assertions.assertThat(names(winchLogbook(winch), "/date")).containsExactly(today().toString());
+
+        // unlinking removes the entries of the winch book, linking writes them again
+        Map<String, Object> unlink = new HashMap<>();
+        unlink.put("aircraftId", null);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, unlink), HttpStatus.OK);
+        Assertions.assertThat(winchLogbook(winch)).isEmpty();
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null)).get("logbookEntryId").isNull()).isTrue();
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", ADMIN, Map.of("aircraftId", winch)), HttpStatus.OK);
+        Assertions.assertThat(winchLogbook(winch).get(0).get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts, 1 Vorfall (Seilriss)");
+    }
+
+    // --- questions of the incident types
+
+    private ResponseEntity<String> setQuestions(UserRole role, String typeId, List<Map<String, Object>> questions) {
+        return call(HttpMethod.PUT, "maintenance/winch/settings/incident-types/" + typeId + "/questions", role, Map.of("questions", questions));
+    }
+
+    private static Map<String, Object> question(String id, String text, String answerType, List<String> options, boolean required) {
+        Map<String, Object> question = new HashMap<>();
+        question.put("id", id);
+        question.put("question", text);
+        question.put("answerType", answerType);
+        question.put("options", options);
+        question.put("required", required);
+        return question;
+    }
+
+    private ResponseEntity<String> addIncident(HttpHeaders headers, String ropeId, String typeId, List<Map<String, Object>> answers,
+            List<Map<String, Object>> materials) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("ropeId", ropeId);
+        body.put("typeId", typeId);
+        body.put("answers", answers);
+        body.put("materials", materials);
+        return call(HttpMethod.POST, "maintenance/winch/incidents", headers, body);
+    }
+
+    private static JsonNode typeOf(JsonNode settings, String name) {
+        for (JsonNode type : settings.get("incidentTypes")) {
+            if (type.get("name").asText().equals(name)) {
+                return type;
+            }
         }
-        expectStatus(addIncident(createHeadersWithToken(USER), seil1, riss, null), HttpStatus.CREATED);
-        expectStatus(addIncident(other(), seil2, riss, null), HttpStatus.CREATED);
-        expectStatus(addIncident(other(), seil2, schlaufe, null), HttpStatus.CREATED);
-        expectStatus(upload(createHeadersWithToken(USER), seil1, JPEG, "seil.jpg", MediaType.IMAGE_JPEG), HttpStatus.CREATED);
+        throw new AssertionError(name + " not found");
+    }
 
-        // the current year by default
-        ResponseEntity<String> list = call(HttpMethod.GET, "maintenance/winch/days", USER, null);
-        expectStatus(list, HttpStatus.OK);
-        JsonNode content = json(list).get("content");
-        Assertions.assertThat(json(list).get("totalElements").asInt()).isEqualTo(firstOfJanuary ? 1 : 2);
-        JsonNode latest = content.get(0);
-        Assertions.assertThat(latest.get("date").asText()).isEqualTo(today().toString());
-        Assertions.assertThat(names(latest.get("drivers"), "/name")).containsExactly("other@test.com", "test@test.com");
-        Assertions.assertThat(names(latest.get("incidents"), "/name")).containsExactly("Seilriss", "Schlaufe");
-        Assertions.assertThat(latest.at("/incidents/0/count").asLong()).isEqualTo(2);
-        Assertions.assertThat(latest.get("incidentCount").asLong()).isEqualTo(3);
-        Assertions.assertThat(latest.get("photoCount").asLong()).isEqualTo(1);
-        Assertions.assertThat(latest.get("hasRemarks").asBoolean()).isFalse();
-        if (!firstOfJanuary) {
-            Assertions.assertThat(content.get(1).get("date").asText()).isEqualTo(year + "-01-01");
-            Assertions.assertThat(content.get(1).get("hasRemarks").asBoolean()).isTrue();
+    @Test
+    void testIncidentTypesAskQuestionsTheWinchDriverAnswers() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        List<Map<String, Object>> questions = List.of(
+                question(null, "Wurde der Seilriss behoben?", "YES_NO", null, true),
+                question(null, "Wo?", "CHOICE", List.of("Seilende", " Mitte ", "Mitte", ""), true),
+                question(null, "Neue Seillänge (m)", "NUMBER", null, false));
+        expectStatus(setQuestions(USER, riss, questions), HttpStatus.FORBIDDEN);
+        expectStatus(setQuestions(ADMIN, riss, List.of(question(null, "Wo?", "CHOICE", List.of("Seilende"), true))), HttpStatus.BAD_REQUEST);
+        expectStatus(setQuestions(ADMIN, riss, List.of(question("missing", "Wo?", "TEXT", null, true))), HttpStatus.BAD_REQUEST);
+        ResponseEntity<String> saved = setQuestions(ADMIN, riss, questions);
+        expectStatus(saved, HttpStatus.OK);
+        JsonNode type = typeOf(json(saved), "Seilriss");
+        Assertions.assertThat(names(type.get("questions"), "/question")).containsExactly("Wurde der Seilriss behoben?", "Wo?", "Neue Seillänge (m)");
+        Assertions.assertThat(type.at("/questions/1/options").toString()).isEqualTo("[\"Seilende\",\"Mitte\"]");
+        Assertions.assertThat(typeOf(json(saved), "Schlaufe").get("questions")).isEmpty();
+        String fixed = type.at("/questions/0/id").asText();
+        String where = type.at("/questions/1/id").asText();
+        String length = type.at("/questions/2/id").asText();
+
+        // the page of today offers them with the type
+        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
+        Assertions.assertThat(today.at("/incidentTypes/0/questions/0/answerType").asText()).isEqualTo("YES_NO");
+
+        // required questions have to be answered, every answer has to fit its question
+        HttpHeaders user = createHeadersWithToken(USER);
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "YES")), null), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "vielleicht"), Map.of("questionId", where, "answer", "Mitte")),
+                null), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "NO"), Map.of("questionId", where, "answer", "Anfang")),
+                null), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "NO"), Map.of("questionId", where, "answer", "Mitte"),
+                Map.of("questionId", length, "answer", "viel")), null), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "NO"), Map.of("questionId", where, "answer", "Mitte"),
+                Map.of("questionId", "other", "answer", "x")), null), HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null)).get("exists").asBoolean()).isFalse();
+
+        ResponseEntity<String> recorded = addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "YES"),
+                Map.of("questionId", where, "answer", "Seilende"), Map.of("questionId", length, "answer", "812,5")), null);
+        expectStatus(recorded, HttpStatus.CREATED);
+        JsonNode answers = rope(json(recorded), "Seil 1").at("/incidents/0/answers");
+        Assertions.assertThat(names(answers, "/answer")).containsExactly("YES", "Seilende", "812,5");
+        Assertions.assertThat(answers.at("/0/answerType").asText()).isEqualTo("YES_NO");
+        // an optional question may stay open
+        expectStatus(addIncident(user, seil1, riss, List.of(Map.of("questionId", fixed, "answer", "NO"), Map.of("questionId", where, "answer", "Mitte"),
+                Map.of("questionId", length, "answer", " ")), null), HttpStatus.CREATED);
+
+        // changing or removing a question keeps the answers given
+        expectStatus(setQuestions(ADMIN, riss, List.of(question(fixed, "Behoben?", "YES_NO", null, true))), HttpStatus.OK);
+        JsonNode page = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
+        Assertions.assertThat(names(rope(page, "Seil 1").at("/incidents/0/answers"), "/question"))
+                .containsExactly("Wurde der Seilriss behoben?", "Wo?", "Neue Seillänge (m)");
+        Assertions.assertThat(names(rope(page, "Seil 1").at("/incidents/1/answers"), "/question")).containsExactly("Wurde der Seilriss behoben?", "Wo?");
+        Assertions.assertThat(page.at("/incidentTypes/0/questions").size()).isEqualTo(1);
+    }
+
+    // --- material of incidents
+
+    private String inventoryItem(String name, String kind, int quantity, String category, List<String> types) throws Exception {
+        Map<String, Object> item = new HashMap<>();
+        item.put("name", name);
+        item.put("kind", kind);
+        item.put("counting", "COUNT");
+        item.put("quantity", quantity);
+        item.put("unit", "Stk");
+        item.put("category", category);
+        item.put("aircraftTypes", types);
+        ResponseEntity<String> created = call(HttpMethod.POST, "maintenance/inventory", ADMIN, item);
+        expectStatus(created, HttpStatus.CREATED);
+        return json(created).get("id").asText();
+    }
+
+    private int stock(String itemId) throws Exception {
+        for (JsonNode item : json(call(HttpMethod.GET, "maintenance/inventory", USER, null))) {
+            if (item.get("id").asText().equals(itemId)) {
+                return item.get("quantity").asInt();
+            }
         }
+        throw new AssertionError(itemId + " not found");
+    }
 
-        // other years and pages
-        JsonNode old = json(call(HttpMethod.GET, "maintenance/winch/days?year=" + (year - 2), USER, null));
-        Assertions.assertThat(names(old.get("content"), "/date")).containsExactly((year - 2) + "-05-01");
-        JsonNode paged = json(call(HttpMethod.GET, "maintenance/winch/days?year=" + year + "&size=1&page=0", USER, null));
-        Assertions.assertThat(paged.get("content")).hasSize(1);
-        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/days?year=" + (year - 1), USER, null)).get("content")).isEmpty();
+    @Test
+    void testIncidentsBookTheirMaterialOutOfTheInventory() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        String weakLink = inventoryItem("Sollbruchstelle", "CONSUMABLE", 10, null, null);
+        String drum = inventoryItem("Seiltrommel", "SPARE_PART", 2, "OTHER", List.of("Winde"));
+        String wing = inventoryItem("Flächenschoner", "SPARE_PART", 2, "AIRCRAFT", null);
+        HttpHeaders user = createHeadersWithToken(USER);
 
-        JsonNode years = json(call(HttpMethod.GET, "maintenance/winch/years", USER, null));
-        Assertions.assertThat(years.toString()).isEqualTo("[" + year + "," + (year - 2) + "]");
+        // a quantity is needed for items counted in units, spare parts need the winch linked and must fit it
+        expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", weakLink))), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", drum, "quantity", 1))), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", "missing", "quantity", 1))), HttpStatus.BAD_REQUEST);
+        linkWinch();
+        expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", wing, "quantity", 1))), HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(stock(weakLink)).isEqualTo(10);
+
+        ResponseEntity<String> recorded = addIncident(user, seil1, riss, null,
+                List.of(Map.of("itemId", weakLink, "quantity", 3), Map.of("itemId", drum, "quantity", 1)));
+        expectStatus(recorded, HttpStatus.CREATED);
+        JsonNode incident = rope(json(recorded), "Seil 1").at("/incidents/0");
+        Assertions.assertThat(names(incident.get("materials"), "/name")).containsExactly("Sollbruchstelle", "Seiltrommel");
+        Assertions.assertThat(incident.at("/materials/0/quantity").asInt()).isEqualTo(3);
+        Assertions.assertThat(stock(weakLink)).isEqualTo(7);
+        Assertions.assertThat(stock(drum)).isEqualTo(1);
+        // the history tells how much was taken out
+        JsonNode history = json(call(HttpMethod.GET, "maintenance/inventory/" + weakLink + "/history", USER, null));
+        Assertions.assertThat(history.at("/0/action").asText()).isEqualTo("WINCH_CONSUMED");
+        Assertions.assertThat(history.at("/0/change").asInt()).isEqualTo(-3);
+        // and the logbook of the winch lists the material of the day
+        JsonNode entry = json(call(HttpMethod.GET, "maintenance/logbook/" + json(recorded).get("logbookEntryId").asText(), USER, null));
+        Assertions.assertThat(names(entry.get("materials"), "/name")).containsExactly("Sollbruchstelle", "Seiltrommel");
+        Assertions.assertThat(entry.get("details").asText()).contains("Material: 3 Stk Sollbruchstelle, 1 Stk Seiltrommel");
+
+        // deleting the incident books it back
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/" + incident.get("id").asText(), user, null), HttpStatus.OK);
+        Assertions.assertThat(stock(weakLink)).isEqualTo(10);
+        Assertions.assertThat(stock(drum)).isEqualTo(2);
+        history = json(call(HttpMethod.GET, "maintenance/inventory/" + weakLink + "/history", USER, null));
+        Assertions.assertThat(history.at("/0/action").asText()).isEqualTo("WINCH_RETURNED");
+        Assertions.assertThat(history.at("/0/change").asInt()).isEqualTo(3);
     }
 
     // --- launches
@@ -587,10 +787,6 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(setLaunches(createHeadersWithToken(USER), today(), "missing", 1), HttpStatus.NOT_FOUND);
         expectStatus(countLaunch(createHeadersWithToken(USER), "missing"), HttpStatus.NOT_FOUND);
 
-        // the list of days sums up the launches of all ropes
-        JsonNode latest = json(call(HttpMethod.GET, "maintenance/winch/days", USER, null)).at("/content/0");
-        Assertions.assertThat(latest.get("launchCount").asLong()).isEqualTo(17);
-
         // 0 removes the count; a page with nothing else on it disappears
         setLaunches(createHeadersWithToken(USER), today(), seil2, 0);
         today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 0));
@@ -655,7 +851,6 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(1);
         today = json(setLaunches(createHeadersWithToken(USER), today(), seil1, 10));
         Assertions.assertThat(rope(today, "Seil 1").get("launchTotal").asLong()).isEqualTo(7);
-        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/days", USER, null)).at("/content/0/launchCount").asLong()).isEqualTo(10);
 
         // a rope with launches is used: removing it only deactivates it and its total stays
         JsonNode removed = json(call(HttpMethod.DELETE, "maintenance/winch/settings/ropes/" + seil2, ADMIN, null));
@@ -756,7 +951,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
 
         HttpHeaders kioskAdmin = kiosk("admin@test.de");
         expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", kioskAdmin, null), HttpStatus.OK);
-        expectStatus(call(HttpMethod.GET, "maintenance/winch/days", kioskAdmin, null), HttpStatus.OK);
+        expectStatus(call(HttpMethod.GET, "maintenance/logbook", kioskAdmin, null), HttpStatus.OK);
         expectStatus(call(HttpMethod.GET, "maintenance/winch/settings", kioskAdmin, null), HttpStatus.OK);
         ResponseEntity<String> recorded = addIncident(kioskAdmin, seil1, riss, null);
         expectStatus(recorded, HttpStatus.CREATED);

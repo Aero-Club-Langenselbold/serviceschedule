@@ -16,6 +16,7 @@ const ROLES: Record<string, string[]> = {
   'nobody@example.org': ['ROLE_USER'],
   'delegate@example.org': ['ROLE_USER'],
   'operations@example.org': ['ROLE_USER'],
+  'members@example.org': ['ROLE_USER'],
 }
 
 // Only administrators and users exist; whatever a member administers is a right.
@@ -24,9 +25,10 @@ const PERMISSIONS: Record<string, string[]> = {
   'alarm@example.org': ['PERMISSION_ALARM_MANAGE'],
   'delegate@example.org': ['PERMISSION_SCHEDULE_MANAGE'],
   'operations@example.org': ['PERMISSION_OPERATIONS_MANAGE'],
+  'members@example.org': ['PERMISSION_MEMBER_MANAGE'],
 }
 
-export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations'
+export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members'
 
 export const sessionFor = (role: Role) => {
   const username = `${role}@example.org`
@@ -48,18 +50,21 @@ function createState() {
   const early = { id: 's1', servicename: 'Frühdienst', addAtImport: true, settings: [{ ...setting }] }
   const late = { id: 's2', servicename: 'Spätdienst', addAtImport: false, settings: [{ ...setting, startTime: '13:00', endTime: '20:00' }] }
 
-  const person = (id: string, firstname: string, lastname: string, status: string, services: any[]) => ({
+  // member status of the club; the default answer on the plans comes from it unless availabilityOverride is set
+  const person = (id: string, firstname: string, lastname: string, memberStatus: string | null, services: any[]) => ({
     id, firstname, lastname, fullname: `${firstname} ${lastname}`,
-    email: `${firstname.toLowerCase()}@example.org`, dateOfBirth: day('1990-03-15'), status,
+    email: `${firstname.toLowerCase()}@example.org`, dateOfBirth: day('1990-03-15'), memberStatus, availabilityOverride: null as string | null,
     minAssignments: 2, maxAssignments: 5, registrationKey: `KEY-${id}`,
     participantServices: services.map(service => ({ service, autoAssign: true })),
     services,
   })
 
-  const anna = person('p1', 'Anna', 'Albers', 'ACTIVE', [early, late])
-  const ben = person('p2', 'Ben', 'Becker', 'INACTIVE', [early])
+  const anna = person('p1', 'Anna', 'Albers', 'Aktiv', [early, late])
+  const ben = person('p2', 'Ben', 'Becker', 'Passiv', [early])
   // The participant linked to the "user" login.
-  const user = { ...person('p3', 'Uta', 'User', 'ACTIVE', [early, late]), email: 'user@example.org' }
+  const user = { ...person('p3', 'Uta', 'User', 'Aktiv', [early, late]), email: 'user@example.org' }
+  // a supporting member: in the member list, not on the plans
+  const frieda = person('p4', 'Frieda', 'Förder', 'Fördernd', [])
 
   const serviceDate = (id: string, date: string, service: any) => ({
     id, date: day(date), mandatoryAssignees: 2, startTime: '09:00', endTime: '17:00', service,
@@ -93,7 +98,12 @@ function createState() {
 
   return {
     services: [early, late],
-    participants: [anna, ben, user],
+    participants: [anna, ben, user, frieda],
+    memberStatuses: [
+      { id: 'ms1', name: 'Aktiv', addToSchedule: true, defaultAvailable: true },
+      { id: 'ms2', name: 'Passiv', addToSchedule: true, defaultAvailable: false },
+      { id: 'ms3', name: 'Fördernd', addToSchedule: false, defaultAvailable: false },
+    ] as { id: string, name: string, addToSchedule: boolean, defaultAvailable: boolean }[],
     plans: [openPlan, publishedPlan, emptyPlan] as any[],
     availabilities: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
@@ -101,10 +111,11 @@ function createState() {
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
     importDiff: {
-      newParticipants: [person('p9', 'Nora', 'Neu', 'ACTIVE', [early])],
+      newParticipants: [person('p9', 'Nora', 'Neu', 'Aktiv', [early])],
       updatedParticipants: [{ ...anna, firstname: 'Annika' }],
       missingParticipants: [ben],
       unchangedParticipants: [user],
+      changes: [{ email: anna.email, existing: anna, fields: ['firstname'] }],
     },
     requests: [{
       id: 'r1', headline: 'Kalender hakt', description: 'Der Kalender reagiert nicht.', createdAt: time('2026-11-01', '10:00'),
@@ -174,7 +185,8 @@ function createState() {
         // launchOffset: correction of the total as in the backend (total = offset + launches of all days)
       ] as any[],
       incidentTypes: ['Seilriss', 'Sollbruchstellenriss', 'Vorseilriss', 'Schlaufe', 'Sonstiges']
-        .map((name, position) => ({ id: `t${position + 1}`, name, position, active: true })) as any[],
+        .map((name, position) => ({ id: `t${position + 1}`, name, position, active: true, questions: position === 0
+          ? [{ id: 'q-t1', question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', options: [], required: true }] : [] })) as any[],
       days: {
         [`${new Date().getFullYear()}-05-01`]: {
           remark: 'Böiger Westwind', remarkVersion: 0, remarkUpdatedBy: { id: 'u-ben', name: 'Becker, Ben' },
@@ -304,6 +316,11 @@ export class MockApi {
     const s = this.state
     const key = `${method} ${path}`
     let m: RegExpMatchArray | null
+    // like the backend: the default answer of a member is their override, else the one of their status ("I cannot" if unknown)
+    const withDefault = (p: any) => {
+      const status = s.memberStatuses.find(item => item.name.toLowerCase() === (p.memberStatus ?? '').trim().toLowerCase())
+      return { ...p, defaultAvailability: p.availabilityOverride ?? (status?.defaultAvailable ? 'AVAILABLE' : 'UNAVAILABLE') }
+    }
 
     // the security question belongs to the Vereinsflieger sign in
     if (key === 'GET /auth/login-options') return { vfLogin: s.vfLogin, securityQuestion: s.vfLogin ? s.vfApiKey.securityQuestion : null }
@@ -342,16 +359,20 @@ export class MockApi {
     // participants
     if ((m = path.match(/^\/participant\/fetchByMail\/(.+)$/))) {
       const mail = decodeURIComponent(m[1]!)
-      return s.participants.find(p => p.email === mail) ?? (mail === 'nobody@example.org' ? null : s.participants[0])
+      const found = s.participants.find(p => p.email === mail) ?? (mail === 'nobody@example.org' ? null : s.participants[0])
+      return found ? withDefault(found) : null
     }
-    if (key === 'GET /participant/list') return s.participants
+    if (key === 'GET /participant/list') return s.participants.map(withDefault)
     if (key === 'GET /participant/page') {
       const search = (query.get('search') ?? '').toLowerCase()
       const [sort = 'lastname', direction] = (query.get('sort') ?? '').split(',')
       const items = s.participants
         .filter(p => `${p.firstname} ${p.lastname} ${p.email}`.toLowerCase().includes(search))
+        // hideStatus (repeated, ignoring case) and hideNoStatus like the backend
+        .filter(p => !query.getAll('hideStatus').some(status => status.trim().toLowerCase() === (p.memberStatus ?? '').trim().toLowerCase()))
+        .filter(p => query.get('hideNoStatus') !== 'true' || (p.memberStatus ?? '').trim() !== '')
         .sort((a: any, b: any) => String(a[sort]).localeCompare(String(b[sort])) * (direction === 'desc' ? -1 : 1))
-      return page_(items, query)
+      return page_(items.map(withDefault), query)
     }
     if (key === 'POST /participant/save') {
       const saved = { ...(typeof body === 'string' ? JSON.parse(body) : body) }
@@ -365,6 +386,35 @@ export class MockApi {
       return null
     }
     if (key === 'POST /participant/import') return s.importDiff
+    if (key === 'POST /participant/import/accept') {
+      let created = 0
+      let updated = 0
+      for (const entry of body.participants) {
+        const services = s.services.filter(service => entry.serviceIds.includes(service.id))
+        const existing = s.participants.find(p => p.email === entry.email)
+        const fields = { firstname: entry.firstname, lastname: entry.lastname, dateOfBirth: entry.dateOfBirth,
+          participantServices: services.map(service => ({ service, autoAssign: true })), services,
+          ...(entry.memberStatus ? { memberStatus: entry.memberStatus } : {}) }
+        if (existing) {
+          Object.assign(existing, fields)
+          updated++
+        } else {
+          s.participants.push({ id: `p${Date.now()}-${created}`, fullname: `${entry.firstname} ${entry.lastname}`, email: entry.email,
+            memberStatus: entry.memberStatus ?? null, availabilityOverride: null, minAssignments: 2, maxAssignments: 5, registrationKey: 'KEY', ...fields })
+          created++
+        }
+      }
+      return { created, updated }
+    }
+    if (key === 'GET /settings/member-statuses') {
+      const configured = s.memberStatuses.map(status => ({ ...status, configured: true,
+        members: s.participants.filter(p => (p.memberStatus ?? '').toLowerCase() === status.name.toLowerCase()).length }))
+      return configured
+    }
+    if (key === 'PUT /settings/member-statuses') {
+      s.memberStatuses = body.statuses.map((status: any, index: number) => ({ ...status, id: `ms${index}` }))
+      return s.memberStatuses.map(status => ({ ...status, configured: true, members: 0 }))
+    }
 
     // services
     if (key === 'GET /service/list') return s.services
@@ -405,6 +455,19 @@ export class MockApi {
         : []
     }
     if ((m = path.match(/^\/plan\/serviceDates\/save\/(.+)$/))) return null
+    if ((m = path.match(/^\/plan\/availabilities\/(.+)$/))) {
+      // the matrix: only members with a service, answers as ids
+      const plan = s.plans.find(p => p.id === m![1])
+      if (!plan) return new HttpError(404)
+      const members = s.participants.filter(p => p.participantServices?.length)
+      return {
+        dates: [...new Set(plan.serviceDates.map((sd: any) => sd.date))].sort(),
+        participants: members.map(p => ({ id: p.id, firstname: p.firstname, lastname: p.lastname,
+          serviceIds: p.participantServices.map((ps: any) => ps.service.id), defaultAvailability: withDefault(p).defaultAvailability })),
+        availabilities: s.availabilities.filter(a => members.some(p => p.id === a.participant.id))
+          .map(a => ({ participantId: a.participant.id, date: a.date, requestedServiceId: a.requestedService?.id ?? null })),
+      }
+    }
     if ((m = path.match(/^\/plan\/participantAvailability\/fetch\/([^/]+)\/([^/]+)$/))) {
       return s.availabilities.filter(a => a.participant.id === m![2])
     }
@@ -733,6 +796,7 @@ export class MockApi {
       incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, launchTotal: null, used: used('incident-types', o.id) })),
     })
     const ref = (o: any) => ({ id: o.id, name: o.name, active: o.active })
+    const typeRef = (o: any) => ({ id: o.id, name: o.name, questions: o.questions ?? [] })
     const remark = (text: string | null, version: number | null, by: any) => ({ text, version: text ? version : null, updatedBy: text ? by : null, updatedAt: text ? new Date().toISOString() : null })
     const touch = (date: string) => {
       const day = w.days[date] ??= { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [], photos: [], incidents: [], launches: {} }
@@ -754,14 +818,18 @@ export class MockApi {
           rope: ref(r),
           remark: remark(day?.ropeRemarks[r.id]?.text ?? null, day?.ropeRemarks[r.id]?.version ?? null, day?.ropeRemarks[r.id]?.by),
           incidents: (day?.incidents ?? []).filter((i: any) => i.ropeId === r.id).map((i: any) => ({
-            id: i.id, type: ref(w.incidentTypes.find((t: any) => t.id === i.typeId)), driver: i.driver, createdAt: i.createdAt, comment: i.comment, deletable: mine(i.driver) })),
+            id: i.id, type: ref(w.incidentTypes.find((t: any) => t.id === i.typeId)), driver: i.driver, createdAt: i.createdAt, comment: i.comment,
+            answers: i.answers ?? [], materials: i.materials ?? [], deletable: mine(i.driver) })),
           photos: (day?.photos ?? []).filter((p: any) => p.ropeId === r.id).map((p: any) => ({ ...p, deletable: mine(p.uploadedBy) })),
           launches: day?.launches?.[r.id]?.count ?? 0,
           launchTotal: total(r),
           launchesUpdatedBy: day?.launches?.[r.id]?.by ?? null,
           launchesUpdatedAt: day?.launches?.[r.id] ? new Date().toISOString() : null,
         })),
-        incidentTypes: isToday ? w.incidentTypes.filter((t: any) => t.active).sort((a: any, b: any) => a.position - b.position).map(ref) : [],
+        incidentTypes: isToday ? w.incidentTypes.filter((t: any) => t.active).sort((a: any, b: any) => a.position - b.position).map(typeRef) : [],
+        // the winch book is not linked to equipment here, so there is no logbook entry
+        winch: null,
+        logbookEntryId: null,
         editable: isToday,
         remarksEditable: isToday || (manage && !!day),
       }
@@ -776,12 +844,18 @@ export class MockApi {
       rope.launchOffset = body.launchTotal - counted(rope)
       return settings()
     }
+    if ((m = key.match(/^PUT \/settings\/incident-types\/([^/]+)\/questions$/))) {
+      if (!manage) return new HttpError(403)
+      const type = w.incidentTypes.find((o: any) => o.id === m![1])
+      type.questions = body.questions.map((q: any, index: number) => ({ ...q, id: q.id ?? `q-${type.id}-${Date.now()}-${index}` }))
+      return settings()
+    }
     if ((m = key.match(/^(POST|PUT|DELETE) \/settings\/(ropes|incident-types)(?:\/([^/]+))?$/))) {
       if (!manage) return new HttpError(403)
       const list = m[2] === 'ropes' ? w.ropes : w.incidentTypes
       if (m[1] === 'POST') {
         if (list.some((o: any) => o.name.toLowerCase() === body.name.trim().toLowerCase())) return new HttpError(409)
-        list.push({ id: `${m[2]}-${list.length + 1}`, name: body.name.trim(), position: list.length, active: true })
+        list.push({ id: `${m[2]}-${list.length + 1}`, name: body.name.trim(), position: list.length, active: true, questions: [] })
       } else if (m[3] === 'order') {
         list.forEach((o: any) => { o.position = body.ids.indexOf(o.id) })
       } else if (m[1] === 'PUT') {
@@ -792,18 +866,6 @@ export class MockApi {
         else list.splice(index, 1)
       }
       return settings()
-    }
-    if (key === 'GET /years') return [...new Set([new Date().getFullYear(), ...Object.keys(w.days).map(d => Number(d.slice(0, 4)))])].sort((a, b) => b - a)
-    if (key === 'GET /days') {
-      const year = query.get('year') ?? String(new Date().getFullYear())
-      const days = Object.keys(w.days).filter(d => d.startsWith(`${year}-`)).sort().reverse().map((date) => {
-        const day = w.days[date]
-        const incidents = w.incidentTypes.map((t: any) => ({ typeId: t.id, name: t.name, count: day.incidents.filter((i: any) => i.typeId === t.id).length })).filter((c: any) => c.count)
-        return { date, drivers: day.drivers, incidents, incidentCount: day.incidents.length, photoCount: day.photos.length,
-          hasRemarks: !!day.remark || Object.keys(day.ropeRemarks).length > 0,
-          launchCount: Object.values<any>(day.launches ?? {}).reduce((sum, launch) => sum + launch.count, 0) }
-      })
-      return page_(days, query)
     }
     if (key === 'GET /days/today') return detail(today())
     if ((m = key.match(/^GET \/days\/(\d{4}-\d{2}-\d{2})$/))) return w.days[m[1]!] || m[1] === today() ? detail(m[1]!) : new HttpError(404)
@@ -839,7 +901,15 @@ export class MockApi {
       return detail(today())
     }
     if (key === 'POST /incidents') {
-      touch(today()).incidents.push({ id: `wi-${Date.now()}`, ropeId: body.ropeId, typeId: body.typeId, driver: me, createdAt: new Date().toISOString(), comment: body.comment })
+      // required questions have to be answered, as in the backend
+      const type = w.incidentTypes.find((t: any) => t.id === body.typeId)
+      const answers = (body.answers ?? []).map((a: any) => {
+        const question = type.questions.find((q: any) => q.id === a.questionId)
+        return { question: question.question, answerType: question.answerType, answer: a.answer }
+      })
+      if (type.questions.some((q: any) => q.required && !(body.answers ?? []).some((a: any) => a.questionId === q.id))) return new HttpError(400)
+      touch(today()).incidents.push({ id: `wi-${Date.now()}`, ropeId: body.ropeId, typeId: body.typeId, driver: me, createdAt: new Date().toISOString(), comment: body.comment,
+        answers, materials: [] })
       return detail(today())
     }
     if ((m = key.match(/^DELETE \/(incidents|photos)\/([^/]+)$/))) {

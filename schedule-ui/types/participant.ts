@@ -1,5 +1,9 @@
 import type { ParticipantService } from './participantService'
 
+/** Default answer on the dates of a plan a member did not answer: "I can" or "I cannot". */
+type DefaultAvailability = 'AVAILABLE' | 'UNAVAILABLE'
+
+/** A member of the club; on the service plans with at least one service. */
 type Participant = {
     id: string
     firstname: string
@@ -7,7 +11,12 @@ type Participant = {
     fullname: string
     email: string
     dateOfBirth: Date | undefined
-    status: 'ACTIVE' | 'INACTIVE'
+    // actual member status of the club (Vereinsflieger "Mitgliedsstatus", e.g. "Aktiv")
+    memberStatus: string | null
+    // overrides the default answer of the member status; null = the one of the status
+    availabilityOverride: DefaultAvailability | null
+    // the default answer the member has (override, else status), only in responses
+    defaultAvailability?: DefaultAvailability
     minAssignments: number
     maxAssignments: number
     registrationKey: string
@@ -17,5 +26,4 @@ type Participant = {
     services: undefined
 }
 
-export type { Participant }
-
+export type { Participant, DefaultAvailability }

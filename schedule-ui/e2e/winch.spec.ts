@@ -18,7 +18,8 @@ test.describe('Windenbuch', () => {
   test('ist über das Menü „Betrieb“ erreichbar, nicht mehr über „Wartung“', async ({ page, loginAs }) => {
     test.skip(isMobile(page), 'auf kleinen Bildschirmen steht der Eintrag direkt im ausgeklappten Menü')
     await loginAs('user')
-    await page.goto('/')
+    // the home page links the winch book as a tile, so the menu is checked elsewhere
+    await page.goto('/plan/list')
     await openNavigation(page)
     await page.getByRole('navigation').getByRole('button', { name: 'Wartung' }).click()
     await expect(page.getByRole('link', { name: 'Mängelbuch' }).locator('visible=true')).toHaveCount(1)
@@ -48,6 +49,13 @@ test.describe('Windenbuch', () => {
     await expect(page.getByRole('tab', { name: 'Windenbuch' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  test('die Startseite führt direkt zum Windenbuch', async ({ page, loginAs }) => {
+    await loginAs('user')
+    await page.goto('/')
+    await page.locator('main').getByRole('link', { name: /Windenbuch/ }).first().click()
+    await expectPath(page, '/maintenance/winch')
+  })
+
   test('ein Windenfahrer erfasst Vorfälle, Fotos und Bemerkungen für heute', async ({ page, api, loginAs }) => {
     await loginAs('user')
     await page.goto('/maintenance/winch')
@@ -58,16 +66,24 @@ test.describe('Windenbuch', () => {
     await rope(page, 'r1').getByRole('button', { name: 'Seilriss', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Seilriss an Seil 1 erfassen')
+    // the required question of the rope break has to be answered first
     await dialog.getByRole('textbox').fill('kurz vor dem Ausklinken')
+    await dialog.getByRole('button', { name: 'Erfassen' }).click()
+    await expect(dialog).toContainText('Bitte beantworten.')
+    await dialog.getByRole('radio', { name: 'Ja' }).click()
     await dialog.getByRole('button', { name: 'Erfassen' }).click()
     await expect(toast(page, 'Seilriss erfasst.')).toBeVisible()
     await expect(rope(page, 'r1').locator('[data-incidents]')).toContainText('kurz vor dem Ausklinken')
     await expect(rope(page, 'r1').locator('[data-incidents]')).toContainText('Windenfahrer: user@example.org')
     await expect(page.locator('[data-drivers]')).toContainText('user@example.org')
-    expect(api.sent('POST', '/maintenance/winch/incidents')[0]!.body).toEqual({ ropeId: 'r1', typeId: 't1', comment: 'kurz vor dem Ausklinken' })
+    await expect(rope(page, 'r1').locator('[data-incident-answers]')).toContainText('Wurde der Seilriss behoben?')
+    expect(api.sent('POST', '/maintenance/winch/incidents')[0]!.body).toEqual({
+      ropeId: 'r1', typeId: 't1', comment: 'kurz vor dem Ausklinken', answers: [{ questionId: 'q-t1', answer: 'YES' }], materials: []
+    })
 
     // any number of incidents of any kind, the comment is optional
     await rope(page, 'r1').getByRole('button', { name: 'Seilriss', exact: true }).click()
+    await page.getByRole('dialog').getByRole('radio', { name: 'Nein' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Erfassen' }).click()
     await rope(page, 'r2').getByRole('button', { name: 'Schlaufe', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Erfassen' }).click()
@@ -76,8 +92,9 @@ test.describe('Windenbuch', () => {
     await dismissToasts(page)
 
     // a photo of rope 2
-    await rope(page, 'r2').getByRole('button', { name: 'Foto hinzufügen' }).click()
-    await page.locator('[data-photo-input]').setInputFiles({ name: 'spleiss.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgo=', 'base64') })
+    // (phones open the camera, other devices the file dialog; both end in an input of the picker)
+    await expect(rope(page, 'r2').getByRole('button', { name: isMobile(page) ? 'Foto aufnehmen' : 'Foto hochladen' })).toBeVisible()
+    await rope(page, 'r2').locator('[data-photo-input]').setInputFiles({ name: 'spleiss.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgo=', 'base64') })
     await expect(rope(page, 'r2').locator('[data-photo]')).toHaveCount(1)
     expect(api.sent('POST', '/maintenance/winch/ropes/r2/photos')).toHaveLength(1)
 
@@ -127,13 +144,10 @@ test.describe('Windenbuch', () => {
     await launches('r1').locator('[data-launches-input]').fill('10000')
     await expect(launches('r1').locator('[data-launches-invalid]')).toBeVisible()
 
-    // bleibt nach dem Neuladen und steht in den vorigen Einträgen
+    // bleibt nach dem Neuladen
     await page.reload()
     await expect(launches('r1').locator('[data-launches-input]')).toHaveValue('2')
     await expect(launches('r2').locator('[data-launches-input]')).toHaveValue('12')
-    await page.getByRole('link', { name: 'Vorige Einträge' }).click()
-    await expect(page.locator('main')).toContainText('Starts')
-    await expect(page.locator('main')).toContainText('14')
 
     // frühere Tage: nur lesen
     await page.goto(`/maintenance/winch/days/${year}-05-01`)
@@ -142,33 +156,47 @@ test.describe('Windenbuch', () => {
     await expect(page.locator('[data-count-launch]')).toHaveCount(0)
   })
 
-  test('zeigt vorige Einträge nach Jahr, ältere Tage nur zum Lesen', async ({ page, api, loginAs }) => {
+  test('frühere Tage stehen im Logbuch der Winde und sind nur zu lesen', async ({ page, api, loginAs }) => {
     api.state.winch.days[`${year - 1}-08-15`] = { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, photos: [],
       drivers: [{ id: 'u-ben', name: 'Becker, Ben' }],
       incidents: [{ id: 'wi-last-year', ropeId: 'r2', typeId: 't4', driver: { id: 'u-ben', name: 'Becker, Ben' }, createdAt: `${year - 1}-08-15T10:00:00Z`, comment: null }] }
     await loginAs('user')
     await page.goto('/maintenance/winch')
-    await page.getByRole('link', { name: 'Vorige Einträge' }).click()
-    await expectPath(page, '/maintenance/winch/history')
+    // no list of earlier days any more; without a linked winch the page explains where they went
+    await expect(page.getByRole('link', { name: 'Vorige Einträge' })).toHaveCount(0)
+    await expect(page.locator('[data-winch-unlinked]')).toContainText('Logbuch der Winde')
 
-    // the current year by default
-    const days = page.locator('[data-open-day]')
-    await expect(days).toHaveCount(1)
-    await expect(page.locator('main')).toContainText('Seilriss × 1')
-    expect(api.sent('GET', '/maintenance/winch/days')[0]!.query.get('year')).toBe(String(year))
-
-    await page.locator('[data-year-filter]').click()
-    await page.getByRole('option', { name: String(year - 1) }).click()
-    await expect(page).toHaveURL(new RegExp(`year=${year - 1}`))
-    await expect(page.locator(`[data-open-day="${year - 1}-08-15"]`)).toBeVisible()
-    await expect(page.locator('main')).toContainText('Schlaufe × 1')
-
-    await page.locator(`[data-open-day="${year - 1}-08-15"]`).click()
-    await expectPath(page, `/maintenance/winch/days/${year - 1}-08-15`)
+    await page.goto(`/maintenance/winch/days/${year - 1}-08-15`)
     await expect(rope(page, 'r2')).toContainText('Schlaufe')
     await expect(page.locator('[data-add-incident]')).toHaveCount(0)
     await expect(page.locator('[data-day-remark-input]')).toHaveCount(0)
     await expect(page.locator('[data-rope="r1"]')).toHaveCount(0)
+  })
+
+  test('Windenbuch-Admins legen Pflichtfragen je Vorfallart fest', async ({ page, api, loginAs }) => {
+    await loginAs('operations')
+    await page.goto('/settings?tab=winch')
+    const types = page.locator('[data-option-list="incident-types"]')
+    await expect(types.locator('[data-option="t1"] [data-questions]')).toContainText('Wurde der Seilriss behoben?')
+
+    await types.locator('[data-option="t4"]').getByRole('button', { name: 'Fragen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Frage hinzufügen' }).click()
+    await dialog.locator('[data-question-text]').fill('Schlaufe entfernt?')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(toast(page, 'Fragen gespeichert')).toBeVisible()
+    await expect(types.locator('[data-option="t4"] [data-questions]')).toContainText('Schlaufe entfernt?')
+    expect(api.sent('PUT', '/maintenance/winch/settings/incident-types/t4/questions')[0]!.body).toEqual({
+      questions: [{ id: null, question: 'Schlaufe entfernt?', answerType: 'YES_NO', required: true, options: [] }]
+    })
+
+    // the winch driver has to answer it
+    await page.goto('/maintenance/winch')
+    await rope(page, 'r1').getByRole('button', { name: 'Schlaufe', exact: true }).click()
+    await expect(page.getByRole('dialog')).toContainText('Schlaufe entfernt?')
+    await page.getByRole('dialog').getByRole('radio', { name: 'Ja' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Erfassen' }).click()
+    await expect(rope(page, 'r1').locator('[data-incident-answers]')).toContainText('Schlaufe entfernt?')
   })
 
   test('Wartungs-Admins legen Seile und Vorfälle fest und korrigieren ältere Tage', async ({ page, api, loginAs }) => {
@@ -246,9 +274,7 @@ test.describe('Windenbuch', () => {
     await expect(rope(page, 'r2').locator('[data-incident]')).toHaveCount(1)
     expect(api.sent('POST', '/maintenance/winch/incidents')).toHaveLength(1)
 
-    // the earlier entries are open, the settings are not
-    await page.getByRole('link', { name: 'Vorige Einträge' }).click()
-    await expectPath(page, '/maintenance/winch/history')
+    // the settings are not open in the kiosk
     await page.goto('/maintenance/winch/settings')
     await expectPath(page, '/kiosk')
   })

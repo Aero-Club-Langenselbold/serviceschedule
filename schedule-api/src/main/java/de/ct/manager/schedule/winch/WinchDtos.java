@@ -5,9 +5,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -21,9 +23,23 @@ public final class WinchDtos {
 
     /**
      * used: referenced by recorded entries, so removing it only deactivates it. launchTotal: only ropes, the launches
-     * counted in total (null for incident types).
+     * counted in total (null for incident types). questions: only incident types (null for ropes).
      */
-    public record OptionResponse(String id, String name, int position, boolean active, boolean used, Long launchTotal) {
+    public record OptionResponse(String id, String name, int position, boolean active, boolean used, Long launchTotal,
+            List<QuestionResponse> questions) {
+    }
+
+    /** options: the choices of CHOICE questions, empty for the other answer types. */
+    public record QuestionResponse(String id, String question, WinchAnswerType answerType, List<String> options, boolean required) {
+    }
+
+    /** id of an existing question to keep it (its answers stay linked), null for a new one. */
+    public record QuestionRequest(@Size(max = 36) String id, @NotBlank @Size(max = 300) String question, @NotNull WinchAnswerType answerType,
+            @Size(max = 20) List<@Size(max = 100) String> options, boolean required) {
+    }
+
+    /** All questions of an incident type in their order; replaces the former ones. */
+    public record QuestionsRequest(@NotNull @Size(max = 20) List<@Valid @NotNull QuestionRequest> questions) {
     }
 
     /** defectAircraft: the equipment of the defect book that is the winch, null if none was chosen. */
@@ -73,10 +89,32 @@ public final class WinchDtos {
     public record LaunchCountRequest(@NotNull @PositiveOrZero @Max(MAX_LAUNCHES_PER_DAY) Integer launches) {
     }
 
-    public record IncidentRequest(@NotBlank String ropeId, @NotBlank String typeId, @Size(max = 1000) String comment) {
+    /** answers: to the questions of the type (required ones must be answered); materials: taken from the inventory. */
+    public record IncidentRequest(@NotBlank String ropeId, @NotBlank String typeId, @Size(max = 1000) String comment,
+            @Size(max = 20) List<@Valid @NotNull AnswerRequest> answers, @Size(max = 20) List<@Valid @NotNull MaterialRequest> materials) {
     }
 
-    public record IncidentResponse(String id, OptionRef type, Person driver, Instant createdAt, String comment, boolean deletable) {
+    /** answer: YES/NO for yes-no questions, otherwise the text, the number or one of the options; blank = not answered. */
+    public record AnswerRequest(@NotBlank @Size(max = 36) String questionId, @Size(max = 1000) String answer) {
+    }
+
+    /** quantity: required for items counted as COUNT (booked out of the stock), ignored for LEVEL. */
+    public record MaterialRequest(@NotBlank @Size(max = 36) String itemId, @Positive @Max(1_000_000) Integer quantity) {
+    }
+
+    public record AnswerResponse(String question, WinchAnswerType answerType, String answer) {
+    }
+
+    /** itemId null: the item was deleted meanwhile. */
+    public record MaterialResponse(String id, String itemId, String name, String unit, Integer quantity) {
+    }
+
+    public record IncidentResponse(String id, OptionRef type, Person driver, Instant createdAt, String comment, List<AnswerResponse> answers,
+            List<MaterialResponse> materials, boolean deletable) {
+    }
+
+    /** A kind of incident that can be recorded today, with its questions. */
+    public record IncidentTypeRef(String id, String name, List<QuestionResponse> questions) {
     }
 
     public record PhotoResponse(String id, String filename, String contentType, long size, Person uploadedBy, Instant uploadedAt, boolean deletable) {
@@ -93,7 +131,8 @@ public final class WinchDtos {
     /**
      * The page of a day. exists is false for today until the first entry. editable: incidents, photos and launches can be
      * added (only today); remarksEditable: the remarks and the launch counts can be changed (today everybody, earlier days
-     * winch book administrators).
+     * winch book administrators). winch: the equipment the winch book is linked to (its logbook holds the days, spare
+     * parts must fit it), null without link; logbookEntryId: the entry of the day in that logbook.
      */
     public record DayDetail(
             LocalDate date,
@@ -102,18 +141,10 @@ public final class WinchDtos {
             RemarkResponse remark,
             List<Person> drivers,
             List<RopeEntries> ropes,
-            List<OptionRef> incidentTypes,
+            List<IncidentTypeRef> incidentTypes,
             boolean editable,
-            boolean remarksEditable) {
-    }
-
-    // --- list of days
-
-    public record TypeCount(String typeId, String name, long count) {
-    }
-
-    /** launchCount: launches of all ropes on that day. */
-    public record DaySummary(LocalDate date, List<Person> drivers, List<TypeCount> incidents, long incidentCount, long photoCount, boolean hasRemarks,
-            long launchCount) {
+            boolean remarksEditable,
+            AircraftRef winch,
+            String logbookEntryId) {
     }
 }

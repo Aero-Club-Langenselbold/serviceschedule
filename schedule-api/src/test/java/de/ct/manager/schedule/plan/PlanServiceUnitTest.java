@@ -33,7 +33,9 @@ import de.ct.manager.schedule.participant.DateParticipantAvailabilityRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantAssignment;
 import de.ct.manager.schedule.participant.ParticipantRepository;
-import de.ct.manager.schedule.participant.Status;
+import de.ct.manager.schedule.participant.DefaultAvailability;
+import de.ct.manager.schedule.participant.MemberStatus;
+import de.ct.manager.schedule.participant.MemberStatusService;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
 import de.ct.manager.schedule.service.ServiceDateRepository;
@@ -57,6 +59,9 @@ class PlanServiceUnitTest {
 
     @Mock
     ParticipantRepository participantRepository;
+
+    @Mock
+    MemberStatusService memberStatusService;
 
     @InjectMocks
     PlanService planService;
@@ -128,6 +133,46 @@ class PlanServiceUnitTest {
 
         Assertions.assertThat(plan).isNotNull();
         Assertions.assertThat(plan.getEntries()).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testOnlyMembersOnThePlansWhoCanByDefaultAreAvailableWithoutAnswer() {
+        PlanDummyData dummyData = new PlanDummyData(false, 0);
+        Service service = dummyData.getServiceDates().get(0).getService();
+        Participant active = member("Aktiv", null, service);
+        Participant passive = member("Passiv", null, service);
+        Participant withoutService = member("Aktiv", null);
+        Participant passiveButCan = member("Passiv", DefaultAvailability.AVAILABLE, service);
+        Participant activeButCannot = member("Aktiv", DefaultAvailability.UNAVAILABLE, service);
+        Participant unknownStatus = member("Ehrenmitglied", null, service);
+
+        when(planRepository.findById(dummyData.getPlan().getId())).thenReturn(Optional.of(dummyData.getPlan()));
+        when(planRepository.save(any(Plan.class))).thenAnswer(i -> i.getArgument(0));
+        when(serviceDateRepository.findByPlan(dummyData.getPlan())).thenReturn(Optional.of(dummyData.getServiceDates()));
+        when(participantRepository.findAll()).thenReturn(List.of(active, passive, withoutService, passiveButCan, activeButCannot, unknownStatus));
+        when(memberStatusService.rules()).thenReturn(new MemberStatusService.Rules(Map.of(
+                MemberStatus.key("Aktiv"), new MemberStatus("Aktiv", true, true, 0),
+                MemberStatus.key("Passiv"), new MemberStatus("Passiv", true, false, 1))));
+
+        planService.generatePlan(dummyData.getPlan().getId());
+
+        org.mockito.ArgumentCaptor<List<DateParticipantAvailability>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(dateParticipantAvailabilityRepository, org.mockito.Mockito.times(2)).saveAll(saved.capture());
+        Assertions.assertThat(saved.getAllValues()).extracting(list -> list.get(0).getParticipant()).containsExactly(active, passiveButCan);
+        Assertions.assertThat(saved.getAllValues().get(0)).hasSize(dummyData.getServiceDates().size());
+    }
+
+    private static Participant member(String status, DefaultAvailability override, Service... services) {
+        Participant participant = new Participant();
+        participant.setFirstname("M");
+        participant.setLastname(status);
+        participant.setEmail(java.util.UUID.randomUUID() + "@test.de");
+        participant.setDateOfBirth(new Date());
+        participant.setMemberStatus(status);
+        participant.setAvailabilityOverride(override);
+        participant.setServices(List.of(services));
+        return participant;
     }
 
     @Test
@@ -541,7 +586,7 @@ class PlanServiceUnitTest {
                 Participant participant = new Participant();
                 participant.setFirstname("John." + i);
                 participant.setLastname("Doe");
-                participant.setStatus(Status.ACTIVE);
+                participant.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
                 participant.setEmail("john.doe." + i + "@funwithflags.com");
                 // create 5 minors (under the age of 18): Birthyear starting 13 years before 2020 increasing by 1 year each loop
                 participant.setDateOfBirth(Date.from(LocalDate.of(2020, Month.APRIL, 1).minusYears(13 + i).atStartOfDay(ZoneId.systemDefault()).toInstant()));

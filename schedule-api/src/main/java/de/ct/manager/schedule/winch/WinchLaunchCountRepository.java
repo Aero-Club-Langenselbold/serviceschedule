@@ -1,6 +1,5 @@
 package de.ct.manager.schedule.winch;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,9 +35,6 @@ public interface WinchLaunchCountRepository extends JpaRepository<WinchLaunchCou
 
     @Query("SELECT COALESCE(SUM(l.launches), 0) FROM WinchLaunchCount l WHERE l.rope = :rope")
     long sumOfRope(WinchRope rope);
-
-    @Query("SELECT l.day.id AS id, SUM(l.launches) AS total FROM WinchLaunchCount l WHERE l.day IN :days GROUP BY l.day.id")
-    List<Total> sumByDay(Collection<WinchDay> days);
 
     interface Total {
         String getId();

@@ -56,8 +56,8 @@ export function storeLoginMode(mode: LoginMode) {
 
 /** The areas of the kiosk mode (start page tiles and header navigation); `label`/`hint` are i18n keys. */
 export const KIOSK_DESTINATIONS = [
-  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists' },
   { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch' },
+  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists' },
   { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance' },
   { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects' },
   { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook' },

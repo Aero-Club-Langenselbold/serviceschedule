@@ -1,12 +1,7 @@
 package de.ct.manager.schedule.winch;
 
 import java.time.LocalDate;
-import java.util.List;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,7 +16,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,13 +25,13 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
-import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LaunchCountRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LaunchTotalRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionCreateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionUpdateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OrderRequest;
+import de.ct.manager.schedule.winch.WinchDtos.QuestionsRequest;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkRequest;
 import de.ct.manager.schedule.winch.WinchDtos.SettingsResponse;
 import jakarta.validation.Valid;
@@ -90,6 +84,13 @@ public class WinchBookController {
         return ResponseEntity.ok(winchBookService.setLaunchTotal(id, request.launchTotal(), currentUser));
     }
 
+    /** Replaces the questions the winch driver answers for an incident type (winch book administrators). */
+    @PutMapping("/settings/incident-types/{id}/questions")
+    public ResponseEntity<SettingsResponse> setQuestions(@PathVariable String id, @Valid @RequestBody QuestionsRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setQuestions(id, request.questions(), currentUser));
+    }
+
     @PutMapping("/settings/{kind}/{id}")
     public ResponseEntity<SettingsResponse> updateOption(@PathVariable String kind, @PathVariable String id, @Valid @RequestBody OptionUpdateRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
@@ -111,19 +112,7 @@ public class WinchBookController {
         };
     }
 
-    // --- days
-
-    /** The pages of a year (default: the current one), newest first. */
-    @GetMapping("/days")
-    public ResponseEntity<Page<DaySummary>> listDays(@RequestParam(required = false) Integer year,
-            @PageableDefault(size = 20, sort = "date", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(winchBookService.listDays(year == null ? winchBookService.today().getYear() : year, pageable));
-    }
-
-    @GetMapping("/years")
-    public ResponseEntity<List<Integer>> years() {
-        return ResponseEntity.ok(winchBookService.years());
-    }
+    // --- days (earlier days are found through their entries in the logbook of the winch)
 
     @GetMapping("/days/today")
     public ResponseEntity<DayDetail> getToday(@AuthenticationPrincipal UserDetailsImpl currentUser) {

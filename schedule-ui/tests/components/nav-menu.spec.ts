@@ -125,7 +125,7 @@ it ('Shows the service plans to a member holding another right, who is a user as
   await login({username: "testalarmadmin", password: "howwouldiknow"})
   const html = (await mountSuspended(NavMenu)).html()
   expect(html).toContain('Service Plans')
-  expect(html).not.toContain('/participants/list')
+  expect(html).not.toContain('/members/list')
 })
 
 it ('Shows the maintenance menu to every signed in user', async () => {
@@ -200,4 +200,18 @@ it ('Offers the own trophies in the account menu', async () => {
   expect(link.getAttribute('href')).toBe('/achievements')
   expect(link.textContent).toContain('My trophies')
   navMenu.unmount()
+})
+
+it ('Shows the member list in a menu of its own to schedule and member administrators', async () => {
+  // the entries of a menu are rendered once it is opened: the menu button itself
+  const membersMenu = async () => (await mountSuspended(NavMenu)).findAll('button').find(button => button.text().trim() === 'Members')
+
+  for (const username of ['testmemberadmin', 'testscheduleadmin', 'testadmin']) {
+    await login({ username, password: 'howwouldiknow' })
+    expect(await membersMenu(), username).toBeDefined()
+  }
+  for (const username of ['testuser', 'testalarmadmin']) {
+    await login({ username, password: 'howwouldiknow' })
+    expect(await membersMenu(), username).toBeUndefined()
+  }
 })

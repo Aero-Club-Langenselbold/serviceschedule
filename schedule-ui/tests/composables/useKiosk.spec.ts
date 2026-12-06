@@ -5,11 +5,11 @@ describe('isKioskPath', () => {
   it.each([
     '/kiosk', '/login', '/maintenance', '/maintenance/', '/maintenance/defects', '/maintenance/logbook', '/maintenance/schedule', '/maintenance/inventory',
     '/maintenance/a1', '/operations', '/operations/checklist/a1/start', '/operations/checklists/c1',
-    '/maintenance/winch', '/maintenance/winch/history', '/maintenance/winch/days/2026-11-20', '/achievements'
+    '/maintenance/winch', '/maintenance/stocktaking', '/maintenance/winch/days/2026-11-20', '/achievements'
   ])('opens %s', path => expect(isKioskPath(path)).toBe(true))
 
   it.each([
-    '/', '/profile', '/request/list', '/settings', '/users/list', '/plan/mine', '/plan/list', '/participants/list', '/alarm/list',
+    '/', '/profile', '/request/list', '/settings', '/users/list', '/plan/mine', '/plan/list', '/members/list', '/alarm/list',
     '/maintenance/templates', '/operations/archive', '/operations/print/a1/START', '/maintenance/winch/settings'
   ])('closes %s', path => expect(isKioskPath(path)).toBe(false))
 })

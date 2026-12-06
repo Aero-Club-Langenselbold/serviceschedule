@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.springframework.data.domain.Page;
@@ -51,14 +51,22 @@ class ParticipantServiceUnitTest {
     @Mock
     UserRepository userRepository;
 
-    @InjectMocks
+    @Mock
+    MemberStatusRepository memberStatusRepository;
+
     ParticipantService participantService;
+
+    @BeforeEach
+    void setUp() {
+        participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository, requestRepository,
+                userRepository, new MemberStatusService(memberStatusRepository));
+    }
 
     @Test
     void testLoadParticipantsPage() {
         PageRequest pr = PageRequest.of(2, 10, Direction.DESC, "name");
 
-        when(participantRepository.findAll(pr)).thenReturn(generatePageResponse());
+        when(participantRepository.findMembers(pr, "", false, List.of(""), false)).thenReturn(generatePageResponse());
 
         Page<Participant> result = participantService.listParticipants(pr, null);
 

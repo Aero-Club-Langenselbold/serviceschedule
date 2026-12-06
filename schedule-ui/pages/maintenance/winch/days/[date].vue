@@ -1,10 +1,14 @@
 <template>
   <AppPage
     :title="$t('winch.dayTitle', { date: formatDay(date) })" :error-message="errorMessage" width="lg"
-    back="/maintenance/winch/history" :back-label="$t('winch.history.title')"
+    :back="backPath" :back-label="day?.winch ? $t('winch.logbook') : $t('winch.title')"
   >
-    <template v-if="day?.today" #actions>
-      <UButton to="/maintenance/winch" icon="i-lucide-pencil" :label="$t('winch.openToday')" />
+    <template v-if="day" #actions>
+      <UButton
+        v-if="day.logbookEntryId && day.winch" :to="`/maintenance/logbook?aircraft=${day.winch.id}&entry=${day.logbookEntryId}`" color="neutral"
+        variant="outline" icon="i-lucide-notebook-pen" :label="$t('winch.logbookEntry')" data-logbook-entry
+      />
+      <UButton v-if="day.today" to="/maintenance/winch" icon="i-lucide-pencil" :label="$t('winch.openToday')" />
     </template>
 
     <MaintenanceWinchDay v-if="day" :detail="day" @update="day = $event" @reload="load" />
@@ -14,7 +18,10 @@
 <script lang="ts" setup>
 import type { WinchDay } from '~/types/winch'
 
-/** A page of the winch book, read only; maintenance administrators correct remarks and delete entries. */
+/**
+ * A page of the winch book, read only; winch book administrators correct remarks and delete entries. Opened from the
+ * entry of the day in the logbook of the winch, which lists the earlier days.
+ */
 const route = useRoute()
 const { t } = useI18n()
 const { formatDay } = useMaintenance()
@@ -22,6 +29,7 @@ const { formatDay } = useMaintenance()
 const date = computed(() => String(route.params.date ?? ''))
 const day = ref<WinchDay | null>(null)
 const errorMessage = ref<string | null>(null)
+const backPath = computed(() => day.value?.winch ? `/maintenance/logbook?aircraft=${day.value.winch.id}` : '/maintenance/winch')
 
 const load = async () => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) {

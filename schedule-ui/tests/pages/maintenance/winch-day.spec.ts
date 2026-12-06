@@ -27,6 +27,8 @@ it ('Shows an earlier day read only', async () => {
   expect(launches.find('[data-launch-total]').text()).toBe('Total: 1514')
   expect(launches.find('[data-launches-input]').exists()).toBe(false)
   expect(launches.find('[data-count-launch]').exists()).toBe(false)
+  // the day is an entry in the logbook of the winch, which lists the earlier days
+  expect(page.find('[data-logbook-entry]').attributes('href')).toBe('/maintenance/logbook?aircraft=w1&entry=lb-winch')
 })
 
 it ('Lets maintenance administrators correct the remarks of an earlier day', async () => {

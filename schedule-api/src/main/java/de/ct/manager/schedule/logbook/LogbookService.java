@@ -225,6 +225,9 @@ public class LogbookService {
         if (request.date().isAfter(today())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Logbook entries cannot be dated in the future");
         }
+        if (request.kind() == LogbookKind.WINCH_BOOK) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Entries of the winch book are written in the winch book");
+        }
         entry.setAircraft(aircraft);
         entry.setDate(request.date());
         entry.setKind(request.kind());
@@ -351,13 +354,16 @@ public class LogbookService {
         return entryRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Logbook entry"));
     }
 
-    /** The creator, the people who did the work and maintenance administrators. */
+    /** The creator, the people who did the work and maintenance administrators; nobody changes a day of the winch book here. */
     private boolean isEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
-        return access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
-                || entry.getPerformers().stream().anyMatch(user -> MaintenanceAccess.isSameUser(user, currentUser));
+        return !entry.isFromWinchBook() && (access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
+                || entry.getPerformers().stream().anyMatch(user -> MaintenanceAccess.isSameUser(user, currentUser)));
     }
 
     private void requireEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
+        if (entry.isFromWinchBook()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The entry follows the winch book, change the day there");
+        }
         if (!isEditable(entry, currentUser)) {
             throw new AccessDeniedException("Only the creator, the people who did the work and maintenance administrators change an entry");
         }
@@ -404,7 +410,8 @@ public class LogbookService {
                 .toList();
         return new LogbookEntryResponse(entry.getId(), entry.getVersion(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(),
                 entry.getDate(), entry.getKind(), entry.getSummary(), entry.getDetails(), performers, materials, defects, photoResponses,
-                names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable);
+                names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable,
+                entry.isFromWinchBook());
     }
 
     private static Set<String> ids(Collection<? extends AbstractPersistentEntity> entities) {

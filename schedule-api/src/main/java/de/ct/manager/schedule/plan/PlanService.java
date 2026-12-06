@@ -38,7 +38,8 @@ import de.ct.manager.schedule.participant.DateParticipantAvailabilityRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantAssignment;
 import de.ct.manager.schedule.participant.ParticipantRepository;
-import de.ct.manager.schedule.participant.Status;
+import de.ct.manager.schedule.participant.DefaultAvailability;
+import de.ct.manager.schedule.participant.MemberStatusService;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
 import de.ct.manager.schedule.service.ServiceDateRepository;
@@ -57,13 +58,16 @@ public class PlanService {
     private final ServiceDateRepository serviceDateRepository;
     private final DateParticipantAvailabilityRepository dateParticipantAvailabilityRepository;
     private final ParticipantRepository participantRepository;
+    private final MemberStatusService memberStatusService;
 
-    public PlanService(PlanRepository planRepository, ServiceDateRepository serviceDateRepository, DateParticipantAvailabilityRepository dateParticipantAvailabilityRepository, ServiceRepository serviceRepository, ParticipantRepository participantRepository) {
+    public PlanService(PlanRepository planRepository, ServiceDateRepository serviceDateRepository, DateParticipantAvailabilityRepository dateParticipantAvailabilityRepository, ServiceRepository serviceRepository, ParticipantRepository participantRepository,
+            MemberStatusService memberStatusService) {
         this.planRepository = planRepository;
         this.serviceDateRepository = serviceDateRepository;
         this.dateParticipantAvailabilityRepository = dateParticipantAvailabilityRepository;
         this.serviceRepository = serviceRepository;
         this.participantRepository = participantRepository;
+        this.memberStatusService = memberStatusService;
     }
 
     public List<Plan> listPlans() {
@@ -141,6 +145,7 @@ public class PlanService {
         serviceDateRepository.deleteById(id);
     }
 
+    @Transactional
     public void addDateParticipantAvailability(String planId, List<DateParticipantAvailability> dpa) {
         Plan plan = planRepository.findById(planId).orElse(null);
 
@@ -154,15 +159,35 @@ public class PlanService {
             .collect(Collectors.toSet());
 
         // Delete all DateParticipantAvailability entries for those participants for the given plan
-        List<DateParticipantAvailability> existingDpaList = dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
-            .filter(existingDpa -> participantIds.contains(existingDpa.getParticipant().getId()))
-            .toList();
-        dateParticipantAvailabilityRepository.deleteAll(existingDpaList);
+        if (!participantIds.isEmpty()) {
+            dateParticipantAvailabilityRepository.deleteByPlanAndParticipantIds(plan, participantIds);
+        }
 
+        // one query for all participants instead of one per entry
+        Map<String, Participant> participants = participantRepository.findAllById(participantIds).stream()
+            .collect(Collectors.toMap(Participant::getId, participant -> participant));
+        // requested services by id: the request may carry only the id
+        Set<String> serviceIds = dpa.stream()
+            .map(DateParticipantAvailability::getRequestedService)
+            .filter(service -> service != null && service.getId() != null)
+            .map(Service::getId)
+            .collect(Collectors.toSet());
+        Map<String, Service> services = serviceRepository.findAllById(serviceIds).stream()
+            .collect(Collectors.toMap(Service::getId, service -> service));
         dpa.forEach(da -> {
             da.setPlan(plan);
-            da.setParticipant(participantRepository.findById(da.getParticipant().getId())
-                .orElseThrow(() -> new IllegalArgumentException("Participant not found")));
+            Participant participant = participants.get(da.getParticipant().getId());
+            if (participant == null) {
+                throw new IllegalArgumentException("Participant not found");
+            }
+            da.setParticipant(participant);
+            if (da.getRequestedService() != null) {
+                Service service = services.get(da.getRequestedService().getId());
+                if (service == null) {
+                    throw new IllegalArgumentException("Service not found");
+                }
+                da.setRequestedService(service);
+            }
         });
 
         dateParticipantAvailabilityRepository.saveAll(dpa);
@@ -181,9 +206,33 @@ public class PlanService {
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId, String userId) {
         Plan plan = planRepository.findById(planId).orElseThrow();
 
-        return dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
-            .filter(dpa -> dpa.getParticipant().getId().equals(userId))
+        return dateParticipantAvailabilityRepository.findByPlanAndParticipantId(plan, userId);
+    }
+
+    /**
+     * Everything the availability matrix of a plan needs, compact: the dates of the plan, the members on the plans (at
+     * least one service) with their default answer and the saved answers as ids. Members without services are left
+     * out, also when they answered earlier.
+     */
+    public AvailabilityMatrix getAvailabilityMatrix(String planId) {
+        Plan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not found"));
+        List<Date> dates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
+            .map(ServiceDate::getDate)
+            .distinct()
+            .sorted()
             .toList();
+        MemberStatusService.Rules rules = memberStatusService.rules();
+        List<AvailabilityMatrix.Member> members = participantRepository.findAllOnSchedule().stream()
+            .map(participant -> new AvailabilityMatrix.Member(participant.getId(), participant.getFirstname(), participant.getLastname(),
+                participant.getParticipantServices().stream().map(ps -> ps.getService().getId()).toList(),
+                rules.defaultAvailability(participant)))
+            .toList();
+        Set<String> memberIds = members.stream().map(AvailabilityMatrix.Member::id).collect(Collectors.toSet());
+        List<AvailabilityMatrix.Answer> answers = dateParticipantAvailabilityRepository.findAnswersByPlan(plan).stream()
+            .filter(answer -> memberIds.contains(answer.participantId()))
+            .toList();
+        return new AvailabilityMatrix(dates, members, answers);
     }
 
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId, String date, String serviceId) {
@@ -735,24 +784,23 @@ public class PlanService {
         return availability;
     }
 
+    /**
+     * Members on the plans (at least one service) who did not answer and whose default answer is "I can" are available
+     * on every date of the plan; everybody else who did not answer is not.
+     */
     private void generateAvailabilitiesForPlan(Plan plan, List<ServiceDate> serviceDates) {
         List<Participant> participants = participantRepository.findAll();
-        List<DateParticipantAvailability> allAvailabilities = dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>());
+        Set<String> answered = dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
+            .map(dpa -> dpa.getParticipant().getId())
+            .collect(Collectors.toSet());
+        MemberStatusService.Rules rules = memberStatusService.rules();
 
         participants.forEach(p -> {
-            if (p.getStatus() == Status.INACTIVE) {
+            if (!p.isOnSchedule() || rules.defaultAvailability(p) != DefaultAvailability.AVAILABLE || answered.contains(p.getId())) {
                 return;
             }
 
-            List<DateParticipantAvailability> availabilities = allAvailabilities.stream()
-                .filter(dpa -> dpa.getParticipant().equals(p))
-                .toList();
-
-            if (!availabilities.isEmpty()) {
-                return;
-            }
-
-            availabilities = new ArrayList<>();
+            List<DateParticipantAvailability> availabilities = new ArrayList<>();
             for (ServiceDate sd : serviceDates) {
                 DateParticipantAvailability dpa = new DateParticipantAvailability();
                 dpa.setParticipant(p);

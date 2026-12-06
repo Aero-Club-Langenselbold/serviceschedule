@@ -73,9 +73,9 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         insertUser(GHOST_ID, GHOST, ROLE_USER_ID);
         insertUser(INACTIVE_ID, INACTIVE, ROLE_USER_ID);
         insertUser(OTHER_ADMIN_ID, OTHER_ADMIN, ROLE_ADMIN_ID);
-        insertParticipant(MEMBER_PARTICIPANT_ID, "Max", "Muster", MEMBER, "ACTIVE");
+        insertParticipant(MEMBER_PARTICIPANT_ID, "Max", "Muster", MEMBER, "AVAILABLE");
         // linked ignoring case, and an inactive participant still counts
-        insertParticipant("8003", "Ina", "Aktiv", "Inactive@Test.com", "INACTIVE");
+        insertParticipant("8003", "Ina", "Aktiv", "Inactive@Test.com", "UNAVAILABLE");
     }
 
     private void insertUser(String id, String username, String roleId) {
@@ -84,7 +84,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void insertParticipant(String id, String firstname, String lastname, String email, String status) {
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, status, date_of_birth, max_assignments, min_assignments) "
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) "
                 + "VALUES (?, 0, ?, ?, ?, ?, '1980-01-01', 0, 0)", id, firstname, lastname, email, status);
     }
 
@@ -236,7 +236,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testTheDailyJobDeletesUsersWithoutParticipantExceptAdministrators() {
         // keep the shared test user, it has no participant otherwise
-        insertParticipant("8004", "Tim", "Test", "test@test.com", "ACTIVE");
+        insertParticipant("8004", "Tim", "Test", "test@test.com", "AVAILABLE");
         jdbcTemplate.update("UPDATE auth_user SET display_name = 'Alter Name' WHERE id = ?", MEMBER_ID);
 
         userCleanupJob.deleteUsersWithoutParticipant();
@@ -304,7 +304,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly("Muster, Max");
 
         // the user lost the participant: the job deletes it, its name stays
-        insertParticipant("8004", "Tim", "Test", "test@test.com", "ACTIVE");
+        insertParticipant("8004", "Tim", "Test", "test@test.com", "AVAILABLE");
         userService.deleteUsersWithoutParticipant();
         Assertions.assertThat(userRow(MEMBER_ID).get("deleted_at")).isNotNull();
         Assertions.assertThat(userRow(MEMBER_ID).get("display_name")).isEqualTo("Muster, Max");

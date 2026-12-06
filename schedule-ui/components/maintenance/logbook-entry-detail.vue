@@ -6,7 +6,7 @@
       </div>
       <div v-else class="space-y-5" data-logbook-detail>
         <div class="flex flex-wrap items-center gap-2">
-          <UBadge :color="entry.kind === 'REPAIR' ? 'warning' : 'info'" variant="subtle" :icon="entry.kind === 'REPAIR' ? 'i-lucide-wrench' : 'i-lucide-settings-2'">
+          <UBadge :color="logbookKindColor(entry.kind)" variant="subtle" :icon="logbookKindIcon(entry.kind)">
             {{ $t(`maintenance.logbook.kinds.${entry.kind}`) }}
           </UBadge>
           <span class="text-sm font-medium text-highlighted">{{ formatDay(entry.date) }}</span>
@@ -19,6 +19,12 @@
               :confirm-label="$t('common.delete')" :abort-label="$t('common.cancel')" :on-confirm="remove"
             />
           </div>
+        </div>
+
+        <!-- a day of the winch book is changed in the winch book, the entry follows it -->
+        <div v-if="entry.winchBook" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated p-3" data-winch-entry>
+          <p class="text-sm text-muted">{{ $t('maintenance.logbook.winchBookHint') }}</p>
+          <UButton :to="winchDayPath(entry.date)" icon="i-lucide-truck" :label="$t('maintenance.logbook.openWinchDay')" data-open-winch-day />
         </div>
 
         <p v-if="entry.details" class="whitespace-pre-line text-default [overflow-wrap:anywhere]" data-entry-details>{{ entry.details }}</p>
@@ -65,13 +71,10 @@
           </ul>
         </section>
 
-        <section class="space-y-2">
+        <section v-if="!entry.winchBook" class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.photos') }}</h3>
-            <UButton
-              v-if="entry.editable" icon="i-lucide-camera" color="neutral" variant="outline" size="sm" :label="$t('winch.photos.add')"
-              :loading="uploading" data-add-photo @click="fileInput?.click()"
-            />
+            <PhotoPicker v-if="entry.editable" :loading="uploading" data-add-photo @files="upload" />
           </div>
           <div v-if="entry.photos.length" class="grid grid-cols-3 gap-2 sm:grid-cols-4" data-entry-photos>
             <MaintenanceWinchPhoto
@@ -80,7 +83,6 @@
             />
           </div>
           <p v-else class="text-sm text-muted">{{ $t('winch.photos.none') }}</p>
-          <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" data-photo-input @change="upload">
         </section>
 
         <p class="text-xs text-muted" data-entry-meta>
@@ -102,12 +104,11 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { formatDay, formatWhen, defectStatusLabel, defectStatusColor } = useMaintenance()
+const { formatDay, formatWhen, defectStatusLabel, defectStatusColor, logbookKindColor, logbookKindIcon } = useMaintenance()
 const { uploadPhotos } = useLogbookPhotos()
 
 const entry = ref<LogbookEntry | null>(null)
 const uploading = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
 
 const personName = (person: Person | null) => person?.name ?? t('common.unknownUser')
 const names = (people: Person[]) => people.map(personName).join(', ')
@@ -137,10 +138,7 @@ const changed = (updated: LogbookEntry) => {
   emit('changed', updated)
 }
 
-const upload = async (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const files = [...(input.files ?? [])]
-  input.value = ''
+const upload = async (files: File[]) => {
   if (!entry.value || !files.length) {
     return
   }

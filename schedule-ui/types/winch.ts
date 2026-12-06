@@ -9,6 +9,46 @@ export type WinchOption = {
     used: boolean
     /** Only ropes: the launches counted in total (set or reset in the settings). */
     launchTotal?: number | null
+    /** Only incident types: the questions the winch driver answers. */
+    questions?: WinchQuestion[] | null
+}
+
+/** How a question of an incident type is answered; YES_NO answers are stored as YES/NO. */
+export type WinchAnswerType = 'TEXT' | 'YES_NO' | 'NUMBER' | 'CHOICE'
+
+/** A question of an incident type; options are the choices of CHOICE questions. */
+export type WinchQuestion = {
+    id: string
+    question: string
+    answerType: WinchAnswerType
+    options: string[]
+    required: boolean
+}
+
+/** id null for a new question. */
+export type WinchQuestionInput = Omit<WinchQuestion, 'id'> & { id: string | null }
+
+/** A kind of incident that can be recorded today, with its questions. */
+export type WinchIncidentType = {
+    id: string
+    name: string
+    questions: WinchQuestion[]
+}
+
+/** The answer to a question, with the question as it was asked. */
+export type WinchAnswer = {
+    question: string
+    answerType: WinchAnswerType
+    answer: string
+}
+
+/** Material of the inventory used for an incident; itemId null once the item was deleted. */
+export type WinchMaterial = {
+    id: string
+    itemId: string | null
+    name: string
+    unit: string | null
+    quantity: number | null
 }
 
 export type WinchSettings = {
@@ -41,6 +81,8 @@ export type WinchIncident = {
     driver: Person | null
     createdAt: string
     comment: string | null
+    answers: WinchAnswer[]
+    materials: WinchMaterial[]
     deletable: boolean
 }
 
@@ -69,7 +111,8 @@ export type WinchRopeEntries = {
 
 /**
  * The page of a day. editable: incidents, photos and launches can be added (today); remarksEditable: remarks and launch
- * counts can be changed.
+ * counts can be changed. winch: the equipment the winch book is linked to (its logbook holds the days), null without
+ * link; logbookEntryId: the entry of the day in that logbook.
  */
 export type WinchDay = {
     date: string
@@ -78,24 +121,9 @@ export type WinchDay = {
     remark: WinchRemark
     drivers: Person[]
     ropes: WinchRopeEntries[]
-    incidentTypes: WinchOptionRef[]
+    incidentTypes: WinchIncidentType[]
     editable: boolean
     remarksEditable: boolean
-}
-
-export type WinchTypeCount = {
-    typeId: string
-    name: string
-    count: number
-}
-
-export type WinchDaySummary = {
-    date: string
-    drivers: Person[]
-    incidents: WinchTypeCount[]
-    incidentCount: number
-    photoCount: number
-    hasRemarks: boolean
-    /** Launches of all ropes on that day. */
-    launchCount: number
+    winch: { id: string, label: string } | null
+    logbookEntryId: string | null
 }

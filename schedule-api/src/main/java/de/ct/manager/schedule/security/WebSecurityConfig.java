@@ -91,6 +91,7 @@ public class WebSecurityConfig {
             ROLE_ADMIN > PERMISSION_ALARM_MANAGE
             ROLE_ADMIN > PERMISSION_MAINTENANCE_MANAGE
             ROLE_ADMIN > PERMISSION_OPERATIONS_MANAGE
+            ROLE_ADMIN > PERMISSION_MEMBER_MANAGE
             """);
     }
 

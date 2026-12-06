@@ -8,8 +8,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -35,36 +40,60 @@ public class ParticipantService {
     private final PlanEntryRepository planEntryRepository;
     private final RequestRepository requestRepository;
     private final UserRepository userRepository;
+    private final MemberStatusService memberStatusService;
 
     public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
-            PlanEntryRepository planEntryRepository, RequestRepository requestRepository, UserRepository userRepository) {
+            PlanEntryRepository planEntryRepository, RequestRepository requestRepository, UserRepository userRepository,
+            MemberStatusService memberStatusService) {
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
         this.planEntryRepository = planEntryRepository;
         this.requestRepository = requestRepository;
         this.userRepository = userRepository;
+        this.memberStatusService = memberStatusService;
     }
 
+    /** Every member (also those without services), with their default answer. */
     public List<Participant> listParticipants() {
-        return participantRepository.findAll(Sort.by("lastname").ascending().and(Sort.by("firstname").ascending()));
+        return memberStatusService.withDefaultAvailability(
+                participantRepository.findAll(Sort.by("lastname").ascending().and(Sort.by("firstname").ascending())));
     }
 
     public Page<Participant> listParticipants(Pageable pageable, String search) {
-        if (search != null && !search.isEmpty()) {
-            return participantRepository.findAll(pageable, search);
-        }
-        return participantRepository.findAll(pageable);
+        return listParticipants(pageable, search, List.of(), false);
+    }
+
+    /**
+     * The member list, optionally without the members of some statuses (compared ignoring case and spaces like
+     * everywhere else, see {@link MemberStatus#key}) and without the members that have no status.
+     */
+    public Page<Participant> listParticipants(Pageable pageable, String search, Collection<String> hiddenStatuses, boolean hideNoStatus) {
+        // the spellings stored for these statuses, so the database compares plain values
+        List<String> stored = memberStatusService.storedSpellings(hiddenStatuses);
+        String term = search == null || search.isBlank() ? "" : search.trim();
+        Page<Participant> page = participantRepository.findMembers(pageable, term, !stored.isEmpty(),
+                stored.isEmpty() ? List.of("") : stored, hideNoStatus);
+        memberStatusService.withDefaultAvailability(page.getContent());
+        return page;
     }
 
     public Participant getParticipant(String id) {
-        return participantRepository.findById(id).orElse(null);
+        return memberStatusService.withDefaultAvailability(participantRepository.findById(id).orElse(null));
     }
 
     public Participant getParticipantByEmail(String email) {
-        return participantRepository.findByEmail(email).orElse(null);
+        return memberStatusService.withDefaultAvailability(participantRepository.findByEmail(email).orElse(null));
     }
 
+    /**
+     * Creates or updates a member. A member left without services leaves the plans: their override of the default
+     * answer is dropped, so a service added later starts with the default of their status.
+     */
     public Participant createOrUpdateParticipant(Participant participant) {
+        if (participant.getMemberStatus() != null) {
+            String status = participant.getMemberStatus().trim();
+            participant.setMemberStatus(status.isEmpty() ? null : status);
+        }
         if (participant.getId().isEmpty()) {
             participant.setId(UUID.randomUUID().toString());
         }
@@ -92,7 +121,10 @@ public class ParticipantService {
         if (participant.getRegistrationKey() == null || participant.getRegistrationKey().isEmpty()) {
             participant.setRegistrationKey(UUID.randomUUID().toString());
         }
-        return participantRepository.save(participant);
+        if (!participant.isOnSchedule()) {
+            participant.setAvailabilityOverride(null);
+        }
+        return memberStatusService.withDefaultAvailability(participantRepository.save(participant));
     }
 
     /**
@@ -115,9 +147,17 @@ public class ParticipantService {
         });
     }
 
+    /**
+     * Reads a member list exported from Vereinsflieger as CSV ({@code MitgliedsNr;Name;Geburtsdatum;Mailadresse;
+     * Mitgliedsstatus;Funktionen}). Every member is imported; only members whose status adds them to the plans (see
+     * {@link MemberStatusService}) get services: the listed functions with a service of the same name and the services
+     * added at import. Nothing is saved.
+     */
     public ParticipantDiff importParticipants(MultipartFile file) {
         ParticipantDiff participantDiff = new ParticipantDiff();
         List<Participant> imported = new ArrayList<>();
+        List<de.ct.manager.schedule.service.Service> allServices = serviceRepository.findAll();
+        MemberStatusService.Rules rules = memberStatusService.rules();
         try (var reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.ISO_8859_1))) {
             reader.lines().skip(1).forEach(line -> {
                 String[] columns = line.replace("\"", "").split(";");
@@ -129,24 +169,20 @@ public class ParticipantService {
                 String firstName = nameParts.length > 1 ? nameParts[1] : "";
                 LocalDate dateOfBirth = LocalDate.parse(columns[2], DateTimeFormatter.ofPattern("dd.MM.yyyy"));
                 String email = columns[3];
+                String status = columns[4].trim().isEmpty() ? null : columns[4].trim();
 
-                List<de.ct.manager.schedule.service.Service> serviceList = new ArrayList<>();
-                if (columns.length > 5) {
-                    String[] services = columns[5].split(", ");
-                    serviceList = serviceRepository.findAll().stream()
-                        .filter(service -> List.of(services).contains(service.getServicename()) || service.isAddAtImport())
+                List<String> functions = columns.length > 5 ? List.of(columns[5].split(", ")) : List.of();
+                List<de.ct.manager.schedule.service.Service> serviceList = !rules.addsToSchedule(status) ? List.of()
+                    : allServices.stream()
+                        .filter(service -> functions.contains(service.getServicename()) || service.isAddAtImport())
                         .toList();
-                } else {
-                    serviceList = serviceRepository.findAll().stream()
-                        .filter(service -> service.isAddAtImport())
-                        .toList();
-                }
 
                 Participant participant = new Participant();
                 participant.setFirstname(firstName);
                 participant.setLastname(lastName);
                 participant.setDateOfBirth(Date.from(dateOfBirth.atStartOfDay(ZoneId.systemDefault()).toInstant()));
                 participant.setEmail(email);
+                participant.setMemberStatus(status);
                 participant.setRegistrationKey(UUID.randomUUID().toString());
                 participant.setServices(serviceList);
                 participant.setMinAssignments(2);
@@ -163,22 +199,31 @@ public class ParticipantService {
 
     /**
      * Sorts imported participants into new, changed and unchanged ones (by e-mail) and lists the existing participants
-     * missing in the import. Nothing is saved.
+     * missing in the import. Every changed one gets a {@link ParticipantDiff.ParticipantChange} with the stored member
+     * and the changed fields, so changes made in the member list show up as well. Nothing is saved.
      */
     public ParticipantDiff compare(ParticipantDiff participantDiff, List<Participant> imported) {
-        List<String> importedEmails = new ArrayList<>();
+        Map<String, Participant> existingByEmail = new HashMap<>();
+        List<Participant> existing = memberStatusService.withDefaultAvailability(participantRepository.findAll());
+        existing.forEach(participant -> existingByEmail.put(participant.getEmail(), participant));
+        Set<String> importedEmails = new HashSet<>();
         for (Participant participant : imported) {
             importedEmails.add(participant.getEmail());
-            participantRepository.findByEmail(participant.getEmail()).ifPresentOrElse(existingParticipant -> {
-                if (!existingParticipant.equalsForDiff(participant)) {
-                    participantDiff.getUpdatedParticipants().add(participant);
-                } else {
-                    participantDiff.getUnchangedParticipants().add(participant);
-                }
-            }, () -> participantDiff.getNewParticipants().add(participant));
+            Participant existingParticipant = existingByEmail.get(participant.getEmail());
+            if (existingParticipant == null) {
+                participantDiff.getNewParticipants().add(participant);
+                continue;
+            }
+            List<String> fields = existingParticipant.changedFields(participant);
+            if (fields.isEmpty()) {
+                participantDiff.getUnchangedParticipants().add(participant);
+            } else {
+                participantDiff.getUpdatedParticipants().add(participant);
+                participantDiff.getChanges().add(new ParticipantDiff.ParticipantChange(participant.getEmail(), existingParticipant, fields));
+            }
         }
 
-        participantRepository.findAll().stream()
+        existing.stream()
             .filter(participant -> !importedEmails.contains(participant.getEmail()))
             .forEach(participantDiff.getMissingParticipants()::add);
 
@@ -186,9 +231,11 @@ public class ParticipantService {
     }
 
     /**
-     * Takes over the new and changed participants of an import in one go, like accepting each row on the import page:
-     * existing participants (same e-mail) keep id, status, limits, availabilities and the auto assign flag of services
-     * they keep; new ones get the defaults of the import (2–5 assignments). Unknown service ids are {@code 400}.
+     * Takes over new and changed participants of an import (one row or all at once): existing participants (same
+     * e-mail) keep id, override of the default answer, limits, availabilities and the auto assign flag of services
+     * they keep; their services are replaced by the ones of the import. New ones get the defaults of the import (2–5
+     * assignments). A member status or entry date the import does not know ({@code null}) stays. Members left without
+     * services lose their override (see {@link #createOrUpdateParticipant}). Unknown service ids are {@code 400}.
      */
     @Transactional
     public ImportAcceptResult acceptImport(List<ImportedParticipant> imported) {
@@ -224,6 +271,12 @@ public class ParticipantService {
             participant.setDateOfBirth(entry.dateOfBirth());
             if (entry.memberSince() != null) {
                 participant.setMemberSince(entry.memberSince());
+            }
+            if (entry.memberStatus() != null && !entry.memberStatus().isBlank()) {
+                participant.setMemberStatus(entry.memberStatus().trim());
+            }
+            if (!participant.isOnSchedule()) {
+                participant.setAvailabilityOverride(null);
             }
             participantRepository.save(participant);
         }

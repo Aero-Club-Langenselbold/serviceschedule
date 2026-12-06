@@ -13,15 +13,21 @@ public enum InventoryHistoryAction {
     /** Booked out of the stock as material of a defect. */
     DEFECT_CONSUMED,
     /** Booked back into the stock because a defect used less or the line (or the defect) was deleted. */
-    DEFECT_RETURNED;
+    DEFECT_RETURNED,
+    /** Booked out of the stock as material of an incident of the winch book. */
+    WINCH_CONSUMED,
+    /** Booked back into the stock because an incident of the winch book was deleted. */
+    WINCH_RETURNED,
+    /** Counted by a maintenance administrator in a stocktaking (also when the stock was right). */
+    STOCKTAKEN;
 
-    /** Booked out of the stock by a logbook entry, a task or a defect. */
+    /** Booked out of the stock by a logbook entry, a task, a defect or the winch book. */
     public boolean isBookedOut() {
-        return this == LOGBOOK_CONSUMED || this == TASK_CONSUMED || this == DEFECT_CONSUMED;
+        return this == LOGBOOK_CONSUMED || this == TASK_CONSUMED || this == DEFECT_CONSUMED || this == WINCH_CONSUMED;
     }
 
-    /** Booked back into the stock by a logbook entry, a task or a defect (less was used, not a restock). */
+    /** Booked back into the stock by a logbook entry, a task, a defect or the winch book (less was used, not a restock). */
     public boolean isBookedBack() {
-        return this == LOGBOOK_RETURNED || this == TASK_RETURNED || this == DEFECT_RETURNED;
+        return this == LOGBOOK_RETURNED || this == TASK_RETURNED || this == DEFECT_RETURNED || this == WINCH_RETURNED;
     }
 }

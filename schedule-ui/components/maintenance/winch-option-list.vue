@@ -40,6 +40,16 @@
             :on-confirm="() => remove(option)"
           />
         </div>
+        <!-- incident types: the questions the winch driver answers -->
+        <div v-if="kind === 'incident-types'" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-questions>
+          <span class="min-w-0 flex-1 truncate text-muted">
+            {{ option.questions?.length ? option.questions.map(question => question.question).join(' · ') : $t('winch.questions.none') }}
+          </span>
+          <UButton
+            icon="i-lucide-list-checks" color="neutral" variant="outline" size="sm" :disabled="busy"
+            :label="$t('winch.questions.edit', option.questions?.length ?? 0)" data-edit-questions @click="questionsOf = option"
+          />
+        </div>
         <!-- ropes: the total of launches, set or reset (0) here -->
         <form
           v-if="kind === 'ropes'" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-launch-total
@@ -63,6 +73,10 @@
       <UInput v-model="newName" class="flex-1" :placeholder="placeholder" :aria-label="placeholder" maxlength="100" data-new-option />
       <UButton type="submit" icon="i-lucide-plus" :label="$t('winch.settings.add')" :disabled="!newName.trim()" :loading="busy" />
     </form>
+
+    <MaintenanceWinchQuestionEditor
+      v-if="kind === 'incident-types'" :type="questionsOf" @close="questionsOf = null" @update="emit('update', $event)"
+    />
   </section>
 </template>
 
@@ -71,7 +85,7 @@ import type { WinchOption, WinchOptionKind, WinchSettings } from '~/types/winch'
 
 /**
  * One list of the winch book settings (ropes or incident types): add, rename, reorder, remove or reactivate. Ropes also
- * show their total of launches, which is set or reset here.
+ * show their total of launches, which is set or reset here; incident types their questions, edited in a dialog.
  */
 const props = defineProps<{ kind: WinchOptionKind, options: WinchOption[], title: string, hint: string, placeholder: string }>()
 const emit = defineEmits<{ update: [settings: WinchSettings] }>()
@@ -83,6 +97,8 @@ const busy = ref(false)
 const newName = ref('')
 const names = reactive<Record<string, string>>({})
 const totals = reactive<Record<string, string | number>>({})
+/** The incident type whose questions are edited. */
+const questionsOf = ref<WinchOption | null>(null)
 
 /** Largest total the backend accepts. */
 const MAX_TOTAL = 999999

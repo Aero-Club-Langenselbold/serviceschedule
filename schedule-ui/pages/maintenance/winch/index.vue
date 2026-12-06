@@ -12,12 +12,17 @@
           :label="$t('winch.logbook')" data-winch-logbook
         />
       </template>
-      <UButton to="/maintenance/winch/history" color="neutral" variant="outline" icon="i-lucide-history" :label="$t('winch.history.open')" data-history-link />
       <UButton
         v-if="canManageWinch && !isKiosk" to="/settings?tab=winch" color="neutral" variant="outline" icon="i-lucide-settings"
         :label="$t('winch.settings.title')" data-settings-link
       />
     </template>
+
+    <!-- earlier days are in the logbook of the winch, which needs the link to the winch -->
+    <UAlert
+      v-if="settingsLoaded && !winch" class="mb-6" color="neutral" variant="subtle" icon="i-lucide-notebook-pen"
+      :description="canManageWinch && !isKiosk ? $t('winch.unlinkedAdmin') : $t('winch.unlinked')" data-winch-unlinked
+    />
 
     <!-- open defects of the winch, compact; the defect book has the details -->
     <section v-if="winch" class="mb-6 rounded-xl border border-default bg-default p-4" data-open-defects>
@@ -82,6 +87,7 @@ const day = ref<WinchDay | null>(null)
 const errorMessage = ref<string | null>(null)
 // the equipment of the defect book that is the winch, chosen in the settings; without it the defect part is hidden
 const winch = ref<WinchSettings['defectAircraft']>(null)
+const settingsLoaded = ref(false)
 const defects = ref<Defect[]>([])
 const reportOpen = ref(false)
 // the checklists of the winch in the operations overview (templates and today's state)
@@ -105,6 +111,7 @@ const loadDefects = async () => {
 const loadWinch = async () => {
   const { data } = await useAPI<WinchSettings>('/maintenance/winch/settings', { method: 'GET' })
   winch.value = data.value?.defectAircraft ?? null
+  settingsLoaded.value = true
   await Promise.all([loadDefects(), loadChecklists()])
 }
 

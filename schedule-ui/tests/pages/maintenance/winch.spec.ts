@@ -65,7 +65,7 @@ it ('Records an incident of a rope with an optional comment', async () => {
   ;(document.querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
 
   await vi.waitFor(() => expect(page.find('[data-rope="r2"] [data-incident="wi-new"]').exists()).toBe(true))
-  expect(lastCall('/maintenance/winch/incidents')!.options).toMatchObject({ method: 'POST', body: { ropeId: 'r2', typeId: 'wt2', comment: 'am Seilende' } })
+  expect(lastCall('/maintenance/winch/incidents')!.options).toMatchObject({ method: 'POST', body: { ropeId: 'r2', typeId: 'wt2', comment: 'am Seilende', answers: [], materials: [] } })
   expect(page.find('[data-rope="r2"]').text()).toContain('Schlaufe × 1')
 })
 
@@ -165,8 +165,7 @@ it ('Reloads the page when counting clashed with somebody else', async () => {
 
 it ('Uploads photos of a rope', async () => {
   const page = await mountWinch()
-  await page.find('[data-rope="r2"] [data-add-photo]').trigger('click')
-  const input = page.find('[data-photo-input]')
+  const input = page.find('[data-rope="r2"] [data-photo-input]')
   const file = new File(['jpeg'], 'riss.jpg', { type: 'image/jpeg' })
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
@@ -181,17 +180,19 @@ it ('Uploads photos of a rope', async () => {
 it ('Rejects files that are no images before uploading them', async () => {
   const page = await mountWinch()
   calls().length = 0
-  await page.find('[data-rope="r2"] [data-add-photo]').trigger('click')
-  const input = page.find('[data-photo-input]')
+  const input = page.find('[data-rope="r2"] [data-photo-input]')
   Object.defineProperty(input.element, 'files', { value: [new File(['text'], 'notiz.txt', { type: 'text/plain' })], configurable: true })
   await input.trigger('change')
   await flushPromises()
   expect(calls().some(call => call.url.endsWith('/photos'))).toBe(false)
 })
 
-it ('Links the earlier entries for everybody and the settings tab for maintenance and operations administrators', async () => {
+it ('Links the logbook of the winch (the earlier days) for everybody and the settings tab for maintenance and operations administrators', async () => {
   const userPage = await mountWinch()
-  expect(userPage.find('[data-history-link]').exists()).toBe(true)
+  await flushPromises()
+  expect(userPage.find('[data-winch-logbook]').attributes('href')).toBe('/maintenance/logbook?aircraft=w1')
+  expect(userPage.find('[data-history-link]').exists()).toBe(false)
+  expect(userPage.find('[data-winch-unlinked]').exists()).toBe(false)
   expect(userPage.find('[data-settings-link]').exists()).toBe(false)
 
   for (const username of ['testmaintenanceadmin', 'testoperationsadmin']) {
@@ -244,7 +245,96 @@ it ('Hides the defect part while the winch book is not linked to the defect book
     expect(page.find('[data-winch-logbook]').exists()).toBe(false)
     expect(page.find('[data-open-defects]').exists()).toBe(false)
     expect(page.find('[data-winch-checklists]').exists()).toBe(false)
+    // without the link there is no logbook for the earlier days, which the page tells
+    expect(page.find('[data-winch-unlinked]').text()).toContain('logbook of the winch')
   } finally {
     delete (globalThis as any).__winchUnlinked
   }
+})
+
+it ('Asks the questions of the incident type and requires the required ones', async () => {
+  const page = await mountWinch()
+  await page.find('[data-rope="r2"] [data-add-incident="wt1"]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-incident-form]')).not.toBeNull())
+  const form = document.querySelector('[data-incident-form]')!
+  expect(form.textContent).toContain('Wurde der Seilriss behoben?')
+  expect(form.querySelectorAll('[data-question]')).toHaveLength(3)
+
+  // the required yes/no question is not answered yet
+  calls().length = 0
+  ;(document.querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(document.querySelector('[data-question="q1"]')!.textContent).toContain('Please answer.'))
+  expect(calls().some(call => call.url === '/maintenance/winch/incidents')).toBe(false)
+
+  ;(document.querySelector('[data-question="q1"] [data-answer="NO"]') as HTMLButtonElement).click()
+  ;(document.querySelector('[data-question="q2"] [data-answer="Mitte"]') as HTMLButtonElement).click()
+  const length = document.querySelector('[data-question="q3"] input') as HTMLInputElement
+  length.value = 'viel'
+  length.dispatchEvent(new Event('input'))
+  await flushPromises()
+  ;(document.querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(document.querySelector('[data-question="q3"]')!.textContent).toContain('Please enter a number.'))
+  expect(calls().some(call => call.url === '/maintenance/winch/incidents')).toBe(false)
+
+  length.value = '812,5'
+  length.dispatchEvent(new Event('input'))
+  await flushPromises()
+  ;(document.querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(page.find('[data-rope="r2"] [data-incident="wi-new"]').exists()).toBe(true))
+  expect(lastCall('/maintenance/winch/incidents')!.options.body.answers).toEqual([
+    { questionId: 'q1', answer: 'NO' }, { questionId: 'q2', answer: 'Mitte' }, { questionId: 'q3', answer: '812,5' }
+  ])
+  // the answers show with the incident, yes/no in the language of the page
+  expect(page.find('[data-rope="r2"] [data-incident="wi-new"] [data-incident-answers]').text()).toContain('Wurde der Seilriss behoben?No')
+})
+
+it ('Shows the answers and the material of an incident', async () => {
+  const page = await mountWinch()
+  const incident = page.find('[data-incident="wi1"]')
+  expect(incident.find('[data-incident-answers]').text()).toContain('Wurde der Seilriss behoben?Yes')
+  expect(incident.find('[data-incident-materials]').text()).toContain('1 Dosen Politur')
+})
+
+it ('Records material of the inventory with the incident', async () => {
+  const page = await mountWinch()
+  await page.find('[data-rope="r2"] [data-add-incident="wt2"]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-incident-form]')).not.toBeNull())
+  // the inventory is offered, spare parts only when they fit the winch
+  await vi.waitFor(() => expect(lastCall('/maintenance/inventory')).toBeDefined())
+  const form = page.findComponent({ name: 'MaintenanceWinchIncidentForm' })
+  const state = (form.vm as any).$.setupState
+  await vi.waitFor(() => expect(state.itemChoices.map((choice: any) => choice.label)).toEqual(['Politur', 'Mehrzweckfett']))
+
+  // picking an item adds a line with one unit, which can be changed
+  state.materialToAdd = 'i1'
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-material]')).toHaveLength(1))
+  expect(document.querySelector('[data-material]')!.textContent).toContain('Stock: 2 Dosen')
+  state.materials[0].quantity = 2
+  ;(document.querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(page.find('[data-rope="r2"] [data-incident="wi-new"]').exists()).toBe(true))
+  expect(lastCall('/maintenance/winch/incidents')!.options.body.materials).toEqual([{ itemId: 'i1', quantity: 2 }])
+})
+
+it ('Opens the camera first on phones and tablets, the gallery as second choice', async () => {
+  const matchMedia = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as any
+  try {
+    const page = await mountWinch()
+    await flushPromises()
+    const picker = page.find('[data-rope="r2"] [data-photo-picker]')
+    expect(picker.find('[data-take-photo]').text()).toBe('Take photo')
+    expect(picker.find('[data-choose-photo]').text()).toBe('From gallery')
+    expect(picker.find('[data-camera-input]').attributes('capture')).toBe('environment')
+    expect(picker.find('[data-photo-input]').attributes('capture')).toBeUndefined()
+  } finally {
+    window.matchMedia = matchMedia
+  }
+})
+
+it ('Offers only the file dialog on computers', async () => {
+  const page = await mountWinch()
+  await flushPromises()
+  const picker = page.find('[data-rope="r2"] [data-photo-picker]')
+  expect(picker.find('[data-take-photo]').exists()).toBe(false)
+  expect(picker.find('[data-choose-photo]').text()).toBe('Upload photo')
 })

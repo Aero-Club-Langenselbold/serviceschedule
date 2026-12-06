@@ -68,7 +68,14 @@ const operationsOverview = () => ({
 })
 // Winch book: two ropes; today Seil 1 has a rope break of the signed in user, a photo and 14 launches (total 1514),
 // Seil 2 nothing counted yet (total 230); earlier days are read only.
+// "Seilriss" asks whether it was fixed (required) and optionally the new length; "Schlaufe" asks nothing.
+const winchQuestions = () => [
+    { id: 'q1', question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', options: [], required: true },
+    { id: 'q2', question: 'Wo?', answerType: 'CHOICE', options: ['Seilende', 'Mitte'], required: false },
+    { id: 'q3', question: 'Neue Seillänge (m)', answerType: 'NUMBER', options: [], required: false }
+]
 const winchTypes = () => [{ id: 'wt1', name: 'Seilriss', active: true }, { id: 'wt2', name: 'Schlaufe', active: true }]
+const winchIncidentTypes = () => [{ id: 'wt1', name: 'Seilriss', questions: winchQuestions() }, { id: 'wt2', name: 'Schlaufe', questions: [] }]
 const winchRemark = (text: string | null, version: number | null = text ? 3 : null) =>
     ({ text, version, updatedBy: text ? { id: 'u1', name: 'Albers, Anna' } : null, updatedAt: text ? '2026-11-27T09:00:00Z' : null })
 const winchDay = (overrides: Record<string, unknown> = {}) => ({
@@ -77,15 +84,19 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
     drivers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }],
     ropes: [
         { rope: { id: 'r1', name: 'Seil 1', active: true }, remark: winchRemark(null),
-          incidents: [{ id: 'wi1', type: winchTypes()[0], driver: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T10:15:00Z', comment: 'am Startplatz', deletable: true }],
+          incidents: [{ id: 'wi1', type: winchTypes()[0], driver: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T10:15:00Z', comment: 'am Startplatz',
+            answers: [{ question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', answer: 'YES' }],
+            materials: [{ id: 'wm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', quantity: 1 }], deletable: true }],
           photos: [{ id: 'wp1', filename: 'seil.jpg', contentType: 'image/jpeg', size: 1234, uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-27T10:20:00Z', deletable: false }],
           launches: 14, launchTotal: 1514, launchesUpdatedBy: { id: 'u1', name: 'Albers, Anna' }, launchesUpdatedAt: '2026-11-27T11:30:00Z' },
         { rope: { id: 'r2', name: 'Seil 2', active: true }, remark: winchRemark('Kausch aufgeraut', 1), incidents: [], photos: [],
           launches: 0, launchTotal: 230, launchesUpdatedBy: null, launchesUpdatedAt: null }
     ],
-    incidentTypes: winchTypes(),
+    incidentTypes: winchIncidentTypes(),
     editable: true,
     remarksEditable: true,
+    winch: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' },
+    logbookEntryId: (globalThis as any).__winchUnlinked ? null : 'lb-winch',
     ...overrides
 })
 const winchSettings = () => ({
@@ -95,8 +106,8 @@ const winchSettings = () => ({
         { id: 'r0', name: 'Altes Seil', position: 2, active: false, used: true, launchTotal: 4210 }
     ],
     incidentTypes: [
-        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true, launchTotal: null },
-        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null }
+        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true, launchTotal: null, questions: winchQuestions() },
+        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null, questions: [] }
     ],
     // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
     defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' }
@@ -117,8 +128,12 @@ const logbookEntries = () => {
           materials: [{ id: 'm2', itemId: 'i2', name: 'Mehrzweckfett', unit: null, counting: 'LEVEL', quantity: null }] },
         { ...base, id: 'lb3', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-10-01', kind: 'MAINTENANCE', summary: 'Jahresnachprüfung',
           performers: [{ id: 'u1', name: 'Albers, Anna' }], createdBy: { id: 'u1', name: 'Albers, Anna' },
-          materials: [{ id: 'm3', itemId: null, name: 'Altes Öl', unit: 'l', counting: null, quantity: 2 }] }
-    ]
+          materials: [{ id: 'm3', itemId: null, name: 'Altes Öl', unit: 'l', counting: null, quantity: 2 }] },
+        // a day of the winch book, written by the winch book
+        { ...base, id: 'lb-winch', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', date: '2026-09-15', kind: 'WINCH_BOOK',
+          summary: 'Windenbetrieb: 14 Starts, 1 Vorfall (Seilriss)', details: 'Seil 1 – 14 Starts\n• 11:15 Seilriss (testuser)',
+          performers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, winchBook: true }
+    ].map(entry => ({ winchBook: false, ...entry }))
 }
 const logbookFromBody = (body: any, id: string) => ({
     ...logbookEntries()[0]!, id, aircraftId: body.aircraftId, date: body.date, kind: body.kind, summary: body.summary, details: body.details,
@@ -304,6 +319,8 @@ mockNuxtImport('useAPI', () => {
                             ? ['PERMISSION_MAINTENANCE_MANAGE']
                             : options.body.username === 'testoperationsadmin'
                             ? ['PERMISSION_OPERATIONS_MANAGE']
+                            : options.body.username === 'testmemberadmin'
+                            ? ['PERMISSION_MEMBER_MANAGE']
                             : [],
                         token: 'testtoken',
                         type: 'Bearer'
@@ -405,7 +422,7 @@ mockNuxtImport('useAPI', () => {
             const [path, query] = url.split('?')
             return { data: { value: statistics(path!.split('/')[2]!, new URLSearchParams(query)) }, error: {} }
         } else if (url === '/user/permissions') {
-            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE'] }, error: {} }
+            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE'] }, error: {} }
         } else if (/^\/user\/[^/]+\/permissions$/.test(url)) {
             return { data: { value: { permissions: options.body } }, error: {} }
         } else if (/^\/request\/[^/]+\/comments$/.test(url)) {
@@ -413,9 +430,54 @@ mockNuxtImport('useAPI', () => {
                 ? { data: { value: { id: 'c2', content: options.body.content, createdAt: '2026-11-02T10:00:00Z', author: 'Albers, Anna' } }, error: {} }
                 : { data: { value: [{ id: 'c1', content: 'Tritt bei mir auch auf', createdAt: '2026-11-01T10:00:00Z', author: 'Becker, Ben' }] }, error: {} }
         } else if (url.startsWith('/participant/page')) {
-            const donald = { id: 'p1', firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', dateOfBirth: '1934-06-09', memberSince: null,
-                status: 'ACTIVE', minAssignments: 2, maxAssignments: 5, participantServices: [] }
-            return { data: { value: { content: [donald], totalElements: 1, totalPages: 1, number: 0, size: 20 } }, error: {} }
+            // Donald is on the plans with the default of his status, Daisy overrides it, Gerd has no service
+            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }
+            const member = { dateOfBirth: '1934-06-09', memberSince: null, minAssignments: 2, maxAssignments: 5, registrationKey: 'key' }
+            const content = [
+                { ...member, id: 'p1', firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', memberStatus: 'Aktiv', availabilityOverride: null,
+                    defaultAvailability: 'AVAILABLE', participantServices: [flugleiter] },
+                { ...member, id: 'p2', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', memberStatus: 'Passiv', availabilityOverride: 'AVAILABLE',
+                    defaultAvailability: 'AVAILABLE', participantServices: [flugleiter] },
+                { ...member, id: 'p3', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberStatus: 'Fördernd', availabilityOverride: null,
+                    defaultAvailability: 'UNAVAILABLE', participantServices: [] }
+            ]
+            // like the backend: hideStatus (repeated, ignoring case) and hideNoStatus
+            const query = new URLSearchParams(url.split('?')[1] ?? '')
+            const hidden = query.getAll('hideStatus').map(status => status.trim().toLowerCase())
+            const shown = content.filter(p => !hidden.includes(p.memberStatus.toLowerCase()))
+            return { data: { value: { content: shown, totalElements: shown.length, totalPages: 1, number: 0, size: 20 } }, error: {} }
+        } else if (url === '/participant/save') {
+            return { data: { value: options.body }, error: {} }
+        } else if (url === '/settings/member-statuses') {
+            // like the backend: names once (ignoring case), not blank; "Ehrenmitglied" is a status only members have
+            if (options.method === 'PUT') {
+                const keys = options.body.statuses.map((status: any) => status.name.trim().toLowerCase())
+                if (keys.some((key: string) => !key) || new Set(keys).size !== keys.length) return { data: { value: null }, error: { value: { statusCode: 400 } } }
+                return { data: { value: options.body.statuses.map((status: any, index: number) => ({ ...status, id: 'ms' + index, configured: true, members: 0 })) }, error: {} }
+            }
+            return { data: { value: [
+                { id: 'ms1', name: 'Aktiv', addToSchedule: true, defaultAvailable: true, configured: true, members: 12 },
+                { id: 'ms2', name: 'Passiv', addToSchedule: true, defaultAvailable: false, configured: true, members: 4 },
+                { id: 'ms3', name: 'Fördernd', addToSchedule: false, defaultAvailable: false, configured: true, members: 1 },
+                { id: null, name: 'Ehrenmitglied', addToSchedule: false, defaultAvailable: false, configured: false, members: 2 }
+            ] }, error: {} }
+        } else if (url.startsWith('/plan/availabilities/')) {
+            // Anna answered (one date, one with a wish), Ben did not and can by default, Clara did not and cannot
+            if ((globalThis as any).__matrixEmpty) return { data: { value: { dates: ['2030-05-04T00:00:00.000+00:00'], participants: [], availabilities: [] } }, error: {} }
+            return { data: { value: {
+                dates: ['2030-05-04T00:00:00.000+00:00', '2030-05-05T00:00:00.000+00:00'],
+                participants: [
+                    { id: 'pa', firstname: 'Anna', lastname: 'Albers', serviceIds: ['svc1'], defaultAvailability: 'AVAILABLE' },
+                    { id: 'pb', firstname: 'Ben', lastname: 'Becker', serviceIds: ['svc1', 'svc2'], defaultAvailability: 'AVAILABLE' },
+                    { id: 'pc', firstname: 'Clara', lastname: 'Christ', serviceIds: ['svc2'], defaultAvailability: 'UNAVAILABLE' }
+                ],
+                availabilities: [
+                    { participantId: 'pa', date: '2030-05-04T00:00:00.000Z', requestedServiceId: null },
+                    { participantId: 'pa', date: '2030-05-05T00:00:00.000+00:00', requestedServiceId: 'svc1' }
+                ]
+            } }, error: {} }
+        } else if (url.startsWith('/plan/participantAvailability/save/')) {
+            return { data: { value: null }, error: {} }
         } else if (url === '/participant/import/accept') {
             return { data: { value: { created: options.body.participants.length, updated: 0 } }, error: {} }
         } else if (url === '/participant/import/vereinsflieger') {
@@ -424,13 +486,19 @@ mockNuxtImport('useAPI', () => {
             if (!options.body.username && (globalThis as any).__vfSessionExpired) return { data: { value: null }, error: { value: { statusCode: 428 } } }
             if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
             if (options.body.username === 'noright@test.de') return { data: { value: null }, error: { value: { statusCode: 403 } } }
+            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }
             const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01',
-                status: 'ACTIVE', minAssignments: 2, maxAssignments: 5, participantServices: [] }
+                memberStatus: 'Aktiv', availabilityOverride: null, minAssignments: 2, maxAssignments: 5, participantServices: [flugleiter] }
+            // Donald: status changed in the member list (Passiv, no service), Vereinsflieger says Aktiv; Mickey unchanged; Goofy left
+            const donald = { ...daisy, id: 'p1', firstname: 'Donald', email: 'donald@test.de', memberSince: '1950-01-01' }
+            const mickey = { ...daisy, id: 'p2', firstname: 'Mickey', lastname: 'Mouse', email: 'mickey@test.de' }
+            const goofy = { ...daisy, id: 'p3', firstname: 'Goofy', lastname: 'Goof', email: 'goofy@test.de', memberStatus: 'Passiv' }
             return { data: { value: {
-                newParticipants: [daisy], updatedParticipants: [], unchangedParticipants: [], missingParticipants: [],
+                newParticipants: [daisy], updatedParticipants: [donald], unchangedParticipants: [mickey], missingParticipants: [goofy],
+                changes: [{ email: 'donald@test.de', existing: { ...donald, memberStatus: 'Passiv', participantServices: [] }, fields: ['memberStatus', 'services'] }],
                 skippedMembers: [
                     { name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv', participant: null },
-                    { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'STATUS', status: 'Fördernd', participant: { ...daisy, id: 'gerd', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberSince: null } }
+                    { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'LEFT', status: 'Fördernd', participant: { ...daisy, id: 'gerd', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberSince: null, memberStatus: 'Fördernd', participantServices: [] } }
                 ],
                 attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'FUNCTION', value: 'Schatzmeister', members: 1, service: null }]
             } }, error: {} }
@@ -443,7 +511,11 @@ mockNuxtImport('useAPI', () => {
                         email: username,
                         firstname: 'Lulli',
                         lastname: 'Palooza',
-                        status: 'ACTIVE'
+                        memberStatus: 'Aktiv',
+                        defaultAvailability: 'AVAILABLE',
+                        // a member without service is not on the plans
+                        participantServices: (globalThis as any).__participantWithoutServices
+                            ? [] : [{ participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }]
                     }
                 },
                 error: {}
@@ -578,6 +650,15 @@ mockNuxtImport('useAPI', () => {
                 { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK' },
                 { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
             ] }, error: {} }
+        } else if (url === '/maintenance/inventory/stocktaking') {
+            const corrected = options.body.counts.filter((count: any) => !(count.itemId === 'i1' && count.quantity === 2)).length
+            return { data: { value: { counted: options.body.counts.length, corrected, items: [] } }, error: {} }
+        } else if (/^\/maintenance\/inventory\/[^/]+\/history$/.test(url)) {
+            return { data: { value: [
+                { id: 'h3', action: 'WINCH_CONSUMED', quantity: 2, change: -3, actor: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T11:00:00Z' },
+                { id: 'h2', action: 'COUNTED', quantity: 5, change: 1, actor: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-20T11:00:00Z' },
+                { id: 'h1', action: 'CREATED', quantity: 4, change: null, actor: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-01T11:00:00Z' }
+            ] }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/quantity$/.test(url)) {
             return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
         } else if (url === '/user/me/settings') {
@@ -671,8 +752,12 @@ mockNuxtImport('useAPI', () => {
                 : rope) } }, error: {} }
         } else if (url === '/maintenance/winch/incidents') {
             const day = winchDay()
+            const question = (id: string) => winchQuestions().find(candidate => candidate.id === id)!
             const incident = { id: 'wi-new', type: winchTypes().find(type => type.id === options.body.typeId), driver: { id: '1', name: 'testuser' },
-                createdAt: '2026-11-27T11:00:00Z', comment: options.body.comment, deletable: true }
+                createdAt: '2026-11-27T11:00:00Z', comment: options.body.comment,
+                answers: options.body.answers.map((answer: any) => ({ question: question(answer.questionId).question, answerType: question(answer.questionId).answerType, answer: answer.answer })),
+                materials: options.body.materials.map((line: any) => ({ id: `wm-${line.itemId}`, itemId: line.itemId, name: line.itemId, unit: null, quantity: line.quantity })),
+                deletable: true }
             return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === options.body.ropeId ? { ...rope, incidents: [...rope.incidents, incident] } : rope) } }, error: {} }
         } else if (/^\/maintenance\/winch\/incidents\/[^/]+$/.test(url)) {
             const day = winchDay()
@@ -684,17 +769,6 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === url.split('/')[4] ? { ...rope, photos: [...rope.photos, photo] } : rope) } }, error: {} }
         } else if (/^\/maintenance\/winch\/photos\/[^/]+$/.test(url)) {
             return { data: { value: options.method === 'GET' ? new Blob(['jpeg'], { type: 'image/jpeg' }) : winchDay() }, error: {} }
-        } else if (url.startsWith('/maintenance/winch/days?')) {
-            const query = new URLSearchParams(url.split('?')[1])
-            const days = query.get('year') === '2024'
-                ? [{ date: '2024-05-01', drivers: [{ id: 'u3', name: 'Becker, Ben' }], incidents: [{ typeId: 'wt2', name: 'Schlaufe', count: 1 }], incidentCount: 1, photoCount: 0, hasRemarks: false, launchCount: 0 }]
-                : [
-                    { date: dayFromToday(0), drivers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], incidents: [{ typeId: 'wt1', name: 'Seilriss', count: 2 }], incidentCount: 2, photoCount: 1, hasRemarks: true, launchCount: 37 },
-                    { date: '2026-11-20', drivers: [{ id: '1', name: 'testuser' }], incidents: [], incidentCount: 0, photoCount: 0, hasRemarks: true, launchCount: 0 }
-                ]
-            return { data: { value: { content: days, totalElements: days.length } }, error: {} }
-        } else if (url === '/maintenance/winch/years') {
-            return { data: { value: [new Date().getFullYear(), 2024] }, error: {} }
         } else if (url === '/maintenance/winch/settings') {
             return { data: { value: winchSettings() }, error: {} }
         } else if (url === '/maintenance/winch/settings/defect-aircraft') {
@@ -704,7 +778,11 @@ mockNuxtImport('useAPI', () => {
             const [, , , , kind, id, sub] = url.split('/')
             const settings = winchSettings()
             const key = kind === 'ropes' ? 'ropes' : 'incidentTypes'
-            if (sub === 'launch-total') {
+            if (sub === 'questions') {
+                settings.incidentTypes = settings.incidentTypes.map(option => option.id === id
+                    ? { ...option, questions: options.body.questions.map((question: any, index: number) => ({ ...question, id: question.id ?? `q-new-${index}` })) }
+                    : option)
+            } else if (sub === 'launch-total') {
                 settings.ropes = settings.ropes.map(option => option.id === id ? { ...option, launchTotal: options.body.launchTotal } : option)
             } else if (options.method === 'POST') {
                 if (settings[key].some(option => option.name.toLowerCase() === options.body.name.toLowerCase())) {

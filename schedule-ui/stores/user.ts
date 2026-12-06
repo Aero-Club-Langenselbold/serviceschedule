@@ -48,6 +48,8 @@ export const useUserStore = defineStore('user', () => {
     const canManageSchedule = computed(() => isAdmin.value || hasPermission('PERMISSION_SCHEDULE_MANAGE'))
     const canManageAlarm = computed(() => isAdmin.value || hasPermission('PERMISSION_ALARM_MANAGE'))
     const canManageMaintenance = computed(() => isAdmin.value || hasPermission('PERMISSION_MAINTENANCE_MANAGE'))
+    // the member list (adding, importing): schedule administrators and "Mitglieder-Admins"
+    const canManageMembers = computed(() => canManageSchedule.value || hasPermission('PERMISSION_MEMBER_MANAGE'))
     // "Betriebsadmin": approves operations checklists and reads their archive
     const canManageOperations = computed(() => isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE'))
     // the checklists themselves are maintained by maintenance and operations administrators
@@ -144,5 +146,5 @@ export const useUserStore = defineStore('user', () => {
         session.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

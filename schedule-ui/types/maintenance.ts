@@ -65,7 +65,7 @@ type InventoryKind = 'CONSUMABLE' | 'SPARE_PART'
 type InventoryCounting = 'COUNT' | 'LEVEL'
 type InventoryStockStatus = 'OK' | 'LOW' | 'EMPTY'
 type InventoryHistoryAction = 'CREATED' | 'UPDATED' | 'COUNTED' | 'LOGBOOK_CONSUMED' | 'LOGBOOK_RETURNED'
-    | 'TASK_CONSUMED' | 'TASK_RETURNED' | 'DEFECT_CONSUMED' | 'DEFECT_RETURNED'
+    | 'TASK_CONSUMED' | 'TASK_RETURNED' | 'DEFECT_CONSUMED' | 'DEFECT_RETURNED' | 'WINCH_CONSUMED' | 'WINCH_RETURNED' | 'STOCKTAKEN'
 
 /** Material of the inventory used for a task or a defect. counting null: the item was deleted. */
 type MaterialUsage = {
@@ -104,7 +104,10 @@ type InventoryItemInput = Omit<InventoryItem, 'id' | 'status'>
 type InventoryHistoryEntry = {
     id: string
     action: InventoryHistoryAction
+    /** The stock after the action. */
     quantity: number | null
+    /** What the action changed (negative = taken out), null when the item was created. */
+    change: number | null
     actor: Person | null
     createdAt: string
 }
@@ -243,7 +246,8 @@ type DefectInput = {
     assigneeIds: string[] | null
 }
 
-type LogbookKind = 'REPAIR' | 'MAINTENANCE'
+/** WINCH_BOOK: a day of the winch book, written and kept up to date by the winch book. */
+type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK'
 
 /** Material of the inventory used for an entry; itemId/counting are null once the item was deleted (the name stays). */
 type LogbookMaterial = {
@@ -286,6 +290,8 @@ type LogbookEntry = {
     updatedAt: string | null
     editable: boolean
     deletable: boolean
+    /** Written by the winch book: the day (= date) is changed there. */
+    winchBook: boolean
 }
 
 /** A material line: id keeps a line of the entry, itemId adds one; quantity for items counted as COUNT. */

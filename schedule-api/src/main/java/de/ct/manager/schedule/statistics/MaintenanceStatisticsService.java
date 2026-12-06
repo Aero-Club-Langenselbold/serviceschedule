@@ -67,7 +67,8 @@ public class MaintenanceStatisticsService {
                         + "WHERE t.status = :done AND t.doneAt >= :start AND t.doneAt < :end", MaintenanceTask.class)
                 .setParameter("done", TaskStatus.DONE).setParameter("start", period.start()).setParameter("end", period.end()).getResultList();
         List<LogbookEntry> logbook = entityManager.createQuery(
-                "SELECT DISTINCT e FROM LogbookEntry e JOIN FETCH e.aircraft LEFT JOIN FETCH e.performers WHERE e.date BETWEEN :from AND :to",
+                // the days of the winch book are operation, not maintenance work
+                "SELECT DISTINCT e FROM LogbookEntry e JOIN FETCH e.aircraft LEFT JOIN FETCH e.performers WHERE e.date BETWEEN :from AND :to AND e.winchDay IS NULL",
                 LogbookEntry.class)
                 .setParameter("from", period.from()).setParameter("to", period.to()).getResultList();
 

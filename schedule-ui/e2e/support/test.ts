@@ -52,6 +52,13 @@ export const openSchedules = async (page: Page) => {
   }
 }
 
+/** The members menu ("Mitglieder") works like the schedule entries. */
+export const openMembers = async (page: Page) => {
+  if (!isMobile(page)) {
+    await page.getByRole('navigation').getByRole('button', { name: 'Mitglieder' }).click()
+  }
+}
+
 export const openAccountMenu = (page: Page) => page.getByRole('button', { name: 'Benutzerkonto' }).click()
 
 /** Waits until a navigation triggered by the client-side router has settled on the given path. */

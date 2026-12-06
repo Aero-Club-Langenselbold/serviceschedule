@@ -147,6 +147,13 @@ public class PlanController {
         return ResponseEntity.ok(planService.getDateParticipantAvailability(planId, userId));
     }
 
+    /** The availability matrix of a plan for schedule administrators: only members with at least one service. */
+    @GetMapping("/availabilities/{planId}")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<AvailabilityMatrix> getAvailabilityMatrix(@PathVariable String planId) {
+        return ResponseEntity.ok(planService.getAvailabilityMatrix(planId));
+    }
+
     @GetMapping("/participantAvailability/fetch/{planId}")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<List<DateParticipantAvailability>> getAllParticipantAvailability(@PathVariable String planId) {

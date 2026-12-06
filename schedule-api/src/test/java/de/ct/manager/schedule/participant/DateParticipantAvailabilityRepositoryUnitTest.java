@@ -38,7 +38,7 @@ public class DateParticipantAvailabilityRepositoryUnitTest {
         this.participant.setLastname("Doe");
         this.participant.setEmail("testme@tryit.com");
         this.participant.setDateOfBirth(new Date());
-        this.participant.setStatus(Status.ACTIVE);
+        this.participant.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
         this.participant = participantRepository.save(participant);
 
         this.plan = new Plan();

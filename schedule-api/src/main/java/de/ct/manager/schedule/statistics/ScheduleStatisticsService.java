@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.participant.Participant;
-import de.ct.manager.schedule.participant.Status;
 import de.ct.manager.schedule.plan.Plan;
 import de.ct.manager.schedule.plan.PlanEntry;
 import de.ct.manager.schedule.service.ServiceDate;
@@ -92,7 +91,7 @@ public class ScheduleStatisticsService {
 
         // per participant (by id; removed participants by the name kept on their entries)
         Map<String, Tally> tallies = new LinkedHashMap<>();
-        participants.stream().filter(participant -> participant.getStatus() == Status.ACTIVE)
+        participants.stream().filter(Participant::isOnSchedule)
                 .forEach(participant -> tallies.put(participant.getId(), new Tally(participant, null, serviceIds)));
         for (PlanEntry entry : entries) {
             String serviceId = entry.getService().getId();
@@ -176,7 +175,7 @@ public class ScheduleStatisticsService {
         }
 
         boolean isActive() {
-            return participant != null && participant.getStatus() == Status.ACTIVE;
+            return participant != null && participant.isOnSchedule();
         }
 
         void add(String serviceId, LocalDate date) {

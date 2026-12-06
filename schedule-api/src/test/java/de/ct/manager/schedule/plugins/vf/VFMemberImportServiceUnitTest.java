@@ -21,6 +21,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.participant.MemberStatus;
+import de.ct.manager.schedule.participant.MemberStatusRepository;
+import de.ct.manager.schedule.participant.MemberStatusService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantDiff;
 import de.ct.manager.schedule.participant.ParticipantDiff.AttributeKind;
@@ -46,6 +49,8 @@ class VFMemberImportServiceUnitTest {
     ParticipantRepository participantRepository;
     @Mock
     ServiceRepository serviceRepository;
+    @Mock
+    MemberStatusRepository memberStatusRepository;
 
     VFMemberImportService importService;
 
@@ -55,10 +60,17 @@ class VFMemberImportServiceUnitTest {
 
     @BeforeEach
     void setUp() {
+        MemberStatusService memberStatusService = new MemberStatusService(memberStatusRepository);
         ParticipantService participantService = new ParticipantService(participantRepository, serviceRepository,
                 org.mockito.Mockito.mock(PlanEntryRepository.class), org.mockito.Mockito.mock(RequestRepository.class),
-                org.mockito.Mockito.mock(UserRepository.class));
-        importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository, "Europe/Berlin");
+                org.mockito.Mockito.mock(UserRepository.class), memberStatusService);
+        importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,
+                memberStatusService, "Europe/Berlin");
+        // as the schedule administrators configured them: "Fördernd" is not on the plans, "Ehrenmitglied" is unknown
+        when(memberStatusRepository.findAll()).thenReturn(List.of(
+                new MemberStatus("Aktiv", true, true, 0), new MemberStatus("Aktiv auf Probe", true, true, 1),
+                new MemberStatus("Kombimitglied", true, true, 2), new MemberStatus("Passiv", true, false, 3),
+                new MemberStatus("Passiv (fliegend)", true, false, 4), new MemberStatus("Fördernd", false, false, 5)));
         when(apiKeyStore.isEnabled()).thenReturn(true);
         when(serviceRepository.findAll()).thenReturn(List.of(winch, instructor, kitchen));
         when(participantRepository.findByEmail(any())).thenReturn(Optional.empty());
@@ -94,6 +106,7 @@ class VFMemberImportServiceUnitTest {
         Assertions.assertThat(max.getMemberSince()).isEqualTo(LocalDate.of(2015, 3, 1));
         Assertions.assertThat(max.getMinAssignments()).isEqualTo(2);
         Assertions.assertThat(max.getMaxAssignments()).isEqualTo(5);
+        Assertions.assertThat(max.getMemberStatus()).isEqualTo("Aktiv");
         // function matched ignoring case and spaces, plus the services added at every import
         Assertions.assertThat(max.getServices()).containsExactly(winch, kitchen);
         Assertions.assertThat(diff.getAttributeMappings()).contains(
@@ -133,8 +146,13 @@ class VFMemberImportServiceUnitTest {
 
         ParticipantDiff diff = importing(member("max@test.de", LocalDate.of(1980, 4, 12), null, List.of()));
 
-        // only the entry date is new
+        // entry date and status are new; the services are the ones of the import (kitchen is added at import)
         Assertions.assertThat(diff.getUpdatedParticipants()).extracting(Participant::getEmail).containsExactly("Max@Test.de");
+        Assertions.assertThat(diff.getChanges()).singleElement().satisfies(change -> {
+            Assertions.assertThat(change.email()).isEqualTo("Max@Test.de");
+            Assertions.assertThat(change.existing()).isSameAs(existing);
+            Assertions.assertThat(change.fields()).containsExactly("memberSince", "memberStatus");
+        });
         Assertions.assertThat(diff.getMissingParticipants()).containsExactly(gone);
     }
 
@@ -179,7 +197,7 @@ class VFMemberImportServiceUnitTest {
     }
 
     @Test
-    void testOnlyMembersWithAnImportedStatusAreImported() {
+    void testEveryMemberIsImportedWithTheirStatus() {
         ParticipantDiff diff = importing(
                 withStatus("a@test.de", "Aktiv"),
                 withStatus("b@test.de", "aktiv  auf Probe"),
@@ -190,32 +208,54 @@ class VFMemberImportServiceUnitTest {
                 withStatus("g@test.de", "Ehrenmitglied"),
                 withStatus("h@test.de", null));
 
-        Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail)
-                .containsExactly("a@test.de", "b@test.de", "c@test.de", "d@test.de", "e@test.de");
-        Assertions.assertThat(diff.getSkippedMembers()).extracting(ParticipantDiff.SkippedMember::email, ParticipantDiff.SkippedMember::reason, ParticipantDiff.SkippedMember::status)
-                .containsExactly(
-                        Assertions.tuple("f@test.de", SkipReason.STATUS, "Fördernd"),
-                        Assertions.tuple("g@test.de", SkipReason.STATUS, "Ehrenmitglied"),
-                        Assertions.tuple("h@test.de", SkipReason.STATUS, null));
+        Assertions.assertThat(diff.getSkippedMembers()).isEmpty();
+        Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail, Participant::getMemberStatus).containsExactly(
+                Assertions.tuple("a@test.de", "Aktiv"), Assertions.tuple("b@test.de", "aktiv  auf Probe"),
+                Assertions.tuple("c@test.de", "Kombimitglied"), Assertions.tuple("d@test.de", "Passiv"),
+                Assertions.tuple("e@test.de", "Passiv (fliegend)"), Assertions.tuple("f@test.de", "Fördernd"),
+                Assertions.tuple("g@test.de", "Ehrenmitglied"), Assertions.tuple("h@test.de", null));
     }
 
     @Test
-    void testMembersSkippedForTheirStatusOrExitCanBeTakenOverOneByOne() {
+    void testOnlyStatusesAddedToThePlansGetServices() {
         ParticipantDiff diff = importing(
-                new VFMember("1", "Gerd", "Gönner", "gerd@test.de", LocalDate.of(1960, 1, 1), LocalDate.of(2001, 1, 1), null, "Fördernd",
+                new VFMember("1", "A", "Aktiv", "a@test.de", LocalDate.of(1980, 1, 1), null, null, "aktiv", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("2", "P", "Passiv", "p@test.de", LocalDate.of(1980, 1, 1), null, null, "Passiv", List.of(), List.of(), List.of()),
+                new VFMember("3", "F", "Fördernd", "f@test.de", LocalDate.of(1980, 1, 1), null, null, "Fördernd", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("4", "E", "Ehren", "e@test.de", LocalDate.of(1980, 1, 1), null, null, "Ehrenmitglied", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("5", "N", "Ohne", "n@test.de", LocalDate.of(1980, 1, 1), null, null, null, List.of(), List.of(), List.of("Windenfahrer")));
+
+        Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail, Participant::getServices).containsExactly(
+                Assertions.tuple("a@test.de", List.of(winch, kitchen)),
+                Assertions.tuple("p@test.de", List.of(kitchen)),
+                // not on the plans: neither the functions nor the services added at import
+                Assertions.tuple("f@test.de", List.of()),
+                Assertions.tuple("e@test.de", List.of()),
+                Assertions.tuple("n@test.de", List.of()));
+    }
+
+    @Test
+    void testMembersWhoLeftCanBeTakenOverOneByOne() {
+        ParticipantDiff diff = importing(
+                new VFMember("1", "Gerd", "Gönner", "gerd@test.de", LocalDate.of(1960, 1, 1), LocalDate.of(2001, 1, 1), LocalDate.of(2010, 1, 1), "Aktiv",
                         List.of(), List.of(), List.of("Windenfahrer")),
-                member("left@test.de", LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),
-                withStatus(null, "Fördernd"),
-                withStatus("shared@test.de", "Fördernd"),
-                withStatus("shared@test.de", "Aktiv"),
+                new VFMember("2", "Fritz", "Förderer", "fritz@test.de", LocalDate.of(1960, 1, 1), null, LocalDate.of(2010, 1, 1), "Fördernd",
+                        List.of(), List.of(), List.of("Windenfahrer")),
+                member(null, LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),
+                member("shared@test.de", LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),
+                member("shared@test.de", LocalDate.of(1980, 1, 1), null, List.of()),
                 member("nobirthday@test.de", null, null, List.of()));
 
         Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail).containsExactly("shared@test.de");
+        Assertions.assertThat(diff.getSkippedMembers()).extracting(ParticipantDiff.SkippedMember::reason)
+                .containsExactly(SkipReason.LEFT, SkipReason.LEFT, SkipReason.LEFT, SkipReason.LEFT, SkipReason.NO_BIRTHDAY);
         Participant gerd = diff.getSkippedMembers().get(0).participant();
         Assertions.assertThat(gerd.getEmail()).isEqualTo("gerd@test.de");
         Assertions.assertThat(gerd.getMemberSince()).isEqualTo(LocalDate.of(2001, 1, 1));
+        Assertions.assertThat(gerd.getMemberStatus()).isEqualTo("Aktiv");
         Assertions.assertThat(gerd.getServices()).containsExactly(winch, kitchen);
-        Assertions.assertThat(diff.getSkippedMembers().get(1).participant()).isNotNull();
+        // the status rule applies to them, too
+        Assertions.assertThat(diff.getSkippedMembers().get(1).participant().getServices()).isEmpty();
         // no e-mail, e-mail of an imported member, no birthday
         Assertions.assertThat(diff.getSkippedMembers().subList(2, 5)).allSatisfy(skipped -> Assertions.assertThat(skipped.participant()).isNull());
         // skipped members are not part of the mapping

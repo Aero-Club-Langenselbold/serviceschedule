@@ -32,7 +32,7 @@
           <span class="flex flex-wrap items-center gap-2">
             <span class="text-sm font-medium text-muted">{{ formatDay(entry.date) }}</span>
             <span class="font-semibold text-highlighted [overflow-wrap:anywhere]">{{ entry.summary }}</span>
-            <UBadge :color="entry.kind === 'REPAIR' ? 'warning' : 'info'" variant="subtle" size="sm">{{ $t(`maintenance.logbook.kinds.${entry.kind}`) }}</UBadge>
+            <UBadge :color="logbookKindColor(entry.kind)" :icon="logbookKindIcon(entry.kind)" variant="subtle" size="sm">{{ $t(`maintenance.logbook.kinds.${entry.kind}`) }}</UBadge>
           </span>
           <span v-if="entry.details" class="line-clamp-2 text-sm text-muted">{{ entry.details }}</span>
           <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -66,7 +66,7 @@ definePageMeta({
 
 const ALL = 'ALL'
 type KindFilter = LogbookKind | typeof ALL
-const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR']
+const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR', 'WINCH_BOOK']
 const ALL_AIRCRAFT = 'all'
 const PAGE_SIZE = 20
 
@@ -74,7 +74,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
-const { formatDay, groupedAircraftItems } = useMaintenance()
+const { formatDay, groupedAircraftItems, logbookKindColor, logbookKindIcon } = useMaintenance()
 
 const entries = ref<LogbookEntry[]>([])
 const total = ref(0)

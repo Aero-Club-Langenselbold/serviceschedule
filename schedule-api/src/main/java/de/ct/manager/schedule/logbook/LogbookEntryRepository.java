@@ -1,6 +1,8 @@
 package de.ct.manager.schedule.logbook;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,6 +10,8 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+
+import de.ct.manager.schedule.winch.WinchDay;
 
 public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, String> {
 
@@ -21,6 +25,16 @@ public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, Stri
     @EntityGraph(attributePaths = { "aircraft", "createdBy", "updatedBy" })
     @Query(value = "SELECT e" + FILTER, countQuery = "SELECT COUNT(e)" + FILTER)
     Page<LogbookEntry> search(String aircraftId, LogbookKind kind, LocalDate dateFrom, LocalDate dateTo, String defectId, Pageable pageable);
+
+    /** The entry of a day of the winch book. */
+    Optional<LogbookEntry> findByWinchDay(WinchDay winchDay);
+
+    /** Every entry written by the winch book. */
+    List<LogbookEntry> findAllByWinchDayIsNotNull();
+
+    /** The ids of the winch book days that have an entry. */
+    @Query("SELECT e.winchDay.id FROM LogbookEntry e WHERE e.winchDay IS NOT NULL")
+    List<String> findWinchDayIds();
 
     /** Removes the links of a defect that is deleted (the database cascades too, the schema of the tests does not). */
     @Modifying

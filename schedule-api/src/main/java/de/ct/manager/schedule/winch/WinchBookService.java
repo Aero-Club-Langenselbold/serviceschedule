@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.winch;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -12,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -21,9 +21,6 @@ import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,7 +31,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.maintenance.InventoryCounting;
+import de.ct.manager.schedule.maintenance.InventoryHistoryAction;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.maintenance.MaintenanceInventoryItem;
+import de.ct.manager.schedule.maintenance.MaintenanceInventoryItemRepository;
+import de.ct.manager.schedule.maintenance.MaintenanceInventoryService;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
@@ -43,18 +45,23 @@ import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
+import de.ct.manager.schedule.winch.WinchDtos.AnswerRequest;
+import de.ct.manager.schedule.winch.WinchDtos.AnswerResponse;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
-import de.ct.manager.schedule.winch.WinchDtos.DaySummary;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentResponse;
+import de.ct.manager.schedule.winch.WinchDtos.IncidentTypeRef;
+import de.ct.manager.schedule.winch.WinchDtos.MaterialRequest;
+import de.ct.manager.schedule.winch.WinchDtos.MaterialResponse;
 import de.ct.manager.schedule.winch.WinchDtos.OptionRef;
 import de.ct.manager.schedule.winch.WinchDtos.OptionResponse;
 import de.ct.manager.schedule.winch.WinchDtos.PhotoResponse;
+import de.ct.manager.schedule.winch.WinchDtos.QuestionRequest;
+import de.ct.manager.schedule.winch.WinchDtos.QuestionResponse;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkRequest;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkResponse;
 import de.ct.manager.schedule.winch.WinchDtos.RopeEntries;
 import de.ct.manager.schedule.winch.WinchDtos.SettingsResponse;
-import de.ct.manager.schedule.winch.WinchDtos.TypeCount;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -72,7 +79,8 @@ import lombok.extern.slf4j.Slf4j;
  * <li>Launches are counted per rope and day: "+" counts one more for today, the count can also be entered by hand. The
  * total of a rope runs over all days; winch book administrators set it in the settings (e.g. reset it to 0).</li>
  * </ul>
- * A page without any entry left is removed.
+ * A page without any entry left is removed. Every change of a day is written into its entry in the logbook of the winch
+ * ({@link WinchLogbook}), which is how earlier days are found.
  */
 @Service
 @Slf4j
@@ -94,12 +102,16 @@ public class WinchBookService {
     private final MaintenanceAircraftRepository aircraftRepository;
     private final ZoneId zone;
     private final AchievementService achievements;
+    private final WinchLogbook logbook;
+    private final MaintenanceInventoryItemRepository itemRepository;
+    private final MaintenanceInventoryService inventoryService;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
             WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
+            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements, WinchLogbook logbook,
+            MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -113,6 +125,9 @@ public class WinchBookService {
         this.aircraftRepository = aircraftRepository;
         this.zone = ZoneId.of(zone);
         this.achievements = achievements;
+        this.logbook = logbook;
+        this.itemRepository = itemRepository;
+        this.inventoryService = inventoryService;
     }
 
     /** The day of the club, independent of the time zone of the server. */
@@ -148,10 +163,72 @@ public class WinchBookService {
         List<OptionResponse> ropes = toOptions(options(WinchOptionKind.ROPES)).stream()
                 .map(rope -> {
                     long total = offsets.getOrDefault(rope.id(), 0) + totals.getOrDefault(rope.id(), 0L);
-                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total);
+                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total, null);
                 })
                 .toList();
-        return new SettingsResponse(ropes, toOptions(options(WinchOptionKind.INCIDENT_TYPES)), defectAircraft());
+        Map<String, List<QuestionResponse>> questions = typeRepository.findAll().stream()
+                .collect(Collectors.toMap(WinchIncidentType::getId, type -> questions(type)));
+        List<OptionResponse> types = toOptions(options(WinchOptionKind.INCIDENT_TYPES)).stream()
+                .map(type -> new OptionResponse(type.id(), type.name(), type.position(), type.active(), type.used(), null,
+                        questions.getOrDefault(type.id(), List.of())))
+                .toList();
+        return new SettingsResponse(ropes, types, defectAircraft());
+    }
+
+    private static List<QuestionResponse> questions(WinchIncidentType type) {
+        return type.getQuestions().stream()
+                .map(question -> new QuestionResponse(question.getId(), question.getQuestion(), question.getAnswerType(), question.optionList(),
+                        question.isRequired()))
+                .toList();
+    }
+
+    /**
+     * Replaces the questions of an incident type (winch book administrators). Questions sent with their id are kept and
+     * changed, the others removed; answers already given keep their text.
+     */
+    @Transactional
+    public SettingsResponse setQuestions(String typeId, List<QuestionRequest> requests, UserDetailsImpl currentUser) {
+        access.requireManageWinch(currentUser);
+        WinchIncidentType type = typeRepository.findById(typeId).orElseThrow(() -> MaintenanceAccess.notFound("Incident type"));
+        Map<String, WinchIncidentQuestion> existing = type.getQuestions().stream()
+                .collect(Collectors.toMap(WinchIncidentQuestion::getId, Function.identity()));
+        List<WinchIncidentQuestion> result = new ArrayList<>();
+        for (QuestionRequest request : requests) {
+            WinchIncidentQuestion question;
+            if (request.id() != null) {
+                question = existing.remove(request.id());
+                if (question == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown question");
+                }
+            } else {
+                question = new WinchIncidentQuestion();
+                question.setType(type);
+            }
+            List<String> options = request.options() == null ? List.of()
+                    : request.options().stream().map(String::strip).filter(option -> !option.isEmpty()).distinct().toList();
+            if (request.answerType() == WinchAnswerType.CHOICE && options.size() < 2) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A choice needs at least two options");
+            }
+            if (options.stream().anyMatch(option -> option.contains("\n"))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Options are single lines");
+            }
+            String joined = request.answerType() == WinchAnswerType.CHOICE ? String.join("\n", options) : null;
+            if (joined != null && joined.length() > 2000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many options");
+            }
+            question.setQuestion(request.question().strip());
+            question.setAnswerType(request.answerType());
+            question.setOptions(joined);
+            question.setRequired(request.required());
+            question.setPosition(result.size());
+            result.add(question);
+        }
+        // replace the content, Hibernate tracks the collection instance; positions are unique per type only by convention
+        type.getQuestions().clear();
+        type.getQuestions().addAll(result);
+        typeRepository.saveAndFlush(type);
+        log.info("User {} set {} questions for the incident type '{}'", currentUser.getUsername(), result.size(), type.getName());
+        return getSettings();
     }
 
     /** The launches of every rope over all days, without the offset of the rope. */
@@ -176,10 +253,11 @@ public class WinchBookService {
 
     /** The equipment of the defect book that is the winch, or null. */
     private AircraftRef defectAircraft() {
-        return settingRepository.findById(WinchBookSetting.ID)
-                .map(WinchBookSetting::getDefectAircraft)
-                .map(aircraft -> new AircraftRef(aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType()))
-                .orElse(null);
+        return Optional.ofNullable(logbook.winch()).map(WinchBookService::aircraftRef).orElse(null);
+    }
+
+    private static AircraftRef aircraftRef(MaintenanceAircraft aircraft) {
+        return new AircraftRef(aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType());
     }
 
     /** Links the winch book to an equipment of the defect book (null unlinks it); winch book administrators only. */
@@ -189,8 +267,13 @@ public class WinchBookService {
         MaintenanceAircraft aircraft = aircraftId == null || aircraftId.isBlank() ? null
                 : aircraftRepository.findById(aircraftId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
         WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
+        String before = setting.getDefectAircraft() == null ? null : setting.getDefectAircraft().getId();
         setting.setDefectAircraft(aircraft);
-        settingRepository.save(setting);
+        settingRepository.saveAndFlush(setting);
+        if (!Objects.equals(before, aircraft == null ? null : aircraft.getId())) {
+            // the days move into the logbook of the newly linked equipment
+            logbook.rewriteAll();
+        }
         log.info("User {} linked the winch book to {}", currentUser.getUsername(), aircraft == null ? "nothing" : aircraft.getRegistration());
         return getSettings();
     }
@@ -199,7 +282,7 @@ public class WinchBookService {
         Set<String> used = options.usedIds().get();
         return options.all().get().stream()
                 .map(option -> new OptionResponse(option.getId(), option.getName(), option.getPosition(), option.isActive(), used.contains(option.getId()),
-                        null))
+                        null, null))
                 .toList();
     }
 
@@ -304,20 +387,115 @@ public class WinchBookService {
         requireActive(rope);
         requireActive(type);
         User driver = access.currentUser(currentUser);
-        WinchDay day = todayForWriting(driver);
         WinchIncident incident = new WinchIncident();
-        incident.setDay(day);
         incident.setRope(rope);
         incident.setType(type);
         incident.setDriver(driver);
         incident.setComment(blankToNull(request.comment()));
+        applyAnswers(incident, type, request.answers() == null ? List.of() : request.answers());
+        List<MaintenanceInventoryItem> items = materialItems(request.materials() == null ? List.of() : request.materials());
+        WinchDay day = todayForWriting(driver);
+        incident.setDay(day);
         incidentRepository.save(incident);
+        applyMaterials(incident, request.materials() == null ? List.of() : request.materials(), items, driver);
         achievements.award(driver, Achievements.WINCH_INCIDENT_REPORTED);
         if (incidentRepository.countByDayAndDriver(day, driver) >= Achievements.INCIDENTS_A_DAY) {
             achievements.award(driver, Achievements.WINCH_TEN_INCIDENTS_A_DAY);
         }
         log.info("User {} recorded '{}' on '{}' in the winch book", currentUser.getUsername(), type.getName(), rope.getName());
-        return toDetail(day.getDate(), Optional.of(day), currentUser);
+        return changed(day, currentUser);
+    }
+
+    /** The answers to the questions of the type; required ones must be answered, every answer must fit its question. */
+    private static void applyAnswers(WinchIncident incident, WinchIncidentType type, List<AnswerRequest> requests) {
+        Map<String, String> given = new LinkedHashMap<>();
+        for (AnswerRequest request : requests) {
+            if (given.put(request.questionId(), blankToNull(request.answer())) != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A question can be answered only once");
+            }
+        }
+        Set<String> known = type.getQuestions().stream().map(WinchIncidentQuestion::getId).collect(Collectors.toSet());
+        if (!known.containsAll(given.keySet())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown question");
+        }
+        for (WinchIncidentQuestion question : type.getQuestions()) {
+            String answer = given.get(question.getId());
+            if (answer == null) {
+                if (question.isRequired()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'" + question.getQuestion() + "' has to be answered");
+                }
+                continue;
+            }
+            WinchIncidentAnswer stored = new WinchIncidentAnswer();
+            stored.setIncident(incident);
+            stored.setQuestionRef(question);
+            stored.setQuestion(question.getQuestion());
+            stored.setAnswerType(question.getAnswerType());
+            stored.setAnswer(checkedAnswer(question, answer));
+            stored.setPosition(incident.getAnswers().size());
+            incident.getAnswers().add(stored);
+        }
+    }
+
+    private static String checkedAnswer(WinchIncidentQuestion question, String answer) {
+        boolean valid = switch (question.getAnswerType()) {
+            case TEXT -> true;
+            case YES_NO -> answer.equals("YES") || answer.equals("NO");
+            case NUMBER -> isNumber(answer);
+            case CHOICE -> question.optionList().contains(answer);
+        };
+        if (!valid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The answer to '" + question.getQuestion() + "' is not valid");
+        }
+        return answer;
+    }
+
+    private static boolean isNumber(String answer) {
+        try {
+            new BigDecimal(answer.replace(',', '.'));
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** The items of the material lines, checked before anything is written: they exist and spare parts fit the winch. */
+    private List<MaintenanceInventoryItem> materialItems(List<MaterialRequest> requests) {
+        MaintenanceAircraft winch = requests.isEmpty() ? null : logbook.winch();
+        List<MaintenanceInventoryItem> items = new ArrayList<>();
+        for (MaterialRequest request : requests) {
+            MaintenanceInventoryItem item = itemRepository.findById(request.itemId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item"));
+            if (item.getCategory() != null && (winch == null || !item.fits(winch))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The spare part does not fit the winch");
+            }
+            if (item.getCounting() == InventoryCounting.COUNT && request.quantity() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The quantity of " + item.getName() + " is missing");
+            }
+            items.add(item);
+        }
+        return items;
+    }
+
+    /** Material lines of a new incident; items counted in units are booked out of the stock. */
+    private void applyMaterials(WinchIncident incident, List<MaterialRequest> requests, List<MaintenanceInventoryItem> items, User actor) {
+        for (int index = 0; index < requests.size(); index++) {
+            MaintenanceInventoryItem item = items.get(index);
+            boolean counted = item.getCounting() == InventoryCounting.COUNT;
+            WinchIncidentMaterial material = new WinchIncidentMaterial();
+            material.setIncident(incident);
+            material.setItem(item);
+            material.setItemName(item.getName());
+            material.setUnit(counted ? item.getUnit() : null);
+            material.setQuantity(counted ? requests.get(index).quantity() : null);
+            material.setPosition(index);
+            incident.getMaterials().add(material);
+            inventoryService.book(item, material.booked(), actor, InventoryHistoryAction.WINCH_CONSUMED, InventoryHistoryAction.WINCH_RETURNED);
+            achievements.award(actor, Achievements.INVENTORY_USED);
+        }
+        if (!requests.isEmpty()) {
+            incidentRepository.save(incident);
+        }
     }
 
     @Transactional
@@ -327,6 +505,10 @@ public class WinchBookService {
         if (!isDeletable(day, incident.getDriver(), currentUser)) {
             throw new AccessDeniedException("Only own entries of today, or winch book administrators");
         }
+        // the material goes back into the stock
+        User actor = access.currentUser(currentUser);
+        incident.getMaterials().forEach(material -> inventoryService.book(material.getItem(), -material.booked(), actor,
+                InventoryHistoryAction.WINCH_CONSUMED, InventoryHistoryAction.WINCH_RETURNED));
         incidentRepository.delete(incident);
         incidentRepository.flush();
         log.info("User {} deleted the incident {} of {} from the winch book", currentUser.getUsername(), id, day.getDate());
@@ -414,7 +596,7 @@ public class WinchBookService {
         count.setLaunches(count.getLaunches() + 1);
         saveLaunchCount(count, actor);
         achievements.award(actor, Achievements.WINCH_LAUNCH_COUNTED);
-        return toDetail(day.getDate(), Optional.of(day), currentUser);
+        return changed(day, currentUser);
     }
 
     /**
@@ -455,7 +637,7 @@ public class WinchBookService {
             saveLaunchCount(changed, actor);
             log.info("User {} set the launches of '{}' on {} to {}", currentUser.getUsername(), rope.getName(), date, launches);
         }
-        return toDetail(date, Optional.of(day), currentUser);
+        return changed(day, currentUser);
     }
 
     private static WinchLaunchCount newLaunchCount(WinchDay day, WinchRope rope) {
@@ -498,7 +680,7 @@ public class WinchBookService {
         content.setData(upload.data());
         contentRepository.save(content);
         log.info("User {} added a photo of '{}' to the winch book", currentUser.getUsername(), rope.getName());
-        return toDetail(day.getDate(), Optional.of(day), currentUser);
+        return changed(day, currentUser);
     }
 
     /** The image of a photo with its content type. */
@@ -523,46 +705,6 @@ public class WinchBookService {
         photoRepository.flush();
         log.info("User {} deleted the photo {} of {} from the winch book", currentUser.getUsername(), id, day.getDate());
         return afterRemoval(day, currentUser);
-    }
-
-    // --- list of days
-
-    /** The pages of a year, newest first. */
-    @Transactional(readOnly = true)
-    public Page<DaySummary> listDays(int year, Pageable pageable) {
-        Page<WinchDay> page = dayRepository.findAllByDateBetween(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), pageable);
-        List<WinchDay> days = page.getContent();
-        if (days.isEmpty()) {
-            return new PageImpl<>(List.of(), pageable, page.getTotalElements());
-        }
-        Map<String, Set<User>> drivers = dayRepository.findAllWithDriversByIdIn(days.stream().map(WinchDay::getId).toList()).stream()
-                .collect(Collectors.toMap(WinchDay::getId, WinchDay::getDrivers));
-        Map<String, List<WinchIncidentRepository.TypeCount>> counts = incidentRepository.countByDayAndType(days).stream()
-                .collect(Collectors.groupingBy(WinchIncidentRepository.TypeCount::getDayId));
-        Map<String, Long> photos = photoRepository.countByDay(days).stream()
-                .collect(Collectors.toMap(WinchPhotoRepository.DayCount::getDayId, WinchPhotoRepository.DayCount::getTotal));
-        Set<String> ropeRemarks = new HashSet<>(ropeDayRepository.findDayIdsWithRemarks(days));
-        Map<String, Long> launches = launchRepository.sumByDay(days).stream()
-                .collect(Collectors.toMap(WinchLaunchCountRepository.Total::getId, WinchLaunchCountRepository.Total::getTotal));
-        Names names = access.names(drivers.values().stream().flatMap(Set::stream).toList());
-        return page.map(day -> {
-            List<TypeCount> incidents = counts.getOrDefault(day.getId(), List.of()).stream()
-                    .sorted(Comparator.comparingInt(WinchIncidentRepository.TypeCount::getSortOrder).thenComparing(WinchIncidentRepository.TypeCount::getTypeName))
-                    .map(count -> new TypeCount(count.getTypeId(), count.getTypeName(), count.getTotal()))
-                    .toList();
-            return new DaySummary(day.getDate(), sortedPeople(drivers.getOrDefault(day.getId(), Set.of()), names), incidents,
-                    incidents.stream().mapToLong(TypeCount::count).sum(), photos.getOrDefault(day.getId(), 0L),
-                    day.getRemark() != null || ropeRemarks.contains(day.getId()), launches.getOrDefault(day.getId(), 0L));
-        });
-    }
-
-    /** The years with entries and the current one, newest first. */
-    @Transactional(readOnly = true)
-    public List<Integer> years() {
-        Set<Integer> years = new TreeSet<>(Comparator.reverseOrder());
-        years.addAll(dayRepository.findYears());
-        years.add(today().getYear());
-        return List.copyOf(years);
     }
 
     // --- helpers
@@ -627,14 +769,24 @@ public class WinchBookService {
         return access.canManageWinch(currentUser) || (day.getDate().equals(today()) && MaintenanceAccess.isSameUser(author, currentUser));
     }
 
-    /** Removes the page of a day once nothing is left on it and answers the (possibly empty) page. */
+    /**
+     * Removes the page of a day once nothing is left on it (with its logbook entry), otherwise writes the change into
+     * the logbook; answers the (possibly empty) page.
+     */
     private DayDetail afterRemoval(WinchDay day, UserDetailsImpl currentUser) {
         if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
                 && !launchRepository.existsByDay(day)) {
+            logbook.remove(day);
             dayRepository.delete(day);
             dayRepository.flush();
             return toDetail(day.getDate(), Optional.empty(), currentUser);
         }
+        return changed(day, currentUser);
+    }
+
+    /** After a change of a day: its logbook entry follows, then the page is answered. */
+    private DayDetail changed(WinchDay day, UserDetailsImpl currentUser) {
+        logbook.sync(day, access.currentUser(currentUser));
         return toDetail(day.getDate(), Optional.of(day), currentUser);
     }
 
@@ -674,7 +826,14 @@ public class WinchBookService {
                                 .orElse(new RemarkResponse(null, null, null, null)),
                         incidents.stream().filter(incident -> incident.getRope().getId().equals(rope.getId()))
                                 .map(incident -> new IncidentResponse(incident.getId(), ref(incident.getType()), names.of(incident.getDriver()),
-                                        incident.getCreatedAt(), incident.getComment(), canManage || (isToday && MaintenanceAccess.isSameUser(incident.getDriver(), currentUser))))
+                                        incident.getCreatedAt(), incident.getComment(),
+                                        incident.getAnswers().stream()
+                                                .map(answer -> new AnswerResponse(answer.getQuestion(), answer.getAnswerType(), answer.getAnswer())).toList(),
+                                        incident.getMaterials().stream()
+                                                .map(material -> new MaterialResponse(material.getId(), material.getItem() == null ? null : material.getItem().getId(),
+                                                        material.getItemName(), material.getUnit(), material.getQuantity()))
+                                                .toList(),
+                                        canManage || (isToday && MaintenanceAccess.isSameUser(incident.getDriver(), currentUser))))
                                 .toList(),
                         photos.stream().filter(photo -> photo.getRope().getId().equals(rope.getId()))
                                 .map(photo -> new PhotoResponse(photo.getId(), photo.getFilename(), photo.getContentType(), photo.getSize(),
@@ -689,11 +848,13 @@ public class WinchBookService {
 
         RemarkResponse remark = day.map(found -> new RemarkResponse(found.getRemark(), found.getVersion(), names.of(found.getRemarkUpdatedBy()),
                 found.getRemarkUpdatedAt())).orElse(new RemarkResponse(null, null, null, null));
-        List<OptionRef> types = isToday
-                ? typeRepository.findAllByOrderByPositionAscNameAsc().stream().filter(WinchOption::isActive).map(WinchBookService::ref).toList()
+        List<IncidentTypeRef> types = isToday
+                ? typeRepository.findAllByOrderByPositionAscNameAsc().stream().filter(WinchOption::isActive)
+                        .map(type -> new IncidentTypeRef(type.getId(), type.getName(), questions(type))).toList()
                 : List.of();
+        AircraftRef winch = Optional.ofNullable(logbook.winch()).map(WinchBookService::aircraftRef).orElse(null);
         return new DayDetail(date, isToday, day.isPresent(), remark, sortedPeople(day.map(WinchDay::getDrivers).orElse(Set.of()), names),
-                ropeEntries, types, isToday, isToday || (canManage && day.isPresent()));
+                ropeEntries, types, isToday, isToday || (canManage && day.isPresent()), winch, day.map(logbook::entryId).orElse(null));
     }
 
     private static List<Person> sortedPeople(Set<User> users, Names names) {

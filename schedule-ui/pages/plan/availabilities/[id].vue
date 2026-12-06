@@ -29,65 +29,76 @@
     </template>
 
     <div class="mb-4 flex flex-wrap gap-x-5 gap-y-3 rounded-xl border border-default bg-default p-4">
-      <UCheckbox :label="$t('availabilities.selectAll')" v-model="selectAll" @change="toggleSelectAll" />
-      <UCheckbox v-for="service in services" :key="service.id" :label="service.servicename" v-model="serviceSelect[service.id]" @change="toggleService" />
+      <UCheckbox :label="$t('availabilities.selectAll')" :model-value="allServicesSelected" data-select-all @update:model-value="toggleSelectAll" />
+      <UCheckbox
+        v-for="service in services" :key="service.id" :label="service.servicename" :model-value="selectedServiceIds.has(service.id)"
+        :data-service-filter="service.id" @update:model-value="(checked: boolean | 'indeterminate') => toggleService(service.id, checked === true)"
+      />
     </div>
 
     <Spinner v-if="loading" />
 
-    <!-- Render table only when data is loaded. The matrix stays a table on every device: it scrolls sideways next to a pinned date column. -->
-    <UTable v-else sticky :data="data" :columns="columns" :key="tableKey" :ui="{ root: 'max-h-[70dvh] rounded-xl border border-default bg-default', td: 'p-2', th: 'p-2 align-bottom' }" />
+    <p v-else-if="participants.length === 0" class="rounded-xl border border-default bg-default p-4 text-sm text-muted" data-matrix-empty>
+      {{ $t('availabilities.empty') }}
+    </p>
+
+    <!-- The matrix stays a table on every device: it scrolls sideways next to a pinned date column. -->
+    <UTable v-else sticky :data="rows" :columns="columns" :ui="{ root: 'max-h-[70dvh] rounded-xl border border-default bg-default', td: 'p-2', th: 'p-2 align-bottom' }" />
   </AppPage>
 </template>
 
 <script lang="ts" setup>
+/**
+ * Availability matrix of a plan for schedule administrators: one column per member on the plans (at least one service),
+ * one row per date. Loaded in one compact request (GET /plan/availabilities/{id}); the cells are plain buttons and the
+ * answers are looked up by id, so large plans with many answers stay quick.
+ */
 import type { TableColumn } from '@nuxt/ui'
-import type { Participant } from '~/types/participant'
-import type { ParticipantAvailability } from '~/types/participantAvailability'
-import type { Plan } from '~/types/plan'
+import type { AvailabilityMatrix } from '~/types/availabilityMatrix'
 import type { Service } from '~/types/service'
-import type { ServiceDate } from '~/types/serviceDate'
 
-const UButton = resolveComponent('UButton')
+type State = 'yes' | 'no' | 'please'
+type Cell = { state: State, requestedServiceId: string | null }
+type Member = AvailabilityMatrix['participants'][number]
+type Row = { date: string } & Record<string, Cell | string>
+
 const UCheckbox = resolveComponent('UCheckbox')
+const UIcon = resolveComponent('UIcon')
 const { t, locale } = useI18n()
 
 const route = useRoute()
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
-const id = route.params.id
+const id = route.params.id as string
 const loading = ref(true)
 const saving = ref(false)
 
-const participants = ref<Participant[]>([])
-const filteredParticipants = ref<Participant[]>([])
-const services = ref<Service[] | null>([])
+const participants = shallowRef<Member[]>([])
+const services = ref<Service[]>([])
+const rows = ref<Row[]>([])
+// members who saved their answers (solid cells, the column toggle is locked) and members changed here
+const saved = ref(new Set<string>())
+const edited = ref(new Set<string>())
 
-const data = ref<String[]>([])
-const tableKey = ref<number>(0)
+const selectedServiceIds = ref(new Set<string>())
+const allServicesSelected = computed(() => services.value.length > 0 && services.value.every(service => selectedServiceIds.value.has(service.id)))
 
-const selectAll = ref<boolean>(true)
-const serviceSelect = ref<Record<string, boolean>>({})
-
-const toggleSelectAll = (event: Event) => {
-  Object.keys(serviceSelect.value).forEach((serviceId: string) => {
-    serviceSelect.value[serviceId] = selectAll.value
-  })
-
-  filteredParticipants.value = selectAll.value ? participants.value : []
-  tableKey.value++
+const toggleSelectAll = (checked: boolean | 'indeterminate') => {
+  selectedServiceIds.value = new Set(checked === true ? services.value.map(service => service.id) : [])
 }
 
-const toggleService = (event: Event) => {
-  selectAll.value = Object.values(serviceSelect.value).every((value) => value)
-
-  const selectedServiceIds = Object.keys(serviceSelect.value).filter(serviceId => serviceSelect.value[serviceId])
-  filteredParticipants.value = participants.value.filter(participant => {
-    const participantServices = participant.participantServices?.map(ps => ps.service.id)
-    return selectedServiceIds.some(serviceId => participantServices?.includes(serviceId))
-  })
-  tableKey.value++
+const toggleService = (serviceId: string, checked: boolean) => {
+  const next = new Set(selectedServiceIds.value)
+  if (checked) {
+    next.add(serviceId)
+  } else {
+    next.delete(serviceId)
+  }
+  selectedServiceIds.value = next
 }
+
+// members having one of the chosen services
+const visibleParticipants = computed(() => participants.value.filter(member => member.serviceIds.some(serviceId => selectedServiceIds.value.has(serviceId))))
 
 const legend = computed(() => [
   { color: 'error', variant: 'subtle', icon: 'i-lucide-thumbs-down', text: t('plan.legend.open.unavailable') },
@@ -98,18 +109,34 @@ const legend = computed(() => [
   { color: 'secondary', variant: 'solid', icon: 'i-lucide-star', text: t('plan.legend.set.requested') }
 ] as const)
 
-const toggleStateForColumn = (participantId: string, checked: boolean) => {
-  data.value.forEach((row: Record<string, any>) => {
-    if (row[participantId]) {
-      row[participantId].currentState = checked ? 'yes' : 'no'
-      row[participantId].edited = true
-    }
-  })
+const NEXT_STATE: Record<State, State> = { yes: 'no', no: 'please', please: 'yes' }
+const ICONS: Record<State, string> = { yes: 'i-lucide-thumbs-up', no: 'i-lucide-thumbs-down', please: 'i-lucide-star' }
+// the look of UButton (solid = saved, subtle = open) without one component per cell
+const CELL_CLASSES: Record<State, { solid: string, subtle: string }> = {
+  yes: { solid: 'bg-primary text-inverted', subtle: 'bg-primary/10 text-primary ring ring-inset ring-primary/25' },
+  no: { solid: 'bg-error text-inverted', subtle: 'bg-error/10 text-error ring ring-inset ring-error/25' },
+  please: { solid: 'bg-secondary text-inverted', subtle: 'bg-secondary/10 text-secondary ring ring-inset ring-secondary/25' }
 }
 
-const columns = computed<TableColumn<any>[]>(() => {
-  // First column: Dates
-  const dateColumn: TableColumn<any> = {
+const cellOf = (row: Row, memberId: string) => row[memberId] as Cell
+
+const toggleCell = (row: Row, memberId: string) => {
+  const cell = cellOf(row, memberId)
+  cell.state = NEXT_STATE[cell.state]
+  edited.value.add(memberId)
+}
+
+const toggleColumn = (memberId: string, checked: boolean) => {
+  rows.value.forEach((row) => {
+    cellOf(row, memberId).state = checked ? 'yes' : 'no'
+  })
+  edited.value.add(memberId)
+}
+
+const formatDate = (date: string, options: Intl.DateTimeFormatOptions) => new Date(date).toLocaleDateString(locale.value, options)
+
+const columns = computed<TableColumn<Row>[]>(() => [
+  {
     accessorKey: 'date',
     header: '',
     meta: {
@@ -118,118 +145,84 @@ const columns = computed<TableColumn<any>[]>(() => {
         td: 'sticky left-0 z-10 bg-default font-medium text-highlighted whitespace-nowrap'
       }
     },
-    cell: ({ row }) => {
-      const date = new Date(row.original.date)
-      return date.toLocaleDateString(locale.value, { weekday: 'short', year: '2-digit', month: '2-digit', day: '2-digit' })
-    }
-  }
-
-  // Participant columns: One column per participant
-  const participantColumns: TableColumn<any>[] = participants.value?.map(participant => ({
-    accessorKey: participant.id, // Use participant ID as the key
-    id: participant.id,
-    header: () => h('div', { class: 'flex h-44 flex-col items-center justify-end gap-2' }, [
-        h('div', { class: 'rotate whitespace-nowrap font-medium text-default' }, [
-          h('span', {}, `${participant.lastname}, ${participant.firstname}`)
-        ]),
+    cell: ({ row }) => formatDate(row.original.date, { weekday: 'short', year: '2-digit', month: '2-digit', day: '2-digit' })
+  },
+  ...visibleParticipants.value.map((member): TableColumn<Row> => {
+    const name = `${member.lastname}, ${member.firstname}`
+    return {
+      id: member.id,
+      header: () => h('div', { class: 'flex h-44 flex-col items-center justify-end gap-2', 'data-member-column': member.id }, [
+        h('div', { class: 'rotate whitespace-nowrap font-medium text-default' }, [h('span', {}, name)]),
         h(UCheckbox, {
-          'aria-label': `${participant.lastname}, ${participant.firstname}`,
-          defaultValue: participant.status === 'ACTIVE',
-          disabled: data.value.some((row: Record<string, any>) => row[participant.id]?.preferencesSaved),
-          'onUpdate:modelValue': (value: boolean) => { toggleStateForColumn(participant.id, value) }
+          'aria-label': name,
+          defaultValue: member.defaultAvailability === 'AVAILABLE',
+          disabled: saved.value.has(member.id),
+          'onUpdate:modelValue': (value: boolean | 'indeterminate') => toggleColumn(member.id, value === true)
         })
       ]),
-    cell: ({ row }) => {
-      // Toggle state for each cell
-      const toggleStates = ['yes', 'no', 'please']
-
-      const currentState = (row.getValue(participant.id) as { currentState: string }).currentState
-      const preferencesSaved = (row.getValue(participant.id) as { preferencesSaved: boolean }).preferencesSaved
-
-      const toggleState = () => {
-        const currentIndex = toggleStates.indexOf(currentState)
-        row.original[participant.id].currentState = toggleStates[(currentIndex + 1) % toggleStates.length]
-        row.original[participant.id].edited = true
+      cell: ({ row }) => {
+        const cell = cellOf(row.original, member.id)
+        const solid = saved.value.has(member.id)
+        return h('button', {
+          type: 'button',
+          class: ['inline-flex size-8 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            CELL_CLASSES[cell.state][solid ? 'solid' : 'subtle']],
+          'aria-label': `${name} – ${formatDate(row.original.date, {})}: ${t(`availabilities.${cell.state}`)}`,
+          'data-cell': `${member.id}:${cell.state}`,
+          onClick: () => toggleCell(row.original, member.id)
+        }, [h(UIcon, { name: ICONS[cell.state], class: 'size-5' })])
       }
-
-      return h(UButton, {
-        'aria-label': `${participant.lastname}, ${participant.firstname} – ${new Date(row.original.date).toLocaleDateString(locale.value)}: ${t(`availabilities.${currentState}`)}`,
-        onClick: toggleState,
-        variant: preferencesSaved ? 'solid' : 'subtle',
-        color: currentState === 'yes' ? 'primary' : currentState === 'no' ? 'error' : 'secondary',
-        icon: currentState === 'yes' ? 'i-lucide-thumbs-up' : currentState === 'no' ? 'i-lucide-thumbs-down' : 'i-lucide-star'
-      })
     }
-  }))
-
-  // Combine the date column with participant columns
-  return [dateColumn, ...participantColumns.filter(column => {
-    // Example condition: Hide columns for participants with a specific ID
-    if (filteredParticipants.value.some(participant => participant.id === column.id)) {
-      return true // Include this column
-    }
-    return false // Exclude other columns
-  })]
-})
+  })
+])
 
 const fetchData = async () => {
   errorMessage.value = null
-  successMessage.value = null
   loading.value = true
 
   try {
-    const { data: participantsData, error: participantError } = await useAPI<Participant[]>(`/participant/list`, { method: 'GET' })
-    const { data: planData, error: planError } = await useAPI<Plan>(`/plan/fetch/` + id, { method: 'GET' })
-    const { data: availabilityData, error: availabilityError } = await useAPI<ParticipantAvailability[]>(`/plan/participantAvailability/fetch/${id}`, { method: 'GET' })
-    const { data: serviceData, error: serviceError } = await useAPI<Service[]>(`/service/list`, { method: 'GET' })
-    if (participantError.value || planError.value || availabilityError.value || serviceError.value) {
-      errorMessage.value = "error while fetching data"
-    } else if(participantsData.value) {
-      participants.value = participantsData.value
-      filteredParticipants.value = participantsData.value
-      services.value = serviceData.value
-
-      services.value?.forEach((service: Service) => {
-        serviceSelect.value[service.id] = true
-      })
-
-      planData.value?.serviceDates.sort((a: ServiceDate, b: ServiceDate) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      const uniqueDates = new Set<string>()
-      planData.value?.serviceDates.forEach((serviceDate: any) => {
-        uniqueDates.add(serviceDate.date)
-      })
-      data.value = Array.from(uniqueDates).map(date => {
-        const row: any = { date }
-        participants.value.forEach(participant => {
-          const savedAvailability = (availabilityData.value ?? []).filter(av => av.participant.id === participant.id).length > 0
-          let status = 'no'
-          let savedService = null
-
-          if (savedAvailability) {
-            const savedDate = availabilityData.value?.find((availability: any) => availability.date === date && availability.participant.id === participant.id)
-            if (savedDate) {
-              status = savedDate.requestedService !== null ? 'please' : 'yes'
-              savedService = savedDate.requestedService
-            } else {
-              status = 'no'
-            }
-          } else {
-            status = participant.status === 'ACTIVE' ? 'yes' : 'no'
-          }
-
-          row[participant.id] = {
-            currentState: status,
-            preferencesSaved: savedAvailability,
-            participant: participant,
-            edited: savedAvailability,
-            selectedService: savedService
-          }
-        })
-        return row
-      })
+    const [matrixResponse, serviceResponse] = await Promise.all([
+      useAPI<AvailabilityMatrix>(`/plan/availabilities/${id}`, { method: 'GET' }),
+      useAPI<Service[]>('/service/list', { method: 'GET' })
+    ])
+    const matrix = matrixResponse.data.value
+    if (matrixResponse.error.value || serviceResponse.error.value || !matrix) {
+      errorMessage.value = t('availabilities.loadError')
+      return
     }
-  } catch (err) {
-    errorMessage.value = 'An error occurred while fetching the data.'
+    services.value = serviceResponse.data.value ?? []
+    selectedServiceIds.value = new Set(services.value.map(service => service.id))
+    participants.value = matrix.participants
+
+    // answers by member and date (instant), looked up once per cell
+    const answers = new Map<string, Map<number, string | null>>()
+    matrix.availabilities.forEach((answer) => {
+      if (!answers.has(answer.participantId)) {
+        answers.set(answer.participantId, new Map())
+      }
+      answers.get(answer.participantId)!.set(new Date(answer.date).getTime(), answer.requestedServiceId)
+    })
+    saved.value = new Set(answers.keys())
+    edited.value = new Set(answers.keys())
+
+    rows.value = matrix.dates.map((date) => {
+      const row: Row = { date }
+      const time = new Date(date).getTime()
+      matrix.participants.forEach((member) => {
+        const memberAnswers = answers.get(member.id)
+        let state: State
+        let requestedServiceId: string | null = null
+        if (memberAnswers) {
+          // answered: only the saved dates are available
+          state = memberAnswers.has(time) ? (memberAnswers.get(time) ? 'please' : 'yes') : 'no'
+          requestedServiceId = memberAnswers.get(time) ?? null
+        } else {
+          state = member.defaultAvailability === 'AVAILABLE' ? 'yes' : 'no'
+        }
+        row[member.id] = { state, requestedServiceId }
+      })
+      return row
+    })
   } finally {
     loading.value = false
   }
@@ -241,37 +234,27 @@ const savePreferences = async () => {
   saving.value = true
 
   try {
-    const editedParticipants = data.value.flatMap((row: Record<string, any>) => {
-      return participants.value.filter(participant => row[participant.id].edited)
-    })
-    const payload = data.value.flatMap((row: Record<string, any>) => {
-      return participants.value.map(participant => {
-        const participantData = row[participant.id]
-        if (editedParticipants.some(editedParticipant => editedParticipant.id === participant.id) && (participantData.currentState === 'yes' || participantData.currentState === 'please')) {
-          return {
-            date: new Date(row.date),
-            requestedService: participantData.currentState === 'yes' ? null : participantData.selectedService,
-            participant: {
-              id: participant.id
-            },
-            plan: {
-              id: id
-            }
-          }
-        }
-        return null
-      }).filter(item => item !== null)
-    })
+    // every date a changed (or already answered) member is available on
+    const payload = participants.value.filter(member => edited.value.has(member.id)).flatMap(member => rows.value.flatMap((row) => {
+      const cell = cellOf(row, member.id)
+      if (cell.state === 'no') {
+        return []
+      }
+      return [{
+        date: new Date(row.date),
+        requestedService: cell.state === 'please' && cell.requestedServiceId ? { id: cell.requestedServiceId } : null,
+        participant: { id: member.id },
+        plan: { id }
+      }]
+    }))
 
-    const { error } = await useAPI('/plan/participantAvailability/save/' + id, { method: 'POST', body: JSON.stringify(payload) })
-    await fetchData()
+    const { error } = await useAPI('/plan/participantAvailability/save/' + id, { method: 'POST', body: payload })
     if (error.value) {
-      errorMessage.value = 'An error occurred while saving the preferences.'
-    } else {
-      successMessage.value = 'Preferences saved successfully.'
+      errorMessage.value = t('availabilities.saveError')
+      return
     }
-  } catch (err) {
-    errorMessage.value = 'An error occurred while saving the preferences.'
+    await fetchData()
+    successMessage.value = t('availabilities.success')
   } finally {
     saving.value = false
   }

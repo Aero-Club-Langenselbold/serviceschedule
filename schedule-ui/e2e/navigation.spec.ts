@@ -1,17 +1,19 @@
 import type { Page } from '@playwright/test'
-import { expect, expectPath, openAccountMenu, openNavigation, openSchedules, test } from './support/test'
+import { expect, expectPath, openAccountMenu, openMembers, openNavigation, openSchedules, test } from './support/test'
 import type { Role } from './support/mock-api'
 
 const nav = (page: Page) => page.locator('nav, [role="dialog"]')
 
 test.describe('Rollen und Menü', () => {
   const visibility: [Role, string[], string[]][] = [
-    ['admin', ['Dienstpläne', 'Alarmanlage', 'Bugs & Wünsche', 'Einstellungen', 'Benutzer'], []],
+    ['admin', ['Dienstpläne', 'Mitglieder', 'Alarmanlage', 'Bugs & Wünsche', 'Einstellungen', 'Benutzer'], []],
     // schedule administrators have their own tab of the settings
-    ['schedule', ['Dienstpläne', 'Bugs & Wünsche', 'Einstellungen'], ['Alarmanlage', 'Benutzer']],
+    ['schedule', ['Dienstpläne', 'Mitglieder', 'Bugs & Wünsche', 'Einstellungen'], ['Alarmanlage', 'Benutzer']],
+    // member administrators see the member list, but not the settings of the service plans
+    ['members', ['Dienstpläne', 'Mitglieder', 'Bugs & Wünsche'], ['Alarmanlage', 'Einstellungen', 'Benutzer']],
     // a right comes on top of the user role, so everybody sees the service plans and the operations checklists
     ['alarm', ['Alarmanlage', 'Dienstpläne', 'Betrieb', 'Bugs & Wünsche'], ['Einstellungen', 'Benutzer']],
-    ['user', ['Dienstpläne', 'Betrieb', 'Bugs & Wünsche'], ['Alarmanlage', 'Einstellungen', 'Benutzer']],
+    ['user', ['Dienstpläne', 'Betrieb', 'Bugs & Wünsche'], ['Mitglieder', 'Alarmanlage', 'Einstellungen', 'Benutzer']],
   ]
 
   for (const [role, shown, hidden] of visibility) {
@@ -29,14 +31,14 @@ test.describe('Rollen und Menü', () => {
   }
 
   const guarded: [Role, string, boolean][] = [
-    ['user', '/participants/list', false],
+    ['user', '/members/list', false],
     ['user', '/service/list', false],
     ['user', '/plan/add', false],
     ['user', '/settings', false],
     ['user', '/alarm/list', false],
-    ['alarm', '/participants/list', false],
+    ['alarm', '/members/list', false],
     ['schedule', '/alarm/list', false],
-    ['schedule', '/participants/list', true],
+    ['schedule', '/members/list', true],
     ['alarm', '/alarm/list', true],
     ['admin', '/alarm/list', true],
     ['admin', '/settings', true],
@@ -51,8 +53,13 @@ test.describe('Rollen und Menü', () => {
     ['delegate', '/users/list', false],
     ['admin', '/users/list', true],
     // Rights open a module without a matching role
-    ['delegate', '/participants/list', true],
+    ['delegate', '/members/list', true],
     ['delegate', '/alarm/list', false],
+    ['members', '/members/list', true],
+    ['members', '/members/add', true],
+    ['members', '/members/import', true],
+    ['members', '/service/list', false],
+    ['members', '/settings', false],
   ]
 
   for (const [role, path, allowed] of guarded) {
@@ -91,22 +98,25 @@ test.describe('Benutzermenü', () => {
 })
 
 test.describe('Hauptmenü', () => {
-  test('führt über das Menü zu den Teilnehmern', async ({ page, loginAs }) => {
-    await loginAs('schedule')
-    await page.goto('/')
-    await openNavigation(page)
-    await openSchedules(page)
-    await nav(page).getByRole('link', { name: 'Teilnehmer anzeigen' }).locator('visible=true').first().click()
-    await expectPath(page, '/participants/list')
-  })
+  for (const role of ['schedule', 'members'] as const) {
+    test(`führt ${role} über das Menü Mitglieder zur Mitgliederliste`, async ({ page, loginAs }) => {
+      await loginAs(role)
+      await page.goto('/')
+      await openNavigation(page)
+      await openMembers(page)
+      await nav(page).getByRole('link', { name: 'Mitgliederliste' }).locator('visible=true').first().click()
+      await expectPath(page, '/members/list')
+    })
+  }
 
   const scheduleEntries: [Role, string[], string[]][] = [
     // adding and importing are only reached through the list pages
-    ['admin', ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstpläne anzeigen'],
-      ['Teilnehmer hinzufügen', 'Teilnehmer importieren', 'Dienst hinzufügen', 'Dienstplan hinzufügen']],
-    ['schedule', ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstpläne anzeigen'], []],
-    ['delegate', ['Teilnehmer anzeigen', 'Dienste anzeigen'], []],
-    ['user', ['Dienstpläne anzeigen'], ['Teilnehmer anzeigen', 'Dienste anzeigen', 'Dienstplan hinzufügen']],
+    // the member list has its own menu "Mitglieder" (on mobile every group is expanded, so it is not checked here)
+    ['admin', ['Dienste anzeigen', 'Dienstpläne anzeigen'],
+      ['Mitglied hinzufügen', 'Mitglieder importieren', 'Dienst hinzufügen', 'Dienstplan hinzufügen']],
+    ['schedule', ['Dienste anzeigen', 'Dienstpläne anzeigen'], []],
+    ['delegate', ['Dienste anzeigen'], []],
+    ['user', ['Dienstpläne anzeigen'], ['Mitgliederliste', 'Dienste anzeigen', 'Dienstplan hinzufügen']],
   ]
 
   for (const [role, shown, hidden] of scheduleEntries) {
@@ -153,7 +163,7 @@ test.describe('Hauptmenü', () => {
     const minDays = page.locator('[data-setting="min_participation_count"]')
     await expect(minDays).toHaveValue('3')
     await minDays.fill('5')
-    await page.getByRole('button', { name: 'Speichern' }).click()
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(page.getByText('Einstellungen erfolgreich gespeichert')).toBeVisible()
     expect(api.sent('PUT', '/settings/schedule')[0]!.body).toEqual([{ settingKey: 'min_participation_count', settingValue: '5' }])
     expect(api.sent('POST', '/settings/selected-state')).toHaveLength(1)

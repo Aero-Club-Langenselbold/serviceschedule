@@ -13,9 +13,9 @@ const pages: [Role, string][] = [
   ['admin', '/plan/details/plan-open'],
   ['admin', '/plan/availabilities/plan-open'],
   ['admin', '/statistics?tab=schedule&plan=plan-published'],
-  ['admin', '/participants/list'],
-  ['admin', '/participants/add'],
-  ['admin', '/participants/import'],
+  ['admin', '/members/list'],
+  ['admin', '/members/add'],
+  ['admin', '/members/import'],
   ['admin', '/service/list'],
   ['admin', '/service/add'],
   ['admin', '/settings'],
@@ -54,9 +54,9 @@ test.describe('Darstellung', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('die Aktionen der Teilnehmerliste bleiben ohne Scrollen sichtbar', async ({ page, loginAs }) => {
+  test('die Aktionen der Mitgliederliste bleiben ohne Scrollen sichtbar', async ({ page, loginAs }) => {
     await loginAs('schedule')
-    await page.goto('/participants/list')
+    await page.goto('/members/list')
     const box = await page.locator('tbody tr', { hasText: 'Albers' }).getByRole('button', { name: 'Bearbeiten' }).boundingBox()
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   })
@@ -99,7 +99,7 @@ test.describe('Mobile Bedienung', () => {
 
   test('Tabellenzeilen werden zu beschrifteten Karten', async ({ page, loginAs }) => {
     await loginAs('schedule')
-    await page.goto('/participants/list')
+    await page.goto('/members/list')
     const row = page.locator('tbody tr', { hasText: 'Albers' })
     await expect(row).toBeVisible()
 
@@ -116,7 +116,7 @@ test.describe('Mobile Bedienung', () => {
 
   test('Sortierung bleibt ohne Kopfzeile erreichbar', async ({ page, api, loginAs }) => {
     await loginAs('schedule')
-    await page.goto('/participants/list')
+    await page.goto('/members/list')
     await page.getByRole('button', { name: 'Vorname', exact: true }).click()
     await expect.poll(() => api.sent('GET', '/participant/page').at(-1)!.query.get('sort')).toBe('firstname,asc')
   })

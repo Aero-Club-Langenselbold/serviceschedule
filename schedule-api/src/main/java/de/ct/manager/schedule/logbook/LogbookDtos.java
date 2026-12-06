@@ -73,6 +73,8 @@ public final class LogbookDtos {
             Person updatedBy,
             Instant updatedAt,
             boolean editable,
-            boolean deletable) {
+            boolean deletable,
+            /** Written by the winch book: the day (= date) is changed there, the entry follows it. */
+            boolean winchBook) {
     }
 }

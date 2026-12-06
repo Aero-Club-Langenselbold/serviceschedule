@@ -81,6 +81,16 @@
               <p class="font-medium text-highlighted">{{ incident.type.name }}</p>
               <p class="text-xs text-muted">{{ $t('winch.driver', { name: incident.driver?.name ?? $t('winch.unknownUser') }) }}</p>
               <p v-if="incident.comment" class="mt-1 text-sm text-default">{{ incident.comment }}</p>
+              <dl v-if="incident.answers.length" class="mt-1 space-y-0.5 text-sm" data-incident-answers>
+                <div v-for="(answer, index) in incident.answers" :key="index" class="flex flex-wrap gap-x-1">
+                  <dt class="text-muted">{{ answer.question }}</dt>
+                  <dd class="font-medium text-highlighted">{{ answerText(answer) }}</dd>
+                </div>
+              </dl>
+              <p v-if="incident.materials.length" class="mt-1 flex items-start gap-1 text-sm text-default" data-incident-materials>
+                <UIcon name="i-lucide-package" class="mt-0.5 size-3.5 shrink-0 text-muted" />
+                {{ incident.materials.map(materialLabel).join(', ') }}
+              </p>
             </div>
             <ConfirmationDialog
               v-if="incident.deletable" variant="ghost" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""
@@ -95,12 +105,10 @@
         <div v-if="entry.photos.length || (detail.editable && entry.rope.active)" class="mt-4">
           <div class="mb-2 flex items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">{{ $t('winch.photos.title') }}</h3>
-            <template v-if="detail.editable && entry.rope.active">
-              <UButton
-                icon="i-lucide-camera" color="neutral" variant="outline" size="sm" :label="$t('winch.photos.add')" :loading="uploading === entry.rope.id"
-                :disabled="!!uploading" data-add-photo @click="pickPhoto(entry)"
-              />
-            </template>
+            <PhotoPicker
+              v-if="detail.editable && entry.rope.active" :loading="uploading === entry.rope.id" :disabled="!!uploading && uploading !== entry.rope.id"
+              data-add-photo @files="upload(entry, $event)"
+            />
           </div>
           <div v-if="entry.photos.length" class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4">
             <MaintenanceWinchPhoto v-for="photo in entry.photos" :key="photo.id" :photo="photo" @delete="removePhoto" />
@@ -157,28 +165,16 @@
       </template>
     </section>
 
-    <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" data-photo-input @change="upload">
-
-    <UModal v-model:open="incidentOpen" :title="incidentTitle">
-      <template #body>
-        <form class="space-y-4" data-incident-form @submit.prevent="addIncident">
-          <p class="text-sm text-muted">{{ $t('winch.incidentHint') }}</p>
-          <UFormField :label="$t('winch.comment')">
-            <UTextarea v-model="incidentComment" :rows="2" autoresize class="w-full" :placeholder="$t('winch.commentPlaceholder')" data-incident-comment />
-          </UFormField>
-          <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton :label="$t('common.cancel')" color="neutral" variant="outline" @click="incidentOpen = false" />
-            <UButton type="submit" icon="i-lucide-check" :label="$t('winch.record')" :loading="busy" data-confirm-incident />
-          </div>
-        </form>
-      </template>
-    </UModal>
+    <MaintenanceWinchIncidentForm
+      v-model:open="incidentOpen" :rope="incidentRope" :type="incidentType" :winch="detail.winch"
+      @recorded="emit('update', $event)" @failed="failed"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
 import type { PropType } from 'vue'
-import type { WinchDay, WinchIncident, WinchOptionRef, WinchPhoto, WinchRemark, WinchRopeEntries } from '~/types/winch'
+import type { WinchAnswer, WinchDay, WinchIncident, WinchIncidentType, WinchMaterial, WinchPhoto, WinchRemark, WinchRopeEntries } from '~/types/winch'
 
 /**
  * The page of a day in the winch book: incidents, photos and remarks per rope plus the remark of the day. What can be
@@ -197,15 +193,12 @@ const dayRemark = ref('')
 const ropeRemarks = reactive<Record<string, string>>({})
 const incidentOpen = ref(false)
 const incidentRope = ref<WinchRopeEntries | null>(null)
-const incidentType = ref<WinchOptionRef | null>(null)
-const incidentComment = ref('')
-const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+const incidentType = ref<WinchIncidentType | null>(null)
 const launchInputs = reactive<Record<string, string | number>>({})
 const counting = ref<string | null>(null)
 
 /** Largest number of launches of a rope on one day, as the backend accepts it. */
 const MAX_LAUNCHES = 9999
-const photoRope = ref<string | null>(null)
 
 // the inputs follow the saved remarks, e.g. after somebody else changed them
 watch(() => props.detail, (detail) => {
@@ -225,9 +218,11 @@ const countsOf = (entry: WinchRopeEntries) => {
   return [...counts].map(([name, count]) => ({ name, count }))
 }
 
-const incidentTitle = computed(() => incidentRope.value && incidentType.value
-  ? t('winch.incidentTitle', { type: incidentType.value.name, rope: incidentRope.value.rope.name })
-  : '')
+/** Yes/no answers are stored as YES/NO and shown in the language of the page. */
+const answerText = (answer: WinchAnswer) => answer.answerType === 'YES_NO'
+  ? t(answer.answer === 'YES' ? 'winch.questions.yes' : 'winch.questions.no')
+  : answer.answer
+const materialLabel = (material: WinchMaterial) => [material.quantity, material.unit, material.name].filter(part => part !== null && part !== '').join(' ')
 
 const failed = (error: any) => {
   if (error?.statusCode === 409) {
@@ -250,25 +245,10 @@ const send = async (url: string, options: Record<string, unknown>) => {
   return true
 }
 
-const openIncident = (entry: WinchRopeEntries, type: WinchOptionRef) => {
+const openIncident = (entry: WinchRopeEntries, type: WinchIncidentType) => {
   incidentRope.value = entry
   incidentType.value = type
-  incidentComment.value = ''
   incidentOpen.value = true
-}
-
-const addIncident = async () => {
-  if (!incidentRope.value || !incidentType.value) {
-    return
-  }
-  const recorded = await send('/maintenance/winch/incidents', {
-    method: 'POST',
-    body: { ropeId: incidentRope.value.rope.id, typeId: incidentType.value.id, comment: incidentComment.value.trim() || null }
-  })
-  if (recorded) {
-    incidentOpen.value = false
-    toast.add({ title: t('winch.recorded', { type: incidentType.value.name }), icon: 'i-lucide-circle-check', color: 'primary' })
-  }
 }
 
 /** A rope no longer in use can only be corrected if it already has launches on that day (the backend refuses new ones). */
@@ -312,17 +292,9 @@ const removePhoto = (photo: WinchPhoto) => send(`/maintenance/winch/photos/${pho
 // no toast: the line "last changed by" below the remark tells it was saved (toasts would cover the inputs on phones)
 const saveRemark = (url: string, text: string, version: number | null) => send(url, { method: 'PUT', body: { text: text.trim() || null, version } })
 
-const pickPhoto = (entry: WinchRopeEntries) => {
-  photoRope.value = entry.rope.id
-  fileInput.value?.click()
-}
-
-const upload = async (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const files = [...(input.files ?? [])]
-  input.value = ''
-  const ropeId = photoRope.value
-  if (!ropeId || !files.length) {
+const upload = async (entry: WinchRopeEntries, files: File[]) => {
+  const ropeId = entry.rope.id
+  if (!files.length) {
     return
   }
   uploading.value = ropeId

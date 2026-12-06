@@ -262,8 +262,11 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(history).hasSize(2);
         Assertions.assertThat(history.get(0).get("action").asText()).isEqualTo("COUNTED");
         Assertions.assertThat(history.get(0).get("quantity").asInt()).isZero();
+        // the merged count changed the stock by 3 in total
+        Assertions.assertThat(history.get(0).get("change").asInt()).isEqualTo(-3);
         Assertions.assertThat(history.get(0).get("actor").get("name").asText()).isEqualTo("test@test.com");
         Assertions.assertThat(history.get(1).get("action").asText()).isEqualTo("CREATED");
+        Assertions.assertThat(history.get(1).get("change").isNull()).isTrue();
 
         Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id, USER, request).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         Assertions.assertThat(call(HttpMethod.DELETE, "inventory/" + id, USER, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -302,5 +305,49 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, item(" ", "CONSUMABLE", "COUNT", 1)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    // --- stocktaking
+
+    @Test
+    void testMaintenanceAdministratorsTakeStockAndCorrectTheStock() throws Exception {
+        String oil = json(call(HttpMethod.POST, "inventory", ADMIN, item("Motoröl", "CONSUMABLE", "COUNT", 10))).get("id").asText();
+        String cloth = json(call(HttpMethod.POST, "inventory", ADMIN, item("Putztücher", "CONSUMABLE", "COUNT", 4))).get("id").asText();
+        String grease = json(call(HttpMethod.POST, "inventory", ADMIN, item("Fett", "CONSUMABLE", "LEVEL", 2))).get("id").asText();
+        String untouched = json(call(HttpMethod.POST, "inventory", ADMIN, item("Lack", "CONSUMABLE", "COUNT", 1))).get("id").asText();
+
+        Map<String, Object> request = Map.of("counts", List.of(Map.of("itemId", oil, "quantity", 7), Map.of("itemId", cloth, "quantity", 4),
+                Map.of("itemId", grease, "quantity", 1)));
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", USER, request).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> response = call(HttpMethod.POST, "inventory/stocktaking", ADMIN, request);
+        Assertions.assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode result = json(response);
+        Assertions.assertThat(result.get("counted").asInt()).isEqualTo(3);
+        Assertions.assertThat(result.get("corrected").asInt()).isEqualTo(2);
+        Map<String, Integer> stock = new java.util.HashMap<>();
+        result.get("items").forEach(node -> stock.put(node.get("id").asText(), node.get("quantity").asInt()));
+        Assertions.assertThat(stock).containsEntry(oil, 7).containsEntry(cloth, 4).containsEntry(grease, 1).containsEntry(untouched, 1);
+
+        // every counted item has an entry with the correction, also when the stock was right
+        JsonNode oilHistory = json(call(HttpMethod.GET, "inventory/" + oil + "/history", USER, null));
+        Assertions.assertThat(oilHistory.get(0).get("action").asText()).isEqualTo("STOCKTAKEN");
+        Assertions.assertThat(oilHistory.get(0).get("change").asInt()).isEqualTo(-3);
+        JsonNode clothHistory = json(call(HttpMethod.GET, "inventory/" + cloth + "/history", USER, null));
+        Assertions.assertThat(clothHistory.get(0).get("action").asText()).isEqualTo("STOCKTAKEN");
+        Assertions.assertThat(clothHistory.get(0).get("change").asInt()).isZero();
+        Assertions.assertThat(json(call(HttpMethod.GET, "inventory/" + untouched + "/history", USER, null))).hasSize(1);
+
+        // unknown items, an item twice, levels out of range and empty requests are refused
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", ADMIN, Map.of("counts", List.of(Map.of("itemId", "missing", "quantity", 1))))
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", ADMIN,
+                Map.of("counts", List.of(Map.of("itemId", oil, "quantity", 1), Map.of("itemId", oil, "quantity", 2)))).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", ADMIN, Map.of("counts", List.of(Map.of("itemId", grease, "quantity", 3))))
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", ADMIN, Map.of("counts", List.of())).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // nothing of a refused request was saved
+        Assertions.assertThat(json(call(HttpMethod.GET, "inventory/" + oil + "/history", USER, null))).hasSize(2);
     }
 }

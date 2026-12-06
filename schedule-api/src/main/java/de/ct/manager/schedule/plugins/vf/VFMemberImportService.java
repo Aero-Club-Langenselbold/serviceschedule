@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.authentication.LoginRequest;
+import de.ct.manager.schedule.participant.MemberStatusService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantDiff;
 import de.ct.manager.schedule.participant.ParticipantDiff.AttributeKind;
@@ -34,37 +35,38 @@ import lombok.extern.slf4j.Slf4j;
  * Participant import from the Vereinsflieger member list: the counterpart of the CSV import
  * ({@link ParticipantService#importParticipants}), with the same result and the same defaults. Nothing is saved.
  * <p>
- * Services: a member gets every service whose name equals (ignoring case) one of their Vereinsflieger functions (roles
- * and sectors are not used) (e.g. the function "Windenfahrer" → service "Windenfahrer"), plus every service added at import. The
- * result lists every value found and the service it maps to, so the administrator sees which names to align.
+ * Every member is imported with their Vereinsflieger status ({@link Participant#getMemberStatus()}), whatever it is.
  * <p>
- * Only members with one of the {@link #IMPORTED_STATUSES} are imported ("Fördernd" and any other status not).
+ * Services: only members whose status adds them to the plans ({@link MemberStatusService.Rules#addsToSchedule}, set by
+ * the schedule administrators) get services: every service whose name equals (ignoring case) one of their Vereinsflieger
+ * functions (roles and sectors are not used) (e.g. the function "Windenfahrer" → service "Windenfahrer"), plus every
+ * service added at import. Other members get none, so they are not on the plans. The result lists every function found
+ * and the service it maps to, so the administrator sees which names to align.
  * <p>
- * Skipped: members with another status, without e-mail (the key of a participant), without date of birth (required), who left the club
+ * Skipped: members without e-mail (the key of a participant), without date of birth (required), who left the club
  * (exit date before today) and further members sharing an e-mail with an earlier one.
  */
 @Service
 @Slf4j
 public class VFMemberImportService {
 
-    /** Vereinsflieger member statuses that are imported (compared ignoring case and surrounding spaces). */
-    static final Set<String> IMPORTED_STATUSES = Set.of("aktiv", "aktiv auf probe", "kombimitglied", "passiv", "passiv (fliegend)");
-
     private final VFConnector connector;
     private final VFApiKeyStore apiKeyStore;
     private final ParticipantService participantService;
     private final ParticipantRepository participantRepository;
     private final ServiceRepository serviceRepository;
+    private final MemberStatusService memberStatusService;
     private final ZoneId zone;
 
     public VFMemberImportService(VFConnector connector, VFApiKeyStore apiKeyStore, ParticipantService participantService,
-            ParticipantRepository participantRepository, ServiceRepository serviceRepository,
+            ParticipantRepository participantRepository, ServiceRepository serviceRepository, MemberStatusService memberStatusService,
             @Value("${schedule.calendar.timezone:Europe/Berlin}") String timezone) {
         this.connector = connector;
         this.apiKeyStore = apiKeyStore;
         this.participantService = participantService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
+        this.memberStatusService = memberStatusService;
         this.zone = ZoneId.of(timezone);
     }
 
@@ -110,6 +112,7 @@ public class VFMemberImportService {
         Map<String, de.ct.manager.schedule.service.Service> servicesByName = new LinkedHashMap<>();
         services.forEach(service -> servicesByName.putIfAbsent(normalize(service.getServicename()), service));
         LocalDate today = LocalDate.now(zone);
+        MemberStatusService.Rules rules = memberStatusService.rules();
 
         Map<String, int[]> counts = new LinkedHashMap<>();
         Map<String, AttributeMapping> mappingTemplate = new LinkedHashMap<>();
@@ -122,9 +125,7 @@ public class VFMemberImportService {
                 email = null;
             }
             SkipReason reason = null;
-            if (!IMPORTED_STATUSES.contains(normalize(member.memberStatus()).replaceAll("\\s+", " "))) {
-                reason = SkipReason.STATUS;
-            } else if (member.memberEnd() != null && member.memberEnd().isBefore(today)) {
+            if (member.memberEnd() != null && member.memberEnd().isBefore(today)) {
                 reason = SkipReason.LEFT;
             } else if (email == null) {
                 reason = SkipReason.NO_EMAIL;
@@ -136,12 +137,12 @@ public class VFMemberImportService {
 
             if (reason == null) {
                 seenEmails.add(email.toLowerCase(Locale.ROOT));
-                imported.add(toParticipant(member, email, services, servicesByName, counts, mappingTemplate));
+                imported.add(toParticipant(member, email, rules, services, servicesByName, counts, mappingTemplate));
             } else {
-                // members skipped for their status or because they left can still be taken over one by one
-                boolean takeable = (reason == SkipReason.STATUS || reason == SkipReason.LEFT) && email != null && member.birthday() != null;
+                // members who left can still be taken over one by one
+                boolean takeable = reason == SkipReason.LEFT && email != null && member.birthday() != null;
                 diff.getSkippedMembers().add(new SkippedMember(member.displayName(), email, reason, member.memberStatus(),
-                        takeable ? toParticipant(member, email, services, servicesByName, null, null) : null));
+                        takeable ? toParticipant(member, email, rules, services, servicesByName, null, null) : null));
             }
         }
 
@@ -159,13 +160,18 @@ public class VFMemberImportService {
 
     /**
      * The participant a member becomes, with the defaults of the import. {@code counts}/{@code mappings} collect the
-     * attribute mapping of imported members ({@code null} for skipped ones).
+     * attribute mapping of imported members ({@code null} for skipped ones). Services only if the status adds the member
+     * to the plans.
      */
-    private Participant toParticipant(VFMember member, String email, List<de.ct.manager.schedule.service.Service> services,
+    private Participant toParticipant(VFMember member, String email, MemberStatusService.Rules rules, List<de.ct.manager.schedule.service.Service> services,
             Map<String, de.ct.manager.schedule.service.Service> servicesByName, Map<String, int[]> counts, Map<String, AttributeMapping> mappings) {
         Set<de.ct.manager.schedule.service.Service> memberServices = new java.util.LinkedHashSet<>();
         collect(AttributeKind.FUNCTION, member.functions(), servicesByName, memberServices, counts, mappings);
         services.stream().filter(de.ct.manager.schedule.service.Service::isAddAtImport).forEach(memberServices::add);
+        String status = member.memberStatus() == null || member.memberStatus().isBlank() ? null : member.memberStatus().trim();
+        if (!rules.addsToSchedule(status)) {
+            memberServices.clear();
+        }
 
         Participant participant = new Participant();
         participant.setFirstname(member.firstname() == null ? "" : member.firstname());
@@ -174,6 +180,7 @@ public class VFMemberImportService {
         participant.setEmail(participantRepository.findFirstByEmailIgnoreCase(email).map(Participant::getEmail).orElse(email));
         participant.setDateOfBirth(Date.from(member.birthday().atStartOfDay(ZoneId.systemDefault()).toInstant()));
         participant.setMemberSince(member.memberBegin());
+        participant.setMemberStatus(status);
         participant.setRegistrationKey(UUID.randomUUID().toString());
         participant.setServices(services.stream().filter(memberServices::contains).toList());
         participant.setMinAssignments(2);

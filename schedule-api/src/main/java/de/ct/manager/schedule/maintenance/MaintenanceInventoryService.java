@@ -2,9 +2,12 @@ package de.ct.manager.schedule.maintenance;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,8 @@ import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingCount;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingResponse;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -55,7 +60,8 @@ public class MaintenanceInventoryService {
         List<MaintenanceInventoryHistory> history = historyRepository.findAllByItemOrderByCreatedAtDesc(find(id));
         var names = access.names(history.stream().map(MaintenanceInventoryHistory::getActor).toList());
         return history.stream()
-                .map(entry -> new InventoryHistoryResponse(entry.getId(), entry.getAction(), entry.getQuantity(), names.of(entry.getActor()), entry.getCreatedAt()))
+                .map(entry -> new InventoryHistoryResponse(entry.getId(), entry.getAction(), entry.getQuantity(), entry.getQuantityChange(),
+                        names.of(entry.getActor()), entry.getCreatedAt()))
                 .toList();
     }
 
@@ -64,7 +70,7 @@ public class MaintenanceInventoryService {
         MaintenanceInventoryItem item = new MaintenanceInventoryItem();
         apply(item, request);
         MaintenanceInventoryItem saved = itemRepository.save(item);
-        addHistory(saved, InventoryHistoryAction.CREATED, access.currentUser(currentUser));
+        addHistory(saved, InventoryHistoryAction.CREATED, null, access.currentUser(currentUser));
         log.info("User {} added inventory item {}", currentUser.getUsername(), saved.getName());
         return toResponse(saved);
     }
@@ -72,9 +78,13 @@ public class MaintenanceInventoryService {
     @Transactional
     public InventoryItemResponse update(String id, InventoryItemRequest request, UserDetailsImpl currentUser) {
         MaintenanceInventoryItem item = find(id);
+        int before = item.getQuantity();
+        InventoryCounting countingBefore = item.getCounting();
         apply(item, request);
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
-        addHistory(saved, InventoryHistoryAction.UPDATED, access.currentUser(currentUser));
+        // a change of the way it is counted makes the difference meaningless
+        Integer change = countingBefore == saved.getCounting() ? saved.getQuantity() - before : null;
+        addHistory(saved, InventoryHistoryAction.UPDATED, change, access.currentUser(currentUser));
         log.info("User {} updated inventory item {}", currentUser.getUsername(), saved.getName());
         return toResponse(saved);
     }
@@ -96,6 +106,7 @@ public class MaintenanceInventoryService {
         }
         // a lower count (or level) reports that something was used
         boolean used = quantity < item.getQuantity();
+        int change = quantity - item.getQuantity();
         item.setQuantity(quantity);
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
 
@@ -110,10 +121,46 @@ public class MaintenanceInventoryService {
                         && last.getCreatedAt().isAfter(now.minus(COUNT_MERGE_WINDOW)))
                 .ifPresentOrElse(last -> {
                     last.setQuantity(quantity);
+                    last.setQuantityChange(last.getQuantityChange() == null ? null : last.getQuantityChange() + change);
                     last.setCreatedAt(now);
                     historyRepository.save(last);
-                }, () -> addHistory(saved, InventoryHistoryAction.COUNTED, actor));
+                }, () -> addHistory(saved, InventoryHistoryAction.COUNTED, change, actor));
         return toResponse(saved);
+    }
+
+    /**
+     * A stocktaking of a maintenance administrator: the stock really found for each listed item. Every counted item
+     * gets a history entry (with the correction, 0 if the stock was right); items not listed stay as they are.
+     */
+    @Transactional
+    public StocktakingResponse stocktaking(List<StocktakingCount> counts, UserDetailsImpl currentUser) {
+        Set<String> ids = new HashSet<>();
+        counts.forEach(count -> {
+            if (!ids.add(count.itemId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An item can be counted only once");
+            }
+        });
+        Map<String, MaintenanceInventoryItem> items = itemRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(MaintenanceInventoryItem::getId, Function.identity()));
+        if (items.size() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
+        }
+        User actor = access.currentUser(currentUser);
+        int corrected = 0;
+        for (StocktakingCount count : counts) {
+            MaintenanceInventoryItem item = items.get(count.itemId());
+            checkQuantity(item.getCounting(), count.quantity());
+            int change = count.quantity() - item.getQuantity();
+            if (change != 0) {
+                corrected++;
+                item.setQuantity(count.quantity());
+                itemRepository.save(item);
+            }
+            addHistory(item, InventoryHistoryAction.STOCKTAKEN, change, actor);
+        }
+        itemRepository.flush();
+        log.info("User {} took stock of {} inventory items, {} corrected", currentUser.getUsername(), counts.size(), corrected);
+        return new StocktakingResponse(counts.size(), corrected, getItems());
     }
 
     /**
@@ -124,26 +171,29 @@ public class MaintenanceInventoryService {
         book(item, amount, actor, InventoryHistoryAction.LOGBOOK_CONSUMED, InventoryHistoryAction.LOGBOOK_RETURNED);
     }
 
-    /** Books material of a task or defect, like {@link #bookForLogbook}, with the given history actions. */
+    /** Books material of a task, a defect or an incident of the winch book, like {@link #bookForLogbook}, with the given history actions. */
     public void book(MaintenanceInventoryItem item, int amount, User actor, InventoryHistoryAction consumed, InventoryHistoryAction returned) {
         if (item == null || amount == 0 || item.getCounting() != InventoryCounting.COUNT) {
             return;
         }
-        item.setQuantity(Math.max(0, item.getQuantity() - amount));
+        int before = item.getQuantity();
+        item.setQuantity(Math.max(0, before - amount));
         MaintenanceInventoryItem saved = itemRepository.save(item);
-        addHistory(saved, amount > 0 ? consumed : returned, actor);
+        // what really left the stock: the count may have been off, the stock never goes below zero
+        addHistory(saved, amount > 0 ? consumed : returned, amount > 0 ? saved.getQuantity() - before : -amount, actor);
     }
 
     private MaintenanceInventoryItem find(String id) {
         return itemRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Inventory item"));
     }
 
-    private void addHistory(MaintenanceInventoryItem item, InventoryHistoryAction action, User actor) {
+    private void addHistory(MaintenanceInventoryItem item, InventoryHistoryAction action, Integer change, User actor) {
         MaintenanceInventoryHistory entry = new MaintenanceInventoryHistory();
         entry.setItem(item);
         entry.setActor(actor);
         entry.setAction(action);
         entry.setQuantity(item.getQuantity());
+        entry.setQuantityChange(change);
         historyRepository.save(entry);
     }
 

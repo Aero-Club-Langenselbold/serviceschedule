@@ -19,3 +19,10 @@ it ('Shows the correct admin information', async () => {
   expect(index.html()).toContain('Welcome to the Member Area of the ACL')
   expect(index.html()).toContain('You are logged in as an administrator and can therefore use all functions of the Member Area.')
 })
+
+it ('Links the winch book first', async () => {
+  await login({username: "testuser", password: "howwouldiknow"})
+
+  const index = await mountSuspended(Index)
+  expect(index.findAll('a').map(link => link.attributes('href'))[0]).toBe('/maintenance/winch')
+})

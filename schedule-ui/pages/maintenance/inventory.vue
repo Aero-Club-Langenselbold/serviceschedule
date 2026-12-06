@@ -4,6 +4,10 @@
     back="/maintenance" :back-label="$t('nav.maintenance.overview')" :error-message="errorMessage"
   >
     <template v-if="canManageMaintenance" #actions>
+      <UButton
+        to="/maintenance/stocktaking" color="neutral" variant="outline" icon="i-lucide-clipboard-check" :label="$t('maintenance.stocktaking.title')"
+        data-stocktaking-link
+      />
       <UButton icon="i-lucide-plus" :label="$t('maintenance.inventory.add')" @click="openForm(null)" />
     </template>
 

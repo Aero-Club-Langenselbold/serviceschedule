@@ -112,8 +112,8 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
                 "maintenance_logbook_performer", "maintenance_logbook_entry", "maintenance_inventory_history",
                 "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item",
                 "operations_checklist_item", "operations_checklist", "operations_checklist_template_item", "operations_checklist_template",
-                "winch_book_setting", "winch_photo_content", "winch_photo", "winch_incident", "winch_rope_day", "winch_launch_count",
-                "winch_day_driver", "winch_day", "winch_rope", "winch_incident_type",
+                "winch_book_setting", "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident",
+                "winch_rope_day", "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type",
                 "maintenance_task_history", "maintenance_task_note", "maintenance_task_checklist_item", "maintenance_task",
                 "maintenance_defect_event", "maintenance_defect_assignee", "maintenance_defect",
                 "maintenance_template_checklist_item", "maintenance_template_aircraft_type", "maintenance_template", "maintenance_workshop_slot",
@@ -328,7 +328,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testWinchIncidentsAndTenOfThemADay() {
         String[] options = winchOptions();
-        IncidentRequest incident = new IncidentRequest(options[0], options[1], null);
+        IncidentRequest incident = new IncidentRequest(options[0], options[1], null, null, null);
 
         // the incidents of somebody else do not add up for the member
         for (int i = 0; i < 9; i++) {
@@ -387,9 +387,9 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testSavingOwnAvailabilitiesButNotThoseOfOthers() {
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, status, date_of_birth, max_assignments, min_assignments) "
-                + "VALUES ('tp1', 0, 'Tina', 'Test', 'TEST@test.com', 'ACTIVE', '1990-01-01', 0, 0), "
-                + "('tp2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'ACTIVE', '1980-01-01', 0, 0)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) "
+                + "VALUES ('tp1', 0, 'Tina', 'Test', 'TEST@test.com', 'AVAILABLE', '1990-01-01', 0, 0), "
+                + "('tp2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01', 0, 0)");
         jdbcTemplate.update("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('tplan', 0, 'Saison', '2099-03-01 00:00:00', '2099-10-31 00:00:00', false)");
         jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('tset', 0, 'min_participation_count', '0')");
 

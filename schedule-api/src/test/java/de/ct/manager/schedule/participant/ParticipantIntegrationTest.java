@@ -134,7 +134,7 @@ class ParticipantIntegrationTest extends AbstractIntegrationTest {
         newby.setLastname("Duck");
         newby.setEmail("therealdonald@theworld.com");
         newby.setDateOfBirth(new Date());
-        newby.setStatus(Status.ACTIVE);
+        newby.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
 
         HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(newby), createHeadersWithToken(UserRole.ROLE_ADMIN));
 

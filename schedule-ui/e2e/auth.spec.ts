@@ -53,7 +53,7 @@ test.describe('Anmeldung', () => {
   })
 
   test('leitet ohne Sitzung auf die Anmeldung um', async ({ page }) => {
-    for (const path of ['/', '/plan/list', '/participants/list', '/service/list', '/alarm/list', '/settings', '/request/list']) {
+    for (const path of ['/', '/plan/list', '/members/list', '/service/list', '/alarm/list', '/settings', '/request/list']) {
       await page.goto(path)
       await expectPath(page, '/login')
     }

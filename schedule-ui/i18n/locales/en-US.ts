@@ -188,9 +188,10 @@ export default defineI18nLocale(async locale => {
         notifications: 'Notifications',
         about: 'About',
         contact: 'Contact',
-        participants: {
-          list: 'Show Participants',
-          add: 'Add Participant'
+        members: {
+          menu: 'Members',
+          list: 'Member list',
+          add: 'Add member'
         },
         service: {
           list: 'Show Services',
@@ -262,35 +263,49 @@ export default defineI18nLocale(async locale => {
       },
       participants: {
         filter: 'Filter',
-        add: 'Add new Participant',
+        add: 'Add new member',
         actions: 'Actions',
         firstname: 'First Name',
         lastname: 'Last Name',
         fullname: 'Name',
         email: 'Email',
         dateOfBirth: 'Date of Birth',
-        status: 'Status',
+        status: 'Member status',
+        noStatus: 'no status',
+        hideStatus: 'Hide status',
+        hideStatusPlaceholder: 'Hide statuses …',
+        statusPlaceholder: 'e.g. Active',
+        schedule: 'Service plan',
+        scheduleHint: 'Members with at least one service are on the service plans. Their default answer for dates they did not answer comes from the member status (Settings › Service plan administration) and can be overridden per member.',
+        notOnSchedule: 'not on the plans',
+        available: 'I can',
+        unavailable: 'I cannot',
+        overridden: 'overridden',
+        statusDefault: 'Default of the status ({value})',
         maxAssignments: 'Max. Assignments/Service Plan',
         minAssignments: 'Min. Assignments/Service Plan',
         registrationKey: 'Registration Key',
         services: 'Assigned Services',
         save: 'Save',
-        success: 'Participant saved successfully',
-        error: 'Error saving participant',
-        exists: 'Participant already exists',
-        list: 'Participant List',
-        active: 'Active Participant',
-        inactive: 'Passive Participant',
+        success: 'Member saved successfully',
+        error: 'Error saving member',
+        exists: 'Member already exists',
+        list: 'Member list',
         autoAssign: 'Auto-assign',
-        statusInfo: 'Active participants (or members) are automatically considered for all available days in new service plans. Passive participants (or members) are only considered for days for which they explicitly register.',
-        updateFailure: 'Error updating participant',
-        updateSuccess: 'Participant updated successfully',
-        deleteSuccess: 'Participant deleted successfully',
-        deleteFailure: 'Error deleting participant',
-        import: 'Import Participants',
+        scheduleInfo: 'With at least one service the member is on the service plans. For dates they do not answer the default answer of their member status applies, unless you override it here.',
+        updateFailure: 'Error updating member',
+        updateSuccess: 'Member updated successfully',
+        deleteSuccess: 'Member deleted successfully',
+        deleteFailure: 'Error deleting member',
+        import: 'Import members',
         importFile: 'Choose CSV file',
-        importSuccess: 'Participants imported successfully',
-        importFailure: 'Error importing participants',
+        importSuccess: 'Member imported successfully',
+        importFailure: 'Error importing members',
+        importHint: 'Every member is taken over with their status. Only members whose status is added to the service plans (service plan administration) get services. Taking a member over replaces their services by the ones of the import.',
+        showUnchanged: 'Show unchanged members ({count})',
+        hideUnchanged: 'Hide unchanged members ({count})',
+        noChanges: 'The import contains no changes.',
+        accept: 'Take over',
         vf: {
           csvTitle: 'CSV file',
           title: 'From Vereinsflieger',
@@ -311,14 +326,13 @@ export default defineI18nLocale(async locale => {
           noService: 'no service',
           skippedShow: 'Show members not imported ({count})',
           skippedHide: 'Hide members not imported ({count})',
-          skippedHint: 'Members not imported because of their status or exit can be selected and taken over anyway. Without e-mail address or date of birth that is not possible.',
+          skippedHint: 'Members who left the club can be selected and taken over anyway. Without e-mail address or date of birth that is not possible.',
           skippedAccept: 'Take over selected ({count})',
           kinds: {
             FUNCTION: 'Function'
           },
           noStatus: 'none',
           reasons: {
-            STATUS: 'status: {status}',
             NO_EMAIL: 'no e-mail address',
             NO_BIRTHDAY: 'no date of birth',
             LEFT: 'left the club',
@@ -329,9 +343,9 @@ export default defineI18nLocale(async locale => {
         acceptAll: {
           title: 'Accept all',
           button: 'Accept all ({count})',
-          summary: '{created} new and {updated} changed participants are not taken over yet.',
-          confirm: '{created} new participants are created and {updated} existing ones updated (name, date of birth, entry date and services). Participants missing in the import are kept.',
-          success: '{created} participants created, {updated} updated'
+          summary: '{created} new and {updated} changed members are not taken over yet.',
+          confirm: '{created} new members are created and {updated} existing ones updated (name, date of birth, entry date, member status and services – services changed by hand are replaced, too). Members missing in the import are kept.',
+          success: '{created} members created, {updated} updated'
         },
         registrationKeyCopied: 'The registration key has been copied to the clipboard.',
         diff: {
@@ -476,7 +490,11 @@ export default defineI18nLocale(async locale => {
         selectAll: 'Select all',
         save: 'Save',
         success: 'Availabilities saved successfully',
-        invalid: 'Minimum days to select: '
+        invalid: 'Minimum days to select: ',
+        loadError: 'The availabilities could not be loaded.',
+        saveError: 'The availabilities could not be saved.',
+        notOnSchedule: 'No service is assigned to you, so you are not on the service plans.',
+        empty: 'No member is on the service plans yet: members need at least one service.'
       },
       settings: {
         title: 'Settings',
@@ -494,6 +512,22 @@ export default defineI18nLocale(async locale => {
         loadError: 'The settings could not be loaded.',
         invalidValue: 'Please enter a number from 0 to 999 as the minimum number of available days.',
         minParticipationHint: 'Every participant has to enter at least this many days as available.',
+        memberStatuses: {
+          title: 'Member status and service plans',
+          hint: 'Members with a status added to the service plans get their services at the import (functions of Vereinsflieger and the services added at every import). The default answer applies to dates a member does not answer; it can be overridden per member in the member list. Statuses without setting are not added and cannot.',
+          name: 'Name',
+          addToSchedule: 'Add to the service plans',
+          defaultAvailable: 'Default: I can',
+          notConfigured: 'not set up',
+          members: 'no member | 1 member | {n} members',
+          add: 'Add status',
+          remove: 'Remove status "{name}"',
+          configure: 'Set up',
+          save: 'Save statuses',
+          success: 'Member statuses saved',
+          invalid: 'Every status needs a name (at most 50 characters), and every name may appear only once.',
+          empty: 'No status set up yet.'
+        },
         noAdminSettings: 'There are no settings here at the moment.',
         vf: {
           title: 'Vereinsflieger',
@@ -870,7 +904,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Aircraft/equipment',
           allKinds: 'All',
           kind: 'Kind',
-          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance' },
+          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance', WINCH_BOOK: 'Winch book' },
           date: 'Date',
           futureDate: 'Entries cannot be dated in the future.',
           summary: 'What was done?',
@@ -904,6 +938,8 @@ export default defineI18nLocale(async locale => {
           updatedBy: 'last edited by {name} · {date}',
           entriesOfDefect: 'Logbook',
           noEntriesOfDefect: 'Not documented in the logbook yet.',
+          winchBookHint: 'This entry comes from the winch book and follows every change made there.',
+          openWinchDay: 'Open in the winch book',
           document: 'Document in logbook'
         },
         schedule: {
@@ -980,7 +1016,29 @@ export default defineI18nLocale(async locale => {
           historyOf: 'History: {name}',
           loadingHistory: 'Loading history …',
           noHistory: 'No history yet.',
-          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted', LOGBOOK_CONSUMED: 'Used (logbook)', LOGBOOK_RETURNED: 'Returned (logbook)', TASK_CONSUMED: 'Used (task)', TASK_RETURNED: 'Returned (task)', DEFECT_CONSUMED: 'Used (defect)', DEFECT_RETURNED: 'Returned (defect)' }
+          countedChange: '{stock} ({change})',
+          actions: { CREATED: 'Created', UPDATED: 'Edited', COUNTED: 'Counted', LOGBOOK_CONSUMED: 'Used (logbook)', LOGBOOK_RETURNED: 'Returned (logbook)', TASK_CONSUMED: 'Used (task)', TASK_RETURNED: 'Returned (task)', DEFECT_CONSUMED: 'Used (defect)', DEFECT_RETURNED: 'Returned (defect)', WINCH_CONSUMED: 'Used (winch book)', WINCH_RETURNED: 'Returned (winch book)', STOCKTAKEN: 'Stocktaking' }
+        },
+        stocktaking: {
+          title: 'Stocktaking',
+          description: 'Go through the stock by storage location and compare it with a real count. Everything is saved at the end, all at once.',
+          progress: '{counted} of {total} counted',
+          openOnly: 'Only items not counted yet',
+          allCounted: 'Everything counted – save now.',
+          noLocation: 'No storage location',
+          expected: 'Expected: {stock}',
+          changed: 'differs',
+          matches: 'matches',
+          counted: 'Counted',
+          countedOf: 'Counted stock of {name}',
+          confirm: 'Matches',
+          reset: 'Reset the count of {name}',
+          summary: '{counted} counted, {differences} of them differ.',
+          discard: 'Discard',
+          save: 'Save stocktaking',
+          confirmTitle: 'Save stocktaking?',
+          confirmText: '{counted} items were counted. For {differences} the stock is corrected to the count; every counted item gets an entry in its history.',
+          saved: 'Stocktaking saved: {counted} counted, {corrected} corrected.'
         },
         templates: {
           title: 'Task templates',
@@ -996,6 +1054,11 @@ export default defineI18nLocale(async locale => {
           allTypes: 'all types',
           steps: 'No steps | 1 step | {count} steps'
         }
+      },
+      photos: {
+        take: 'Take photo',
+        choose: 'From gallery',
+        upload: 'Upload photo'
       },
       winch: {
         title: 'Winch book',
@@ -1055,19 +1118,6 @@ export default defineI18nLocale(async locale => {
           tooLarge: 'The photo is too large (10 MB at most).',
           notAccepted: '{name} cannot be uploaded: only JPEG, PNG, WebP and GIF images up to 10 MB.'
         },
-        history: {
-          open: 'Earlier entries',
-          title: 'Earlier entries',
-          description: 'Every day in the winch book, newest first.',
-          year: 'Year',
-          date: 'Date',
-          incidents: 'Incidents',
-          noIncidents: 'No incidents',
-          launches: 'Launches',
-          extras: 'Photos & remarks',
-          remarks: 'Remarks',
-          openDay: 'View'
-        },
         settings: {
           title: 'Winch book settings',
           description: 'The ropes of the winch and the incidents that can be recorded in the winch book.',
@@ -1107,7 +1157,37 @@ export default defineI18nLocale(async locale => {
           title: 'Winch checklists',
           open: "Today's checklist"
         },
-        logbook: 'Winch logbook'
+        logbook: 'Winch logbook',
+        logbookEntry: 'In the logbook',
+        unlinked: 'Earlier days are in the logbook of the winch. For that a winch book administrator has to link the winch to the defect book in the settings.',
+        unlinkedAdmin: 'Earlier days are in the logbook of the winch. Link the winch to the defect book in the winch book settings for that.',
+        questions: {
+          required: 'Please answer.',
+          number: 'Please enter a number.',
+          yes: 'Yes',
+          no: 'No',
+          none: 'No questions',
+          edit: 'Questions | 1 question | {count} questions',
+          title: 'Questions for “{type}”',
+          hint: 'The winch driver answers these questions when recording the incident. Required questions have to be answered. Answers already given stay as they are.',
+          placeholder: 'e.g. Was the rope break fixed?',
+          question: 'Question {number}',
+          remove: 'Remove question',
+          answerType: 'Kind of answer',
+          answerTypes: { YES_NO: 'Yes/no', TEXT: 'Free text', NUMBER: 'Number', CHOICE: 'Choice' },
+          requiredLabel: 'Required',
+          options: 'Options',
+          optionsHint: 'One option per line.',
+          optionsMissing: 'Enter at least two options.',
+          add: 'Add question',
+          saved: 'Questions saved'
+        },
+        materials: {
+          title: 'Material used (optional)',
+          add: 'Material from the inventory',
+          hint: 'Units are booked out of the inventory, fill levels are only noted.',
+          stock: 'Stock: {stock}'
+        }
       },
       operations: {
         loadError: 'The checklists could not be loaded.',
@@ -1264,7 +1344,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_SCHEDULE_MANAGE: 'Manage service plans',
           PERMISSION_ALARM_MANAGE: 'Manage alarm system',
           PERMISSION_MAINTENANCE_MANAGE: 'Manage maintenance',
-          PERMISSION_OPERATIONS_MANAGE: 'Operations admin'
+          PERMISSION_OPERATIONS_MANAGE: 'Operations admin',
+          PERMISSION_MEMBER_MANAGE: 'Member admin'
         }
       },
       statistics: {

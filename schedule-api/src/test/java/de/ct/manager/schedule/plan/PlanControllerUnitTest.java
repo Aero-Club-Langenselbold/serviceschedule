@@ -43,9 +43,13 @@ import de.ct.manager.schedule.util.AbstractControllerUnitTest;
 @WebMvcTest(PlanController.class)
 @Import({
     PlanService.class,
-    SettingsService.class
+    SettingsService.class,
+    de.ct.manager.schedule.participant.MemberStatusService.class
 })
 class PlanControllerUnitTest extends AbstractControllerUnitTest {
+
+    @MockitoBean
+    private de.ct.manager.schedule.participant.MemberStatusRepository memberStatusRepository;
 
     @MockitoBean
     private PlanRepository planRepository;

@@ -1,6 +1,5 @@
 package de.ct.manager.schedule.winch;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,8 +20,4 @@ public interface WinchRopeDayRepository extends JpaRepository<WinchRopeDay, Stri
 
     @Query("SELECT DISTINCT r.rope.id FROM WinchRopeDay r")
     List<String> findUsedRopeIds();
-
-    /** Ids of the days with at least one rope remark. */
-    @Query("SELECT DISTINCT r.day.id FROM WinchRopeDay r WHERE r.day IN :days")
-    List<String> findDayIdsWithRemarks(Collection<WinchDay> days);
 }
