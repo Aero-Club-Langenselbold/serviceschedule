@@ -338,3 +338,96 @@ it ('Offers only the file dialog on computers', async () => {
   expect(picker.find('[data-take-photo]').exists()).toBe(false)
   expect(picker.find('[data-choose-photo]').text()).toBe('Upload photo')
 })
+
+// --- winch students at the side of an instructor
+
+const trainingSelects = (page: any) => page.find('[data-add-training]').findAllComponents({ name: 'USelect' })
+
+it ('Lets an instructor enter a student with the launches of today', async () => {
+  const page = await mountWinch()
+  const section = page.find('[data-training]')
+  const entry = section.find('[data-training-entry="wtr1"]')
+  expect(entry.find('[data-training-student]').text()).toBe('Schüler, Sven')
+  expect(entry.text()).toContain('Instructor: Test, Tina')
+
+  // instructors enter only for themselves: no choice of the instructor
+  expect(trainingSelects(page)).toHaveLength(1)
+  expect(section.find('[data-confirm-training]').attributes('disabled')).toBeDefined()
+  trainingSelects(page)[0].vm.$emit('update:modelValue', 'p-sara')
+  await flushPromises()
+  const launches = section.find('input[data-training-new-launches]')
+  await launches.setValue('3')
+  await launches.trigger('blur')
+  await flushPromises()
+  await section.find('[data-add-training]').trigger('submit')
+  await flushPromises()
+  const call = calls().filter(candidate => /\/trainings$/.test(candidate.url)).at(-1)!
+  expect(call.options).toMatchObject({ method: 'POST', body: { studentId: 'p-sara', instructorId: 'p-tina', launches: 3 } })
+  await vi.waitFor(() => expect(page.find('[data-training-entry="wtr-new"]').exists()).toBe(true))
+  expect(page.find('[data-training-entry="wtr-new"] [data-training-student]').text()).toBe('Anfang, Sara')
+})
+
+it ('Corrects the launches of a student', async () => {
+  const page = await mountWinch()
+  const entry = page.find('[data-training-entry="wtr1"]')
+  expect(entry.find('[data-save-training]').attributes('disabled')).toBeDefined()
+  const input = entry.find('input[data-training-launches]')
+  await input.setValue('6')
+  await input.trigger('blur')
+  await flushPromises()
+  await entry.find('[data-save-training]').trigger('click')
+  await flushPromises()
+  expect(lastCall('/maintenance/winch/trainings/wtr1')!.options).toMatchObject({ method: 'PUT', body: { launches: 6 } })
+})
+
+it ('Shows the students of the day read only to members who do not instruct', async () => {
+  ;(globalThis as any).__winchTraining = {
+    trainings: [{ id: 'wtr1', instructor: { id: 'p-tina', name: 'Test, Tina' }, student: { id: 'p-sven', name: 'Schüler, Sven' }, launches: 4, editable: false }],
+    addable: false, instructors: [], students: []
+  }
+  try {
+    const page = await mountWinch()
+    expect(page.find('[data-training-entry="wtr1"] [data-training-count]').text()).toBe('4 launches')
+    expect(page.find('[data-training-launches]').exists()).toBe(false)
+    expect(page.find('[data-add-training]').exists()).toBe(false)
+
+    // nothing entered and nothing to enter: no section at all
+    ;(globalThis as any).__winchTraining = { trainings: [], addable: false, instructors: [], students: [] }
+    const empty = await mountWinch()
+    expect(empty.find('[data-training]').exists()).toBe(false)
+  } finally {
+    delete (globalThis as any).__winchTraining
+  }
+})
+
+it ('Lets winch book administrators choose the instructor', async () => {
+  ;(globalThis as any).__winchTraining = {
+    trainings: [], addable: true,
+    instructors: [{ id: 'p-ivo', name: 'Instruktor, Ivo' }, { id: 'p-tina', name: 'Test, Tina' }],
+    students: [{ id: 'p-sven', name: 'Schüler, Sven' }]
+  }
+  try {
+    const page = await mountWinch('testoperationsadmin')
+    expect(page.find('[data-no-trainings]').text()).toBe('No student entered yet.')
+    const [instructor, student] = trainingSelects(page)
+    instructor.vm.$emit('update:modelValue', 'p-tina')
+    student.vm.$emit('update:modelValue', 'p-sven')
+    await flushPromises()
+    await page.find('[data-add-training]').trigger('submit')
+    await flushPromises()
+    const call = calls().filter(candidate => /\/trainings$/.test(candidate.url)).at(-1)!
+    expect(call.options.body).toEqual({ studentId: 'p-sven', instructorId: 'p-tina', launches: 1 })
+  } finally {
+    delete (globalThis as any).__winchTraining
+  }
+})
+
+it ('Warns when a student is entered twice for the same instructor', async () => {
+  const page = await mountWinch()
+  trainingSelects(page)[0].vm.$emit('update:modelValue', 'p-sven')
+  await flushPromises()
+  await page.find('[data-add-training]').trigger('submit')
+  await flushPromises()
+  // the entry stays as it was
+  expect(page.findAll('[data-training-entry]')).toHaveLength(1)
+})

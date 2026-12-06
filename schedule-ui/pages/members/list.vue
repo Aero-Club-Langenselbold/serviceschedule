@@ -1,6 +1,10 @@
 <template>
   <AppPage :title="$t('participants.list')" :description="$t('participants.scheduleHint')" :error-message="errorMessage" :success-message="successMessage" width="wide">
     <template #actions>
+      <UButton
+        v-if="canManageWinchTraining" to="/winch-training" icon="i-lucide-graduation-cap" color="neutral" variant="outline"
+        :label="$t('nav.members.training')" data-winch-training-link
+      />
       <UButton to="/members/import" icon="i-lucide-upload" color="neutral" variant="outline" :label="$t('participants.import')" />
       <UButton to="/members/add" icon="i-lucide-user-plus" :label="$t('nav.members.add')" />
     </template>
@@ -32,6 +36,7 @@ import type { ParticipantService } from '~/types/participantService'
 import type { Service } from '~/types/service'
 
 const { t, locale } = useI18n()
+const { canManageWinchTraining } = storeToRefs(useUserStore())
 // the registration key is only needed without the Vereinsflieger sign in
 const loginOptionsStore = useLoginOptionsStore()
 const { vfLogin } = storeToRefs(loginOptionsStore)

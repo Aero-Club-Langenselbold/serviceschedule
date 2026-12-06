@@ -4,6 +4,7 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
+import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -27,6 +28,12 @@ public class WinchBookSetting extends AbstractPersistentEntity {
     @JoinColumn(name = "defect_aircraft_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private MaintenanceAircraft defectAircraft;
+
+    /** The service of the winch drivers, needed by winch instructors; null until a winch book administrator chooses it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "winch_driver_service_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private Service winchDriverService;
 
     public WinchBookSetting() {
         setId(ID);

@@ -556,6 +556,85 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(winchLogbook(winch).get(0).get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts, 1 Vorfall (Seilriss)");
     }
 
+    // --- texts of the logbook
+
+    private Map<String, String> logbookTexts(JsonNode settings) {
+        Map<String, String> texts = new HashMap<>();
+        settings.get("logbookTexts").forEach(text -> texts.put(text.get("key").asText(), text.get("template").asText()));
+        return texts;
+    }
+
+    private ResponseEntity<String> putTexts(UserRole role, Map<String, String> texts) {
+        return call(HttpMethod.PUT, "maintenance/winch/settings/logbook-texts", role, Map.of("texts", texts));
+    }
+
+    private void expectRefused(Map<String, String> defaults, String key, String template) {
+        Map<String, String> texts = new HashMap<>(defaults);
+        texts.put(key, template);
+        expectStatus(putTexts(ADMIN, texts), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void testWinchBookAdministratorsSetTheTextsOfTheLogbook() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        // the texts of the migration with their placeholders
+        JsonNode texts = settings.get("logbookTexts");
+        Assertions.assertThat(names(texts, "/key")).hasSize(14).startsWith("SUMMARY", "SUMMARY_LAUNCHES", "SUMMARY_INCIDENTS");
+        Assertions.assertThat(texts.get(0).get("template").asText()).isEqualTo("Windenbetrieb[: {parts}]");
+        Assertions.assertThat(names(texts.get(5).get("required"), "")).containsExactly("type");
+        Assertions.assertThat(names(texts.get(5).get("optional"), "")).containsExactly("time", "driver", "comment");
+        Assertions.assertThat(names(texts.get(13).get("numbers"), "")).containsExactly("launches");
+        Map<String, String> defaults = logbookTexts(settings);
+
+        String winch = linkWinch();
+        expectStatus(countLaunch(createHeadersWithToken(USER), seil1), HttpStatus.OK);
+        expectStatus(countLaunch(createHeadersWithToken(USER), seil1), HttpStatus.OK);
+        String entryId = json(addIncident(createHeadersWithToken(USER), seil1, riss, null)).get("logbookEntryId").asText();
+        JsonNode entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts, 1 Vorfall (Seilriss)");
+        String updatedAt = entry.get("updatedAt").asText();
+
+        try {
+            // only winch book administrators, every text valid
+            expectStatus(putTexts(USER, defaults), HttpStatus.FORBIDDEN);
+            Map<String, String> incomplete = new HashMap<>(defaults);
+            incomplete.remove("PHOTOS");
+            expectStatus(putTexts(ADMIN, incomplete), HttpStatus.BAD_REQUEST);
+            expectRefused(defaults, "SUMMARY", "Winch operation");
+            expectRefused(defaults, "ROPE", "{rope} {unknown}");
+            expectRefused(defaults, "ROPE", "{rope}[ – {launches}");
+            expectRefused(defaults, "ROPE", "{rope} – {launches}]");
+            expectRefused(defaults, "ROPE", "{rope}[[{launches}]]");
+            expectRefused(defaults, "ROPE", "{rope|a|b}");
+            expectRefused(defaults, "ROPE", "{rope} {launches|launch}");
+            expectRefused(defaults, "ANSWER_YES", " ");
+            expectRefused(defaults, "DAY_REMARK", "Remark:\n{remark}");
+            expectRefused(defaults, "DAY_REMARK", "{remark}" + "x".repeat(300));
+
+            // the entries are written again with the new texts, the last change stays as it was
+            Map<String, String> english = new HashMap<>(defaults);
+            english.put("SUMMARY", "Winch operation[: {parts}]");
+            english.put("SUMMARY_LAUNCHES", "{launches} {launches|launch|launches}");
+            english.put("SUMMARY_INCIDENTS", "{incidents} {incidents|incident|incidents}[ ({types})]");
+            english.put("ROPE", "Rope {rope}[: {launches} {launches|launch|launches}]");
+            english.put("INCIDENT", "- {type}[ by {driver}][, {comment}]");
+            ResponseEntity<String> saved = putTexts(ADMIN, english);
+            expectStatus(saved, HttpStatus.OK);
+            Assertions.assertThat(logbookTexts(json(saved))).isEqualTo(english);
+            entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+            Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Winch operation: 2 launches, 1 incident (Seilriss)");
+            Assertions.assertThat(entry.get("details").asText()).isEqualTo("Rope Seil 1: 2 launches\n- Seilriss by test@test.com");
+            Assertions.assertThat(entry.get("updatedAt").asText()).isEqualTo(updatedAt);
+            Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/logbook?aircraftId=" + winch, USER, null)).get("content")).hasSize(1);
+        } finally {
+            expectStatus(putTexts(ADMIN, defaults), HttpStatus.OK);
+        }
+        entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Windenbetrieb: 2 Starts, 1 Vorfall (Seilriss)");
+    }
+
     // --- questions of the incident types
 
     private ResponseEntity<String> setQuestions(UserRole role, String typeId, List<Map<String, Object>> questions) {

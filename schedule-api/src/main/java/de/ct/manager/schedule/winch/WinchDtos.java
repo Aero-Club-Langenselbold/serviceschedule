@@ -3,6 +3,7 @@ package de.ct.manager.schedule.winch;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import jakarta.validation.Valid;
@@ -42,8 +43,32 @@ public final class WinchDtos {
     public record QuestionsRequest(@NotNull @Size(max = 20) List<@Valid @NotNull QuestionRequest> questions) {
     }
 
-    /** defectAircraft: the equipment of the defect book that is the winch, null if none was chosen. */
-    public record SettingsResponse(List<OptionResponse> ropes, List<OptionResponse> incidentTypes, AircraftRef defectAircraft) {
+    /**
+     * defectAircraft: the equipment of the defect book that is the winch, null if none was chosen. winchDriverService:
+     * the service winch instructors need, null if none was chosen; services: every service to choose from.
+     * logbookTexts: the templates of the logbook texts with their placeholders.
+     */
+    public record SettingsResponse(List<OptionResponse> ropes, List<OptionResponse> incidentTypes, AircraftRef defectAircraft,
+            ServiceRef winchDriverService, List<ServiceRef> services, List<LogbookTextResponse> logbookTexts) {
+    }
+
+    /** A service of the service schedules. */
+    public record ServiceRef(String id, String name) {
+    }
+
+    /** serviceId null: no service chosen, nobody is an effective winch instructor. */
+    public record WinchDriverServiceRequest(String serviceId) {
+    }
+
+    /**
+     * A template of the logbook texts: required placeholders must appear as {name}, optional ones may; numbers allow
+     * the plural form {name|one|many}.
+     */
+    public record LogbookTextResponse(WinchLogbookText key, String template, List<String> required, List<String> optional, List<String> numbers) {
+    }
+
+    /** Every template at once, by key. */
+    public record LogbookTextsRequest(@NotNull Map<WinchLogbookText, String> texts) {
     }
 
     /** An aircraft or equipment of the defect book; label = registration · type, as in the defect book. */
@@ -132,7 +157,8 @@ public final class WinchDtos {
      * The page of a day. exists is false for today until the first entry. editable: incidents, photos and launches can be
      * added (only today); remarksEditable: the remarks and the launch counts can be changed (today everybody, earlier days
      * winch book administrators). winch: the equipment the winch book is linked to (its logbook holds the days, spare
-     * parts must fit it), null without link; logbookEntryId: the entry of the day in that logbook.
+     * parts must fit it), null without link; logbookEntryId: the entry of the day in that logbook; training: the winch
+     * students at the side of instructors.
      */
     public record DayDetail(
             LocalDate date,
@@ -145,6 +171,7 @@ public final class WinchDtos {
             boolean editable,
             boolean remarksEditable,
             AircraftRef winch,
-            String logbookEntryId) {
+            String logbookEntryId,
+            WinchTrainingDtos.TrainingSection training) {
     }
 }

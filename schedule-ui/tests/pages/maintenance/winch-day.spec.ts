@@ -20,6 +20,9 @@ it ('Shows an earlier day read only', async () => {
   expect(page.findAll('[data-rope]')).toHaveLength(1)
   expect(page.find('[data-incident="wi1"]').text()).toContain('Seilriss')
   expect(page.find('confirmation-dialog-stub').exists()).toBe(false)
+  // the students of that day, without changing them
+  expect(page.find('[data-training-entry="wtr1"] [data-training-count]').text()).toBe('4 launches')
+  expect(page.find('[data-add-training]').exists()).toBe(false)
   // the launches of that day without "+" or input
   const launches = page.find('[data-rope="r1"] [data-launches]')
   expect(launches.text()).toContain('Launches on this day')

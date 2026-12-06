@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -41,10 +42,15 @@ import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
+import de.ct.manager.schedule.winch.WinchDtos.LogbookTextResponse;
+import de.ct.manager.schedule.winch.WinchDtos.ServiceRef;
+import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.winch.WinchDtos.AnswerRequest;
 import de.ct.manager.schedule.winch.WinchDtos.AnswerResponse;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
@@ -62,6 +68,9 @@ import de.ct.manager.schedule.winch.WinchDtos.RemarkRequest;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkResponse;
 import de.ct.manager.schedule.winch.WinchDtos.RopeEntries;
 import de.ct.manager.schedule.winch.WinchDtos.SettingsResponse;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingRequest;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingResponse;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingSection;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -105,13 +114,20 @@ public class WinchBookService {
     private final WinchLogbook logbook;
     private final MaintenanceInventoryItemRepository itemRepository;
     private final MaintenanceInventoryService inventoryService;
+    private final WinchTrainingRepository trainingRepository;
+    private final WinchTrainingRoles trainingRoles;
+    private final ParticipantRepository participantRepository;
+    private final ServiceRepository serviceRepository;
+    private final WinchLogbookTexts logbookTexts;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
             WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
             @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements, WinchLogbook logbook,
-            MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService) {
+            MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
+            WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
+            WinchLogbookTexts logbookTexts) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -128,6 +144,11 @@ public class WinchBookService {
         this.logbook = logbook;
         this.itemRepository = itemRepository;
         this.inventoryService = inventoryService;
+        this.trainingRepository = trainingRepository;
+        this.trainingRoles = trainingRoles;
+        this.participantRepository = participantRepository;
+        this.serviceRepository = serviceRepository;
+        this.logbookTexts = logbookTexts;
     }
 
     /** The day of the club, independent of the time zone of the server. */
@@ -172,7 +193,45 @@ public class WinchBookService {
                 .map(type -> new OptionResponse(type.id(), type.name(), type.position(), type.active(), type.used(), null,
                         questions.getOrDefault(type.id(), List.of())))
                 .toList();
-        return new SettingsResponse(ropes, types, defectAircraft());
+        de.ct.manager.schedule.service.Service driverService = settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getWinchDriverService).orElse(null);
+        List<ServiceRef> services = serviceRepository.findAll().stream().map(WinchBookService::serviceRef)
+                .sorted(Comparator.comparing(ServiceRef::name, String.CASE_INSENSITIVE_ORDER)).toList();
+        Map<WinchLogbookText, String> templates = logbookTexts.templates();
+        List<LogbookTextResponse> texts = Arrays.stream(WinchLogbookText.values())
+                .map(key -> new LogbookTextResponse(key, templates.getOrDefault(key, ""), key.required(), key.optional(), key.numbers()))
+                .toList();
+        return new SettingsResponse(ropes, types, defectAircraft(), driverService == null ? null : serviceRef(driverService), services, texts);
+    }
+
+    private static ServiceRef serviceRef(de.ct.manager.schedule.service.Service service) {
+        return new ServiceRef(service.getId(), service.getServicename());
+    }
+
+    /** Chooses the service of the winch drivers, which winch instructors need (null: none); winch book administrators only. */
+    @Transactional
+    public SettingsResponse setWinchDriverService(String serviceId, UserDetailsImpl currentUser) {
+        access.requireManageWinch(currentUser);
+        de.ct.manager.schedule.service.Service service = serviceId == null || serviceId.isBlank() ? null
+                : serviceRepository.findById(serviceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service"));
+        WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
+        setting.setWinchDriverService(service);
+        settingRepository.saveAndFlush(setting);
+        log.info("User {} chose {} as service of the winch drivers", currentUser.getUsername(), service == null ? "nothing" : service.getServicename());
+        return getSettings();
+    }
+
+    /**
+     * Replaces the templates of the logbook texts (winch book administrators, every key, each valid, else {@code 400});
+     * the logbook entries of all days are written again with them.
+     */
+    @Transactional
+    public SettingsResponse setLogbookTexts(Map<WinchLogbookText, String> texts, UserDetailsImpl currentUser) {
+        access.requireManageWinch(currentUser);
+        if (logbookTexts.save(texts)) {
+            logbook.rewriteTexts();
+            log.info("User {} changed the logbook texts of the winch book", currentUser.getUsername());
+        }
+        return getSettings();
     }
 
     private static List<QuestionResponse> questions(WinchIncidentType type) {
@@ -727,7 +786,9 @@ public class WinchBookService {
             created.setDate(today);
             return created;
         });
-        day.getDrivers().add(writer);
+        if (writer != null) {
+            day.getDrivers().add(writer);
+        }
         try {
             return dayRepository.saveAndFlush(day);
         } catch (DataIntegrityViolationException e) {
@@ -774,14 +835,34 @@ public class WinchBookService {
      * the logbook; answers the (possibly empty) page.
      */
     private DayDetail afterRemoval(WinchDay day, UserDetailsImpl currentUser) {
-        if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
-                && !launchRepository.existsByDay(day)) {
-            logbook.remove(day);
-            dayRepository.delete(day);
-            dayRepository.flush();
+        if (removeIfEmpty(day)) {
             return toDetail(day.getDate(), Optional.empty(), currentUser);
         }
         return changed(day, currentUser);
+    }
+
+    /** Removes the page of a day (with its logbook entry) if nothing is left on it. */
+    private boolean removeIfEmpty(WinchDay day) {
+        if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
+                && !launchRepository.existsByDay(day) && !trainingRepository.existsByDay(day)) {
+            logbook.remove(day);
+            dayRepository.delete(day);
+            dayRepository.flush();
+            return true;
+        }
+        return false;
+    }
+
+    /** After entries of several days were removed elsewhere (e.g. the trainings of a student): remove or rewrite them. */
+    @Transactional
+    public void refreshDays(Iterable<WinchDay> days, UserDetailsImpl currentUser) {
+        User actor = access.currentUser(currentUser);
+        for (WinchDay day : days) {
+            WinchDay current = dayRepository.findById(day.getId()).orElse(null);
+            if (current != null && !removeIfEmpty(current)) {
+                logbook.sync(current, actor);
+            }
+        }
     }
 
     /** After a change of a day: its logbook entry follows, then the page is answered. */
@@ -854,7 +935,136 @@ public class WinchBookService {
                 : List.of();
         AircraftRef winch = Optional.ofNullable(logbook.winch()).map(WinchBookService::aircraftRef).orElse(null);
         return new DayDetail(date, isToday, day.isPresent(), remark, sortedPeople(day.map(WinchDay::getDrivers).orElse(Set.of()), names),
-                ropeEntries, types, isToday, isToday || (canManage && day.isPresent()), winch, day.map(logbook::entryId).orElse(null));
+                ropeEntries, types, isToday, isToday || (canManage && day.isPresent()), winch, day.map(logbook::entryId).orElse(null),
+                training(date, day, currentUser));
+    }
+
+    // --- winch students at the side of an instructor
+
+    private static Person member(Participant participant) {
+        return new Person(participant.getId(), participant.getFullname());
+    }
+
+    private TrainingSection training(LocalDate date, Optional<WinchDay> day, UserDetailsImpl currentUser) {
+        boolean isToday = date.equals(today());
+        boolean canManage = access.canManageWinch(currentUser);
+        Participant caller = trainingRoles.memberOf(currentUser).orElse(null);
+        boolean callerInstructs = caller != null && trainingRoles.isInstructor(caller);
+        List<TrainingResponse> trainings = day.map(trainingRepository::findAllByDayOrderByCreatedAt).orElse(List.of()).stream()
+                .map(training -> new TrainingResponse(training.getId(),
+                        new Person(training.getInstructor() == null ? null : training.getInstructor().getId(),
+                                training.getInstructor() == null ? training.getInstructorName() : training.getInstructor().getFullname()),
+                        member(training.getStudent()), training.getLaunches(), isTrainingEditable(training, caller, canManage)))
+                .toList();
+        boolean addable = (isToday && (callerInstructs || canManage)) || (canManage && day.isPresent());
+        if (!addable) {
+            return new TrainingSection(trainings, false, List.of(), List.of());
+        }
+        Comparator<Person> byName = Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER);
+        List<Person> instructors = canManage
+                ? participantRepository.findAll().stream().filter(trainingRoles::isInstructor).map(WinchBookService::member).sorted(byName).toList()
+                : List.of(member(caller));
+        List<Person> students = participantRepository.findAll().stream().filter(trainingRoles::isStudent).map(WinchBookService::member).sorted(byName).toList();
+        return new TrainingSection(trainings, !instructors.isEmpty() && !students.isEmpty(), instructors, students);
+    }
+
+    /** Winch book administrators on every day, the instructor of the entry today. */
+    private boolean isTrainingEditable(WinchTraining training, Participant caller, boolean canManage) {
+        return canManage || (training.getDay().getDate().equals(today()) && caller != null && training.getInstructor() != null
+                && caller.getId().equals(training.getInstructor().getId()));
+    }
+
+    /**
+     * Enters a winch student at the side of an instructor with the launches the student made. Today an instructor
+     * enters for themselves (and becomes a winch driver of the day); winch book administrators enter for every
+     * instructor, also on earlier days of the book. The student must be a winch student, the instructor an instructor
+     * with the service of the winch drivers ({@code 400}); the same student twice for the same instructor and day is {@code 409}.
+     */
+    @Transactional
+    public DayDetail addTraining(LocalDate date, TrainingRequest request, UserDetailsImpl currentUser) {
+        LocalDate today = today();
+        if (date.isAfter(today)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only today or earlier days can be written");
+        }
+        boolean canManage = access.canManageWinch(currentUser);
+        Participant caller = trainingRoles.memberOf(currentUser).orElse(null);
+        boolean forThemselves = request.instructorId() == null || (caller != null && request.instructorId().equals(caller.getId()));
+        Participant instructor;
+        if (forThemselves) {
+            if (caller == null || !trainingRoles.isInstructor(caller)) {
+                throw new AccessDeniedException("Winch instructors only");
+            }
+            instructor = caller;
+        } else {
+            if (!canManage) {
+                throw new AccessDeniedException("Only winch book administrators enter students for other instructors");
+            }
+            instructor = participantRepository.findById(request.instructorId()).orElseThrow(() -> MaintenanceAccess.notFound("Instructor"));
+            if (!trainingRoles.isInstructor(instructor)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a winch instructor");
+            }
+        }
+        if (!date.equals(today) && !canManage) {
+            throw new AccessDeniedException("Earlier days are corrected by winch book administrators only");
+        }
+        Participant student = participantRepository.findById(request.studentId()).orElseThrow(() -> MaintenanceAccess.notFound("Student"));
+        if (!trainingRoles.isStudent(student)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a winch student");
+        }
+        if (student.getId().equals(instructor.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An instructor cannot train themselves");
+        }
+        User actor = access.currentUser(currentUser);
+        WinchDay day = date.equals(today)
+                ? todayForWriting(forThemselves ? actor : null)
+                : dayRepository.findByDate(date).orElseThrow(() -> MaintenanceAccess.notFound("Winch book entry"));
+        if (trainingRepository.existsByDayAndInstructorAndStudent(day, instructor, student)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The student is already entered for this instructor");
+        }
+        WinchTraining training = new WinchTraining();
+        training.setDay(day);
+        training.setInstructor(instructor);
+        training.setInstructorName(instructor.getFullname());
+        training.setStudent(student);
+        training.setLaunches(request.launches());
+        training.setCreatedBy(actor);
+        try {
+            trainingRepository.saveAndFlush(training);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The student is already entered for this instructor");
+        }
+        log.info("User {} entered {} launches of student {} with instructor {} on {}", currentUser.getUsername(), request.launches(),
+                student.getId(), instructor.getId(), date);
+        return changed(day, currentUser);
+    }
+
+    private WinchTraining editableTraining(String id, UserDetailsImpl currentUser) {
+        WinchTraining training = trainingRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Training"));
+        if (!isTrainingEditable(training, trainingRoles.memberOf(currentUser).orElse(null), access.canManageWinch(currentUser))) {
+            throw new AccessDeniedException("Only the instructor (today) or winch book administrators change this entry");
+        }
+        return training;
+    }
+
+    /** Changes the launches of a student; the instructor today, winch book administrators on every day. */
+    @Transactional
+    public DayDetail setTrainingLaunches(String id, int launches, UserDetailsImpl currentUser) {
+        WinchTraining training = editableTraining(id, currentUser);
+        training.setLaunches(launches);
+        training.setUpdatedBy(access.currentUser(currentUser));
+        training.setUpdatedAt(Instant.now());
+        trainingRepository.saveAndFlush(training);
+        return changed(training.getDay(), currentUser);
+    }
+
+    /** Removes a student from a day; the instructor today, winch book administrators on every day. */
+    @Transactional
+    public DayDetail deleteTraining(String id, UserDetailsImpl currentUser) {
+        WinchTraining training = editableTraining(id, currentUser);
+        WinchDay day = training.getDay();
+        trainingRepository.delete(training);
+        trainingRepository.flush();
+        return afterRemoval(day, currentUser);
     }
 
     private static List<Person> sortedPeople(Set<User> users, Names names) {

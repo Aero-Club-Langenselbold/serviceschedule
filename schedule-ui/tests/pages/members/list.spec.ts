@@ -9,8 +9,8 @@ beforeEach(() => {
   localStorage.removeItem('members.hiddenStatuses')
 })
 
-const mountList = async () => {
-  await useUserStore().login({ username: 'testmemberadmin', password: 'howwouldiknow' })
+const mountList = async (username = 'testmemberadmin') => {
+  await useUserStore().login({ username, password: 'howwouldiknow' })
   const page = await mountSuspended(List, { route: '/members/list' })
   await vi.waitFor(() => expect(page.text()).toContain('donald@test.de'))
   return page
@@ -88,4 +88,11 @@ it ('Ignores a broken stored choice', async () => {
   const page = await mountList()
   expect(page.text()).toContain('gerd@test.de')
   expect(calls().find(call => call.url.startsWith('/participant/page'))!.url).not.toContain('hideStatus')
+})
+
+it ('Links the winch training for member administrators, not for schedule administrators', async () => {
+  const page = await mountList()
+  expect(page.find('[data-winch-training-link]').attributes('href')).toBe('/winch-training')
+  const scheduleAdmin = await mountList('testscheduleadmin')
+  expect(scheduleAdmin.find('[data-winch-training-link]').exists()).toBe(false)
 })

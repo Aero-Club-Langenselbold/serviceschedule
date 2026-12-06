@@ -56,6 +56,29 @@ export type WinchSettings = {
     incidentTypes: WinchOption[]
     /** The equipment of the defect book that is the winch; null if none was chosen. */
     defectAircraft: { id: string, label: string } | null
+    /** The service winch instructors need; null if none was chosen. */
+    winchDriverService: WinchServiceRef | null
+    /** Every service to choose from. */
+    services: WinchServiceRef[]
+    /** The templates of the texts the winch book writes into the logbook. */
+    logbookTexts: WinchLogbookText[]
+}
+
+export type WinchServiceRef = { id: string, name: string }
+
+export type WinchLogbookTextKey = 'SUMMARY' | 'SUMMARY_LAUNCHES' | 'SUMMARY_INCIDENTS' | 'DAY_REMARK' | 'ROPE' | 'INCIDENT' | 'ANSWER'
+    | 'ANSWER_YES' | 'ANSWER_NO' | 'INCIDENT_MATERIAL' | 'ROPE_REMARK' | 'PHOTOS' | 'TRAINING_HEADER' | 'TRAINING'
+
+/**
+ * A template of the logbook texts: required placeholders must appear as {name}, optional ones may; numbers also allow
+ * the plural form {name|one|many}.
+ */
+export type WinchLogbookText = {
+    key: WinchLogbookTextKey
+    template: string
+    required: string[]
+    optional: string[]
+    numbers: string[]
 }
 
 /** The two lists of the settings, as named in the API path. */
@@ -126,4 +149,45 @@ export type WinchDay = {
     remarksEditable: boolean
     winch: { id: string, label: string } | null
     logbookEntryId: string | null
+    training: WinchTrainingSection
+}
+
+/** A winch student at the side of an instructor on a day, with the launches ("Schlepps") the student made; ids are member ids. */
+export type WinchTraining = {
+    id: string
+    instructor: { id: string | null, name: string }
+    student: Person
+    launches: number
+    editable: boolean
+}
+
+/** addable: the caller can enter students; instructors: whom for (only themselves unless winch book administrator). */
+export type WinchTrainingSection = {
+    trainings: WinchTraining[]
+    addable: boolean
+    instructors: Person[]
+    students: Person[]
+}
+
+export type WinchStudentEntry = { id: string, date: string, instructorName: string, launches: number }
+
+export type WinchStudentSummary = {
+    member: Person
+    launches: number
+    days: number
+    lastDate: string | null
+    since: string
+    entries: WinchStudentEntry[]
+}
+
+export type WinchInstructorSummary = { member: Person, winchDriver: boolean, launches: number, days: number, since: string }
+
+export type WinchTrainingMember = { id: string, name: string, winchDriver: boolean, instructor: boolean, student: boolean }
+
+export type WinchTrainingOverview = {
+    students: WinchStudentSummary[]
+    instructors: WinchInstructorSummary[]
+    members: WinchTrainingMember[]
+    /** The service winch instructors need, chosen in the settings of the winch book; null if none. */
+    winchDriverService: WinchServiceRef | null
 }

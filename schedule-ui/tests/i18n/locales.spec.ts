@@ -24,7 +24,7 @@ const load = async (locale: unknown) => flatten(await (locale as (code: string) 
  */
 const SAME_IN_BOTH = new Set([
   'general.april', 'general.august', 'general.september', 'general.november',
-  'login.modes.kiosk', 'kiosk.title', 'kiosk.badge', 'nav.about', 'settings.tabs.admin',
+  'login.modes.kiosk', 'kiosk.title', 'kiosk.badge', 'nav.about', 'settings.tabs.admin', 'winch.settings.logbookTexts.optional',
   // only placeholders: the stock found and the difference
   'maintenance.inventory.countedChange',
   // the rarity scale is English in both languages, as requested

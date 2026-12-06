@@ -56,6 +56,9 @@ export const useUserStore = defineStore('user', () => {
     const canManageChecklists = computed(() => canManageMaintenance.value || canManageOperations.value)
     // the winch book (settings, corrections of earlier days) is administered by maintenance and operations administrators
     const canManageWinch = computed(() => canManageMaintenance.value || canManageOperations.value)
+    // the winch training (roles instructor/student, overview): operations and member administrators, never in kiosk sessions
+    const canManageWinchTraining = computed(() => !isKiosk.value
+        && (isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE') || hasPermission('PERMISSION_MEMBER_MANAGE')))
     // The settings page has a tab for administrators, one for the service plans and one for the winch book (never in
     // kiosk sessions).
     const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value))
@@ -146,5 +149,5 @@ export const useUserStore = defineStore('user', () => {
         session.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

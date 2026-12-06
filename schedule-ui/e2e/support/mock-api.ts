@@ -6,6 +6,25 @@ import type { Page, Route } from '@playwright/test'
  * recorded so tests can assert on what the frontend actually sent.
  */
 
+/** The logbook texts of the winch book as the migration seeds them, with their placeholders. */
+const LOGBOOK_TEXTS = [
+  { key: 'SUMMARY', template: 'Windenbetrieb[: {parts}]', required: ['parts'], optional: [] as string[], numbers: [] as string[] },
+  { key: 'SUMMARY_LAUNCHES', template: '{launches} {launches|Start|Starts}', required: ['launches'], optional: [], numbers: ['launches'] },
+  { key: 'SUMMARY_INCIDENTS', template: '{incidents} {incidents|Vorfall|Vorfälle}[ ({types})]', required: ['incidents'], optional: ['types'], numbers: ['incidents'] },
+  { key: 'DAY_REMARK', template: 'Bemerkung des Tages: {remark}', required: ['remark'], optional: [], numbers: [] },
+  { key: 'ROPE', template: '{rope}[ – {launches} {launches|Start|Starts}]', required: ['rope'], optional: ['launches'], numbers: ['launches'] },
+  { key: 'INCIDENT', template: '• {time} {type}[ ({driver})][: {comment}]', required: ['type'], optional: ['time', 'driver', 'comment'], numbers: [] },
+  { key: 'ANSWER', template: '  {question} {answer}', required: ['question', 'answer'], optional: [], numbers: [] },
+  { key: 'ANSWER_YES', template: 'Ja', required: [], optional: [], numbers: [] },
+  { key: 'ANSWER_NO', template: 'Nein', required: [], optional: [], numbers: [] },
+  { key: 'INCIDENT_MATERIAL', template: '  Material: {material}', required: ['material'], optional: [], numbers: [] },
+  { key: 'ROPE_REMARK', template: '• Bemerkung: {remark}', required: ['remark'], optional: [], numbers: [] },
+  { key: 'PHOTOS', template: '• {photos} {photos|Foto|Fotos} im Windenbuch', required: ['photos'], optional: [], numbers: ['photos'] },
+  { key: 'TRAINING_HEADER', template: 'Ausbildung', required: [], optional: [], numbers: [] },
+  { key: 'TRAINING', template: '• {student} – {launches} {launches|Schlepp|Schlepps}[ (Ausbilder: {instructor})]', required: ['student', 'launches'],
+    optional: ['instructor'], numbers: ['launches'] },
+]
+
 export type RecordedRequest = { method: string, path: string, query: URLSearchParams, body: any }
 
 const ROLES: Record<string, string[]> = {
@@ -178,7 +197,19 @@ function createState() {
     ] as any[],
     checklists: [] as any[],
     // winch book: two ropes, the usual incidents and one earlier day in May of this year
+    // winch training: Anna and Uta (user@example.org) have the service "Windenfahrer" (only modelled here), Uta instructs,
+    // Ben learns and made 5 launches with Uta on the earlier day in May
+    winchTraining: {
+      // members with the service of the winch drivers (only counts while one is chosen in the winch book settings)
+      winchDrivers: ['p1', 'p3'] as string[],
+      instructors: ['p3'] as string[],
+      students: ['p2'] as string[],
+      trainings: [{ id: 'wtr-old', date: `${new Date().getFullYear()}-05-01`, instructorId: 'p3', studentId: 'p2', launches: 5 }] as any[],
+    },
     winch: {
+      // the service of the winch drivers chosen in the settings, null: none
+      driverService: { id: 's-winch', name: 'Windenfahrer' } as { id: string, name: string } | null,
+      logbookTexts: LOGBOOK_TEXTS.map(text => ({ ...text })),
       ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, launchOffset: 0 },
         { id: 'r2', name: 'Seil 2', position: 1, active: true, launchOffset: 0 },
@@ -210,7 +241,7 @@ const defect = (values: Record<string, any>) => ({
 })
 
 
-const today = () => {
+export const today = () => {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
@@ -632,6 +663,7 @@ export class MockApi {
     }
     // winch book
     if (path.startsWith('/maintenance/winch/')) return this.winch(method, path, query, body)
+    if (path === '/winch-training' || path.startsWith('/winch-training/')) return this.winchTraining(method, path, body)
 
     // personal settings
     if (key === 'GET /user/me/settings') return { username: this.caller, kioskPinSet: s.kioskPinSet }
@@ -779,6 +811,56 @@ export class MockApi {
   }
 
   /** The winch book, with the rules of the backend in short: today for everybody, earlier days for maintenance and operations administrators. */
+  /** Members as the winch training knows them. */
+  private trainingMember(id: string) {
+    const member = this.state.participants.find((p: any) => p.id === id)
+    return member ? { id: member.id, name: `${member.lastname}, ${member.firstname}` } : null
+  }
+
+  /** Roles and overview of the winch training: operations and member administrators. */
+  /** Has the service of the winch drivers, as chosen in the winch book settings (never while none is chosen). */
+  private winchDriver(id: string) {
+    return !!this.state.winch.driverService && this.state.winchTraining.winchDrivers.includes(id)
+  }
+
+  private winchTraining(method: string, path: string, body: any): any {
+    const t = this.state.winchTraining
+    const allowed = !this.kiosk && (!!ROLES[this.caller]?.includes('ROLE_ADMIN')
+      || ['PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE'].some(right => !!PERMISSIONS[this.caller]?.includes(right)))
+    if (!allowed) return new HttpError(403)
+    const byName = (a: any, b: any) => a.name.localeCompare(b.name)
+    const overview = () => {
+      const sum = (rows: any[]) => rows.reduce((total, row) => total + row.launches, 0)
+      const days = (rows: any[]) => new Set(rows.map(row => row.date)).size
+      return {
+        students: t.students.map((id: string) => {
+          const rows = t.trainings.filter((row: any) => row.studentId === id).sort((a: any, b: any) => b.date.localeCompare(a.date))
+          return { member: this.trainingMember(id), launches: sum(rows), days: days(rows), lastDate: rows[0]?.date ?? null, since: new Date().toISOString(),
+            entries: rows.map((row: any) => ({ id: row.id, date: row.date, instructorName: this.trainingMember(row.instructorId)?.name, launches: row.launches })) }
+        }).sort((a: any, b: any) => byName(a.member, b.member)),
+        instructors: t.instructors.map((id: string) => {
+          const rows = t.trainings.filter((row: any) => row.instructorId === id)
+          return { member: this.trainingMember(id), winchDriver: this.winchDriver(id), launches: sum(rows), days: days(rows), since: new Date().toISOString() }
+        }).sort((a: any, b: any) => byName(a.member, b.member)),
+        members: this.state.participants.map((p: any) => ({ ...this.trainingMember(p.id)!, winchDriver: this.winchDriver(p.id),
+          instructor: t.instructors.includes(p.id), student: t.students.includes(p.id) })).sort(byName),
+        winchDriverService: this.state.winch.driverService,
+      }
+    }
+    if (method === 'GET' && path === '/winch-training') return overview()
+    const m = path.match(/^\/winch-training\/members\/([^/]+)\/roles$/)
+    if (method === 'PUT' && m) {
+      const id = m[1]!
+      if (!this.trainingMember(id)) return new HttpError(404)
+      if (body.instructor && !t.instructors.includes(id) && !this.winchDriver(id)) return new HttpError(400)
+      t.instructors = t.instructors.filter((other: string) => other !== id).concat(body.instructor ? [id] : [])
+      if (!body.student) t.trainings = t.trainings.filter((row: any) => row.studentId !== id)
+      t.students = t.students.filter((other: string) => other !== id).concat(body.student ? [id] : [])
+      return overview()
+    }
+    return undefined
+  }
+
   private winch(method: string, path: string, query: URLSearchParams, body: any): any {
     const w = this.state.winch
     const key = `${method} ${path.replace('/maintenance/winch', '')}`
@@ -794,7 +876,13 @@ export class MockApi {
     const settings = () => ({
       ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(({ launchOffset, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
       incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, launchTotal: null, used: used('incident-types', o.id) })),
+      defectAircraft: null,
+      winchDriverService: w.driverService,
+      services: serviceOptions(),
+      logbookTexts: w.logbookTexts,
     })
+    const serviceOptions = () => [...this.state.services.map((service: any) => ({ id: service.id, name: service.servicename })),
+      { id: 's-winch', name: 'Windenfahrer' }].sort((a, b) => a.name.localeCompare(b.name))
     const ref = (o: any) => ({ id: o.id, name: o.name, active: o.active })
     const typeRef = (o: any) => ({ id: o.id, name: o.name, questions: o.questions ?? [] })
     const remark = (text: string | null, version: number | null, by: any) => ({ text, version: text ? version : null, updatedBy: text ? by : null, updatedAt: text ? new Date().toISOString() : null })
@@ -803,6 +891,19 @@ export class MockApi {
       day.launches ??= {}
       if (!day.drivers.some((d: any) => d.id === me.id)) day.drivers.push(me)
       return day
+    }
+    // the caller as member (by e-mail) and whether they instruct (role and the service "Windenfahrer")
+    const t = this.state.winchTraining
+    const caller = this.state.participants.find((p: any) => p.email.toLowerCase() === this.caller.toLowerCase())
+    const instructs = (id: string | undefined) => !!id && t.instructors.includes(id) && this.winchDriver(id)
+    const trainingSection = (date: string, isToday: boolean, exists: boolean) => {
+      const addable = (isToday && (instructs(caller?.id) || manage)) || (manage && exists)
+      const trainings = t.trainings.filter((row: any) => row.date === date).map((row: any) => ({
+        id: row.id, instructor: this.trainingMember(row.instructorId), student: this.trainingMember(row.studentId), launches: row.launches,
+        editable: manage || (isToday && row.instructorId === caller?.id) }))
+      if (!addable) return { trainings, addable: false, instructors: [], students: [] }
+      const instructors = manage ? t.instructors.filter(instructs).map((id: string) => this.trainingMember(id)) : [this.trainingMember(caller!.id)]
+      return { trainings, addable: true, instructors, students: t.students.map((id: string) => this.trainingMember(id)) }
     }
     const detail = (date: string) => {
       const day = w.days[date]
@@ -832,11 +933,23 @@ export class MockApi {
         logbookEntryId: null,
         editable: isToday,
         remarksEditable: isToday || (manage && !!day),
+        training: trainingSection(date, isToday, !!day),
       }
     }
     let m: RegExpMatchArray | null
 
     if (key === 'GET /settings') return settings()
+    if (key === 'PUT /settings/winch-driver-service') {
+      if (!manage) return new HttpError(403)
+      w.driverService = body.serviceId ? serviceOptions().find(service => service.id === body.serviceId) ?? null : null
+      return settings()
+    }
+    if (key === 'PUT /settings/logbook-texts') {
+      if (!manage) return new HttpError(403)
+      if (w.logbookTexts.some((text: any) => typeof body.texts?.[text.key] !== 'string' || !body.texts[text.key].trim())) return new HttpError(400)
+      w.logbookTexts.forEach((text: any) => { text.template = body.texts[text.key] })
+      return settings()
+    }
     if ((m = key.match(/^PUT \/settings\/ropes\/([^/]+)\/launch-total$/))) {
       if (!manage) return new HttpError(403)
       if (!Number.isInteger(body.launchTotal) || body.launchTotal < 0) return new HttpError(400)
@@ -899,6 +1012,31 @@ export class MockApi {
       const day = touch(today())
       day.launches[m[1]!] = { count: (day.launches[m[1]!]?.count ?? 0) + 1, by: me }
       return detail(today())
+    }
+    if ((m = key.match(/^POST \/days\/(\d{4}-\d{2}-\d{2})\/trainings$/))) {
+      const date = m[1]!
+      const instructorId = body.instructorId ?? caller?.id
+      if (instructorId === caller?.id ? !instructs(caller?.id) : !manage) return new HttpError(403)
+      if (date !== today() && !manage) return new HttpError(403)
+      if (!t.students.includes(body.studentId) || !instructs(instructorId)) return new HttpError(400)
+      if (!Number.isInteger(body.launches) || body.launches < 1 || body.launches > 999) return new HttpError(400)
+      if (t.trainings.some((row: any) => row.date === date && row.instructorId === instructorId && row.studentId === body.studentId)) return new HttpError(409)
+      if (date === today()) {
+        if (instructorId === caller?.id) touch(date)
+        else w.days[date] ??= { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [], photos: [], incidents: [], launches: {} }
+      } else if (!w.days[date]) {
+        return new HttpError(404)
+      }
+      t.trainings.push({ id: `wtr-${Date.now()}`, date, instructorId, studentId: body.studentId, launches: body.launches })
+      return detail(date)
+    }
+    if ((m = key.match(/^(PUT|DELETE) \/trainings\/([^/]+)$/))) {
+      const row = t.trainings.find((candidate: any) => candidate.id === m![2])
+      if (!row) return new HttpError(404)
+      if (!manage && !(row.date === today() && row.instructorId === caller?.id)) return new HttpError(403)
+      if (m[1] === 'PUT') row.launches = body.launches
+      else t.trainings.splice(t.trainings.indexOf(row), 1)
+      return detail(row.date)
     }
     if (key === 'POST /incidents') {
       // required questions have to be answered, as in the backend

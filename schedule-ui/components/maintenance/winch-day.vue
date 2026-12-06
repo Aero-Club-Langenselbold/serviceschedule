@@ -165,6 +165,9 @@
       </template>
     </section>
 
+    <!-- winch students at the side of the instructors -->
+    <MaintenanceWinchTraining :detail="detail" @update="emit('update', $event)" @failed="failed" />
+
     <MaintenanceWinchIncidentForm
       v-model:open="incidentOpen" :rope="incidentRope" :type="incidentType" :winch="detail.winch"
       @recorded="emit('update', $event)" @failed="failed"

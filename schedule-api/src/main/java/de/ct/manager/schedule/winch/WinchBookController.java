@@ -24,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
+import de.ct.manager.schedule.winch.WinchDtos.LogbookTextsRequest;
+import de.ct.manager.schedule.winch.WinchDtos.WinchDriverServiceRequest;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LaunchCountRequest;
@@ -34,6 +36,8 @@ import de.ct.manager.schedule.winch.WinchDtos.OrderRequest;
 import de.ct.manager.schedule.winch.WinchDtos.QuestionsRequest;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkRequest;
 import de.ct.manager.schedule.winch.WinchDtos.SettingsResponse;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingLaunchesRequest;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingRequest;
 import jakarta.validation.Valid;
 
 /**
@@ -63,6 +67,20 @@ public class WinchBookController {
     @PutMapping("/settings/defect-aircraft")
     public ResponseEntity<SettingsResponse> setDefectAircraft(@RequestBody DefectAircraftRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.setDefectAircraft(request.aircraftId(), currentUser));
+    }
+
+    /** Chooses the service of the winch drivers, which winch instructors need (winch book administrators). */
+    @PutMapping("/settings/winch-driver-service")
+    public ResponseEntity<SettingsResponse> setWinchDriverService(@RequestBody WinchDriverServiceRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setWinchDriverService(request.serviceId(), currentUser));
+    }
+
+    /** Replaces the templates of the texts written into the logbook (winch book administrators). */
+    @PutMapping("/settings/logbook-texts")
+    public ResponseEntity<SettingsResponse> setLogbookTexts(@Valid @RequestBody LogbookTextsRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setLogbookTexts(request.texts(), currentUser));
     }
 
     @PostMapping("/settings/{kind}")
@@ -150,6 +168,24 @@ public class WinchBookController {
     @PostMapping("/ropes/{ropeId}/launches")
     public ResponseEntity<DayDetail> countLaunch(@PathVariable String ropeId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.countLaunch(ropeId, currentUser));
+    }
+
+    /** A winch student at the side of an instructor, with the launches the student made (see WinchBookService#addTraining). */
+    @PostMapping("/days/{date}/trainings")
+    public ResponseEntity<DayDetail> addTraining(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestBody TrainingRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.addTraining(date, request, currentUser));
+    }
+
+    @PutMapping("/trainings/{id}")
+    public ResponseEntity<DayDetail> setTrainingLaunches(@PathVariable String id, @Valid @RequestBody TrainingLaunchesRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setTrainingLaunches(id, request.launches(), currentUser));
+    }
+
+    @DeleteMapping("/trainings/{id}")
+    public ResponseEntity<DayDetail> deleteTraining(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.deleteTraining(id, currentUser));
     }
 
     @PostMapping("/incidents")

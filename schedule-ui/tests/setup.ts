@@ -78,6 +78,38 @@ const winchTypes = () => [{ id: 'wt1', name: 'Seilriss', active: true }, { id: '
 const winchIncidentTypes = () => [{ id: 'wt1', name: 'Seilriss', questions: winchQuestions() }, { id: 'wt2', name: 'Schlaufe', questions: [] }]
 const winchRemark = (text: string | null, version: number | null = text ? 3 : null) =>
     ({ text, version, updatedBy: text ? { id: 'u1', name: 'Albers, Anna' } : null, updatedAt: text ? '2026-11-27T09:00:00Z' : null })
+// Winch training: Tina instructs Sven today; Sven and Sara are students. A member who does not instruct sees the
+// entries read only (__winchTraining = winchTraining({ addable: false, ... })).
+const winchTraining = (overrides: Record<string, unknown> = {}) => ({
+    trainings: [{ id: 'wtr1', instructor: { id: 'p-tina', name: 'Test, Tina' }, student: { id: 'p-sven', name: 'Schüler, Sven' }, launches: 4, editable: true }],
+    addable: true,
+    instructors: [{ id: 'p-tina', name: 'Test, Tina' }],
+    students: [{ id: 'p-sara', name: 'Anfang, Sara' }, { id: 'p-sven', name: 'Schüler, Sven' }],
+    ...overrides
+})
+const winchTrainingOverview = () => ({
+    students: [
+        { member: { id: 'p-sara', name: 'Anfang, Sara' }, launches: 0, days: 0, lastDate: null, since: '2026-11-01T10:00:00Z', entries: [] },
+        { member: { id: 'p-sven', name: 'Schüler, Sven' }, launches: 9, days: 2, lastDate: '2026-11-27', since: '2026-10-01T10:00:00Z', entries: [
+            { id: 'wtr1', date: '2026-11-27', instructorName: 'Test, Tina', launches: 4 },
+            { id: 'wtr0', date: '2026-11-20', instructorName: 'Instruktor, Ivo', launches: 5 }
+        ] }
+    ],
+    instructors: [
+        { member: { id: 'p-ivo', name: 'Instruktor, Ivo' }, winchDriver: false, launches: 5, days: 1, since: '2026-10-01T10:00:00Z' },
+        { member: { id: 'p-tina', name: 'Test, Tina' }, winchDriver: true, launches: 4, days: 1, since: '2026-10-01T10:00:00Z' }
+    ],
+    members: [
+        { id: 'p-sara', name: 'Anfang, Sara', winchDriver: false, instructor: false, student: true },
+        { id: 'p-ivo', name: 'Instruktor, Ivo', winchDriver: false, instructor: true, student: false },
+        { id: 'p-otto', name: 'Other, Otto', winchDriver: false, instructor: false, student: false },
+        { id: 'p-sven', name: 'Schüler, Sven', winchDriver: false, instructor: false, student: true },
+        { id: 'p-tina', name: 'Test, Tina', winchDriver: true, instructor: true, student: false },
+        { id: 'p-wim', name: 'Winde, Wim', winchDriver: true, instructor: false, student: false }
+    ],
+    // the service of the winch drivers unless a test sets globalThis.__winchNoService
+    winchDriverService: (globalThis as any).__winchNoService ? null : { id: 's-winch', name: 'Windenfahrer' }
+})
 const winchDay = (overrides: Record<string, unknown> = {}) => ({
     date: dayFromToday(0), today: true, exists: true,
     remark: winchRemark('Winde läuft rund'),
@@ -97,8 +129,27 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
     remarksEditable: true,
     winch: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' },
     logbookEntryId: (globalThis as any).__winchUnlinked ? null : 'lb-winch',
+    training: (globalThis as any).__winchTraining ?? winchTraining(),
     ...overrides
 })
+// the logbook texts of the migration, with their placeholders as the backend lists them
+const winchLogbookTexts = () => [
+    { key: 'SUMMARY', template: 'Windenbetrieb[: {parts}]', required: ['parts'], optional: [], numbers: [] },
+    { key: 'SUMMARY_LAUNCHES', template: '{launches} {launches|Start|Starts}', required: ['launches'], optional: [], numbers: ['launches'] },
+    { key: 'SUMMARY_INCIDENTS', template: '{incidents} {incidents|Vorfall|Vorfälle}[ ({types})]', required: ['incidents'], optional: ['types'], numbers: ['incidents'] },
+    { key: 'DAY_REMARK', template: 'Bemerkung des Tages: {remark}', required: ['remark'], optional: [], numbers: [] },
+    { key: 'ROPE', template: '{rope}[ – {launches} {launches|Start|Starts}]', required: ['rope'], optional: ['launches'], numbers: ['launches'] },
+    { key: 'INCIDENT', template: '• {time} {type}[ ({driver})][: {comment}]', required: ['type'], optional: ['time', 'driver', 'comment'], numbers: [] },
+    { key: 'ANSWER', template: '  {question} {answer}', required: ['question', 'answer'], optional: [], numbers: [] },
+    { key: 'ANSWER_YES', template: 'Ja', required: [], optional: [], numbers: [] },
+    { key: 'ANSWER_NO', template: 'Nein', required: [], optional: [], numbers: [] },
+    { key: 'INCIDENT_MATERIAL', template: '  Material: {material}', required: ['material'], optional: [], numbers: [] },
+    { key: 'ROPE_REMARK', template: '• Bemerkung: {remark}', required: ['remark'], optional: [], numbers: [] },
+    { key: 'PHOTOS', template: '• {photos} {photos|Foto|Fotos} im Windenbuch', required: ['photos'], optional: [], numbers: ['photos'] },
+    { key: 'TRAINING_HEADER', template: 'Ausbildung', required: [], optional: [], numbers: [] },
+    { key: 'TRAINING', template: '• {student} – {launches} {launches|Schlepp|Schlepps}[ (Ausbilder: {instructor})]', required: ['student', 'launches'],
+      optional: ['instructor'], numbers: ['launches'] }
+]
 const winchSettings = () => ({
     ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, used: true, launchTotal: 1514 },
@@ -110,7 +161,10 @@ const winchSettings = () => ({
         { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null, questions: [] }
     ],
     // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
-    defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' }
+    defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' },
+    winchDriverService: { id: 's-winch', name: 'Windenfahrer' },
+    services: [{ id: 's-fl', name: 'Flugleiter' }, { id: 's-winch', name: 'Windenfahrer' }],
+    logbookTexts: winchLogbookTexts()
 })
 // Logbook: a repair of the ASK 21 by the signed in user (with material, a defect and a photo), a maintenance of the winch
 // by somebody else and an old entry whose material was deleted from the inventory.
@@ -717,6 +771,8 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/winch/days/2026-11-20') {
             // an earlier day as a member sees it
             return { data: { value: winchDay({ date: '2026-11-20', today: false, editable: false, remarksEditable: false, incidentTypes: [],
+                training: winchTraining({ addable: false, instructors: [], students: [],
+                    trainings: winchTraining().trainings.map(training => ({ ...training, editable: false })) }),
                 ropes: [{ ...winchDay().ropes[0], incidents: [{ ...winchDay().ropes[0]!.incidents[0], deletable: false }] }] }) }, error: {} }
         } else if (url === '/maintenance/winch/days/2026-11-21') {
             // an earlier day as a maintenance administrator sees it
@@ -750,6 +806,41 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === ropeId
                 ? { ...rope, launches: rope.launches + 1, launchTotal: rope.launchTotal + 1, launchesUpdatedBy: { id: '1', name: 'testuser' }, launchesUpdatedAt: '2026-11-27T12:00:00Z' }
                 : rope) } }, error: {} }
+        } else if (/^\/maintenance\/winch\/days\/[^/]+\/trainings$/.test(url)) {
+            const day = winchDay({ date: url.split('/')[4] })
+            if (day.training.trainings.some((training: any) => training.student.id === options.body.studentId && training.instructor.id === options.body.instructorId)) {
+                return { data: { value: null }, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
+            }
+            const student = day.training.students.find((person: any) => person.id === options.body.studentId)
+            const instructor = day.training.instructors.find((person: any) => person.id === options.body.instructorId)
+            return { data: { value: { ...day, training: { ...day.training, trainings: [...day.training.trainings,
+                { id: 'wtr-new', instructor, student, launches: options.body.launches, editable: true }] } } }, error: {} }
+        } else if (/^\/maintenance\/winch\/trainings\/[^/]+$/.test(url)) {
+            const day = winchDay()
+            const id = url.split('/')[4]
+            return { data: { value: { ...day, training: { ...day.training, trainings: options.method === 'DELETE'
+                ? day.training.trainings.filter((training: any) => training.id !== id)
+                : day.training.trainings.map((training: any) => training.id === id ? { ...training, launches: options.body.launches } : training) } } }, error: {} }
+        } else if (url === '/winch-training') {
+            return { data: { value: winchTrainingOverview() }, error: {} }
+        } else if (/^\/winch-training\/members\/[^/]+\/roles$/.test(url)) {
+            // the overview as the backend answers it after the change
+            const id = url.split('/')[3]
+            const overview = winchTrainingOverview()
+            const member = overview.members.find(candidate => candidate.id === id)!
+            const person = { id, name: member.name }
+            const members = overview.members.map(candidate => candidate.id === id ? { ...candidate, instructor: options.body.instructor, student: options.body.student } : candidate)
+            const students = overview.students.filter(student => student.member.id !== id)
+            const instructors = overview.instructors.filter(instructor => instructor.member.id !== id)
+            if (options.body.student) {
+                students.push(overview.students.find(student => student.member.id === id)
+                    ?? { member: person, launches: 0, days: 0, lastDate: null, since: '2026-12-06T10:00:00Z', entries: [] })
+            }
+            if (options.body.instructor) {
+                instructors.push(overview.instructors.find(instructor => instructor.member.id === id)
+                    ?? { member: person, winchDriver: member.winchDriver, launches: 0, days: 0, since: '2026-12-06T10:00:00Z' })
+            }
+            return { data: { value: { ...overview, members, students, instructors } }, error: {} }
         } else if (url === '/maintenance/winch/incidents') {
             const day = winchDay()
             const question = (id: string) => winchQuestions().find(candidate => candidate.id === id)!
@@ -774,6 +865,11 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/winch/settings/defect-aircraft') {
             const label = options.body.aircraftId === 'a1' ? 'D-1234 · ASK 21' : 'Winde 1 · Winde'
             return { data: { value: { ...winchSettings(), defectAircraft: options.body.aircraftId ? { id: options.body.aircraftId, label } : null } }, error: {} }
+        } else if (url === '/maintenance/winch/settings/winch-driver-service') {
+            const service = winchSettings().services.find(candidate => candidate.id === options.body.serviceId) ?? null
+            return { data: { value: { ...winchSettings(), winchDriverService: service } }, error: {} }
+        } else if (url === '/maintenance/winch/settings/logbook-texts') {
+            return { data: { value: { ...winchSettings(), logbookTexts: winchLogbookTexts().map(text => ({ ...text, template: options.body.texts[text.key] })) } }, error: {} }
         } else if (url.startsWith('/maintenance/winch/settings/')) {
             const [, , , , kind, id, sub] = url.split('/')
             const settings = winchSettings()

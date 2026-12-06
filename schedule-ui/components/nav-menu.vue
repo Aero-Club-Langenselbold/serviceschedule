@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, user } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, user } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -94,7 +94,9 @@ const menu = computed(() => {
       icon: 'i-lucide-users',
       defaultOpen: true,
       children: [
-        { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' }
+        { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' },
+        // member administrators also grant the roles of the winch training (schedule administrators do not)
+        ...(canManageWinchTraining.value ? [{ label: t('nav.members.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : [])
       ]
     })
   }
@@ -122,7 +124,11 @@ const menu = computed(() => {
     children: [
       { label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' },
       ...(canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
-      { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }
+      { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' },
+      // operations administrators do not necessarily see the members menu, so the training is listed here too
+      ...(canManageWinchTraining.value && !canManageMembers.value
+        ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]
+        : [])
     ]
   })
   if (canManageAlarm.value) {

@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -38,8 +39,8 @@ import lombok.extern.slf4j.Slf4j;
  * incidents with their answers and material, photos), the winch drivers as performers and the material of the incidents
  * (only listed, the incidents booked it). The winch book calls {@link #sync} after every change of a day, so the entry
  * always shows the day as it is; it is removed with the day. Without a link there are no such entries; linking (or
- * changing the link) writes the entries of all days anew. The texts are German, like everything the club writes into
- * the logbook.
+ * changing the link) writes the entries of all days anew. The texts come from the templates the winch book
+ * administrators set ({@link WinchLogbookTexts}); changing them rewrites the entries ({@link #rewriteTexts}).
  */
 @Component
 @Slf4j
@@ -55,12 +56,14 @@ public class WinchLogbook {
     private final WinchPhotoRepository photoRepository;
     private final WinchRopeDayRepository ropeDayRepository;
     private final WinchLaunchCountRepository launchRepository;
+    private final WinchTrainingRepository trainingRepository;
+    private final WinchLogbookTexts logbookTexts;
     private final MaintenanceAccess access;
     private final ZoneId zone;
 
     public WinchLogbook(LogbookEntryRepository entryRepository, WinchBookSettingRepository settingRepository, WinchDayRepository dayRepository,
             WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository, WinchRopeDayRepository ropeDayRepository,
-            WinchLaunchCountRepository launchRepository, MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
         this.entryRepository = entryRepository;
         this.settingRepository = settingRepository;
         this.dayRepository = dayRepository;
@@ -68,6 +71,8 @@ public class WinchLogbook {
         this.photoRepository = photoRepository;
         this.ropeDayRepository = ropeDayRepository;
         this.launchRepository = launchRepository;
+        this.trainingRepository = trainingRepository;
+        this.logbookTexts = logbookTexts;
         this.access = access;
         this.zone = ZoneId.of(zone);
     }
@@ -123,6 +128,21 @@ public class WinchLogbook {
         log.info("Wrote the winch book into the logbook anew");
     }
 
+    /**
+     * After the administrators changed the texts: every entry is written again with them, in place (same entry, its
+     * creator and last change kept, since nobody changed the day).
+     */
+    public void rewriteTexts() {
+        MaintenanceAircraft winch = winch();
+        if (winch == null) {
+            return;
+        }
+        List<LogbookEntry> entries = entryRepository.findAllByWinchDayIsNotNull();
+        entries.forEach(entry -> write(entry, entry.getWinchDay(), winch));
+        entryRepository.saveAllAndFlush(entries);
+        log.info("Wrote the texts of {} winch book days in the logbook anew", entries.size());
+    }
+
     /** Days of the winch book without logbook entry (e.g. written before the logbook held them) get theirs at start. */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -155,12 +175,13 @@ public class WinchLogbook {
                 .sorted(Comparator.comparingInt(WinchRope::getPosition).thenComparing(WinchRope::getName))
                 .forEach(rope -> ropes.putIfAbsent(rope.getId(), rope));
 
+        Texts texts = new Texts(logbookTexts.parsed());
         int launchTotal = launches.values().stream().mapToInt(Integer::intValue).sum();
         entry.setAircraft(winch);
         entry.setDate(day.getDate());
         entry.setKind(LogbookKind.WINCH_BOOK);
-        entry.setSummary(summary(launchTotal, incidents));
-        entry.setDetails(details(day, ropes.values(), launches, incidents, photos, remarks, names));
+        entry.setSummary(summary(texts, launchTotal, incidents));
+        entry.setDetails(details(texts, day, ropes.values(), launches, incidents, photos, remarks, names, trainingRepository.findAllByDayOrderByCreatedAt(day)));
         // compared by id: a driver may be a proxy here and the loaded entity there, which do not equal each other
         Set<String> drivers = day.getDrivers().stream().map(User::getId).collect(Collectors.toSet());
         entry.getPerformers().removeIf(user -> !drivers.contains(user.getId()));
@@ -169,53 +190,96 @@ public class WinchLogbook {
         writeMaterials(entry, incidents);
     }
 
-    private static String summary(int launches, List<WinchIncident> incidents) {
+    /** The templates of the administrators; a missing one renders nothing, so its line is left out. */
+    private record Texts(Map<WinchLogbookText, LogbookTemplate> templates) {
+
+        String render(WinchLogbookText key, Map<String, ?> values) {
+            LogbookTemplate template = templates.get(key);
+            return template == null ? "" : template.render(values);
+        }
+
+        /** Adds the rendered line unless it is empty. */
+        void add(List<String> lines, WinchLogbookText key, Map<String, ?> values) {
+            String line = render(key, values);
+            if (!line.isBlank()) {
+                lines.add(line);
+            }
+        }
+    }
+
+    private static Map<String, Object> values(Object... pairs) {
+        Map<String, Object> values = new HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            values.put((String) pairs[i], pairs[i + 1]);
+        }
+        return values;
+    }
+
+    private static String summary(Texts texts, int launches, List<WinchIncident> incidents) {
         List<String> parts = new ArrayList<>();
         if (launches > 0) {
-            parts.add(launches + (launches == 1 ? " Start" : " Starts"));
+            parts.add(texts.render(WinchLogbookText.SUMMARY_LAUNCHES, values("launches", launches)));
         }
         if (!incidents.isEmpty()) {
             Set<String> types = incidents.stream().map(incident -> incident.getType().getName()).collect(Collectors.toCollection(LinkedHashSet::new));
-            parts.add(incidents.size() + (incidents.size() == 1 ? " Vorfall" : " Vorfälle") + " (" + String.join(", ", types) + ")");
+            parts.add(texts.render(WinchLogbookText.SUMMARY_INCIDENTS, values("incidents", incidents.size(), "types", String.join(", ", types))));
         }
-        String summary = "Windenbetrieb" + (parts.isEmpty() ? "" : ": " + String.join(", ", parts));
+        parts.removeIf(String::isBlank);
+        String summary = texts.render(WinchLogbookText.SUMMARY, values("parts", String.join(", ", parts))).strip();
+        if (summary.isEmpty()) {
+            // only without any stored template; the entry needs a summary
+            summary = String.join(", ", parts).isEmpty() ? "–" : String.join(", ", parts);
+        }
         return summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…";
     }
 
-    private String details(WinchDay day, Iterable<WinchRope> ropes, Map<String, Integer> launches, List<WinchIncident> incidents, List<WinchPhoto> photos,
-            List<WinchRopeDay> remarks, Names names) {
+    private String details(Texts texts, WinchDay day, Iterable<WinchRope> ropes, Map<String, Integer> launches, List<WinchIncident> incidents,
+            List<WinchPhoto> photos, List<WinchRopeDay> remarks, Names names, List<WinchTraining> trainings) {
         List<String> blocks = new ArrayList<>();
         if (day.getRemark() != null) {
-            blocks.add("Bemerkung des Tages: " + day.getRemark());
+            texts.add(blocks, WinchLogbookText.DAY_REMARK, values("remark", day.getRemark()));
         }
         for (WinchRope rope : ropes) {
             List<String> lines = new ArrayList<>();
-            int ropeLaunches = launches.getOrDefault(rope.getId(), 0);
-            lines.add(rope.getName() + (ropeLaunches > 0 ? " – " + ropeLaunches + (ropeLaunches == 1 ? " Start" : " Starts") : ""));
+            texts.add(lines, WinchLogbookText.ROPE, values("rope", rope.getName(), "launches", launches.getOrDefault(rope.getId(), 0)));
             incidents.stream().filter(incident -> incident.getRope().getId().equals(rope.getId())).forEach(incident -> {
                 String driver = Optional.ofNullable(names.of(incident.getDriver())).map(person -> person.name()).orElse(null);
-                lines.add("• " + TIME.format(incident.getCreatedAt().atZone(zone)) + " " + incident.getType().getName()
-                        + (driver == null ? "" : " (" + driver + ")") + (incident.getComment() == null ? "" : ": " + incident.getComment()));
-                incident.getAnswers().forEach(answer -> lines.add("  " + answer.getQuestion() + " " + answerText(answer)));
+                texts.add(lines, WinchLogbookText.INCIDENT, values("time", TIME.format(incident.getCreatedAt().atZone(zone)), "type",
+                        incident.getType().getName(), "driver", driver, "comment", incident.getComment()));
+                incident.getAnswers().forEach(answer -> texts.add(lines, WinchLogbookText.ANSWER,
+                        values("question", answer.getQuestion(), "answer", answerText(texts, answer))));
                 if (!incident.getMaterials().isEmpty()) {
-                    lines.add("  Material: " + incident.getMaterials().stream().map(WinchIncidentMaterial::label).collect(Collectors.joining(", ")));
+                    texts.add(lines, WinchLogbookText.INCIDENT_MATERIAL,
+                            values("material", incident.getMaterials().stream().map(WinchIncidentMaterial::label).collect(Collectors.joining(", "))));
                 }
             });
             remarks.stream().filter(remark -> remark.getRope().getId().equals(rope.getId()) && remark.getRemark() != null)
-                    .forEach(remark -> lines.add("• Bemerkung: " + remark.getRemark()));
+                    .forEach(remark -> texts.add(lines, WinchLogbookText.ROPE_REMARK, values("remark", remark.getRemark())));
             long photoCount = photos.stream().filter(photo -> photo.getRope().getId().equals(rope.getId())).count();
             if (photoCount > 0) {
-                lines.add("• " + photoCount + (photoCount == 1 ? " Foto" : " Fotos") + " im Windenbuch");
+                texts.add(lines, WinchLogbookText.PHOTOS, values("photos", photoCount));
             }
-            blocks.add(String.join("\n", lines));
+            if (!lines.isEmpty()) {
+                blocks.add(String.join("\n", lines));
+            }
+        }
+        if (!trainings.isEmpty()) {
+            List<String> lines = new ArrayList<>();
+            texts.add(lines, WinchLogbookText.TRAINING_HEADER, Map.of());
+            trainings.forEach(training -> texts.add(lines, WinchLogbookText.TRAINING, values("student", training.getStudent().getFullname(),
+                    "launches", training.getLaunches(),
+                    "instructor", training.getInstructor() != null ? training.getInstructor().getFullname() : training.getInstructorName())));
+            if (!lines.isEmpty()) {
+                blocks.add(String.join("\n", lines));
+            }
         }
         return blocks.isEmpty() ? null : String.join("\n\n", blocks);
     }
 
-    /** Yes/no in German, everything else as entered. */
-    static String answerText(WinchIncidentAnswer answer) {
+    /** Yes/no as the administrators wrote them, everything else as entered. */
+    private static String answerText(Texts texts, WinchIncidentAnswer answer) {
         if (answer.getAnswerType() == WinchAnswerType.YES_NO) {
-            return "YES".equals(answer.getAnswer()) ? "Ja" : "Nein";
+            return texts.render("YES".equals(answer.getAnswer()) ? WinchLogbookText.ANSWER_YES : WinchLogbookText.ANSWER_NO, Map.of());
         }
         return answer.getAnswer();
     }
