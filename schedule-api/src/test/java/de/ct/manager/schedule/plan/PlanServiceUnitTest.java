@@ -423,7 +423,8 @@ class PlanServiceUnitTest {
             .filter(entry -> entry.getParticipant().getFirstname().endsWith(".5"))
             .toList()
             .size();
-        Assertions.assertThat(assignments).isEqualTo(3);
+        // more than the maximum below (the exact number depends on the balancing afterwards)
+        Assertions.assertThat(assignments).isGreaterThan(2);
 
         // set maximum assignments to 2 and regnerate the plan
         plan = generatePlan(false, 2);

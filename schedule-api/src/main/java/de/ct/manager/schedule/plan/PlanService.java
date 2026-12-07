@@ -420,8 +420,13 @@ public class PlanService {
             }
         }
 
-        plan.getEntries().addAll(planEntries);
-        planEntries.forEach(pe -> pe.setPlan(plan));
+        // even out the number of services afterwards; the greedy assignment above stays as it is (see PlanBalancer)
+        List<PlanEntry> entries = new ArrayList<>(planEntries);
+        int moves = PlanBalancer.balance(entries, serviceDates, dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()));
+        log.debug("Balancing moved {} plan entries", moves);
+
+        plan.getEntries().addAll(entries);
+        entries.forEach(pe -> pe.setPlan(plan));
         plan.setPublished(true);
 
         return planRepository.save(plan);
@@ -543,7 +548,9 @@ public class PlanService {
             didViolateThreshold = true;
         }
 
-        for (int i = 0;i < da.getServiceDate().getMandatoryAssignees();i++) {
+        // only the places still open: a date that is processed again must not get more people than it needs
+        int openPlaces = da.getServiceDate().getMandatoryAssignees() - da.getAssignedParticipants().size();
+        for (int i = 0;i < openPlaces;i++) {
             if (availableParticipants.isEmpty() && !didViolateThreshold) {
                 // violate threshold if no participant is available
                 availableParticipants = getAvailableParticipantsForServiceAndDate(da, availability, true);
@@ -631,7 +638,7 @@ public class PlanService {
         }
 
         // set available participants to zero if assignment has already been made or nobody may take the date
-        if (da.isExhausted() || da.getAssignedParticipants().size() == da.getServiceDate().getMandatoryAssignees()) {
+        if (da.isExhausted() || da.getAssignedParticipants().size() >= da.getServiceDate().getMandatoryAssignees()) {
             da.setPossibleAssignees(0);
         }
     }
@@ -758,17 +765,17 @@ public class PlanService {
     }
 
     private ParticipantAssignment getLeastOffensiveParticipant(List<ParticipantAssignment> availableParticipants, DateAssignment dateAssignment) {
-        // if more than one participants match the min criteria pick the one that doesn't have an assignement date close to the chosen one
+        // if more than one participants match the min criteria pick the one whose closest assignment is farthest from the chosen date
         LocalDate chosenDate = dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 
         return availableParticipants.stream()
             .min(Comparator.comparingInt((ParticipantAssignment pa) -> pa.getDatesAssigned().size())
                 .thenComparingInt(pa -> pa.getDatesAssigned().size() - pa.getParticipant().getMinAssignments())
-                .thenComparing(pa -> pa.getDatesAssigned().stream()
+                .thenComparing(Comparator.comparingLong((ParticipantAssignment pa) -> pa.getDatesAssigned().stream()
                     .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
                     .mapToLong(assignedDate -> Math.abs(assignedDate.toEpochDay() - chosenDate.toEpochDay()))
-                    .max()
-                    .orElse(Long.MIN_VALUE)))
+                    .min()
+                    .orElse(Long.MAX_VALUE)).reversed()))
             .orElseThrow(() -> new IllegalArgumentException("No available participants"));
     }
 
