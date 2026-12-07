@@ -3,6 +3,8 @@ package de.ct.manager.schedule.service;
 import java.util.List;
 import java.util.Set;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.participant.ParticipantServiceEntity;
@@ -22,6 +24,10 @@ import lombok.Data;
 @Data
 public class Service extends AbstractPersistentEntity {
 
+    /** The former fixed age of the plan generation; default for new services and for requests without an age. */
+    public static final int DEFAULT_MINIMUM_AGE = 18;
+    public static final int MAX_MINIMUM_AGE = 99;
+
     @Column(length = 150)
     @NotBlank
     @NotNull
@@ -29,6 +35,14 @@ public class Service extends AbstractPersistentEntity {
 
     @Column
     private boolean addAtImport;
+
+    /**
+     * From this age a member may do the service alone and accompany younger members; younger members are only
+     * assigned to dates with at least two people, together with somebody of this age (see the plan generation).
+     */
+    @Column(name = "minimum_age", nullable = false)
+    @ColumnDefault("18")
+    private Integer minimumAge = DEFAULT_MINIMUM_AGE;
 
     @OneToMany(mappedBy = "service", fetch = FetchType.LAZY, orphanRemoval = true, cascade = CascadeType.ALL)
     private Set<ServiceSettings> settings;
@@ -64,6 +78,7 @@ public class Service extends AbstractPersistentEntity {
         return "Service{" +
             "id=" + getId() +
             ", servicename='" + servicename + '\'' +
+            ", minimumAge=" + minimumAge +
             '}';
     }
 }

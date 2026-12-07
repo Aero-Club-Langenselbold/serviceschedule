@@ -250,6 +250,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               id: service.id,
               servicename: service.servicename,
               addAtImport: false,
+              minimumAge: DEFAULT_MINIMUM_AGE,
               settings: []
             }
           })

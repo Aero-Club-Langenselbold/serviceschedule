@@ -17,6 +17,8 @@ it('shows every setting of every service at once, ordered by period', async () =
     expect(season.text()).toContain('Flugleiter')
     expect(season.text()).toContain('2 settings')
     expect(season.text()).toContain('Assigned at import')
+    expect(season.find('[data-minimum-age]').text()).toBe('Alone from age 16')
+    expect(page.findAll('[data-service]')[1]!.find('[data-minimum-age]').text()).toBe('Alone from age 18')
 
     const rows = season.findAll('[data-setting]')
     expect(rows).toHaveLength(2)

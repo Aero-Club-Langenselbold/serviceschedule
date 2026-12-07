@@ -422,6 +422,10 @@ export default defineI18nLocale(async locale => {
         overlapTitle: 'Settings overlap',
         overlapDescription: 'Highlighted settings apply to the same days. When a service plan is created, only one of them is used for a day.',
         nameRequired: 'Please enter a name for the service.',
+        minimumAge: 'Minimum age',
+        minimumAgeHint: 'From this age the plan generation also assigns a member to this service alone. Younger members only to services with at least two people, together with somebody of this age.',
+        minimumAgeBadge: 'Alone from age {age}',
+        minimumAgeInvalid: 'The minimum age must be between 0 and 99 years.',
         settingIncomplete: 'Setting {number} is incomplete: enter the period from/to as well as start and end time.'
       },
       plan: {

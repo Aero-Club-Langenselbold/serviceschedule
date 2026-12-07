@@ -29,12 +29,15 @@ test.describe('Dienst anlegen', () => {
     await field(page, 'Dienst').fill('Nachtdienst')
     await fillSetting(page, 0)
     await page.getByRole('spinbutton', { name: 'Teilnehmer' }).fill('3')
+    await expect(page.getByRole('spinbutton', { name: 'Mindestalter' })).toHaveValue('18')
+    await page.getByRole('spinbutton', { name: 'Mindestalter' }).fill('16')
     await expect(page.getByText('01.04. – 15.10.')).toBeVisible()
     await page.getByRole('button', { name: 'Speichern' }).click()
 
     await expect(page.getByText('Dienst erfolgreich gespeichert')).toBeVisible()
     const body = api.sent('POST', '/service/save')[0]!.body
     expect(body.servicename).toBe('Nachtdienst')
+    expect(body.minimumAge).toBe(16)
     expect(body.settings).toHaveLength(1)
     expect(body.settings[0]).toMatchObject({ rangeFrom: '04-01', rangeTo: '10-15', startTime: '09:00', endTime: '17:00', saturdays: true, mandatoryAssignees: 3 })
   })
@@ -78,6 +81,7 @@ test.describe('Dienstliste', () => {
     await page.goto('/service/list')
 
     const early = card(page, 'Frühdienst')
+    await expect(early.getByText('Alleine ab 16 Jahren')).toBeVisible()
     await expect(early).toBeVisible()
     await expect(early.getByText('01.01. – 30.11.')).toBeVisible()
     await expect(early.getByText('09:00 – 17:00')).toBeVisible()

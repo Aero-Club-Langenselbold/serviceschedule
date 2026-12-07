@@ -91,6 +91,27 @@ class ServiceServiceUnitTest {
     }
 
     @Test
+    void testMinimumAgeDefaultsTo18AndMustBeBetween0And99() {
+        Service service = new Service();
+        service.setServicename("Fancy Service");
+        when(serviceRepository.save(service)).thenReturn(service);
+
+        service.setMinimumAge(null);
+        Assertions.assertThat(serviceService.createOrUpdateService(service).getMinimumAge()).isEqualTo(18);
+        service.setMinimumAge(0);
+        Assertions.assertThat(serviceService.createOrUpdateService(service).getMinimumAge()).isZero();
+        service.setMinimumAge(99);
+        Assertions.assertThat(serviceService.createOrUpdateService(service).getMinimumAge()).isEqualTo(99);
+
+        for (int invalid : new int[] { -1, 100 }) {
+            service.setMinimumAge(invalid);
+            Assertions.assertThatThrownBy(() -> serviceService.createOrUpdateService(service))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("400");
+        }
+    }
+
+    @Test
     void testDeleteService() {
         Service service = new Service();
         service.setServicename("Fancy Service");

@@ -66,8 +66,8 @@ const setting = {
 }
 
 function createState() {
-  const early = { id: 's1', servicename: 'Frühdienst', addAtImport: true, settings: [{ ...setting }] }
-  const late = { id: 's2', servicename: 'Spätdienst', addAtImport: false, settings: [{ ...setting, startTime: '13:00', endTime: '20:00' }] }
+  const early = { id: 's1', servicename: 'Frühdienst', addAtImport: true, minimumAge: 16, settings: [{ ...setting }] }
+  const late = { id: 's2', servicename: 'Spätdienst', addAtImport: false, minimumAge: 18, settings: [{ ...setting, startTime: '13:00', endTime: '20:00' }] }
 
   // member status of the club; the default answer on the plans comes from it unless availabilityOverride is set
   const person = (id: string, firstname: string, lastname: string, memberStatus: string | null, services: any[]) => ({

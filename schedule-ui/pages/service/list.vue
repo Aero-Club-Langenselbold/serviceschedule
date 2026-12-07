@@ -27,6 +27,9 @@
               <UBadge color="neutral" variant="subtle" icon="i-lucide-sliders-horizontal">
                 {{ $t('service.settingCount', service.settings.length) }}
               </UBadge>
+              <UBadge color="neutral" variant="subtle" icon="i-lucide-user-check" data-minimum-age>
+                {{ $t('service.minimumAgeBadge', { age: service.minimumAge ?? DEFAULT_MINIMUM_AGE }) }}
+              </UBadge>
               <UBadge v-if="service.addAtImport" color="primary" variant="subtle" icon="i-lucide-user-plus">
                 {{ $t('service.addedAtImport') }}
               </UBadge>

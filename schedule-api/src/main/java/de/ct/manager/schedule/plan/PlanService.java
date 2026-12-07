@@ -51,8 +51,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PlanService {
 
-    private static final int ADULT_AGE = 18;
-
     private final PlanRepository planRepository;
     private final ServiceRepository serviceRepository;
     private final ServiceDateRepository serviceDateRepository;
@@ -684,12 +682,22 @@ public class PlanService {
         return pa.getParticipant().getServices().contains(dateAssignment.getServiceDate().getService()) && (isAvailable || isRequested || isInThreshold);
     }
 
+    /**
+     * Whether the participant is old enough to do the service of the date alone, i.e. has reached the minimum age of
+     * the service on that day. Only such participants accompany younger ones (formerly the fixed age of 18).
+     */
+    private static boolean mayServeAlone(Participant participant, ServiceDate serviceDate) {
+        Integer minimumAge = serviceDate.getService().getMinimumAge();
+        return participant.getAgeAtDate(serviceDate.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
+            >= (minimumAge != null ? minimumAge : Service.DEFAULT_MINIMUM_AGE);
+    }
+
     private boolean mayAssignMinor(ParticipantAssignment pa, DateAssignment dateAssignment) {
         boolean adultAssignedOrMoreThanOneSlotsAvailable = dateAssignment.getAssignedParticipants().stream()
-            .anyMatch(p -> p.getAgeAtDate(dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) >= ADULT_AGE) ||
+            .anyMatch(p -> mayServeAlone(p, dateAssignment.getServiceDate())) ||
             dateAssignment.getAssignedParticipants().isEmpty();
 
-        if (dateAssignment.getServiceDate().getMandatoryAssignees() == 1 && pa.getParticipant().getAgeAtDate(dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) < ADULT_AGE) {
+        if (dateAssignment.getServiceDate().getMandatoryAssignees() == 1 && !mayServeAlone(pa.getParticipant(), dateAssignment.getServiceDate())) {
             return false;
         }
         // if either the other slot is still open or taken by an adult, the participant is available
@@ -730,9 +738,9 @@ public class PlanService {
             dateAssignment.getAssignedParticipants().add(selectedParticipant.getParticipant());
             log.trace("Selected participant: {}, assignments available: {}, assignments made: {}", selectedParticipant.getParticipant().getEmail(), selectedParticipant.getDatesAvailable().size(), selectedParticipant.getDatesAssigned().size());
 
-            // remove all other minors from availability list if one minor is assigned
-            if (selectedParticipant.getParticipant().getAgeAtDate(serviceDate.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) < ADULT_AGE) {
-                availableParticipants.removeIf(pa -> pa.getParticipant().getAgeAtDate(serviceDate.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) < ADULT_AGE);
+            // remove all other minors (below the minimum age of the service) from availability list if one minor is assigned
+            if (!mayServeAlone(selectedParticipant.getParticipant(), serviceDate)) {
+                availableParticipants.removeIf(pa -> !mayServeAlone(pa.getParticipant(), serviceDate));
             }
             availableParticipants.remove(selectedParticipant);
         }

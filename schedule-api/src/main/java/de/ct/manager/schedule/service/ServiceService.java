@@ -30,6 +30,12 @@ public class ServiceService {
     }
 
     public Service createOrUpdateService(Service service) {
+        if (service.getMinimumAge() == null) {
+            service.setMinimumAge(Service.DEFAULT_MINIMUM_AGE);
+        }
+        if (service.getMinimumAge() < 0 || service.getMinimumAge() > Service.MAX_MINIMUM_AGE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum age must be between 0 and " + Service.MAX_MINIMUM_AGE);
+        }
         if (service.getSettings() != null) {
             service.getSettings().forEach(ServiceService::validate);
         }

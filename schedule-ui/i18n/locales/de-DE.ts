@@ -422,6 +422,10 @@ export default defineI18nLocale(async locale => {
         overlapTitle: 'Einstellungen überschneiden sich',
         overlapDescription: 'Markierte Einstellungen gelten für dieselben Tage. Beim Anlegen eines Dienstplans wird für einen Tag nur eine davon verwendet.',
         nameRequired: 'Bitte einen Namen für den Dienst angeben.',
+        minimumAge: 'Mindestalter',
+        minimumAgeHint: 'Ab diesem Alter wird ein Mitglied bei der Plangenerierung auch alleine für den Dienst eingeteilt. Jüngere nur bei Diensten mit mindestens zwei Personen, zusammen mit jemandem ab diesem Alter.',
+        minimumAgeBadge: 'Alleine ab {age} Jahren',
+        minimumAgeInvalid: 'Das Mindestalter muss zwischen 0 und 99 Jahren liegen.',
         settingIncomplete: 'Einstellung {number} ist unvollständig: Zeitraum von/bis sowie Start- und Endzeit angeben.'
       },
       plan: {

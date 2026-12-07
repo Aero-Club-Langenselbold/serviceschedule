@@ -4,11 +4,13 @@ import java.util.List;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
 import de.ct.manager.schedule.user.UserRole;
@@ -16,6 +18,9 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 class ServiceIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     @Sql(scripts = "classpath:scripts/test-services.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
@@ -182,6 +187,57 @@ class ServiceIntegrationTest extends AbstractIntegrationTest {
         Service service = new Service();
         service.setServicename("Broken service");
         service.setSettings(java.util.Set.of(settings("04-01", "04-31")));
+
+        HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        ResponseEntity<String> response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, String.class);
+
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    @Sql(scripts = "classpath:scripts/test-services.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = "DELETE FROM service", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testServicesWithoutMinimumAgeGet18() {
+        // the rows of the script are inserted without minimum_age, like the services before the migration
+        HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
+
+        ResponseEntity<Service> response = restTemplate.exchange(
+            createURLWithPort("service/") + "fetch/5111", HttpMethod.GET, entity, new ParameterizedTypeReference<Service>() {});
+
+        Assertions.assertThat(response.getBody().getMinimumAge()).isEqualTo(18);
+    }
+
+    @Test
+    @Sql(statements = {"DELETE FROM service_settings", "DELETE FROM service"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testSaveMinimumAge() throws Exception {
+        Service service = new Service();
+        service.setServicename("Youth service");
+        service.setMinimumAge(16);
+
+        HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        ResponseEntity<Service> response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, new ParameterizedTypeReference<Service>() {});
+
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(response.getBody().getMinimumAge()).isEqualTo(16);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT minimum_age FROM service WHERE id = ?", Integer.class,
+            response.getBody().getId())).isEqualTo(16);
+
+        // a request without the age (e.g. an older client) gets the default
+        entity = new HttpEntity<>("{\"id\":\"\",\"servicename\":\"Old client\",\"minimumAge\":null}", createHeadersWithToken(UserRole.ROLE_ADMIN));
+        response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, new ParameterizedTypeReference<Service>() {});
+
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(response.getBody().getMinimumAge()).isEqualTo(18);
+    }
+
+    @Test
+    void testSaveRejectsInvalidMinimumAge() throws Exception {
+        Service service = new Service();
+        service.setServicename("Broken service");
+        service.setMinimumAge(100);
 
         HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
         ResponseEntity<String> response = restTemplate.exchange(

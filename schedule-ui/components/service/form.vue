@@ -4,6 +4,9 @@
       <UFormField :label="$t('service.name')">
         <UInput v-model="service.servicename" type="text" class="w-full" />
       </UFormField>
+      <UFormField :label="$t('service.minimumAge')" :description="$t('service.minimumAgeHint')">
+        <UInputNumber v-model="service.minimumAge" :min="0" :max="99" class="w-32" data-minimum-age />
+      </UFormField>
       <UCheckbox v-model="service.addAtImport" :label="$t('service.addAtImport')" :description="$t('service.addAtImportHint')" />
     </section>
 
@@ -31,16 +34,20 @@
 <script lang="ts" setup>
 import type { Service } from '~/types/service'
 
-// Name, import flag and any number of settings of a service; used to create and to edit one.
+// Name, minimum age, import flag and any number of settings of a service; used to create and to edit one.
 const service = defineModel<Service>({ required: true })
 defineProps<{ saving?: boolean, cancelTo?: string }>()
 const emit = defineEmits<{ submit: [] }>()
 
 const { t } = useI18n()
 const invalid = ref<string | null>(null)
+const MIN_AGE = 0
+const MAX_AGE = 99
 
 const validate = () => {
   if (!service.value.servicename?.trim()) return t('service.nameRequired')
+  const age = service.value.minimumAge
+  if (!Number.isInteger(age) || age < MIN_AGE || age > MAX_AGE) return t('service.minimumAgeInvalid')
   const incomplete = service.value.settings.findIndex(setting =>
     !isDayOfYear(setting.rangeFrom) || !isDayOfYear(setting.rangeTo) || !setting.startTime || !setting.endTime)
   if (incomplete >= 0) return t('service.settingIncomplete', { number: incomplete + 1 })

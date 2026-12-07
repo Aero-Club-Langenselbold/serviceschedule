@@ -56,11 +56,14 @@ Run the backend tests when `schedule-api` changed and `pnpm test` when `schedule
 
 Package `service`, pages `pages/service/` (`list`, `add`, `edit/[id]`), components `components/service/` (`form.vue` shared by add/edit, `settings-editor.vue`, `day-of-year-input.vue`, `year-timeline.vue`), helpers `composables/useServiceSettings.ts`.
 
+- A service has a minimum age (`service.minimum_age`, `V3.32__service_minimum_age.sql`, 0–99, default 18 = the former fixed age; `null` in a request → 18, outside → `400`; field in the service form, badge "Alleine ab … Jahren" in the overview): see Plan generation.
 - A service has any number of settings (`service_settings`): yearly range `rangeFrom`/`rangeTo` as `MM-DD` (day accurate, **both inclusive**, repeating every year; `to < from` = over the turn of the year, `02-29` = end of February), days (Saturdays/Sundays/public holidays), start/end time, `mandatoryAssignees`. `V3.25__service_settings_inclusive_day_range.sql` turned the former exclusive month starts into inclusive ends (`11-01` → `10-31`). `ServiceService` validates (`400`): valid `MM-DD`, times set, assignees ≥ 0.
 - The plan editor (`pages/plan/details/[id].vue`) proposes service dates from the settings via `settingFor` (first matching setting, dates are UTC midnight). The overview lists every setting with a year timeline and warns when settings of a service overlap (same kind of day, common day of the year), because only one of them is used.
 
 ## Plan generation and requests
 
+- **The generation algorithm (`PlanService#generatePlan` and everything it calls: `assignDate`, `calculateAvailability`, `mayAssignMinor`, `generatePlanEntry`, `getLeastOffensiveParticipant`, `ParticipantAssignment`) is sensitive.** Change it as little and as locally as possible, keep its order and tie breaks, never refactor it along the way, and tell the user exactly which lines changed and how the outcome of a generation can differ. Prove every change with deterministic unit tests (`PlanServiceUnitTest`, `PlanServiceMinimumAgeUnitTest`) and keep the existing ones green unchanged.
+- Minimum age (`Service#minimumAge`, `PlanService#mayServeAlone`, age on the day of the service): from it a member serves alone and accompanies younger members; younger ones are only assigned to dates with at least two people, at most one of them per date, the others with somebody of the minimum age (the former rule with the fixed `ADULT_AGE = 18`, now per service).
 - After `POST /plan/generate/{id}` the plan list fetches `GET /plan/unfilled/{id}` (services of the plan with fewer people than `mandatoryAssignees`, by day) and shows them in `components/plan-unfilled-dialog.vue`.
 - `POST /request/{id}/comments` takes an optional `status` (`CLOSED`/`REJECTED`): administrators close or reject an entry with the comment (split button in `components/request-comments.vue`), anybody else gets `403`.
 

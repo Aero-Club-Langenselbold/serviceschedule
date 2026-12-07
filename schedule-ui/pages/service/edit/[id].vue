@@ -27,6 +27,7 @@ const errorMessage = ref<string | null>(null)
 
 const normalize = (value: Service): Service => ({
   ...value,
+  minimumAge: value.minimumAge ?? DEFAULT_MINIMUM_AGE,
   settings: sortSettings(value.settings).map(setting => ({
     ...setting,
     startTime: formatServiceTime(setting.startTime),

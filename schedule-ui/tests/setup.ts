@@ -417,11 +417,11 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/service/list' || url.startsWith('/service/fetch/')) {
             // a season service with two settings for Saturdays that overlap on October 1st, and one without settings
             const base = { mandatoryAssignees: 2, saturdays: true, sundays: false, publicHolidays: false, startTime: '09:00:00', endTime: '17:00:00' }
-            const season = { id: 'svc1', servicename: 'Flugleiter', addAtImport: true, settings: [
+            const season = { id: 'svc1', servicename: 'Flugleiter', addAtImport: true, minimumAge: 16, settings: [
                 { ...base, id: 'st2', rangeFrom: '10-01', rangeTo: '03-31', mandatoryAssignees: 1, sundays: true },
                 { ...base, id: 'st1', rangeFrom: '04-01', rangeTo: '10-15', publicHolidays: true }
             ] }
-            const empty = { id: 'svc2', servicename: 'Windenfahrer', addAtImport: false, settings: [] }
+            const empty = { id: 'svc2', servicename: 'Windenfahrer', addAtImport: false, minimumAge: 18, settings: [] }
             return { data: { value: url === '/service/list' ? [season, empty] : url.endsWith('/svc1') ? season : empty }, error: {} }
         } else if (url === '/service/save') {
             return { data: { value: options.body }, error: {} }

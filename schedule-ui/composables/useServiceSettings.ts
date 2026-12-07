@@ -4,6 +4,9 @@ import type { Settings } from '~/types/settings'
 // A range whose end lies before its start runs over the turn of the year (11-01 to 02-29).
 // 02-29 stands for the end of February, in years without leap day too.
 
+/** Minimum age of a service (from it a member serves alone) unless chosen otherwise; the former fixed age of 18. */
+export const DEFAULT_MINIMUM_AGE = 18
+
 export const SERVICE_DAY_TYPES = ['saturdays', 'sundays', 'publicHolidays'] as const
 export type ServiceDayType = typeof SERVICE_DAY_TYPES[number]
 

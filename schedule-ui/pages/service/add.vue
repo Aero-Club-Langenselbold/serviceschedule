@@ -16,7 +16,7 @@ import type { Service } from '~/types/service'
 
 const { t } = useI18n()
 
-const newService = (): Service => ({ id: '', servicename: '', addAtImport: false, settings: [emptySetting()] })
+const newService = (): Service => ({ id: '', servicename: '', addAtImport: false, minimumAge: DEFAULT_MINIMUM_AGE, settings: [emptySetting()] })
 
 const service = ref<Service>(newService())
 const saving = ref(false)
