@@ -114,9 +114,8 @@ class PlanServiceMinimumAgeUnitTest {
     @Test
     void testTheMinimumAgeCountsOnTheDayOfTheService() {
         Service service = service("Startleiter", 16);
-        // the later date first: a date nobody may take ends the generation (it is processed first among equals)
-        serviceDate(SECOND, service, 1);
         serviceDate(FIRST, service, 1);
+        serviceDate(SECOND, service, 1);
         // turns 16 between both dates
         Participant birthday = member("birthday", FIRST.plusDays(7).minusYears(16), service);
         available(birthday, FIRST, SECOND);

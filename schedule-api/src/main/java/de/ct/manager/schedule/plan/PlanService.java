@@ -402,11 +402,16 @@ public class PlanService {
             }
         });
 
-        while (dateAssignments.stream().anyMatch(da -> da.getPossibleAssignees() > 0 || da.getAssignedParticipants().size() < da.getServiceDate().getMandatoryAssignees())) {
+        while (dateAssignments.stream().anyMatch(da -> da.getPossibleAssignees() > 0 || (!da.isExhausted() && da.getAssignedParticipants().size() < da.getServiceDate().getMandatoryAssignees()))) {
             try {
                 // assign the next date given the smallest number of possible assignees
-                planEntries.addAll(assignDate(availability, dateAssignments).orElseThrow(() ->
-                    new IllegalArgumentException("Plan Entry is empty")));
+                Optional<List<PlanEntry>> entries = assignDate(availability, dateAssignments);
+                if (entries.isEmpty()) {
+                    // nobody may take the date (it is exhausted now): leave it unfilled and go on with the others
+                    log.warn("No assignment possible for a date, it stays unfilled");
+                    continue;
+                }
+                planEntries.addAll(entries.get());
                 log.trace("Assignment made");
                 dateAssignments.forEach(da -> log.trace(da.toString()));
             } catch (IllegalArgumentException e) {
@@ -531,7 +536,7 @@ public class PlanService {
         } else {
             // if any unassigned date has no more assignable candidates, ignore threshold
             daMin = dateAssignments.stream()
-                .filter(d -> d.getPossibleAssignees() == 0 && d.getAssignedParticipants().size() < d.getServiceDate().getMandatoryAssignees())
+                .filter(d -> d.getPossibleAssignees() == 0 && !d.isExhausted() && d.getAssignedParticipants().size() < d.getServiceDate().getMandatoryAssignees())
                 .findFirst();
             da = daMin.get();
             availableParticipants = getAvailableParticipantsForServiceAndDate(da, availability, true);
@@ -549,6 +554,10 @@ public class PlanService {
                 break;
             }
             pe.add(generatePlanEntry(da.getServiceDate(), availableParticipants, da));
+        }
+
+        if (pe.isEmpty()) {
+            da.setExhausted(true);
         }
 
         // reset counters for all date assignments and recalculate
@@ -621,8 +630,8 @@ public class PlanService {
             }
         }
 
-        // set available participants to zero if assignment has already been made
-        if (da.getAssignedParticipants().size() == da.getServiceDate().getMandatoryAssignees()) {
+        // set available participants to zero if assignment has already been made or nobody may take the date
+        if (da.isExhausted() || da.getAssignedParticipants().size() == da.getServiceDate().getMandatoryAssignees()) {
             da.setPossibleAssignees(0);
         }
     }

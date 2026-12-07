@@ -14,6 +14,8 @@ public class DateAssignment {
     private ServiceDate serviceDate;
     private int possibleAssignees;
     private List<Participant> assignedParticipants = new ArrayList<>();
+    /** Nobody (more) could be assigned to the date: it stays (partly) unfilled and is not processed again. */
+    private boolean exhausted;
 
     public DateAssignment(ServiceDate serviceDate) {
         if (serviceDate == null) {
