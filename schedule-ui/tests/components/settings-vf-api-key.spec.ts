@@ -27,13 +27,19 @@ const fill = async (component: Awaited<ReturnType<typeof mountComponent>>, value
   }
 }
 
-it ('Shows where the key comes from, never the key', async () => {
-  (globalThis as any).__vfApiKey = { source: 'PROPERTIES', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' }
+it ('Shows whether a key is set, never the key', async () => {
+  (globalThis as any).__vfApiKey = { source: 'DATABASE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' }
   const component = await mountComponent()
-  expect(component.find('[data-vf-source]').text()).toBe('API key from the server configuration')
+  expect(component.find('[data-vf-source]').text()).toBe('API key set')
   expect((component.find('[data-vf-input="apiKey"]').element as HTMLInputElement).value).toBe('')
   expect(component.find('[data-vf-input="apiKey"]').attributes('type')).toBe('password')
-  // only a stored key can be removed
+  expect(component.find('confirmation-dialog-stub').exists()).toBe(true)
+})
+
+it ('Offers nothing to remove without a key', async () => {
+  (globalThis as any).__vfApiKey = { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' }
+  const component = await mountComponent()
+  expect(component.find('[data-vf-source]').text()).toBe('No API key: local sign in')
   expect(component.find('confirmation-dialog-stub').exists()).toBe(false)
 })
 
@@ -118,7 +124,7 @@ it ('Asks for the security question before a key can be stored', async () => {
 })
 
 it ('Warns when Vereinsflieger is active without security question', async () => {
-  (globalThis as any).__vfApiKey = { source: 'PROPERTIES', encryptionAvailable: true, unreadable: false, securityQuestion: 'Frage?', securityAnswer: null }
+  (globalThis as any).__vfApiKey = { source: 'DATABASE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Frage?', securityAnswer: null }
   const component = await mountComponent()
   expect(component.find('[data-vf-question-missing-active]').text()).toContain('Nobody can sign in')
 })

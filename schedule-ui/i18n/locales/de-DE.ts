@@ -561,7 +561,6 @@ export default defineI18nLocale(async locale => {
           },
           source: {
             DATABASE: 'API-Key gesetzt',
-            PROPERTIES: 'API-Key aus der Serverkonfiguration',
             NONE: 'Kein API-Key: lokale Anmeldung'
           },
           apiKey: 'API-Key',
@@ -572,8 +571,8 @@ export default defineI18nLocale(async locale => {
           save: 'Key prüfen und speichern',
           saved: 'Der API-Key wurde geprüft und gespeichert.',
           remove: 'Key entfernen',
-          removeHint: 'Danach gilt der Key der Serverkonfiguration, ohne ihn die lokale Anmeldung.',
-          removeConfirm: 'Gespeicherten API-Key entfernen? Danach gilt der Key der Serverkonfiguration, ohne ihn die lokale Anmeldung.',
+          removeHint: 'Danach melden sich die Mitglieder wieder lokal an.',
+          removeConfirm: 'Gespeicherten API-Key entfernen? Danach melden sich die Mitglieder wieder lokal an.',
           removed: 'Der API-Key wurde entfernt.',
           testFailed: 'Die Testanmeldung bei Vereinsflieger ist fehlgeschlagen. Prüfe Key, Zugangsdaten und 2FA-Code; das Vereinsflieger-Konto muss dein eigenes sein.',
           unreachable: 'Vereinsflieger ist gerade nicht erreichbar. Bitte versuche es später noch einmal.',

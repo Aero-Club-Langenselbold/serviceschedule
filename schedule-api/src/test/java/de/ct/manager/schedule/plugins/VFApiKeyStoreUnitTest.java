@@ -30,8 +30,8 @@ class VFApiKeyStoreUnitTest {
 
     private final CommonSettingsRepository repository = mock(CommonSettingsRepository.class);
 
-    private VFApiKeyStore store(SecretCipher cipher, String propertyKey) {
-        return new VFApiKeyStore(repository, cipher, propertyKey);
+    private VFApiKeyStore store(SecretCipher cipher) {
+        return new VFApiKeyStore(repository, cipher);
     }
 
     private void stored(String value) {
@@ -39,30 +39,22 @@ class VFApiKeyStoreUnitTest {
     }
 
     @Test
-    void testWithoutAnyKeyMembersSignInLocally() {
-        for (String property : new String[] { null, "", "  " }) {
-            VFApiKeyStore store = store(CIPHER, property);
-            assertThat(store.source()).isEqualTo(Source.NONE);
-            assertThat(store.isEnabled()).isFalse();
-            assertThat(store.currentKey()).isEmpty();
-        }
+    void testWithoutAStoredKeyMembersSignInLocally() {
+        // there is no fallback in the configuration any more
+        when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.empty());
+        VFApiKeyStore store = store(CIPHER);
+        assertThat(store.source()).isEqualTo(Source.NONE);
+        assertThat(store.isEnabled()).isFalse();
+        assertThat(store.currentKey()).isEmpty();
     }
 
     @Test
-    void testFallsBackToTheConfiguration() {
-        VFApiKeyStore store = store(CIPHER, " property-key ");
-
-        assertThat(store.source()).isEqualTo(Source.PROPERTIES);
-        assertThat(store.isEnabled()).isTrue();
-        assertThat(store.currentKey()).contains("property-key");
-    }
-
-    @Test
-    void testAStoredKeyWinsOverTheConfiguration() {
+    void testUsesTheStoredKey() {
         stored(CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
-        VFApiKeyStore store = store(CIPHER, "property-key");
+        VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
+        assertThat(store.isEnabled()).isTrue();
         assertThat(store.currentKey()).contains("stored-key");
         assertThat(store.isUnreadable()).isFalse();
     }
@@ -70,14 +62,16 @@ class VFApiKeyStoreUnitTest {
     @Test
     void testABlankStoredValueCountsAsNotSet() {
         stored("");
-        assertThat(store(CIPHER, "property-key").source()).isEqualTo(Source.PROPERTIES);
+        VFApiKeyStore store = store(CIPHER);
+        assertThat(store.source()).isEqualTo(Source.NONE);
+        assertThat(store.currentKey()).isEmpty();
     }
 
     @Test
     void testAnUnreadableStoredKeyKeepsVereinsfliegerOnButFailsTheSignIn() {
         // e.g. the encryption key was changed: no silent switch to local passwords
         stored(OTHER_CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
-        VFApiKeyStore store = store(CIPHER, "property-key");
+        VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
         assertThat(store.isEnabled()).isTrue();
@@ -90,7 +84,7 @@ class VFApiKeyStoreUnitTest {
     void testStoresTheKeyEncrypted() {
         when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.empty());
 
-        store(CIPHER, null).store("new-key");
+        store(CIPHER).store("new-key");
 
         ArgumentCaptor<CommonSettings> saved = ArgumentCaptor.forClass(CommonSettings.class);
         verify(repository).save(saved.capture());
@@ -101,7 +95,7 @@ class VFApiKeyStoreUnitTest {
 
     @Test
     void testCannotStoreWithoutEncryptionKey() {
-        VFApiKeyStore store = store(new SecretCipher(""), null);
+        VFApiKeyStore store = store(new SecretCipher(""));
 
         assertThat(store.canStore()).isFalse();
         assertThatThrownBy(() -> store.store("new-key")).isInstanceOfSatisfying(ResponseStatusException.class,
@@ -111,7 +105,7 @@ class VFApiKeyStoreUnitTest {
 
     @Test
     void testTheSecurityQuestionNeedsQuestionAndAnswer() {
-        VFApiKeyStore store = store(CIPHER, null);
+        VFApiKeyStore store = store(CIPHER);
         assertThat(store.hasSecurityQuestion()).isFalse();
 
         when(repository.findSettingByKey(SettingConstants.SECURITY_QUESTION)).thenReturn(Optional.of(new CommonSettings(SettingConstants.SECURITY_QUESTION, " Lieblingsfarbe? ")));

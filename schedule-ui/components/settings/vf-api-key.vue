@@ -90,7 +90,7 @@
  * Vereinsflieger account, and only once the security question is set (the backend enforces both).
  */
 type VfApiKeyStatus = {
-  source: 'DATABASE' | 'PROPERTIES' | 'NONE'
+  source: 'DATABASE' | 'NONE'
   encryptionAvailable: boolean
   unreadable: boolean
   securityQuestion: string | null
@@ -122,7 +122,7 @@ const applyStatus = (value: VfApiKeyStatus) => {
   questionForm.answer = value.securityAnswer ?? ''
 }
 
-const sourceColor = computed(() => status.value?.source === 'DATABASE' ? 'success' : status.value?.source === 'PROPERTIES' ? 'info' : 'neutral')
+const sourceColor = computed(() => status.value?.source === 'DATABASE' ? 'success' : 'neutral')
 
 const fetchStatus = async () => {
   const { data, error } = await useAPI<VfApiKeyStatus>('/settings/vf-api-key', { method: 'GET' })

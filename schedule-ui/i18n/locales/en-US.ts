@@ -561,7 +561,6 @@ export default defineI18nLocale(async locale => {
           },
           source: {
             DATABASE: 'API key set',
-            PROPERTIES: 'API key from the server configuration',
             NONE: 'No API key: local sign in'
           },
           apiKey: 'API key',
@@ -572,8 +571,8 @@ export default defineI18nLocale(async locale => {
           save: 'Check and save key',
           saved: 'The API key was checked and saved.',
           remove: 'Remove key',
-          removeHint: 'Afterwards the key of the server configuration applies, without one the local sign in.',
-          removeConfirm: 'Remove the stored API key? Afterwards the key of the server configuration applies, without one the local sign in.',
+          removeHint: 'Afterwards the members sign in locally again.',
+          removeConfirm: 'Remove the stored API key? Afterwards the members sign in locally again.',
           removed: 'The API key was removed.',
           testFailed: 'The test sign in at Vereinsflieger failed. Check the key, the credentials and the 2FA code; the Vereinsflieger account has to be your own.',
           unreachable: 'Vereinsflieger cannot be reached at the moment. Please try again later.',

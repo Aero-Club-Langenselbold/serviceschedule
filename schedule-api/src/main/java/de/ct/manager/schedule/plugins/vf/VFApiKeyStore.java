@@ -2,7 +2,6 @@ package de.ct.manager.schedule.plugins.vf;
 
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * The Vereinsflieger API key and the security question of the Vereinsflieger sign in. Administrators store it encrypted in the common settings
- * ({@link SettingConstants#VF_API_KEY}); without it {@code vf.api.key} of the configuration is the fallback. With a key
- * the members sign in through Vereinsflieger, without one locally. The security question (and its answer) is
+ * ({@link SettingConstants#VF_API_KEY}); there is no fallback in the configuration. With a key the members sign in
+ * through Vereinsflieger, without one locally. The security question (and its answer) is
  * required with a key: it is checked before anything is sent to Vereinsflieger.
  * <p>
  * The key never leaves the backend: only whether one is set and where it comes from.
@@ -27,28 +26,22 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class VFApiKeyStore {
 
-    public enum Source { DATABASE, PROPERTIES, NONE }
+    public enum Source { DATABASE, NONE }
 
     private final CommonSettingsRepository commonSettingsRepository;
     private final SecretCipher cipher;
-    private final String propertyKey;
 
-    public VFApiKeyStore(CommonSettingsRepository commonSettingsRepository, SecretCipher cipher,
-            @Value("${vf.api.key:}") String propertyKey) {
+    public VFApiKeyStore(CommonSettingsRepository commonSettingsRepository, SecretCipher cipher) {
         this.commonSettingsRepository = commonSettingsRepository;
         this.cipher = cipher;
-        this.propertyKey = StringUtils.hasText(propertyKey) ? propertyKey.trim() : null;
     }
 
     /**
-     * Where the key comes from. A stored key wins even if it cannot be decrypted (e.g. after the encryption key changed):
-     * the sign in then fails instead of silently switching to local passwords.
+     * Whether a key is stored. It counts even if it cannot be decrypted (e.g. after the encryption key changed): the sign
+     * in then fails instead of silently switching to local passwords.
      */
     public Source source() {
-        if (storedValue().isPresent()) {
-            return Source.DATABASE;
-        }
-        return propertyKey != null ? Source.PROPERTIES : Source.NONE;
+        return storedValue().isPresent() ? Source.DATABASE : Source.NONE;
     }
 
     /** Whether the members sign in through Vereinsflieger. */
@@ -79,7 +72,7 @@ public class VFApiKeyStore {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The Vereinsflieger API key cannot be read");
             }
         }
-        return Optional.ofNullable(propertyKey);
+        return Optional.empty();
     }
 
     /** Whether a key can be stored at all (an encryption key is configured). */
@@ -99,7 +92,7 @@ public class VFApiKeyStore {
         commonSettingsRepository.save(setting);
     }
 
-    /** Removes the stored key; the configuration is the fallback again. */
+    /** Removes the stored key: the members sign in locally again. */
     @Transactional
     public void remove() {
         commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY).ifPresent(commonSettingsRepository::delete);
