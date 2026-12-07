@@ -150,10 +150,11 @@ test.describe('Trophäen', () => {
     api.state.unseenAchievements.push('FIRST_FLIGHT')
     await page.goto('/login')
     await page.getByRole('tab', { name: 'Kiosk' }).click()
+    await page.locator('[data-kiosk-operation="flight"]').click()
     await field(page, 'E-Mail-Adresse').fill('user@example.org')
     await page.locator('[data-kiosk-pin] input[data-slot="base"]').first().click()
     await page.keyboard.type('123456')
-    await expectPath(page, '/kiosk')
+    await expectPath(page, '/operations')
 
     await expect(toastOf(page, 'FIRST_FLIGHT')).toBeVisible()
     await page.locator('[data-kiosk-achievements]').click()

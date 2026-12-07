@@ -227,7 +227,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         item.put("kind", kind);
         item.put("counting", counting);
         item.put("quantity", quantity);
-        item.put("category", "AIRCRAFT");
+        item.put("category", "SPARE_PART".equals(kind) ? "AIRCRAFT" : null);
         return item;
     }
 
@@ -245,7 +245,8 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         JsonNode politur = json(created);
         String id = politur.get("id").asText();
         Assertions.assertThat(politur.get("location").asText()).isEqualTo("Regal A");
-        // consumables do not fit aircraft types
+        // without a category a consumable fits everything and keeps no types
+        Assertions.assertThat(politur.get("category").isNull()).isTrue();
         Assertions.assertThat(politur.get("aircraftTypes")).isEmpty();
         Assertions.assertThat(politur.get("status").asText()).isEqualTo("OK");
 

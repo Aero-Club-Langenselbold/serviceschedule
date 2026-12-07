@@ -60,7 +60,8 @@ export default defineI18nLocale(async locale => {
           pin: 'Kiosk-PIN',
           submit: 'Im Kiosk-Modus anmelden',
           invalid: 'E-Mail-Adresse oder PIN falsch – oder für dieses Konto ist keine Kiosk-PIN festgelegt.',
-          locked: 'Zu viele Fehlversuche. Die Kiosk-Anmeldung ist für dieses Konto für 15 Minuten gesperrt.'
+          locked: 'Zu viele Fehlversuche. Die Kiosk-Anmeldung ist für dieses Konto für 15 Minuten gesperrt.',
+          chooseOperation: 'Wähle zuerst, für welchen Betrieb dieses Gerät genutzt wird.'
         }
       },
       achievements: {
@@ -142,6 +143,20 @@ export default defineI18nLocale(async locale => {
         badge: 'Kiosk',
         logout: 'Abmelden',
         navigation: 'Bereiche',
+        operations: {
+          label: 'Betrieb',
+          hint: 'Wird auf diesem Gerät gespeichert und beim nächsten Mal vorausgewählt.',
+          choose: 'Betrieb wählen',
+          change: 'Betrieb wechseln',
+          none: 'Für dieses Gerät ist noch kein Betrieb gewählt. Wähle oben, wofür es genutzt wird.',
+          winchClosed: 'Das Windenbuch steht nur Windenfahrern sowie Wartungs- und Betriebsadministratoren offen.',
+          winch: 'Windenbetrieb',
+          winchHint: 'Startet im Windenbuch',
+          flight: 'Flugbetrieb',
+          flightHint: 'Startet bei den Checklisten',
+          workshop: 'Werkstattbetrieb',
+          workshopHint: 'Startet im Werkstattplan'
+        },
         hints: {
           checklists: 'Betriebsbeginn und Betriebsende abhaken',
           maintenance: 'Flugzeuge, Geräte und Wartungsaufgaben',
@@ -1001,7 +1016,9 @@ export default defineI18nLocale(async locale => {
           locationPlaceholder: 'z. B. Regal A, Fach 2',
           fits: 'Passt für Muster/Typen',
           fitsCategory: 'Passt für Kategorie',
-          fitsHint: 'Leer lassen, damit das Ersatzteil für alle Muster/Typen der Kategorie passt.',
+          fitsHint: 'Leer lassen, damit der Artikel für alle Muster/Typen der Kategorie passt.',
+          allEquipment: 'Alle Geräte',
+          allEquipmentHint: 'Ohne Kategorie passt der Verbrauchsstoff für alle Flugzeuge, Fahrzeuge und Geräte.',
           counting: 'Zählweise',
           countings: { COUNT: 'Stückzahl', LEVEL: 'Genug / Fast leer / Leer' },
           quantity: 'Bestand',

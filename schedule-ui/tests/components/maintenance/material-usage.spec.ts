@@ -54,7 +54,7 @@ it ('Offers the inventory items fitting the aircraft and adds one', async () => 
   const { wrapper, send } = await mountUsage([])
   expect(wrapper.text()).toContain('No material recorded yet')
   const choices = (wrapper.findComponent({ name: 'USelectMenu' }).props('items') as { label: string, value: string }[]).map(item => item.value)
-  // spare parts for other types (i5 fits the LS 8 only) are not offered
+  // spare parts for other types (i5 fits the LS 8 only) and consumables of the winch (i6) are not offered
   expect(choices).toEqual(['i1', 'i2', 'i3', 'i4'])
 
   const submit = wrapper.find('[data-add-material-submit]')
@@ -70,8 +70,8 @@ it ('Offers the inventory items fitting the aircraft and adds one', async () => 
 it ('Offers no spare parts of aircraft for other equipment', async () => {
   const { wrapper } = await mountUsage([], false, 'Winde', 'OTHER')
   const choices = (wrapper.findComponent({ name: 'USelectMenu' }).props('items') as { value: string }[]).map(item => item.value)
-  // consumables fit everything, the spare parts (i3–i5) all belong to aircraft
-  expect(choices).toEqual(['i1', 'i2'])
+  // consumables without category fit everything, the spare parts (i3–i5) all belong to aircraft, the grease to the winch
+  expect(choices).toEqual(['i1', 'i2', 'i6'])
 })
 
 it ('Sends no quantity for fill levels', async () => {

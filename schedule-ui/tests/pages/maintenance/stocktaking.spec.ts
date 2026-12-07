@@ -25,7 +25,7 @@ it ('Lists the items by storage location, those without location last', async ()
   expect(page.findAll('[data-location]').map(group => group.attributes('data-location'))).toEqual(['Regal A', ''])
   expect(page.find('[data-location="Regal A"]').findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i1'])
   expect(page.find('[data-item="i1"]').text()).toContain('Expected: 2 Dosen')
-  expect(page.find('[data-progress]').text()).toBe('0 of 5 counted')
+  expect(page.find('[data-progress]').text()).toBe('0 of 6 counted')
   expect(page.find('[data-summary]').exists()).toBe(false)
 })
 
@@ -43,14 +43,14 @@ it ('Confirms the expected stock with one tap and shows a difference of a count'
   await vi.waitFor(() => expect(page.find('[data-item="i4"] [data-difference]').exists()).toBe(true))
   expect(page.find('[data-item="i4"] [data-difference]').text()).toContain('−2 Stk.')
 
-  expect(page.find('[data-progress]').text()).toBe('3 of 5 counted')
+  expect(page.find('[data-progress]').text()).toBe('3 of 6 counted')
   expect(page.find('[data-summary]').text()).toContain('3 counted, 2 of them differ.')
   // kept on the device until saved
   expect(JSON.parse(localStorage.getItem('maintenance.stocktaking')!)).toEqual({ i1: 2, i2: 0, i4: 1 })
 
   // counted items can be hidden
   await page.find('[data-open-only]').trigger('click')
-  expect(page.findAll('[data-item]').map(item => item.attributes('data-item')).sort()).toEqual(['i3', 'i5'])
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item')).sort()).toEqual(['i3', 'i5', 'i6'])
 })
 
 it ('Saves all counts at once after the confirmation', async () => {
@@ -73,10 +73,10 @@ it ('Saves all counts at once after the confirmation', async () => {
 it ('Restores the counts of an interrupted stocktaking and discards them', async () => {
   localStorage.setItem('maintenance.stocktaking', JSON.stringify({ i3: 4, gone: 1 }))
   const page = await mountStocktaking()
-  await vi.waitFor(() => expect(page.find('[data-progress]').text()).toBe('1 of 5 counted'))
+  await vi.waitFor(() => expect(page.find('[data-progress]').text()).toBe('1 of 6 counted'))
   expect(page.find('[data-item="i3"] [data-difference]').text()).toContain('+4 Stk.')
 
   await page.find('[data-discard]').trigger('click')
-  expect(page.find('[data-progress]').text()).toBe('0 of 5 counted')
+  expect(page.find('[data-progress]').text()).toBe('0 of 6 counted')
   expect(localStorage.getItem('maintenance.stocktaking')).toBeNull()
 })

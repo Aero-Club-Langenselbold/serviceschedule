@@ -37,6 +37,12 @@ export const useUserStore = defineStore('user', () => {
 
     const isLoggedIn = computed(() => session !== null && session?.value?.token !== undefined)
 
+    // The winch book is open to winch drivers (members with the service of the winch drivers) and winch book
+    // administrators only. Being a winch driver depends on the member's services, so the backend decides
+    // (GET /maintenance/winch/access): asked at every sign in and on start, kept on the device in between.
+    const winchAccess = ref<boolean | null>(null)
+    const canUseWinch = computed(() => !!winchAccess.value)
+
     const isImpersonating = computed(() => !!user.value?.impersonator)
     const isKiosk = computed(() => !!user.value?.kiosk)
 
@@ -66,7 +72,21 @@ export const useUserStore = defineStore('user', () => {
     const canSeeStatistics = computed(() => !isKiosk.value
         && (canManageSchedule.value || canManageAlarm.value || canManageMaintenance.value || canManageOperations.value))
 
-    function storeAuthentication(data: User & Session) {
+    /** Asks the backend whether the signed in user may use the winch book; false while signed out or on errors. */
+    async function refreshWinchAccess() {
+        if (!session.value?.token) {
+            winchAccess.value = false
+            return false
+        }
+        const { data, error } = await useAPI<{ allowed: boolean }>('/maintenance/winch/access', { method: 'GET' })
+        winchAccess.value = !error?.value && !!data.value?.allowed
+        if (import.meta.client) {
+            localStorage.setItem('winchAccess', JSON.stringify(winchAccess.value))
+        }
+        return winchAccess.value
+    }
+
+    async function storeAuthentication(data: User & Session) {
         user.value = {
             username: data.username,
             id: data.id,
@@ -84,6 +104,7 @@ export const useUserStore = defineStore('user', () => {
             localStorage.setItem('user', JSON.stringify(user.value))
             localStorage.setItem('session', JSON.stringify(session.value))
         }
+        await refreshWinchAccess()
     }
 
     async function login(credentials: { username: string | number, password: string | number}) {
@@ -94,7 +115,7 @@ export const useUserStore = defineStore('user', () => {
             throw new LoginError(status === 403 ? 'noParticipant' : status === 503 ? 'unavailable' : 'invalid')
         }
 
-        storeAuthentication(response.data.value as User & Session)
+        await storeAuthentication(response.data.value as User & Session)
     }
 
     // Kiosk sign in with e-mail address and PIN. Throws KioskLoginError with 'locked' after too many failed attempts.
@@ -105,7 +126,7 @@ export const useUserStore = defineStore('user', () => {
             throw new KioskLoginError(response.error.value.statusCode === 429 ? 'locked' : 'invalid')
         }
 
-        storeAuthentication(response.data.value as User & Session)
+        await storeAuthentication(response.data.value as User & Session)
     }
 
     async function impersonate(id: string) {
@@ -115,7 +136,7 @@ export const useUserStore = defineStore('user', () => {
             throw new Error('Impersonation failed')
         }
 
-        storeAuthentication(response.data.value as User & Session)
+        await storeAuthentication(response.data.value as User & Session)
     }
 
     async function stopImpersonation() {
@@ -125,7 +146,7 @@ export const useUserStore = defineStore('user', () => {
             throw new Error('Could not leave impersonation')
         }
 
-        storeAuthentication(response.data.value as User & Session)
+        await storeAuthentication(response.data.value as User & Session)
     }
 
     async function validate() {
@@ -138,6 +159,10 @@ export const useUserStore = defineStore('user', () => {
             if (storedSession) {
                 session.value = JSON.parse(storedSession)
             }
+            const storedWinchAccess = localStorage.getItem('winchAccess')
+            if (storedWinchAccess) {
+                winchAccess.value = JSON.parse(storedWinchAccess) === true
+            }
         }
     }
 
@@ -145,9 +170,11 @@ export const useUserStore = defineStore('user', () => {
         // clear localstorage
         localStorage.removeItem('user')
         localStorage.removeItem('session')
+        localStorage.removeItem('winchAccess')
         user.value = null
         session.value = null
+        winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

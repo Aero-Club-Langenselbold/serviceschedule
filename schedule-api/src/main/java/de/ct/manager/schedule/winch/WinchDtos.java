@@ -20,6 +20,10 @@ public final class WinchDtos {
     private WinchDtos() {
     }
 
+    /** allowed: the caller is a winch driver or a winch book administrator (see WinchBookAccess). */
+    public record AccessResponse(boolean allowed) {
+    }
+
     // --- settings
 
     /**

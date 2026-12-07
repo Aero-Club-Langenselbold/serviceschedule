@@ -700,6 +700,7 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: [
                 { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A', status: 'LOW' },
                 { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK' },
+                { ...item, id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: ['Winde'], counting: 'LEVEL', quantity: 2, status: 'OK' },
                 { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY' },
                 { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK' },
                 { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
@@ -766,6 +767,9 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/operations/checklists?')) {
             const past = { ...checklistDetail().checklist, id: 'c0', date: '2026-11-20', status: 'APPROVED', checkedCount: 2, notOkCount: 1 }
             return { data: { value: { content: [checklistDetail().checklist, past], totalElements: 2 } }, error: {} }
+        } else if (url === '/maintenance/winch/access') {
+            // winch driver unless a test sets globalThis.__winchNoAccess
+            return { data: { value: { allowed: !(globalThis as any).__winchNoAccess } }, error: {} }
         } else if (url === '/maintenance/winch/days/today') {
             return { data: { value: winchDay() }, error: {} }
         } else if (url === '/maintenance/winch/days/2026-11-20') {

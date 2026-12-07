@@ -15,6 +15,10 @@
       <form v-if="mode === 'kiosk'" class="space-y-5" data-kiosk-login @submit.prevent="onKioskSubmit">
         <Messages :errorMessage="loginError" :successMessage="successMessage" />
         <p class="text-sm text-muted">{{ $t('login.kiosk.hint') }}</p>
+        <!-- the operation belongs to the device (cookie), not to the member: preselected on the next sign in -->
+        <UFormField :label="$t('kiosk.operations.label')" :help="$t('kiosk.operations.hint')">
+          <KioskOperationPicker v-model="kioskOperation" />
+        </UFormField>
         <UFormField :label="$t('login.kiosk.username')">
           <UInput v-model="kioskCredentials.username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" size="xl" class="w-full" data-kiosk-username />
         </UFormField>
@@ -133,16 +137,26 @@ const kioskCredentials = reactive({ username: '' })
 // digits as the number pin input reports them; empty fields are undefined
 const pin = ref<(number | undefined)[]>([])
 const pinValue = computed(() => pin.value.map(digit => digit ?? '').join(''))
-const kioskComplete = computed(() => !!kioskCredentials.username.trim() && /^\d{6}$/.test(pinValue.value))
+const kioskOperation = useKioskOperation()
+const kioskComplete = computed(() => !!kioskOperation.value && !!kioskCredentials.username.trim() && /^\d{6}$/.test(pinValue.value))
+watch(kioskOperation, () => {
+  loginError.value = null
+})
 
 const onKioskSubmit = async () => {
+  if (!kioskOperation.value) {
+    // the PIN submits itself when complete, so say what is missing
+    loginError.value = t('login.kiosk.chooseOperation')
+    return
+  }
   if (!kioskComplete.value || working.value) {
     return
   }
   working.value = true
   try {
     await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value })
-    await navigateTo(KIOSK_HOME)
+    // the start page of the operation: winch book, checklists or workshop schedule
+    await navigateTo(kioskStartPath(kioskOperation.value, userStore.canUseWinch))
   } catch (error) {
     loginError.value = error instanceof KioskLoginError && error.reason === 'locked' ? t('login.kiosk.locked') : t('login.kiosk.invalid')
     pin.value = []

@@ -302,7 +302,7 @@ public class LogbookService {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
                 }
                 if (!item.fits(aircraft)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The spare part does not fit the aircraft type");
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The item does not fit the aircraft");
                 }
                 material = new LogbookMaterial();
                 material.setEntry(entry);

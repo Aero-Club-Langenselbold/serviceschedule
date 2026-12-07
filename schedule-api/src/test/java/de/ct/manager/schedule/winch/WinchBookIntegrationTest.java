@@ -53,6 +53,23 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void addOtherUser() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')");
+        // Only winch drivers and winch book administrators use the winch book: the three users are winch drivers. The
+        // members are spelled differently from the usernames (drivers are found ignoring case), so the names in the
+        // responses stay the usernames (names are resolved by the exact e-mail address).
+        jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('wb-winch', 0, 'Winde fahren', false)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, max_assignments, min_assignments) VALUES "
+                + "('wb-test', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01', 0, 0), "
+                + "('wb-other', 0, 'Otto', 'Other', 'OTHER@test.com', '1990-01-01', 0, 0), "
+                + "('wb-admin', 0, 'Anna', 'Admin', 'ADMIN@test.de', '1990-01-01', 0, 0)");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES "
+                + "('wb-test', 'wb-winch', true), ('wb-other', 'wb-winch', true), ('wb-admin', 'wb-winch', true)");
+        driverService("wb-winch");
+    }
+
+    /** Chooses the service of the winch drivers (null: none). */
+    private void driverService(String serviceId) {
+        jdbcTemplate.update("DELETE FROM winch_book_setting");
+        jdbcTemplate.update("INSERT INTO winch_book_setting (id, version, winch_driver_service_id) VALUES ('winch-book', 0, ?)", serviceId);
     }
 
     @AfterEach
@@ -61,7 +78,8 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
                 "maintenance_logbook_entry", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
                 "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident", "winch_rope_day",
                 "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type",
-                "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions")) {
+                "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions",
+                "participant_service", "participant", "service")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = '9999'");
@@ -180,6 +198,122 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO winch_day_driver (day_id, user_id) VALUES (?, ?)", dayId, USER_ID);
         jdbcTemplate.update("INSERT INTO winch_incident (id, version, day_id, rope_id, type_id, driver_id, created_at) VALUES (?, 0, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
                 dayId + "-i", dayId, ropeId, typeId, USER_ID);
+    }
+
+    // --- who uses the winch book
+
+    /**
+     * The first calls of {@link #callEverything} a winch driver passes; the trainings at the end are refused with 403
+     * behind the gate too, because only instructors enter them (see WinchTrainingIntegrationTest).
+     */
+    private static final int PAST_THE_GATE = 11;
+
+    /** Every endpoint of the winch book a winch driver may call, with a body where it needs one. */
+    private List<ResponseEntity<String>> callEverything(HttpHeaders headers, String seil1, String riss) {
+        String today = "maintenance/winch/days/" + today();
+        return List.of(
+                call(HttpMethod.GET, "maintenance/winch/settings", headers, null),
+                call(HttpMethod.GET, "maintenance/winch/days/today", headers, null),
+                call(HttpMethod.GET, today, headers, null),
+                call(HttpMethod.PUT, today + "/remark", headers, Map.of("text", "Westwind")),
+                call(HttpMethod.PUT, today + "/ropes/" + seil1 + "/remark", headers, Map.of("text", "neu gespleißt")),
+                call(HttpMethod.PUT, today + "/ropes/" + seil1 + "/launches", headers, Map.of("launches", 3)),
+                call(HttpMethod.POST, "maintenance/winch/ropes/" + seil1 + "/launches", headers, null),
+                addIncident(headers, seil1, riss, null),
+                call(HttpMethod.DELETE, "maintenance/winch/incidents/unknown", headers, null),
+                call(HttpMethod.GET, "maintenance/winch/photos/unknown", headers, null),
+                call(HttpMethod.DELETE, "maintenance/winch/photos/unknown", headers, null),
+                call(HttpMethod.POST, today + "/trainings", headers, Map.of("studentId", "unknown", "launches", 1)),
+                call(HttpMethod.PUT, "maintenance/winch/trainings/unknown", headers, Map.of("launches", 1)),
+                call(HttpMethod.DELETE, "maintenance/winch/trainings/unknown", headers, null));
+    }
+
+    private boolean access(HttpHeaders headers) throws Exception {
+        ResponseEntity<String> response = call(HttpMethod.GET, "maintenance/winch/access", headers, null);
+        expectStatus(response, HttpStatus.OK);
+        return json(response).get("allowed").asBoolean();
+    }
+
+    @Test
+    void testOnlyWinchDriversAndWinchBookAdministratorsUseTheWinchBook() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        HttpHeaders driver = createHeadersWithToken(USER);
+        HttpHeaders member = other();
+        HttpHeaders memberKiosk = kiosk("other@test.com");
+
+        // other@test.com loses the service of the winch drivers: neither the session nor the tablet gets in
+        jdbcTemplate.update("DELETE FROM participant_service WHERE participant_id = 'wb-other'");
+        Assertions.assertThat(access(member)).isFalse();
+        Assertions.assertThat(access(memberKiosk)).isFalse();
+        for (HttpHeaders headers : List.of(member, memberKiosk)) {
+            Assertions.assertThat(callEverything(headers, seil1, riss)).allSatisfy(response -> expectStatus(response, HttpStatus.FORBIDDEN));
+        }
+        Assertions.assertThat(upload(member, seil1, JPEG, "seil.jpg", MediaType.IMAGE_JPEG).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM winch_day", Long.class)).isZero();
+
+        // the winch driver gets in, in the session and on the tablet; the answers past the gate are the usual ones
+        Assertions.assertThat(access(driver)).isTrue();
+        Assertions.assertThat(access(kiosk("test@test.com"))).isTrue();
+        Assertions.assertThat(callEverything(driver, seil1, riss).subList(0, PAST_THE_GATE)).noneSatisfy(response ->
+                Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        // the rest of the maintenance module stays open to every member, the entries of the winch book in the logbook too
+        expectStatus(call(HttpMethod.GET, "maintenance/logbook", member, null), HttpStatus.OK);
+        expectStatus(call(HttpMethod.GET, "maintenance/defects", member, null), HttpStatus.OK);
+        expectStatus(call(HttpMethod.GET, "operations/overview", memberKiosk, null), HttpStatus.OK);
+    }
+
+    @Test
+    void testMaintenanceAndOperationsAdministratorsUseTheWinchBookWithoutTheService() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        jdbcTemplate.update("DELETE FROM participant_service");
+
+        Assertions.assertThat(access(createHeadersWithToken(USER))).isFalse();
+        Assertions.assertThat(access(createHeadersWithToken(ADMIN))).isTrue();
+        Assertions.assertThat(callEverything(createHeadersWithToken(ADMIN), seil1, riss).subList(0, PAST_THE_GATE)).noneSatisfy(response ->
+                Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        // the rights of an administrator do not count on a tablet
+        Assertions.assertThat(access(kiosk("admin@test.de"))).isFalse();
+
+        for (String permission : List.of("PERMISSION_MAINTENANCE_MANAGE", "PERMISSION_OPERATIONS_MANAGE")) {
+            jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", OTHER_ID, permission);
+            Assertions.assertThat(access(other())).as(permission).isTrue();
+            expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null), HttpStatus.OK);
+            jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        }
+        // schedule administrators are no winch book administrators
+        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", OTHER_ID, "PERMISSION_SCHEDULE_MANAGE");
+        Assertions.assertThat(access(other())).isFalse();
+        expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null), HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void testWithoutTheServiceOfTheWinchDriversNobodyButTheAdministratorsGetsIn() throws Exception {
+        Assertions.assertThat(access(createHeadersWithToken(USER))).isTrue();
+        driverService(null);
+        Assertions.assertThat(access(createHeadersWithToken(USER))).isFalse();
+        Assertions.assertThat(access(kiosk("test@test.com"))).isFalse();
+        expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null), HttpStatus.FORBIDDEN);
+        expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", ADMIN, null), HttpStatus.OK);
+        // another service is no winch driver service
+        jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('wb-fl', 0, 'Flugleiter', false)");
+        driverService("wb-fl");
+        Assertions.assertThat(access(createHeadersWithToken(USER))).isFalse();
+        // users without member never get in
+        jdbcTemplate.update("DELETE FROM participant_service WHERE participant_id = 'wb-test'");
+        jdbcTemplate.update("DELETE FROM participant WHERE id = 'wb-test'");
+        driverService("wb-winch");
+        Assertions.assertThat(access(createHeadersWithToken(USER))).isFalse();
+    }
+
+    @Test
+    void testAskingForTheAccessNeedsASignIn() {
+        expectStatus(restTemplate.exchange(createURLWithPort("maintenance/winch/access"), HttpMethod.GET, HttpEntity.EMPTY, String.class),
+                HttpStatus.UNAUTHORIZED);
     }
 
     // --- settings
@@ -761,6 +895,8 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         String weakLink = inventoryItem("Sollbruchstelle", "CONSUMABLE", 10, null, null);
         String drum = inventoryItem("Seiltrommel", "SPARE_PART", 2, "OTHER", List.of("Winde"));
         String wing = inventoryItem("Flächenschoner", "SPARE_PART", 2, "AIRCRAFT", null);
+        // consumables of a category follow the same rule as spare parts
+        String gliderWax = inventoryItem("Flugzeugpolitur", "CONSUMABLE", 2, "AIRCRAFT", null);
         HttpHeaders user = createHeadersWithToken(USER);
 
         // a quantity is needed for items counted in units, spare parts need the winch linked and must fit it
@@ -769,6 +905,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", "missing", "quantity", 1))), HttpStatus.BAD_REQUEST);
         linkWinch();
         expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", wing, "quantity", 1))), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(Map.of("itemId", gliderWax, "quantity", 1))), HttpStatus.BAD_REQUEST);
         Assertions.assertThat(stock(weakLink)).isEqualTo(10);
 
         ResponseEntity<String> recorded = addIncident(user, seil1, riss, null,

@@ -15,7 +15,7 @@
 
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <UInput v-model="search" icon="i-lucide-search" :placeholder="$t('maintenance.inventory.search')" class="sm:w-64" />
-      <USelect v-if="kind === 'SPARE_PART'" v-model="typeFilter" :items="typeFilterItems" :aria-label="$t('maintenance.inventory.fits')" class="sm:w-52" />
+      <USelect v-model="typeFilter" :items="typeFilterItems" :aria-label="$t('maintenance.inventory.fits')" class="sm:w-52" data-fits-filter />
       <USwitch v-model="shortOnly" :label="$t('maintenance.inventory.shortOnly')" class="sm:ml-auto" />
     </div>
 
@@ -31,7 +31,7 @@
           </div>
           <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             <span v-if="item.location" class="inline-flex items-center gap-1"><UIcon name="i-lucide-map-pin" class="size-3.5" />{{ item.location }}</span>
-            <span v-if="item.kind === 'SPARE_PART'" class="inline-flex items-center gap-1">
+            <span v-if="item.category" class="inline-flex items-center gap-1" data-item-fits>
               <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
             </span>
             <span v-if="item.counting === 'COUNT' && item.minQuantity !== null" class="inline-flex items-center gap-1">
@@ -84,7 +84,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { AircraftTypeOption, InventoryItem, InventoryKind } from '~/types/maintenance'
+import type { Aircraft, AircraftTypeOption, InventoryItem, InventoryKind } from '~/types/maintenance'
 
 definePageMeta({
   middleware: ['authenticated']
@@ -105,7 +105,6 @@ const aircraftTypes = ref<AircraftTypeOption[]>([])
 const loaded = ref(false)
 const errorMessage = ref<string | null>(null)
 const search = ref('')
-const typeFilter = ref(ALL_TYPES)
 const shortOnly = ref(false)
 
 // The tab lives in the URL, so it survives a reload.
@@ -120,7 +119,14 @@ const tabs = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value =>
   badge: items.value.filter(item => item.kind === value).length || undefined
 })))
 
-/** Filter values: a category ("AIRCRAFT") or a type of a category ("AIRCRAFT|ASK 21"). */
+/**
+ * Filter values: a category ("AIRCRAFT") or a type of a category ("AIRCRAFT|ASK 21"), kept in the URL (?fits=). Links may
+ * name an aircraft/equipment instead (?aircraft=<id>, e.g. the winch book), which becomes the type of it once loaded.
+ */
+const typeFilter = computed({
+  get: () => typeof route.query.fits === 'string' && route.query.fits ? route.query.fits : ALL_TYPES,
+  set: (value: string) => router.replace({ query: { ...route.query, fits: value === ALL_TYPES ? undefined : value } })
+})
 const typeFilterItems = computed(() => [
   [{ label: t('maintenance.inventory.allTypes'), value: ALL_TYPES }],
   ...EQUIPMENT_CATEGORIES.map((category) => {
@@ -134,12 +140,14 @@ const typeFilterItems = computed(() => [
     ]
   })
 ])
+/** Items usable there: of the category (and type), and consumables without category, which fit everything. */
 const fitsFilter = (item: InventoryItem) => {
   if (typeFilter.value === ALL_TYPES) {
     return true
   }
   const [category, type] = typeFilter.value.split('|')
-  return item.category === category && (!type || !item.aircraftTypes.length || item.aircraftTypes.includes(type))
+  return (!item.category && item.kind !== 'SPARE_PART')
+    || (item.category === category && (!type || !item.aircraftTypes.length || item.aircraftTypes.includes(type)))
 }
 
 const visible = computed(() => {
@@ -147,7 +155,7 @@ const visible = computed(() => {
   return items.value
     .filter(item => item.kind === kind.value)
     .filter(item => !query || item.name.toLocaleLowerCase(locale.value).includes(query) || item.location?.toLocaleLowerCase(locale.value).includes(query))
-    .filter(item => kind.value !== 'SPARE_PART' || fitsFilter(item))
+    .filter(fitsFilter)
     .filter(item => !shortOnly.value || item.status !== 'OK')
 })
 
@@ -234,5 +242,16 @@ const fetchData = async () => {
   loaded.value = !itemResult.error.value
 }
 
-onMounted(fetchData)
+/** ?aircraft=<id> becomes the filter of its category and type. */
+const applyAircraftFilter = async () => {
+  const aircraftId = route.query.aircraft
+  if (typeof aircraftId !== 'string' || !aircraftId) {
+    return
+  }
+  const { data } = await useAPI<Aircraft[]>('/maintenance/aircraft', { method: 'GET' })
+  const aircraft = data.value?.find(candidate => candidate.id === aircraftId)
+  await router.replace({ query: { ...route.query, aircraft: undefined, fits: aircraft ? `${aircraft.category}|${aircraft.type}` : route.query.fits } })
+}
+
+onMounted(() => Promise.all([fetchData(), applyAircraftFilter()]))
 </script>

@@ -26,12 +26,28 @@ const KIOSK_PATHS: RegExp[] = [
 // of /settings, the former path /maintenance/winch/settings only redirects there)
 const KIOSK_EXCLUDED = /^\/maintenance\/templates$/
 
-export function isKioskPath(path: string) {
-  const normalized = path.length > 1 ? path.replace(/\/+$/, '') : path
+// pages every kiosk session opens whatever operation was chosen
+const KIOSK_ALWAYS = /^\/(kiosk|login|permission-denied|achievements)$/
+
+const normalize = (path: string) => path.length > 1 ? path.replace(/\/+$/, '') : path
+
+/**
+ * Whether a kiosk session may open the path: the maintenance and operations pages a plain member reaches and, once an
+ * operation was chosen on the device, only the areas of that operation.
+ */
+export function isKioskPath(path: string, operation: KioskOperation | null = null) {
+  const normalized = normalize(path)
   if (KIOSK_EXCLUDED.test(normalized)) {
     return false
   }
-  return KIOSK_PATHS.some(pattern => pattern.test(normalized)) || /^\/maintenance\/[^/]+$/.test(normalized)
+  if (!KIOSK_PATHS.some(pattern => pattern.test(normalized)) && !/^\/maintenance\/[^/]+$/.test(normalized)) {
+    return false
+  }
+  if (!operation || KIOSK_ALWAYS.test(normalized)) {
+    return true
+  }
+  const destination = activeKioskDestination(normalized)
+  return !!destination && kioskOperation(operation).destinations.includes(destination)
 }
 
 /** The sign in mode chosen on this device (kept in the browser, regular by default). */
@@ -64,6 +80,86 @@ export const KIOSK_DESTINATIONS = [
   { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule' },
   { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory' }
 ] as const
+
+export type KioskOperation = 'winch' | 'flight' | 'workshop'
+export type KioskDestination = typeof KIOSK_DESTINATIONS[number]['to']
+
+/**
+ * The operations ("Betrieb") a kiosk tablet is used for, chosen per device: the page a kiosk session starts on and the
+ * areas it reaches (in this order in the header and on the start page). `label`/`hint` are i18n keys.
+ */
+export const KIOSK_OPERATIONS: readonly {
+  value: KioskOperation, icon: string, label: string, hint: string, start: KioskDestination, destinations: readonly KioskDestination[],
+  // the bar of areas in the kiosk header; the winch operation has none, the winch book links checklists, defects,
+  // logbook and inventory itself and the logo leads back to it
+  areaMenu: boolean
+}[] = [
+  { value: 'winch', icon: 'i-lucide-truck', label: 'kiosk.operations.winch', hint: 'kiosk.operations.winchHint', start: '/maintenance/winch',
+    destinations: ['/maintenance/winch', '/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: false },
+  { value: 'flight', icon: 'i-lucide-plane-takeoff', label: 'kiosk.operations.flight', hint: 'kiosk.operations.flightHint', start: '/operations',
+    destinations: ['/operations', '/maintenance/defects', '/maintenance/logbook'], areaMenu: true },
+  { value: 'workshop', icon: 'i-lucide-wrench', label: 'kiosk.operations.workshop', hint: 'kiosk.operations.workshopHint', start: '/maintenance/schedule',
+    destinations: ['/maintenance/schedule', '/maintenance', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: true }
+]
+
+export const kioskOperation = (value: KioskOperation) => KIOSK_OPERATIONS.find(item => item.value === value)!
+
+const isKioskOperation = (value: unknown): value is KioskOperation => KIOSK_OPERATIONS.some(item => item.value === value)
+
+/** The cookie keeping the operation of this device (not of the user): a year, the longest browsers keep a cookie anyway. */
+export const KIOSK_OPERATION_COOKIE = 'kioskOperation'
+const KIOSK_OPERATION_MAX_AGE = 60 * 60 * 24 * 365
+
+/** The operation chosen on this device, null if none was chosen yet. */
+export function storedKioskOperation(): KioskOperation | null {
+  if (!import.meta.client) {
+    return null
+  }
+  const value = document.cookie.split(';').map(part => part.trim().split('='))
+    .find(([name]) => name === KIOSK_OPERATION_COOKIE)?.[1]
+  return isKioskOperation(value) ? value : null
+}
+
+/** Keeps the operation on this device; null forgets it. */
+export function storeKioskOperation(operation: KioskOperation | null) {
+  if (import.meta.client) {
+    document.cookie = `${KIOSK_OPERATION_COOKIE}=${operation ?? ''}; path=/; max-age=${operation ? KIOSK_OPERATION_MAX_AGE : 0}; SameSite=Lax`
+  }
+}
+
+/** The operation of this device, shared by the header, the start page and the middleware; setting it stores the cookie. */
+export function useKioskOperation() {
+  const state = useState<KioskOperation | null>('kioskOperation', () => storedKioskOperation())
+  return computed<KioskOperation | null>({
+    get: () => state.value,
+    set: (value) => {
+      state.value = value
+      storeKioskOperation(value)
+    }
+  })
+}
+
+/**
+ * The areas of the kiosk for the operation (all without one); the winch book only for those who may use it (winch
+ * drivers, winch book administrators).
+ */
+export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean) {
+  const allowed = operation ? kioskOperation(operation).destinations : KIOSK_DESTINATIONS.map(item => item.to)
+  return allowed.map(to => KIOSK_DESTINATIONS.find(item => item.to === to)!)
+    .filter(item => canUseWinch || item.to !== '/maintenance/winch')
+}
+
+/**
+ * Where a kiosk session starts: the start page of the operation; the tiles if none was chosen or the winch book is
+ * closed to the user (the tiles explain why).
+ */
+export function kioskStartPath(operation: KioskOperation | null, canUseWinch: boolean): string {
+  if (!operation) {
+    return KIOSK_HOME
+  }
+  const start = kioskOperation(operation).start
+  return start === '/maintenance/winch' && !canUseWinch ? KIOSK_HOME : start
+}
 
 /** The destination a path belongs to: the longest matching one (an aircraft board belongs to the maintenance overview). */
 export function activeKioskDestination(path: string) {

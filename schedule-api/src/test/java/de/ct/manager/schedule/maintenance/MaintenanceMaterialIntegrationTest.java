@@ -54,7 +54,7 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
         item.put("counting", counting);
         item.put("quantity", quantity);
         item.put("unit", "COUNT".equals(counting) ? "l" : null);
-        item.put("category", "AIRCRAFT");
+        item.put("category", "SPARE_PART".equals(kind) ? "AIRCRAFT" : null);
         item.put("aircraftTypes", aircraftTypes);
         return create("inventory", item);
     }
@@ -198,12 +198,40 @@ class MaintenanceMaterialIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(call(HttpMethod.POST, "tasks/" + task + "/materials", USER, usage(winchPart, 1)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 
-        // spare parts need a category, consumables never keep one
+        // spare parts need a category, consumables may go without one
         request.remove("category");
         Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, request).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         request.put("kind", "CONSUMABLE");
-        request.put("category", "OTHER");
         Assertions.assertThat(json(call(HttpMethod.POST, "inventory", ADMIN, request)).get("category").isNull()).isTrue();
+    }
+
+    @Test
+    void testConsumablesOfACategoryFitOnlyIt() throws Exception {
+        String winch = create("aircraft", Map.of("category", "OTHER", "type", "Winde", "registration", "Winde 1"));
+        String glider = create("aircraft", Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
+        Map<String, Object> request = new HashMap<>(Map.of("name", "Seilfett", "kind", "CONSUMABLE", "counting", "COUNT", "quantity", 5,
+                "category", "OTHER", "aircraftTypes", List.of(" Winde ")));
+        JsonNode created = json(call(HttpMethod.POST, "inventory", ADMIN, request));
+        Assertions.assertThat(created.get("category").asText()).isEqualTo("OTHER");
+        Assertions.assertThat(created.get("aircraftTypes").get(0).asText()).isEqualTo("Winde");
+        String grease = created.get("id").asText();
+        String cleaner = item("Reiniger", "CONSUMABLE", "COUNT", 5, null);
+
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + task(winch) + "/materials", USER, usage(grease, 1)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        String gliderTask = task(glider);
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + gliderTask + "/materials", USER, usage(grease, 1)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // a consumable without category fits everything
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + gliderTask + "/materials", USER, usage(cleaner, 1)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(stock(grease)).isEqualTo(4);
+
+        // types only within a category: removing it drops them
+        request.remove("category");
+        JsonNode general = json(call(HttpMethod.PUT, "inventory/" + grease, ADMIN, request));
+        Assertions.assertThat(general.get("category").isNull()).isTrue();
+        Assertions.assertThat(general.get("aircraftTypes")).isEmpty();
     }
 
     @Test

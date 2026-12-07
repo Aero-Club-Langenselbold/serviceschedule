@@ -26,6 +26,13 @@ describe('itemFits', () => {
     expect(itemFits({ kind: 'SPARE_PART', category: 'OTHER', aircraftTypes: ['Winde'] }, winch)).toBe(true)
   })
 
+  it('fits consumables of a category like spare parts', () => {
+    expect(itemFits({ kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: ['Winde'] }, winch)).toBe(true)
+    expect(itemFits({ kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: [] }, ask21)).toBe(false)
+    expect(itemFits({ kind: 'CONSUMABLE', category: 'AIRCRAFT', aircraftTypes: ['LS 8'] }, ask21)).toBe(false)
+    expect(itemFits({ kind: 'CONSUMABLE', category: 'AIRCRAFT', aircraftTypes: [] }, null)).toBe(false)
+  })
+
   it('offers no spare parts while no aircraft is chosen', () => {
     expect(itemFits({ kind: 'SPARE_PART', category: 'AIRCRAFT', aircraftTypes: [] }, null)).toBe(false)
     expect(itemFits({ kind: 'CONSUMABLE', category: null, aircraftTypes: [] }, undefined)).toBe(true)

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 describe('User Store', () => {
     let userStore: ReturnType<typeof useUserStore>
@@ -239,5 +239,43 @@ describe('User Store kiosk mode', () => {
         await userStore.loginKiosk({ username: 'anna@example.org', pin: '123456' })
         await userStore.logout()
         expect(userStore.isKiosk).toBe(false)
+    })
+
+    describe('winch book access', () => {
+        let userStore: ReturnType<typeof useUserStore>
+
+        beforeEach(async () => {
+            userStore = useUserStore()
+            await userStore.logout()
+        })
+
+        afterEach(() => {
+            delete (globalThis as any).__winchNoAccess
+        })
+
+        it('is asked at every sign in', async () => {
+            expect(userStore.canUseWinch).toBe(false)
+            await userStore.login({ username: 'testuser', password: 'password' })
+            expect(userStore.canUseWinch).toBe(true)
+            ;(globalThis as any).__winchNoAccess = true
+            await userStore.loginKiosk({ username: 'anna@example.org', pin: '123456' })
+            expect(userStore.canUseWinch).toBe(false)
+        })
+
+        it('is kept on the device until the sign out', async () => {
+            await userStore.login({ username: 'testuser', password: 'password' })
+            expect(localStorage.getItem('winchAccess')).toBe('true')
+            userStore.winchAccess = null
+            await userStore.validate()
+            expect(userStore.canUseWinch).toBe(true)
+
+            await userStore.logout()
+            expect(userStore.canUseWinch).toBe(false)
+            expect(localStorage.getItem('winchAccess')).toBeNull()
+        })
+
+        it('is closed while signed out', async () => {
+            expect(await userStore.refreshWinchAccess()).toBe(false)
+        })
     })
 })

@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import Logbook from '~/pages/maintenance/logbook.vue'
 
 const stubs = { ConfirmationDialog: true }
@@ -43,6 +43,45 @@ it ('Shows a day of the winch book read only and opens it in the winch book', as
   expect(detail.querySelector('[data-edit-entry]')).toBeNull()
   expect(detail.querySelector('[data-add-photo]')).toBeNull()
   expect(page.find('[data-kind-filter="WINCH_BOOK"]').text()).toBe('Winch book')
+})
+
+afterEach(() => {
+  delete (globalThis as any).__winchNoAccess
+  useKioskOperation().value = null
+})
+
+/** The detail of the winch book day of a freshly mounted page (the slideover renders into the body). */
+const winchEntryDetail = async (mount: () => Promise<Awaited<ReturnType<typeof mountLogbook>>>) => {
+  document.querySelectorAll('[data-logbook-detail]').forEach(element => element.remove())
+  const page = await mount()
+  await vi.waitFor(() => expect(document.querySelector('[data-logbook-detail] [data-winch-entry]')).not.toBeNull())
+  return { page, detail: document.querySelector('[data-logbook-detail]')! }
+}
+
+it ('Opens the day of the winch book only for those who may use the winch book', async () => {
+  (globalThis as any).__winchNoAccess = true
+  const { page, detail } = await winchEntryDetail(() => mountLogbook('/maintenance/logbook?entry=lb-winch'))
+  // the entry itself stays readable for every member
+  expect(detail.querySelector('[data-winch-entry]')!.textContent).toContain('comes from the winch book')
+  expect(detail.querySelector('[data-entry-details]')!.textContent).toContain('Seil 1 – 14 Starts')
+  expect(detail.querySelector('[data-open-winch-day]')).toBeNull()
+  page.unmount()
+})
+
+it ('Opens the day of the winch book on a tablet only in the winch operation', async () => {
+  const kioskLogbook = async () => {
+    await useUserStore().loginKiosk({ username: 'anna@example.org', pin: '123456' })
+    return mountSuspended(Logbook, { route: '/maintenance/logbook?entry=lb-winch', global: { stubs } })
+  }
+  useKioskOperation().value = 'flight'
+  let shown = await winchEntryDetail(kioskLogbook)
+  expect(shown.detail.querySelector('[data-open-winch-day]')).toBeNull()
+  shown.page.unmount()
+
+  useKioskOperation().value = 'winch'
+  shown = await winchEntryDetail(kioskLogbook)
+  expect(shown.detail.querySelector('[data-open-winch-day]')!.getAttribute('href')).toBe('/maintenance/winch/days/2026-09-15')
+  shown.page.unmount()
 })
 
 it ('Filters by aircraft or equipment and by kind through the URL', async () => {

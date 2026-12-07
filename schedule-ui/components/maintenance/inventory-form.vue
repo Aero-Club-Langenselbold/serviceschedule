@@ -13,17 +13,21 @@
             <UInput v-model="location" :placeholder="$t('maintenance.inventory.locationPlaceholder')" maxlength="255" class="w-full" />
           </UFormField>
         </div>
-        <template v-if="form.kind === 'SPARE_PART'">
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UFormField :label="$t('maintenance.inventory.fitsCategory')" required>
-              <USelect v-model="category" :items="categoryItems" class="w-full" data-testid="inventory-category" />
-            </UFormField>
-            <UFormField :label="$t('maintenance.inventory.fits')" :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allTypes')">
-              <USelectMenu v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allTypes')" @create="addType" />
-            </UFormField>
-          </div>
-          <p class="-mt-3 text-xs text-muted">{{ $t('maintenance.inventory.fitsHint') }}</p>
-        </template>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField :label="$t('maintenance.inventory.fitsCategory')" :required="form.kind === 'SPARE_PART'">
+            <USelect v-model="categoryChoice" :items="categoryChoices" class="w-full" data-testid="inventory-category" />
+          </UFormField>
+          <UFormField
+            v-if="form.category" :label="$t('maintenance.inventory.fits')"
+            :hint="form.aircraftTypes.length ? undefined : $t('maintenance.templates.allTypes')"
+          >
+            <USelectMenu
+              v-model="form.aircraftTypes" :items="typeItems" multiple create-item class="w-full" :placeholder="$t('maintenance.templates.allTypes')"
+              data-testid="inventory-types" @create="addType"
+            />
+          </UFormField>
+        </div>
+        <p class="-mt-3 text-xs text-muted">{{ form.category ? $t('maintenance.inventory.fitsHint') : $t('maintenance.inventory.allEquipmentHint') }}</p>
         <UFormField :label="$t('maintenance.inventory.counting')">
           <URadioGroup v-model="counting" orientation="horizontal" variant="table" :items="countingItems" />
         </UFormField>
@@ -57,6 +61,7 @@
 
 <script lang="ts" setup>
 import type { AircraftTypeOption, EquipmentCategory, InventoryCounting, InventoryItem, InventoryItemInput, InventoryKind } from '~/types/maintenance'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
 const props = defineProps<{ item?: InventoryItem | null, aircraftTypes: AircraftTypeOption[], kind?: InventoryKind }>()
 const emit = defineEmits<{ saved: [item: InventoryItem] }>()
@@ -82,19 +87,29 @@ const saving = ref(false)
 const kindItems = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value => ({ label: t(`maintenance.inventory.kinds.${value}`), value })))
 const countingItems = computed(() => (['COUNT', 'LEVEL'] as const).map(value => ({ label: t(`maintenance.inventory.countings.${value}`), value })))
 const levelItems = computed(() => INVENTORY_LEVELS.map(value => ({ label: levelName(value), value })))
-// a consumable has no category; a spare part starts with aircraft and keeps its types only within its category
-const category = computed({
-  get: () => form.value.category ?? 'AIRCRAFT',
-  set: (value: EquipmentCategory) => {
-    if (value !== form.value.category) {
-      form.value.category = value
+// A spare part needs a category, a consumable may have one (none = fits everything); types are kept only within the category.
+const categoryChoices = computed(() => form.value.kind === 'SPARE_PART'
+  ? categoryItems.value
+  : [{ label: t('maintenance.inventory.allEquipment'), value: NO_SELECTION, icon: 'i-lucide-boxes' }, ...categoryItems.value])
+const categoryChoice = computed({
+  get: () => form.value.category ?? NO_SELECTION,
+  set: (value: EquipmentCategory | typeof NO_SELECTION) => {
+    const chosen = value === NO_SELECTION ? null : value
+    if (chosen !== form.value.category) {
+      form.value.category = chosen
       form.value.aircraftTypes = []
       createdTypes.value = []
     }
   }
 })
+// a spare part cannot go without category: switching the kind starts it with aircraft
+watch(() => form.value.kind, (kind) => {
+  if (kind === 'SPARE_PART' && !form.value.category) {
+    categoryChoice.value = 'AIRCRAFT'
+  }
+})
 const typeItems = computed(() => [...new Set([
-  ...props.aircraftTypes.filter(option => option.category === category.value).map(option => option.type),
+  ...props.aircraftTypes.filter(option => option.category === form.value.category).map(option => option.type),
   ...createdTypes.value, ...form.value.aircraftTypes
 ])].sort((a, b) => a.localeCompare(b)))
 
@@ -112,6 +127,9 @@ const counting = computed({
 watch(open, (isOpen) => {
   if (isOpen) {
     form.value = props.item ? { ...props.item, aircraftTypes: [...props.item.aircraftTypes] } : empty()
+    if (form.value.kind === 'SPARE_PART' && !form.value.category) {
+      form.value.category = 'AIRCRAFT'
+    }
     location.value = props.item?.location ?? ''
     unit.value = props.item?.unit ?? ''
     comment.value = props.item?.comment ?? ''
@@ -141,8 +159,8 @@ const save = async () => {
     unit: count ? unit.value.trim() || null : null,
     minQuantity: count ? minQuantity.value : null,
     comment: comment.value.trim() || null,
-    category: form.value.kind === 'SPARE_PART' ? category.value : null,
-    aircraftTypes: form.value.kind === 'SPARE_PART' ? form.value.aircraftTypes : []
+    category: form.value.category,
+    aircraftTypes: form.value.category ? form.value.aircraftTypes : []
   }
   const { data, error } = props.item
     ? await useAPI<InventoryItem>(`/maintenance/inventory/${props.item.id}`, { method: 'PUT', body })

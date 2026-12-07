@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, user } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, user } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -115,8 +115,8 @@ const menu = computed(() => {
       ...(canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
     ]
   })
-  // Every signed in user fills in the start/end of operations checklists and writes the winch book; operations
-  // administrators search the archive. The winch book is set up in a tab of the settings.
+  // Every signed in user fills in the start/end of operations checklists; winch drivers and winch book administrators
+  // write the winch book; operations administrators search the archive. The winch book is set up in a tab of the settings.
   items.push({
     label: t('nav.operations.menu'),
     icon: 'i-lucide-clipboard-check',
@@ -124,7 +124,7 @@ const menu = computed(() => {
     children: [
       { label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' },
       ...(canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
-      { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' },
+      ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
       // operations administrators do not necessarily see the members menu, so the training is listed here too
       ...(canManageWinchTraining.value && !canManageMembers.value
         ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]

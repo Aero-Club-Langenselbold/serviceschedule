@@ -60,7 +60,8 @@ export default defineI18nLocale(async locale => {
           pin: 'Kiosk PIN',
           submit: 'Sign in to kiosk mode',
           invalid: 'Wrong e-mail address or PIN – or no kiosk PIN is set for this account.',
-          locked: 'Too many failed attempts. The kiosk sign in of this account is locked for 15 minutes.'
+          locked: 'Too many failed attempts. The kiosk sign in of this account is locked for 15 minutes.',
+          chooseOperation: 'First choose the operation this device is used for.'
         }
       },
       achievements: {
@@ -142,6 +143,20 @@ export default defineI18nLocale(async locale => {
         badge: 'Kiosk',
         logout: 'Log out',
         navigation: 'Areas',
+        operations: {
+          label: 'Operation',
+          hint: 'Kept on this device and preselected next time.',
+          choose: 'Choose operation',
+          change: 'Change operation',
+          none: 'No operation has been chosen for this device yet. Choose above what it is used for.',
+          winchClosed: 'The winch book is open to winch drivers and maintenance and operations administrators only.',
+          winch: 'Winch operation',
+          winchHint: 'Starts in the winch book',
+          flight: 'Flight operation',
+          flightHint: 'Starts with the checklists',
+          workshop: 'Workshop operation',
+          workshopHint: 'Starts in the workshop schedule'
+        },
         hints: {
           checklists: 'Tick off the start and end of operations',
           maintenance: 'Aircraft, equipment and maintenance tasks',
@@ -1001,7 +1016,9 @@ export default defineI18nLocale(async locale => {
           locationPlaceholder: 'e.g. Shelf A, compartment 2',
           fits: 'Fits types',
           fitsCategory: 'Fits category',
-          fitsHint: 'Leave empty so the spare part fits every type of the category.',
+          fitsHint: 'Leave empty so the item fits every type of the category.',
+          allEquipment: 'All equipment',
+          allEquipmentHint: 'Without a category the consumable fits every aircraft, vehicle and equipment.',
           counting: 'Counted as',
           countings: { COUNT: 'Quantity', LEVEL: 'Enough / Low / Empty' },
           quantity: 'Stock',

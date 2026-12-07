@@ -13,7 +13,15 @@
 <script lang="ts" setup>
 // AchievementToaster: the big toast for new trophies, also in kiosk sessions (does nothing while the feature is off).
 // The kiosk mode (shared tablet) has its own header and larger touch targets, see assets/css/main.css.
-const { isKiosk } = storeToRefs(useUserStore())
+const userStore = useUserStore()
+const { isKiosk, isLoggedIn } = storeToRefs(userStore)
+
+// whether the winch book is open to the user (winch drivers) changes with the services of the member: asked on start
+onMounted(() => {
+  if (isLoggedIn.value) {
+    userStore.refreshWinchAccess()
+  }
+})
 
 useHead({
   htmlAttrs: {

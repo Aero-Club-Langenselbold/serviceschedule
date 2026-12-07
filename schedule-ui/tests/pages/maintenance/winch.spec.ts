@@ -191,6 +191,9 @@ it ('Links the logbook of the winch (the earlier days) for everybody and the set
   const userPage = await mountWinch()
   await flushPromises()
   expect(userPage.find('[data-winch-logbook]').attributes('href')).toBe('/maintenance/logbook?aircraft=w1')
+  // next to it the inventory (material of the incidents), filtered to what fits the winch
+  expect(userPage.find('[data-winch-inventory]').attributes('href')).toBe('/maintenance/inventory?aircraft=w1')
+  expect(userPage.find('[data-winch-inventory]').text()).toBe('Inventory')
   expect(userPage.find('[data-history-link]').exists()).toBe(false)
   expect(userPage.find('[data-winch-unlinked]').exists()).toBe(false)
   expect(userPage.find('[data-settings-link]').exists()).toBe(false)
@@ -243,6 +246,8 @@ it ('Hides the defect part while the winch book is not linked to the defect book
     expect(page.find('[data-report-defect]').exists()).toBe(false)
     expect(page.find('[data-winch-defects]').exists()).toBe(false)
     expect(page.find('[data-winch-logbook]').exists()).toBe(false)
+    // the inventory does not need the link, but without it there is nothing to filter by
+    expect(page.find('[data-winch-inventory]').attributes('href')).toBe('/maintenance/inventory')
     expect(page.find('[data-open-defects]').exists()).toBe(false)
     expect(page.find('[data-winch-checklists]').exists()).toBe(false)
     // without the link there is no logbook for the earlier days, which the page tells

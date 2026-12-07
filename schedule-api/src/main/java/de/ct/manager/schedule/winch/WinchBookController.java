@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
+import de.ct.manager.schedule.winch.WinchDtos.AccessResponse;
 import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LogbookTextsRequest;
 import de.ct.manager.schedule.winch.WinchDtos.WinchDriverServiceRequest;
@@ -41,19 +42,29 @@ import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingRequest;
 import jakarta.validation.Valid;
 
 /**
- * The winch book. It lives under /maintenance so kiosk sessions reach it; who may do what is decided in
- * {@link WinchBookService}.
+ * The winch book. It lives under /maintenance so kiosk sessions reach it. Only winch drivers and winch book
+ * administrators use it at all ({@link WinchBookAccess}, 403 for everybody else); who may do what inside is decided
+ * in {@link WinchBookService}.
  */
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/winch")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("@winchBookAccess.canUse(authentication)")
 public class WinchBookController {
 
     private final WinchBookService winchBookService;
+    private final WinchBookAccess winchBookAccess;
 
-    public WinchBookController(WinchBookService winchBookService) {
+    public WinchBookController(WinchBookService winchBookService, WinchBookAccess winchBookAccess) {
         this.winchBookService = winchBookService;
+        this.winchBookAccess = winchBookAccess;
+    }
+
+    /** Whether the caller may use the winch book (every signed in user may ask; the UI hides the winch book otherwise). */
+    @GetMapping("/access")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<AccessResponse> getAccess(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(new AccessResponse(winchBookAccess.canUse(currentUser)));
     }
 
     // --- settings: ropes and incident types

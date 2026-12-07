@@ -1,10 +1,20 @@
 <template>
   <header class="sticky top-0 z-50 border-b border-default bg-default/95 backdrop-blur" data-kiosk-header>
-    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 sm:px-6">
-      <NuxtLink :to="KIOSK_HOME" class="shrink-0" :aria-label="$t('kiosk.home')">
+    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 sm:px-6" :class="{ 'pb-3': !areaMenu }">
+      <NuxtLink :to="homePath" class="shrink-0" :aria-label="$t('kiosk.home')" data-kiosk-home>
         <img :src="logo" :alt="$t('app.logoAlt')" class="h-12 w-auto" data-club-logo>
       </NuxtLink>
       <UBadge color="primary" variant="subtle" size="lg" icon="i-lucide-tablet-smartphone" :label="$t('kiosk.badge')" />
+      <!-- the operation of this device (cookie): changing it opens its start page -->
+      <UDropdownMenu :items="operationItems">
+        <UButton
+          size="xl" color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down"
+          :icon="current?.icon ?? 'i-lucide-list-checks'"
+          :label="current ? $t(current.label) : $t('kiosk.operations.choose')"
+          :aria-label="$t('kiosk.operations.change')" :title="$t('kiosk.operations.change')"
+          data-kiosk-operation-menu
+        />
+      </UDropdownMenu>
 
       <div class="ml-auto flex min-w-0 items-center gap-2">
         <span class="hidden min-w-0 truncate text-sm text-muted md:inline" data-kiosk-user>{{ user?.username }}</span>
@@ -21,9 +31,9 @@
     </div>
 
     <!-- large touch targets, wrap on narrow tablets so every area stays visible -->
-    <nav class="mx-auto max-w-6xl px-4 py-3 sm:px-6" :aria-label="$t('kiosk.navigation')">
+    <nav v-if="areaMenu" class="mx-auto max-w-6xl px-4 py-3 sm:px-6" :aria-label="$t('kiosk.navigation')">
       <ul class="flex flex-wrap gap-2">
-        <li v-for="item in KIOSK_DESTINATIONS" :key="item.to" class="shrink-0">
+        <li v-for="item in destinations" :key="item.to" class="shrink-0">
           <UButton
             :to="item.to"
             size="xl"
@@ -43,14 +53,34 @@
 <script lang="ts" setup>
 import logo from '~/assets/logo.png'
 
-// Header of the kiosk mode (shared tablet): only the areas a kiosk session reaches and a prominent sign out.
+// Header of the kiosk mode (shared tablet): the operation of the device, the areas of it and a prominent sign out.
 // No bug list, notifications or personal settings.
 const route = useRoute()
-const { setLocale, locale } = useI18n()
+const { setLocale, locale, t } = useI18n()
 const { setUserLocale } = useLocaleStore()
 const userStore = useUserStore()
 const { logout } = userStore
-const { user } = storeToRefs(userStore)
+const { user, canUseWinch } = storeToRefs(userStore)
+
+const operation = useKioskOperation()
+const current = computed(() => operation.value ? kioskOperation(operation.value) : null)
+const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value))
+// no bar of areas in the winch operation: the logo leads back to its start page (the winch book) instead of the tiles
+const areaMenu = computed(() => !current.value || current.value.areaMenu)
+const homePath = computed(() => areaMenu.value ? KIOSK_HOME : kioskStartPath(operation.value, canUseWinch.value))
+
+const chooseOperation = async (value: KioskOperation) => {
+  operation.value = value
+  await navigateTo(kioskStartPath(value, canUseWinch.value))
+}
+
+const operationItems = computed(() => [KIOSK_OPERATIONS.map(item => ({
+  label: t(item.label),
+  icon: item.icon,
+  type: 'checkbox' as const,
+  checked: operation.value === item.value,
+  onSelect: () => chooseOperation(item.value)
+}))])
 
 const active = computed(() => activeKioskDestination(route.path))
 // the own trophies of the signed in member (while the feature is switched on)

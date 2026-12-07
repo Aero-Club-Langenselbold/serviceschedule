@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import Index from '~/pages/index.vue'
 
 const login = (credentials: { username: string, password: string }) => useUserStore().login(credentials)
@@ -25,4 +25,16 @@ it ('Links the winch book first', async () => {
 
   const index = await mountSuspended(Index)
   expect(index.findAll('a').map(link => link.attributes('href'))[0]).toBe('/maintenance/winch')
+})
+
+it ('Leaves the winch book out for members who are no winch drivers', async () => {
+  (globalThis as any).__winchNoAccess = true
+  await login({username: "testuser", password: "howwouldiknow"})
+
+  const index = await mountSuspended(Index)
+  expect(index.findAll('a').map(link => link.attributes('href'))).not.toContain('/maintenance/winch')
+})
+
+afterEach(() => {
+  delete (globalThis as any).__winchNoAccess
 })

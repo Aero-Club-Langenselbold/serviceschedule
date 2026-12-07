@@ -106,7 +106,13 @@ describe('kiosk mode', () => {
     afterEach(() => {
         localStorage.removeItem('loginMode')
         delete (globalThis as any).__vfLogin
+        delete (globalThis as any).__winchNoAccess
+        useKioskOperation().value = null
     })
+
+    const chooseOperation = async (page: Awaited<ReturnType<typeof mountSuspended>>, operation: KioskOperation) => {
+        await page.find(`[data-kiosk-operation="${operation}"]`).trigger('click')
+    }
 
     const typePin = async (page: Awaited<ReturnType<typeof mountSuspended>>, pin: string) => {
         const inputs = page.findAll('[data-kiosk-pin] input[data-slot="base"]')
@@ -163,19 +169,80 @@ describe('kiosk mode', () => {
     it('signs in with e-mail and PIN and opens the kiosk start page', async () => {
         localStorage.setItem('loginMode', 'kiosk')
         const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, 'winch')
         await page.find('input[data-kiosk-username]').setValue('anna@example.org')
         await typePin(page, '123456')
         await page.find('[data-kiosk-login]').trigger('submit')
         await flushPromises()
 
         expect(calls().filter(call => call.url === '/auth/kiosk/signin').at(-1)!.options.body).toEqual({ username: 'anna@example.org', pin: '123456' })
-        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/kiosk'))
+        // winch operation: the winch book is the start page
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/winch'))
         expect(useUserStore().isKiosk).toBe(true)
+    })
+
+    it.each([
+        ['flight', '/operations'],
+        ['workshop', '/maintenance/schedule']
+    ] as const)('starts the %s operation on %s', async (operation, start) => {
+        localStorage.setItem('loginMode', 'kiosk')
+        const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, operation)
+        await page.find('input[data-kiosk-username]').setValue('anna@example.org')
+        await typePin(page, '123456')
+        await page.find('[data-kiosk-login]').trigger('submit')
+        await flushPromises()
+
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith(start))
+    })
+
+    it('opens the tiles instead of the winch book for members who are no winch drivers', async () => {
+        (globalThis as any).__winchNoAccess = true
+        localStorage.setItem('loginMode', 'kiosk')
+        const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, 'winch')
+        await page.find('input[data-kiosk-username]').setValue('anna@example.org')
+        await typePin(page, '123456')
+        await page.find('[data-kiosk-login]').trigger('submit')
+        await flushPromises()
+
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/kiosk'))
+        expect(useUserStore().canUseWinch).toBe(false)
+    })
+
+    it('needs the operation of the device before signing in', async () => {
+        localStorage.setItem('loginMode', 'kiosk')
+        const page = await mountSuspended(Login, { route: '/login' })
+        expect(page.find('[data-kiosk-operation][aria-checked="true"]').exists()).toBe(false)
+        const signIns = () => calls().filter(call => call.url === '/auth/kiosk/signin').length
+        const before = signIns()
+        await page.find('input[data-kiosk-username]').setValue('anna@example.org')
+        await typePin(page, '123456')
+        await page.find('[data-kiosk-login]').trigger('submit')
+        await flushPromises()
+
+        await vi.waitFor(() => expect(page.text()).toContain('First choose the operation this device is used for.'))
+        expect(signIns()).toBe(before)
+        expect(useUserStore().isLoggedIn).toBe(false)
+    })
+
+    it('keeps the operation in a cookie of the device and preselects it', async () => {
+        localStorage.setItem('loginMode', 'kiosk')
+        const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, 'workshop')
+        expect(document.cookie).toContain('kioskOperation=workshop')
+        expect(page.find('[data-kiosk-operation="workshop"]').attributes('aria-checked')).toBe('true')
+
+        // a new start of the app reads the cookie
+        useState('kioskOperation').value = storedKioskOperation()
+        const again = await mountSuspended(Login, { route: '/login' })
+        expect(again.find('[data-kiosk-operation][aria-checked="true"]').attributes('data-kiosk-operation')).toBe('workshop')
     })
 
     it('reports a wrong or missing PIN and clears it', async () => {
         localStorage.setItem('loginMode', 'kiosk')
         const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, 'winch')
         await page.find('input[data-kiosk-username]').setValue('anna@example.org')
         await typePin(page, '000000')
         await page.find('[data-kiosk-login]').trigger('submit')
@@ -190,6 +257,7 @@ describe('kiosk mode', () => {
     it('reports a locked account', async () => {
         localStorage.setItem('loginMode', 'kiosk')
         const page = await mountSuspended(Login, { route: '/login' })
+        await chooseOperation(page, 'winch')
         await page.find('input[data-kiosk-username]').setValue('anna@example.org')
         await typePin(page, '999999')
         await page.find('[data-kiosk-login]').trigger('submit')

@@ -227,9 +227,12 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         overview = json(call(HttpMethod.GET, "winch-training", ADMIN, null));
         Assertions.assertThat(overview.get("instructors").get(0).get("winchDriver").asBoolean()).isFalse();
         setRoles(SVEN, false, true);
-        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
-        Assertions.assertThat(today.get("training").get("addable").asBoolean()).isFalse();
+        // without the service she is no winch driver any more, so the winch book is closed to her altogether
+        expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null), HttpStatus.FORBIDDEN);
         expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + today() + "/trainings", USER, training(SVEN, null, 3)), HttpStatus.FORBIDDEN);
+        // a winch book administrator still sees her as instructor without effect
+        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", ADMIN, null));
+        Assertions.assertThat(today.get("training").get("instructors")).isEmpty();
     }
 
     @Test
@@ -270,7 +273,7 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         expectStatus(call(HttpMethod.PUT, path, other(), Map.of("serviceId", "wt-winch")), HttpStatus.OK);
         jdbcTemplate.update("DELETE FROM participant_service WHERE service_id = 'wt-winch'");
         jdbcTemplate.update("DELETE FROM service WHERE id = 'wt-winch'");
-        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", USER, null)).get("winchDriverService").isNull()).isTrue();
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/winch/settings", ADMIN, null)).get("winchDriverService").isNull()).isTrue();
     }
 
     // --- in the winch book
@@ -286,7 +289,8 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(ids(section.get("instructors"))).containsExactly(TINA);
         Assertions.assertThat(ids(section.get("students"))).containsExactly(SARA, SVEN);
         Assertions.assertThat(section.get("trainings")).isEmpty();
-        // members who do not instruct see the students, but add none
+        // winch drivers who do not instruct see the students, but add none
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES ('wt-otto', 'wt-winch', true)");
         section = json(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null)).get("training");
         Assertions.assertThat(section.get("addable").asBoolean()).isFalse();
         Assertions.assertThat(section.get("students")).isEmpty();

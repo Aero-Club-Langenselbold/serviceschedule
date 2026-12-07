@@ -50,12 +50,12 @@ public class MaintenanceInventoryItem extends AbstractPersistentEntity {
     @Column(columnDefinition = "TEXT")
     private String comment;
 
-    /** Category of the aircraft/equipment a spare part fits, always null for consumables. */
+    /** Category of the aircraft/equipment the item fits; required for spare parts, null = a consumable for everything. */
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private EquipmentCategory category;
 
-    /** Types of the category a spare part fits, empty means every aircraft/equipment of the category. Always empty for consumables. */
+    /** Types of the category the item fits, empty means every aircraft/equipment of the category. Always empty without category. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "maintenance_inventory_item_aircraft_type", joinColumns = @JoinColumn(name = "item_id"))
     @Column(name = "aircraft_type", length = 100, nullable = false)
@@ -64,9 +64,9 @@ public class MaintenanceInventoryItem extends AbstractPersistentEntity {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
-    /** Whether the item may be used on the aircraft/equipment: consumables always, spare parts of its category and types. */
+    /** Whether the item may be used on the aircraft/equipment: items without category always, others of their category and types. */
     public boolean fits(MaintenanceAircraft aircraft) {
-        return kind != InventoryKind.SPARE_PART
+        return category == null && kind != InventoryKind.SPARE_PART
                 || category == aircraft.getCategory() && (aircraftTypes.isEmpty() || aircraftTypes.contains(aircraft.getType()));
     }
 

@@ -12,6 +12,8 @@
           :label="$t('winch.logbook')" data-winch-logbook
         />
       </template>
+      <!-- material for incidents comes from the inventory (in the kiosk the winch operation has no bar of areas), filtered to the winch -->
+      <UButton :to="inventoryPath" color="neutral" variant="outline" icon="i-lucide-package" :label="$t('nav.maintenance.inventory')" data-winch-inventory />
       <UButton
         v-if="canManageWinch && !isKiosk" to="/settings?tab=winch" color="neutral" variant="outline" icon="i-lucide-settings"
         :label="$t('winch.settings.title')" data-settings-link
@@ -99,6 +101,8 @@ const todayChecklist = (kind: ChecklistKind) => kind === 'START' ? checklists.va
 
 const openDefects = computed(() => defects.value.filter(isDefectOpen))
 const defectsPath = computed(() => `/maintenance/defects?aircraft=${winch.value?.id}`)
+// filtered to what fits the winch while the book is linked to it
+const inventoryPath = computed(() => winch.value ? `/maintenance/inventory?aircraft=${winch.value.id}` : '/maintenance/inventory')
 
 const loadDefects = async () => {
   if (!winch.value) {
@@ -136,6 +140,6 @@ const load = async () => {
 onMounted(() => Promise.all([load(), loadWinch()]))
 
 definePageMeta({
-  middleware: ['authenticated']
+  middleware: ['authenticated', 'winch-book']
 })
 </script>

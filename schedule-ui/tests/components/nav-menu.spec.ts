@@ -215,3 +215,17 @@ it ('Shows the member list in a menu of its own to schedule and member administr
     expect(await membersMenu(), username).toBeUndefined()
   }
 })
+
+it ('Offers the winch book in the operations menu to winch drivers only', async () => {
+  await login({ username: 'testuser', password: 'howwouldiknow' })
+  const items = (navMenu: Awaited<ReturnType<typeof mountSuspended>>) => JSON.stringify(navMenu.findAllComponents({ name: 'UNavigationMenu' }).map(menu => menu.props('items')))
+  expect(items(await mountSuspended(NavMenu))).toContain('/maintenance/winch')
+
+  ;(globalThis as any).__winchNoAccess = true
+  await login({ username: 'testuser', password: 'howwouldiknow' })
+  const navMenu = await mountSuspended(NavMenu)
+  delete (globalThis as any).__winchNoAccess
+  expect(items(navMenu)).not.toContain('/maintenance/winch')
+  // the checklists stay
+  expect(items(navMenu)).toContain('/operations')
+})

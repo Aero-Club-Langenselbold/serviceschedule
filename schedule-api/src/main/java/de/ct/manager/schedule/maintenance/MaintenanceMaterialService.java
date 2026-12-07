@@ -81,7 +81,7 @@ public class MaintenanceMaterialService {
         MaintenanceInventoryItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item"));
         if (!item.fits(target.aircraft())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Spare part does not fit the aircraft type");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The item does not fit the aircraft");
         }
         boolean counted = item.getCounting() == InventoryCounting.COUNT;
         if (counted && quantity == null) {

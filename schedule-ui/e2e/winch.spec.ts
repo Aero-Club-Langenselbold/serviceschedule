@@ -173,6 +173,20 @@ test.describe('Windenbuch', () => {
     await expect(page.locator('[data-rope="r1"]')).toHaveCount(0)
   })
 
+  test('das Inventar öffnet sich auf das gefiltert, was zur Winde passt', async ({ page, api, loginAs }) => {
+    api.state.winch.defectAircraft = { id: 'w1', label: 'Winde 1 · Winde' }
+    await loginAs('user')
+    await page.goto('/maintenance/winch')
+    await page.locator('[data-winch-inventory]').click()
+    // the link names the winch, the page turns it into the filter of its category and type
+    await expect(page).toHaveURL(/\/maintenance\/inventory\?fits=OTHER(%7C|\|)Winde$/)
+    const items = page.locator('[data-item]')
+    // the grease of the winch and the consumables for everything, not the canopy polish of the aircraft
+    await expect(items).toHaveCount(3)
+    await expect(page.locator('[data-item="i3"]')).toContainText('Sonstiges Gerät · Winde')
+    await expect(page.locator('[data-item="i4"]')).toHaveCount(0)
+  })
+
   test('Windenbuch-Admins legen Pflichtfragen je Vorfallart fest', async ({ page, api, loginAs }) => {
     await loginAs('operations')
     await page.goto('/settings?tab=winch')
@@ -260,12 +274,11 @@ test.describe('Windenbuch', () => {
   test('ist im Kiosk-Modus benutzbar, ohne Einstellungen', async ({ page, api }) => {
     await page.goto('/login')
     await page.getByRole('tab', { name: 'Kiosk' }).click()
-    await field(page, 'E-Mail-Adresse').fill('admin@example.org')
+    // the winch operation starts in the winch book (user@example.org is a winch driver)
+    await page.locator('[data-kiosk-operation="winch"]').click()
+    await field(page, 'E-Mail-Adresse').fill('user@example.org')
     await pinFields(page).first().click()
     await page.keyboard.type('123456')
-    await expectPath(page, '/kiosk')
-
-    await page.locator('[data-kiosk-tiles]').getByRole('link', { name: /Windenbuch/ }).click()
     await expectPath(page, '/maintenance/winch')
     await expect(page.locator('[data-settings-link]')).toHaveCount(0)
 
@@ -276,6 +289,22 @@ test.describe('Windenbuch', () => {
 
     // the settings are not open in the kiosk
     await page.goto('/maintenance/winch/settings')
-    await expectPath(page, '/kiosk')
+    await expectPath(page, '/maintenance/winch')
+  })
+
+  test('ist nur für Windenfahrer und Wartungs-/Betriebs-Admins da', async ({ page, api, loginAs }) => {
+    // nobody@example.org has no member with the service of the winch drivers
+    await loginAs('nobody')
+    await page.goto('/')
+    await expect(page.locator('main a[href="/maintenance/winch"]')).toHaveCount(0)
+    await page.goto('/maintenance/winch')
+    await expectPath(page, '/permission-denied')
+    expect(api.sent('GET', '/maintenance/winch/days/today')).toHaveLength(0)
+
+    // checklists, defect book and logbook stay open
+    await page.goto('/maintenance/logbook')
+    await expectPath(page, '/maintenance/logbook')
+    await page.goto('/operations')
+    await expectPath(page, '/operations')
   })
 })

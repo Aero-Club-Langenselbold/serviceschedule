@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import WinchTraining from '~/pages/winch-training.vue'
 
 // The tooltip of the confirmation dialog needs the provider of UApp, which the test mount lacks: the stub renders the
@@ -47,6 +47,22 @@ it ('Lists the students with launches and days, the entries on demand', async ()
   expect(entries[1]!.text()).toContain('with Instruktor, Ivo')
   expect(entries[1]!.text()).toContain('5 launches')
   expect(entries[1]!.find('a').attributes('href')).toBe('/maintenance/winch/days/2026-11-20')
+})
+
+afterEach(() => {
+  delete (globalThis as any).__winchNoAccess
+})
+
+it ('Links the days of the winch book only for those who may open it', async () => {
+  // a member administrator who is no winch driver
+  (globalThis as any).__winchNoAccess = true
+  const page = await mountPage('testmemberadmin')
+  const sven = page.find('[data-student="p-sven"]')
+  await sven.find('[data-toggle-entries]').trigger('click')
+  const entries = page.findAll('[data-student="p-sven"] [data-entry]')
+  expect(entries).toHaveLength(2)
+  expect(entries[1]!.find('a').exists()).toBe(false)
+  expect(entries[1]!.find('[data-entry-day]').text()).not.toBe('')
 })
 
 it ('Lists the instructors and warns about a missing winch driver service', async () => {

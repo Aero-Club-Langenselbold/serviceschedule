@@ -19,7 +19,7 @@
 import type { Participant } from '~/types/participant'
 
 const userStore = useUserStore()
-const { user, canManageSchedule, canManageMembers, canManageAlarm } = storeToRefs(userStore)
+const { user, canManageSchedule, canManageMembers, canManageAlarm, canUseWinch } = storeToRefs(userStore)
 const { hasRole } = userStore
 const { t } = useI18n()
 const userData = ref<Participant | null>({
@@ -41,8 +41,8 @@ definePageMeta({
 })
 
 const tiles = computed(() => [
-  // the winch book is written on every flying day, so it comes first
-  { label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' },
+  // the winch book is written on every flying day, so it comes first (winch drivers and winch book administrators)
+  ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
   ...(canManageMembers.value ? [
     { label: t('nav.members.list'), icon: 'i-lucide-users', to: '/members/list' }
   ] : []),

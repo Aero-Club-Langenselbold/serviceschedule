@@ -13,9 +13,12 @@ export const templateApplies = (template: Pick<TaskTemplate, 'category' | 'aircr
     template.category === aircraft.category
     && (!template.aircraftTypes.length || template.aircraftTypes.some(type => type.toLowerCase() === aircraft.type.toLowerCase()))
 
-/** Consumables fit everything, spare parts the aircraft/equipment of their category and types (none = every type). */
+/**
+ * Items fit the aircraft/equipment of their category and types (none = every type); consumables without category fit
+ * everything (spare parts always have one).
+ */
 export const itemFits = (item: Pick<InventoryItem, 'kind' | 'category' | 'aircraftTypes'>, aircraft: Equipment | null | undefined) =>
-    item.kind !== 'SPARE_PART'
+    (!item.category && item.kind !== 'SPARE_PART')
     || (!!aircraft && item.category === aircraft.category && (!item.aircraftTypes.length || item.aircraftTypes.includes(aircraft.type)))
 
 /** Sorts aircraft/equipment by category (in the order of EQUIPMENT_CATEGORIES), then by registration. */

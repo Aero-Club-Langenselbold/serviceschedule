@@ -92,7 +92,7 @@ type InventoryItem = {
     minQuantity: number | null
     unit: string | null
     comment: string | null
-    /** Only spare parts (null for consumables): the category they fit … */
+    /** The category the item fits (required for spare parts, null = a consumable for everything) … */
     category: EquipmentCategory | null
     /** … and the types of it, empty means every type of the category. */
     aircraftTypes: string[]

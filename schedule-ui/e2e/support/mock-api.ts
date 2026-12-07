@@ -175,6 +175,9 @@ function createState() {
     inventory: [
       { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK' },
       { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK' },
+      // consumables of a category, like spare parts
+      { id: 'i3', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK' },
+      { id: 'i4', name: 'Haubenpolitur', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 3, minQuantity: null, unit: 'Dosen', comment: null, category: 'AIRCRAFT', aircraftTypes: [], status: 'OK' },
     ] as any[],
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
@@ -209,6 +212,8 @@ function createState() {
     winch: {
       // the service of the winch drivers chosen in the settings, null: none
       driverService: { id: 's-winch', name: 'Windenfahrer' } as { id: string, name: string } | null,
+      // the equipment the winch book is linked to (defect book, logbook), null: none
+      defectAircraft: null as { id: string, label: string } | null,
       logbookTexts: LOGBOOK_TEXTS.map(text => ({ ...text })),
       ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, launchOffset: 0 },
@@ -730,6 +735,7 @@ export class MockApi {
 
     // maintenance: the defect book
     if (key === 'GET /maintenance/aircraft') return s.aircraft
+    if (key === 'GET /maintenance/aircraft/types') return s.aircraft.map((a: any) => ({ category: a.category, type: a.type }))
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))
     if (key === 'GET /maintenance/inventory') return s.inventory
@@ -868,6 +874,11 @@ export class MockApi {
     const manage = !this.kiosk && (!!ROLES[this.caller]?.includes('ROLE_ADMIN')
       || ['PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE'].some(right => !!PERMISSIONS[this.caller]?.includes(right)))
     const me = person(this.caller)
+    // like the backend: only winch drivers (by e-mail, ignoring case) and winch book administrators use the winch book
+    const member = this.state.participants.find((p: any) => p.email?.toLowerCase() === this.caller.toLowerCase())
+    const allowed = manage || (!!member && this.winchDriver(member.id))
+    if (key === 'GET /access') return { allowed }
+    if (!allowed) return new HttpError(403)
     const used = (kind: string, id: string) => Object.values(w.days).some((day: any) => kind === 'ropes'
       ? day.incidents.some((i: any) => i.ropeId === id) || day.photos.some((p: any) => p.ropeId === id) || !!day.ropeRemarks[id] || !!day.launches?.[id]
       : day.incidents.some((i: any) => i.typeId === id))
@@ -877,7 +888,7 @@ export class MockApi {
     const settings = () => ({
       ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(({ launchOffset, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
       incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, launchTotal: null, used: used('incident-types', o.id) })),
-      defectAircraft: null,
+      defectAircraft: w.defectAircraft ?? null,
       winchDriverService: w.driverService,
       services: serviceOptions(),
       logbookTexts: w.logbookTexts,

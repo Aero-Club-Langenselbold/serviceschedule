@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import Inventory from '~/pages/maintenance/inventory.vue'
 
@@ -14,7 +15,7 @@ const mountInventory = async (username = 'testuser', route = '/maintenance/inven
 
 it ('Lists the consumables with stock, location and minimum', async () => {
   const page = await mountInventory()
-  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i1', 'i2'])
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i1', 'i2', 'i6'])
   const politur = page.find('[data-item="i1"]')
   expect(politur.text()).toContain('Running low')
   expect(politur.text()).toContain('Regal A')
@@ -55,4 +56,33 @@ it ('Offers the administration only to maintenance administrators', async () => 
   const adminPage = await mountInventory('testmaintenanceadmin')
   expect(adminPage.html()).toContain('Add item')
   expect(adminPage.find('[aria-label="Edit item"]').exists()).toBe(true)
+})
+
+it ('Shows the category of consumables and filters them like spare parts', async () => {
+  const page = await mountInventory()
+  // only consumables of a category say what they fit, the others fit everything
+  expect(page.find('[data-item="i1"] [data-item-fits]').exists()).toBe(false)
+  expect(page.find('[data-item="i6"] [data-item-fits]').text()).toBe('Other equipment · Winde')
+
+  const router = useRouter()
+  await router.replace('/maintenance/inventory?fits=AIRCRAFT')
+  await flushPromises()
+  // consumables without category fit aircraft too, the grease of the winch does not
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i1', 'i2'])
+  await router.replace('/maintenance/inventory?fits=OTHER|Winde')
+  await flushPromises()
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i1', 'i2', 'i6'])
+  await router.replace('/maintenance/inventory?fits=OTHER|Winde&kind=SPARE_PART')
+  await flushPromises()
+  // no spare part fits the winch
+  expect(page.find('[data-item]').exists()).toBe(false)
+})
+
+it ('Filters by the aircraft/equipment named in the link', async () => {
+  const page = await mountInventory('testuser', '/maintenance/inventory?kind=SPARE_PART&aircraft=a1')
+  // the ASK 21 becomes the filter of its category and type
+  await vi.waitFor(() => expect(useRoute().query.fits).toBe('AIRCRAFT|ASK 21'))
+  expect(useRoute().query.aircraft).toBeUndefined()
+  await flushPromises()
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i3', 'i4'])
 })

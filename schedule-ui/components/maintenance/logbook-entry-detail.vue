@@ -24,7 +24,7 @@
         <!-- a day of the winch book is changed in the winch book, the entry follows it -->
         <div v-if="entry.winchBook" class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated p-3" data-winch-entry>
           <p class="text-sm text-muted">{{ $t('maintenance.logbook.winchBookHint') }}</p>
-          <UButton :to="winchDayPath(entry.date)" icon="i-lucide-truck" :label="$t('maintenance.logbook.openWinchDay')" data-open-winch-day />
+          <UButton v-if="winchDayReachable" :to="winchDayPath(entry.date)" icon="i-lucide-truck" :label="$t('maintenance.logbook.openWinchDay')" data-open-winch-day />
         </div>
 
         <p v-if="entry.details" class="whitespace-pre-line text-default [overflow-wrap:anywhere]" data-entry-details>{{ entry.details }}</p>
@@ -108,6 +108,12 @@ const { formatDay, formatWhen, defectStatusLabel, defectStatusColor, logbookKind
 const { uploadPhotos } = useLogbookPhotos()
 
 const entry = ref<LogbookEntry | null>(null)
+
+// the day of the winch book opens for winch drivers and winch book administrators, on a kiosk tablet only in the
+// operation that has the winch book
+const { canUseWinch, isKiosk } = storeToRefs(useUserStore())
+const kioskOperation = useKioskOperation()
+const winchDayReachable = computed(() => canUseWinch.value && (!isKiosk.value || isKioskPath('/maintenance/winch', kioskOperation.value)))
 const uploading = ref(false)
 
 const personName = (person: Person | null) => person?.name ?? t('common.unknownUser')

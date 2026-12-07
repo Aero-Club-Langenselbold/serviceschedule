@@ -50,6 +50,6 @@ watch(date, load)
 onMounted(load)
 
 definePageMeta({
-  middleware: ['authenticated']
+  middleware: ['authenticated', 'winch-book']
 })
 </script>

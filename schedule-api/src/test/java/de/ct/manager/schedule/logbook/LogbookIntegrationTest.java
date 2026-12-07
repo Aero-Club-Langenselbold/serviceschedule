@@ -136,7 +136,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         body.put("counting", counting);
         body.put("quantity", quantity);
         body.put("unit", "COUNT".equals(counting) ? "Stk." : null);
-        body.put("category", "AIRCRAFT");
+        body.put("category", "SPARE_PART".equals(kind) ? "AIRCRAFT" : null);
         body.put("aircraftTypes", aircraftTypes);
         ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/inventory", ADMIN, body);
         expectStatus(response, HttpStatus.CREATED);

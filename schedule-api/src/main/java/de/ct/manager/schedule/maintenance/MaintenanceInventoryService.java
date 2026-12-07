@@ -218,13 +218,13 @@ public class MaintenanceInventoryService {
         item.setUnit(level ? null : blankToNull(request.unit()));
         item.setComment(blankToNull(request.comment()));
 
-        // only spare parts fit a category and types of it; replace the content, Hibernate tracks the collection instance
-        boolean sparePart = request.kind() == InventoryKind.SPARE_PART;
-        if (sparePart && request.category() == null) {
+        // spare parts fit a category (and types of it), consumables may (none = everything); types only within a category.
+        // Replace the content, Hibernate tracks the collection instance
+        if (request.kind() == InventoryKind.SPARE_PART && request.category() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A spare part needs a category");
         }
-        item.setCategory(sparePart ? request.category() : null);
-        Set<String> types = sparePart && request.aircraftTypes() != null
+        item.setCategory(request.category());
+        Set<String> types = request.category() != null && request.aircraftTypes() != null
                 ? request.aircraftTypes().stream().map(String::strip).collect(Collectors.toSet())
                 : Set.of();
         item.getAircraftTypes().clear();

@@ -63,7 +63,9 @@
                 />
                 <ul v-if="open[student.member.id]" class="mt-2 divide-y divide-default rounded-lg border border-default text-sm" data-entries>
                   <li v-for="entry in student.entries" :key="entry.id" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-entry>
-                    <NuxtLink :to="`/maintenance/winch/days/${entry.date}`" class="text-primary hover:underline">{{ formatDay(entry.date) }}</NuxtLink>
+                    <!-- the day of the winch book only for those who may open it (winch drivers, winch book administrators) -->
+                    <NuxtLink v-if="canUseWinch" :to="`/maintenance/winch/days/${entry.date}`" class="text-primary hover:underline" data-entry-day>{{ formatDay(entry.date) }}</NuxtLink>
+                    <span v-else class="text-default" data-entry-day>{{ formatDay(entry.date) }}</span>
                     <span class="text-muted">{{ $t('winchTraining.entryInstructor', { name: entry.instructorName }) }}</span>
                     <span class="font-medium tabular-nums text-highlighted">{{ $t('winchTraining.launches', entry.launches) }}</span>
                   </li>
@@ -125,7 +127,7 @@ definePageMeta({
 const { t } = useI18n()
 const toast = useToast()
 const { formatDay } = useMaintenance()
-const { canManageWinch } = storeToRefs(useUserStore())
+const { canManageWinch, canUseWinch } = storeToRefs(useUserStore())
 
 const overview = ref<WinchTrainingOverview | null>(null)
 const errorMessage = ref<string | null>(null)

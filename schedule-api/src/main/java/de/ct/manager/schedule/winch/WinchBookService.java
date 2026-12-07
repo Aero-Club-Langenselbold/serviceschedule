@@ -518,7 +518,7 @@ public class WinchBookService {
         }
     }
 
-    /** The items of the material lines, checked before anything is written: they exist and spare parts fit the winch. */
+    /** The items of the material lines, checked before anything is written: they exist and items of a category fit the winch. */
     private List<MaintenanceInventoryItem> materialItems(List<MaterialRequest> requests) {
         MaintenanceAircraft winch = requests.isEmpty() ? null : logbook.winch();
         List<MaintenanceInventoryItem> items = new ArrayList<>();
@@ -526,7 +526,7 @@ public class WinchBookService {
             MaintenanceInventoryItem item = itemRepository.findById(request.itemId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item"));
             if (item.getCategory() != null && (winch == null || !item.fits(winch))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The spare part does not fit the winch");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The item does not fit the winch");
             }
             if (item.getCounting() == InventoryCounting.COUNT && request.quantity() == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The quantity of " + item.getName() + " is missing");

@@ -74,8 +74,10 @@ test.describe('Windenausbildung', () => {
     await expect.poll(() => api.state.winchTraining.trainings.find((row: any) => row.date === today())?.launches).toBe(4)
   })
 
-  test('Mitglieder ohne Ausbilderrolle sehen die Schüler nur', async ({ page, api, loginAs }) => {
+  test('Windenfahrer ohne Ausbilderrolle sehen die Schüler nur', async ({ page, api, loginAs }) => {
     api.state.winchTraining.trainings.push({ id: 'wtr-today', date: today(), instructorId: 'p3', studentId: 'p2', launches: 2 })
+    // nobody@example.org is Anna, a winch driver without instructor role (the winch book is for winch drivers only)
+    api.state.participants.find((member: any) => member.id === 'p1')!.email = 'nobody@example.org'
     await loginAs('nobody')
     await page.goto('/maintenance/winch')
     const entry = page.locator('[data-training-entry="wtr-today"]')
