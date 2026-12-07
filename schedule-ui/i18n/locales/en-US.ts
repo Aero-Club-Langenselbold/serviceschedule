@@ -1345,7 +1345,8 @@ export default defineI18nLocale(async locale => {
         status: {
           IN_PROGRESS: 'In progress',
           SUBMITTED: 'Awaiting approval',
-          APPROVED: 'Approved'
+          APPROVED: 'Approved',
+          COMPLETED: 'Completed'
         },
         result: {
           OK: 'OK',
@@ -1358,7 +1359,8 @@ export default defineI18nLocale(async locale => {
           noTemplate: 'No checklist set up',
           notStarted: 'Not started today',
           items: 'No items | 1 item | {count} items',
-          open: "Today's checklist"
+          open: "Today's checklist",
+          noApproval: 'No approval by operations admins'
         },
         template: {
           create: 'Create',
@@ -1368,6 +1370,8 @@ export default defineI18nLocale(async locale => {
           items: 'Items',
           itemsHint: 'One item per line. Checklists already started keep their items.',
           itemsPlaceholder: 'Clean the canopy and check it for cracks',
+          approvalRequired: 'Approval by operations admins required',
+          approvalRequiredHint: 'Without approval the checklist is completed as soon as it is confirmed. The operations admins are not notified then.',
           delete: 'Delete checklist',
           deleteConfirm: 'Really delete the checklist? Checklists filled in stay in the archive. If it is created anew, a checklist started today and not yet confirmed is discarded the next time it is opened.'
         },
@@ -1387,13 +1391,15 @@ export default defineI18nLocale(async locale => {
           checkedBy: 'Checked by {name}, {when}',
           comment: 'Remark',
           commentPlaceholder: 'Remark (optional)',
-          submit: 'Complete – confirm',
+          submit: 'Completed',
           submitHint: 'The checklist can be confirmed once every item is checked.',
+          submitHintNoApproval: 'The checklist can be completed once every item is checked.',
           approve: 'Approve',
           reopen: 'Back to in progress',
           submitSuccess: 'Checklist confirmed. The operations admins have been notified.',
           approveSuccess: 'Checklist approved.',
-          reopenSuccess: 'The checklist is in progress again.'
+          reopenSuccess: 'The checklist is in progress again.',
+          completeSuccess: 'Checklist completed.'
         },
         defect: {
           report: 'Report defect',

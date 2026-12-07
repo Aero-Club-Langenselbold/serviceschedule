@@ -231,7 +231,7 @@ public class OperationsStatisticsService {
                 aircraftRows, people, notOkRows, monthRows(months));
     }
 
-    /** Worked off: confirmed complete (submitted) or approved. */
+    /** Worked off: confirmed complete (submitted or completed) or approved. */
     private static boolean isCompleted(OperationsChecklist checklist) {
         return checklist.getStatus() != ChecklistStatus.IN_PROGRESS;
     }

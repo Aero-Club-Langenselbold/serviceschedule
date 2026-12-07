@@ -307,6 +307,58 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testATemplateAsksForApprovalUnlessSwitchedOff() throws Exception {
+        String aircraft = aircraftWithStartChecklist();
+        JsonNode created = json(call(HttpMethod.GET, "operations/aircraft/" + aircraft + "/templates/START", USER, null));
+        Assertions.assertThat(created.get("approvalRequired").asBoolean()).isTrue();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("items", List.of("Haube"));
+        body.put("approvalRequired", false);
+        JsonNode saved = json(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/templates/START", ADMIN, body));
+        Assertions.assertThat(saved.get("approvalRequired").asBoolean()).isFalse();
+        // without the flag the setting stays
+        Assertions.assertThat(json(saveTemplate(aircraft, "START", ADMIN, List.of("Haube", "Reifen"))).get("approvalRequired").asBoolean()).isFalse();
+        JsonNode overview = json(call(HttpMethod.GET, "operations/overview", USER, null));
+        Assertions.assertThat(overview.at("/aircraft/0/startTemplate/approvalRequired").asBoolean()).isFalse();
+    }
+
+    @Test
+    void testWithoutApprovalConfirmingCompletesTheChecklist() throws Exception {
+        grant(USER_ID, "PERMISSION_OPERATIONS_MANAGE");
+        String aircraft = aircraftWithStartChecklist();
+        String id = startToday(aircraft, "START", other());
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/checklists/" + id, other(), null)).at("/checklist/approvalRequired").asBoolean())
+                .isTrue();
+        // switched off after the start: confirming follows the template
+        Map<String, Object> body = new HashMap<>();
+        body.put("items", List.of("Haube reinigen", "Reifendruck prüfen"));
+        body.put("approvalRequired", false);
+        call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/templates/START", ADMIN, body);
+        for (String item : itemIds(json(call(HttpMethod.GET, "operations/checklists/" + id, other(), null)))) {
+            check(id, item, other(), "OK", null);
+        }
+
+        ResponseEntity<String> submitted = call(HttpMethod.POST, "operations/checklists/" + id + "/submit", other(), null);
+        Assertions.assertThat(submitted.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode detail = json(submitted);
+        Assertions.assertThat(detail.at("/checklist/status").asText()).isEqualTo("COMPLETED");
+        Assertions.assertThat(detail.at("/checklist/approvalRequired").asBoolean()).isFalse();
+        Assertions.assertThat(detail.at("/checklist/submittedBy/id").asText()).isEqualTo(OTHER_ID);
+        Assertions.assertThat(detail.get("editable").asBoolean()).isFalse();
+        Assertions.assertThat(detail.get("approvable").asBoolean()).isFalse();
+        // nobody has to act, so nobody is notified and there is nothing to approve
+        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", USER, null)).get("unreadCount").asLong()).isZero();
+        Assertions.assertThat(call(HttpMethod.POST, "operations/checklists/" + id + "/approve", USER, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        Assertions.assertThat(ids(json(call(HttpMethod.GET, "operations/checklists?status=COMPLETED", USER, null)))).containsExactly(id);
+
+        // operations administrators can still send it back
+        JsonNode reopened = json(call(HttpMethod.POST, "operations/checklists/" + id + "/reopen", USER, null));
+        Assertions.assertThat(reopened.at("/checklist/status").asText()).isEqualTo("IN_PROGRESS");
+        Assertions.assertThat(reopened.get("editable").asBoolean()).isTrue();
+    }
+
+    @Test
     void testOperationsAdministratorsSendAChecklistBack() throws Exception {
         grant(USER_ID, "PERMISSION_OPERATIONS_MANAGE");
         String aircraft = aircraftWithStartChecklist();

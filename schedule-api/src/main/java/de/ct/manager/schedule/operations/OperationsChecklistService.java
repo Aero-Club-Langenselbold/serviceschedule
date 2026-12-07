@@ -54,7 +54,8 @@ import lombok.extern.slf4j.Slf4j;
  * <li>Maintenance and operations administrators maintain one template per aircraft and kind.</li>
  * <li>Every signed in member starts the checklist of today (at most one per aircraft, kind and day; the starter is
  * recorded as initial recorder for good), checks its items as OK or not OK, reports defects to the defect book and
- * finally confirms it complete, which notifies the operations administrators.</li>
+ * finally confirms it complete. If the template asks for approval, that notifies the operations administrators;
+ * otherwise the checklist is completed.</li>
  * <li>Operations administrators approve submitted checklists, send them back and search the archive. Members only see
  * the checklists of today.</li>
  * </ul>
@@ -160,6 +161,9 @@ public class OperationsChecklistService {
         });
         template.getItems().clear();
         template.getItems().addAll(items);
+        if (request.approvalRequired() != null) {
+            template.setApprovalRequired(request.approvalRequired());
+        }
         template.setUpdatedAt(Instant.now());
         OperationsChecklistTemplate saved = templateRepository.save(template);
         log.info("User {} saved the {} checklist of {}", currentUser.getUsername(), kind, aircraft.getRegistration());
@@ -230,6 +234,7 @@ public class OperationsChecklistService {
         checklist.setKind(kind);
         checklist.setDate(today);
         checklist.setTemplate(template);
+        checklist.setApprovalRequired(template.isApprovalRequired());
         checklist.setCreatedBy(access.currentUser(currentUser));
         try {
             checklist = checklistRepository.saveAndFlush(checklist);
@@ -298,7 +303,10 @@ public class OperationsChecklistService {
         return toDetail(checklist, currentUser);
     }
 
-    /** Confirms the checklist complete (every item checked) and notifies the operations administrators. */
+    /**
+     * Confirms the checklist complete (every item checked). If its template asks for approval it waits for the operations
+     * administrators, who are notified; otherwise it is completed.
+     */
     @Transactional
     public ChecklistDetail submit(String id, UserDetailsImpl currentUser) {
         OperationsChecklist checklist = findEditable(id);
@@ -306,11 +314,17 @@ public class OperationsChecklistService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Every item has to be checked first");
         }
         User actor = access.currentUser(currentUser);
-        checklist.setStatus(ChecklistStatus.SUBMITTED);
+        if (checklist.getTemplate() != null) {
+            // the template may have been changed since the checklist was started
+            checklist.setApprovalRequired(checklist.getTemplate().isApprovalRequired());
+        }
+        checklist.setStatus(checklist.isApprovalRequired() ? ChecklistStatus.SUBMITTED : ChecklistStatus.COMPLETED);
         checklist.setSubmittedBy(actor);
         checklist.setSubmittedAt(Instant.now());
         checklistRepository.save(checklist);
-        notificationService.checklistSubmitted(checklist, actor);
+        if (checklist.isApprovalRequired()) {
+            notificationService.checklistSubmitted(checklist, actor);
+        }
         achievements.award(actor, Achievements.CHECKLIST_SUBMITTED);
         log.info("User {} submitted the {} checklist of {} on {}", currentUser.getUsername(), checklist.getKind(),
                 checklist.getAircraft().getRegistration(), checklist.getDate());
@@ -335,15 +349,18 @@ public class OperationsChecklistService {
         return toDetail(checklist, currentUser);
     }
 
-    /** Sends a submitted or approved checklist of today back to be filled in again. */
+    /** Sends a submitted, approved or completed checklist of today back to be filled in again. */
     @Transactional
     public ChecklistDetail reopen(String id, UserDetailsImpl currentUser) {
         requireOperations(currentUser);
         OperationsChecklist checklist = find(id);
         if (!isReopenable(checklist, currentUser)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted or approved checklists of today can be reopened");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted, approved or completed checklists of today can be reopened");
         }
         checklist.setStatus(ChecklistStatus.IN_PROGRESS);
+        if (checklist.getTemplate() != null) {
+            checklist.setApprovalRequired(checklist.getTemplate().isApprovalRequired());
+        }
         checklist.setSubmittedBy(null);
         checklist.setSubmittedAt(null);
         checklist.setApprovedBy(null);
@@ -405,7 +422,7 @@ public class OperationsChecklistService {
 
     private static TemplateResponse toTemplate(OperationsChecklistTemplate template) {
         return template == null ? null : new TemplateResponse(template.getId(), template.getAircraft().getId(), template.getKind(),
-                List.copyOf(template.getItems()), template.getUpdatedAt());
+                List.copyOf(template.getItems()), template.isApprovalRequired(), template.getUpdatedAt());
     }
 
     private List<ChecklistSummary> summaries(List<OperationsChecklist> checklists) {
@@ -425,7 +442,7 @@ public class OperationsChecklistService {
     private static ChecklistSummary toSummary(OperationsChecklist checklist, Progress progress, Names names) {
         MaintenanceAircraft aircraft = checklist.getAircraft();
         return new ChecklistSummary(checklist.getId(), aircraft.getId(), aircraft.getRegistration(), aircraft.getType(), checklist.getKind(),
-                checklist.getDate(), checklist.getStatus(), names.of(checklist.getCreatedBy()), checklist.getCreatedAt(),
+                checklist.getDate(), checklist.getStatus(), checklist.isApprovalRequired(), names.of(checklist.getCreatedBy()), checklist.getCreatedAt(),
                 names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getApprovedBy()), checklist.getApprovedAt(),
                 progress == null ? 0 : progress.getTotal(), progress == null ? 0 : progress.getChecked(), progress == null ? 0 : progress.getNotOk());
     }
@@ -436,7 +453,8 @@ public class OperationsChecklistService {
         long checked = items.stream().filter(item -> item.getResult() != null).count();
         long notOk = items.stream().filter(item -> item.getResult() == ChecklistItemResult.NOT_OK).count();
         ChecklistSummary summary = new ChecklistSummary(checklist.getId(), checklist.getAircraft().getId(), checklist.getAircraft().getRegistration(),
-                checklist.getAircraft().getType(), checklist.getKind(), checklist.getDate(), checklist.getStatus(), names.of(checklist.getCreatedBy()),
+                checklist.getAircraft().getType(), checklist.getKind(), checklist.getDate(), checklist.getStatus(), checklist.isApprovalRequired(),
+                names.of(checklist.getCreatedBy()),
                 checklist.getCreatedAt(), names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getApprovedBy()),
                 checklist.getApprovedAt(), items.size(), checked, notOk);
         boolean editable = isEditable(checklist);

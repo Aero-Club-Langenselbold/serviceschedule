@@ -1345,7 +1345,8 @@ export default defineI18nLocale(async locale => {
         status: {
           IN_PROGRESS: 'In Bearbeitung',
           SUBMITTED: 'Freigabe offen',
-          APPROVED: 'Freigegeben'
+          APPROVED: 'Freigegeben',
+          COMPLETED: 'Abgeschlossen'
         },
         result: {
           OK: 'OK',
@@ -1358,7 +1359,8 @@ export default defineI18nLocale(async locale => {
           noTemplate: 'Keine Checkliste hinterlegt',
           notStarted: 'Heute noch nicht begonnen',
           items: 'Keine Punkte | 1 Punkt | {count} Punkte',
-          open: 'Checkliste von heute'
+          open: 'Checkliste von heute',
+          noApproval: 'Ohne Abnahme durch Betriebsadmin'
         },
         template: {
           create: 'Anlegen',
@@ -1368,6 +1370,8 @@ export default defineI18nLocale(async locale => {
           items: 'Prüfpunkte',
           itemsHint: 'Ein Prüfpunkt pro Zeile. Bereits begonnene Checklisten behalten ihre Punkte.',
           itemsPlaceholder: 'Haube reinigen und auf Risse prüfen',
+          approvalRequired: 'Abnahme durch Betriebsadmin erforderlich',
+          approvalRequiredHint: 'Ohne Abnahme gilt die Checkliste als abgeschlossen, sobald sie bestätigt wurde. Die Betriebsadmins werden dann nicht benachrichtigt.',
           delete: 'Checkliste löschen',
           deleteConfirm: 'Checkliste wirklich löschen? Ausgefüllte Checklisten bleiben im Archiv. Wird sie neu angelegt, wird eine heute begonnene, noch nicht bestätigte Checkliste beim nächsten Aufruf verworfen.'
         },
@@ -1387,13 +1391,15 @@ export default defineI18nLocale(async locale => {
           checkedBy: 'Geprüft von {name}, {when}',
           comment: 'Bemerkung',
           commentPlaceholder: 'Bemerkung (optional)',
-          submit: 'Vollständig – bestätigen',
+          submit: 'Abgeschlossen',
           submitHint: 'Erst wenn alle Punkte geprüft sind, kann die Checkliste bestätigt werden.',
+          submitHintNoApproval: 'Erst wenn alle Punkte geprüft sind, kann die Checkliste abgeschlossen werden.',
           approve: 'Erledigung bestätigen',
           reopen: 'Zurück in Bearbeitung',
           submitSuccess: 'Checkliste bestätigt. Die Betriebsadmins wurden benachrichtigt.',
           approveSuccess: 'Erledigung bestätigt.',
-          reopenSuccess: 'Checkliste ist wieder in Bearbeitung.'
+          reopenSuccess: 'Checkliste ist wieder in Bearbeitung.',
+          completeSuccess: 'Checkliste abgeschlossen.'
         },
         defect: {
           report: 'Mangel melden',

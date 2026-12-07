@@ -24,9 +24,26 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     await expect(item(page, 1)).toContainText('Mangel: Ventil undicht')
     expect(api.state.defects[0]).toMatchObject({ title: 'Ventil undicht', aircraftId: 'a1' })
 
-    await page.getByRole('button', { name: 'Vollständig – bestätigen' }).click()
+    await page.getByRole('button', { name: 'Abgeschlossen', exact: true }).click()
     await expect(page.locator('[data-checklist-status]')).toHaveText('Freigabe offen')
     await expect(page.getByRole('button', { name: 'OK', exact: true }).first()).toBeDisabled()
+  })
+
+  test('ohne Abnahme ist die Checkliste abgeschlossen, sobald sie bestätigt wurde', async ({ page, api, loginAs }) => {
+    api.state.checklistTemplates[0].approvalRequired = false
+    await loginAs('user')
+    await page.goto('/operations/checklist/a1/start')
+    await page.getByRole('button', { name: 'Checkliste beginnen' }).click()
+    await expect(page.getByText('kann die Checkliste abgeschlossen werden')).toBeVisible()
+    for (const position of [0, 1]) {
+      await item(page, position).getByRole('button', { name: 'OK', exact: true }).click()
+      await expect(item(page, position)).toContainText('Geprüft von')
+    }
+
+    await page.getByRole('button', { name: 'Abgeschlossen', exact: true }).click()
+    await expect(toast(page, 'Checkliste abgeschlossen.')).toBeVisible()
+    await expect(page.locator('[data-checklist-status]')).toHaveText('Abgeschlossen')
+    expect(api.state.checklists[0].status).toBe('COMPLETED')
   })
 
   test('pro Tag gibt es nur eine Checkliste: ein zweiter Besuch landet in derselben', async ({ page, api, loginAs }) => {
@@ -45,7 +62,7 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
 
   test('Betriebsadmins legen Checklisten an, drucken den QR-Code und geben im Archiv frei', async ({ page, api, loginAs }) => {
     api.state.checklists.push({ id: 'cl-old', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: new Date().toISOString().slice(0, 10),
-      status: 'SUBMITTED', createdBy: { id: 'u-ben', name: 'Becker, Ben' }, createdAt: '2026-11-27T07:00:00Z', submittedBy: { id: 'u-ben', name: 'Becker, Ben' },
+      status: 'SUBMITTED', approvalRequired: true, createdBy: { id: 'u-ben', name: 'Becker, Ben' }, createdAt: '2026-11-27T07:00:00Z', submittedBy: { id: 'u-ben', name: 'Becker, Ben' },
       submittedAt: '2026-11-27T08:00:00Z', approvedBy: null, approvedAt: null,
       items: [{ id: 'i0', position: 0, text: 'Haube reinigen', result: 'OK', comment: null, checkedBy: { id: 'u-ben', name: 'Becker, Ben' }, checkedAt: null, defect: null }] })
     await loginAs('operations')
@@ -56,7 +73,7 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     await page.getByRole('dialog').getByRole('textbox').fill('Seil einziehen\nAbdeckung drauf')
     await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
     await expect(page.locator('[data-aircraft="w1"] [data-kind="END"]')).toContainText('2 Punkte')
-    expect(api.sent('PUT', '/operations/aircraft/w1/templates/END')[0]!.body).toEqual({ items: ['Seil einziehen', 'Abdeckung drauf'] })
+    expect(api.sent('PUT', '/operations/aircraft/w1/templates/END')[0]!.body).toEqual({ items: ['Seil einziehen', 'Abdeckung drauf'], approvalRequired: true })
 
     // print view: registration as heading, QR code below
     await page.goto('/operations/print/w1/end')

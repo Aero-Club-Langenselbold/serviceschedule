@@ -26,6 +26,7 @@
                 · {{ $t('operations.checklist.createdBy') }}: {{ today(aircraft, kind)!.createdBy?.name ?? $t('operations.checklist.unknownUser') }}
               </p>
               <p v-else class="text-sm text-muted">{{ $t('operations.overview.items', template(aircraft, kind)!.items.length) }}</p>
+              <p v-if="!template(aircraft, kind)!.approvalRequired" class="text-xs text-muted" data-no-approval>{{ $t('operations.overview.noApproval') }}</p>
               <div class="flex flex-wrap items-center gap-2">
                 <UButton :to="todayPath(aircraft.aircraftId, kind)" icon="i-lucide-clipboard-check" :label="$t('operations.overview.open')" data-open />
                 <template v-if="canManageChecklists">

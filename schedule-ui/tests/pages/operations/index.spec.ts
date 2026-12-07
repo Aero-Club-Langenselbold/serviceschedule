@@ -66,5 +66,22 @@ it ('Creates a checklist with one item per line', async () => {
   await vi.waitFor(() => expect(calls.some(call => call.url === '/operations/aircraft/a2/templates/END')).toBe(true))
   const saved = calls.filter(call => call.url === '/operations/aircraft/a2/templates/END').at(-1)!
   expect(saved.options.method).toBe('PUT')
-  expect(saved.options.body).toEqual({ items: ['Abdeckung drauf', 'Batterie laden'] })
+  expect(saved.options.body).toEqual({ items: ['Abdeckung drauf', 'Batterie laden'], approvalRequired: true })
+})
+
+it ('Switches off the approval of a checklist', async () => {
+  const page = await mountOverview('testoperationsadmin')
+  expect(page.find('[data-aircraft="a1"] [data-no-approval]').exists()).toBe(false)
+  await page.find('[data-aircraft="a1"] [data-kind="START"] [data-edit-template]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-approval-required]')).not.toBeNull())
+  const toggle = document.body.querySelector<HTMLButtonElement>('[data-approval-required] button[role="switch"], button[data-approval-required][role="switch"]')!
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  toggle.click()
+  await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
+  document.body.querySelector<HTMLButtonElement>('button[form="checklist-template-form"]')!.click()
+
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/operations/aircraft/a1/templates/START' && call.options.method === 'PUT')).toBe(true))
+  expect(calls.filter(call => call.url === '/operations/aircraft/a1/templates/START').at(-1)!.options.body)
+    .toEqual({ items: ['Haube reinigen', 'Reifendruck prüfen'], approvalRequired: false })
 })

@@ -42,7 +42,7 @@ const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknow
     const list = (items ?? baseItems) as { result: string | null }[]
     return {
         checklist: {
-            id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: dayFromToday(0), status: 'IN_PROGRESS',
+            id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: dayFromToday(0), status: 'IN_PROGRESS', approvalRequired: true,
             createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
             itemCount: list.length, checkedCount: list.filter(item => item.result).length, notOkCount: list.filter(item => item.result === 'NOT_OK').length,
             ...overrides
@@ -54,7 +54,7 @@ const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknow
         reopenable: false
     }
 }
-const checklistTemplate = (aircraftId: string, kind: string, items: string[]) => ({ id: `tpl-${aircraftId}-${kind}`, aircraftId, kind, items, updatedAt: '2026-11-01T10:00:00Z' })
+const checklistTemplate = (aircraftId: string, kind: string, items: string[], approvalRequired = true) => ({ id: `tpl-${aircraftId}-${kind}`, aircraftId, kind, items, approvalRequired, updatedAt: '2026-11-01T10:00:00Z' })
 const operationsOverview = () => ({
     today: dayFromToday(0),
     aircraft: [
@@ -723,7 +723,7 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: operationsOverview() }, error: {} }
         } else if (/^\/operations\/aircraft\/[^/]+\/templates\/(START|END)$/.test(url)) {
             const [, , , aircraftId, , kind] = url.split('/')
-            return { data: { value: options.method === 'PUT' ? checklistTemplate(aircraftId!, kind!, options.body.items) : null }, error: {} }
+            return { data: { value: options.method === 'PUT' ? checklistTemplate(aircraftId!, kind!, options.body.items, options.body.approvalRequired ?? true) : null }, error: {} }
         } else if (/^\/operations\/aircraft\/[^/]+\/checklists\/(START|END)\/today$/.test(url)) {
             const [, , , aircraftId, , kind] = url.split('/')
             if (aircraftId === 'missing') {

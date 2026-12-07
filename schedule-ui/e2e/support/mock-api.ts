@@ -193,7 +193,7 @@ function createState() {
     achievementGrants: {} as Record<string, string[]>,
     // operations checklists: D-1234 has a start of operations checklist, nothing is started today
     checklistTemplates: [
-      { id: 'ct1', aircraftId: 'a1', kind: 'START', items: ['Haube reinigen', 'Reifendruck prüfen'], updatedAt: time('2026-11-01', '10:00') },
+      { id: 'ct1', aircraftId: 'a1', kind: 'START', items: ['Haube reinigen', 'Reifendruck prüfen'], approvalRequired: true, updatedAt: time('2026-11-01', '10:00') },
     ] as any[],
     checklists: [] as any[],
     // winch book: two ropes, the usual incidents and one earlier day in May of this year
@@ -597,7 +597,8 @@ export class MockApi {
       if (!findAircraft(m[1]!)) return new HttpError(404)
       const index = s.checklistTemplates.findIndex(t => t.aircraftId === m![1] && t.kind === m![2])
       if (method === 'PUT') {
-        const saved = { id: `ct-${m[1]}-${m[2]}`, aircraftId: m[1], kind: m[2], items: body.items, updatedAt: time('2026-11-20', '10:00') }
+        const saved = { id: `ct-${m[1]}-${m[2]}`, aircraftId: m[1], kind: m[2], items: body.items,
+          approvalRequired: body.approvalRequired ?? s.checklistTemplates[index]?.approvalRequired ?? true, updatedAt: time('2026-11-20', '10:00') }
         if (index >= 0) s.checklistTemplates[index] = saved
         else s.checklistTemplates.push(saved)
         return saved
@@ -617,7 +618,7 @@ export class MockApi {
         if (!template) return new HttpError(404)
         if (checklist) return new HttpError(409)
         checklist = { id: `cl${s.checklists.length + 1}`, aircraftId: aircraft.id, registration: aircraft.registration, aircraftType: aircraft.type,
-          kind: m[2], date: today(), status: 'IN_PROGRESS', createdBy: person(this.caller), createdAt: time(today(), '08:00'),
+          kind: m[2], date: today(), status: 'IN_PROGRESS', approvalRequired: template.approvalRequired ?? true, createdBy: person(this.caller), createdAt: time(today(), '08:00'),
           submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
           items: template.items.map((text: string, position: number) => ({ id: `item${position}`, position, text, result: null, comment: null, checkedBy: null, checkedAt: null, defect: null })) }
         s.checklists.push(checklist)
@@ -649,7 +650,7 @@ export class MockApi {
         return checklistDetail(checklist, this.caller)
       }
       if (action === 'POST /submit') {
-        Object.assign(checklist, { status: 'SUBMITTED', submittedBy: person(this.caller), submittedAt: time(today(), '09:00') })
+        Object.assign(checklist, { status: checklist.approvalRequired === false ? 'COMPLETED' : 'SUBMITTED', submittedBy: person(this.caller), submittedAt: time(today(), '09:00') })
         return checklistDetail(checklist, this.caller)
       }
       if (action === 'POST /approve') {

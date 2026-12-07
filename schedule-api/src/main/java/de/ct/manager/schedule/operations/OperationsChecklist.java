@@ -3,6 +3,7 @@ package de.ct.manager.schedule.operations;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -58,6 +59,14 @@ public class OperationsChecklist extends AbstractPersistentEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)
     private ChecklistStatus status = ChecklistStatus.IN_PROGRESS;
+
+    /**
+     * Taken from the template when the checklist is started and again when it is confirmed, so the record keeps the
+     * setting it was confirmed with.
+     */
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean approvalRequired = true;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")

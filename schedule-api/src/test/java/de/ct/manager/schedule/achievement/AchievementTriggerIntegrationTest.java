@@ -211,7 +211,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testDefectsReportedFromAChecklistCount() {
-        checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube")), admin);
+        checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube"), null), admin);
         ChecklistDetail checklist = checklistService.start(aircraftId, ChecklistKind.START, member);
 
         checklistService.reportDefect(checklist.checklist().id(), checklist.items().get(0).id(),
@@ -304,7 +304,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testSubmittingAndApprovingAChecklist() {
-        checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube")), admin);
+        checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube"), null), admin);
         ChecklistDetail checklist = checklistService.start(aircraftId, ChecklistKind.START, member);
         String id = checklist.checklist().id();
         checklistService.checkItem(id, checklist.items().get(0).id(), new ItemRequest(ChecklistItemResult.OK, null), member);

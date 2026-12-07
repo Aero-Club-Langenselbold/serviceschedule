@@ -18,11 +18,12 @@ public final class OperationsDtos {
 
     // --- templates
 
-    /** Blank items are left out. */
-    public record TemplateRequest(@NotEmpty @Size(max = 200) List<@NotNull @Size(max = 500) String> items) {
+    /** Blank items are left out; approvalRequired null keeps the setting of an existing template (new ones: required). */
+    public record TemplateRequest(@NotEmpty @Size(max = 200) List<@NotNull @Size(max = 500) String> items, Boolean approvalRequired) {
     }
 
-    public record TemplateResponse(String id, String aircraftId, ChecklistKind kind, List<String> items, Instant updatedAt) {
+    public record TemplateResponse(String id, String aircraftId, ChecklistKind kind, List<String> items, boolean approvalRequired,
+            Instant updatedAt) {
     }
 
     // --- checklists
@@ -36,6 +37,8 @@ public final class OperationsDtos {
             ChecklistKind kind,
             LocalDate date,
             ChecklistStatus status,
+            /** Whether an operations administrator has to approve it once confirmed (see ChecklistStatus). */
+            boolean approvalRequired,
             /** The initial recorder, who started the checklist. */
             Person createdBy,
             Instant createdAt,

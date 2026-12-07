@@ -1,7 +1,7 @@
 import type { DefectStatus, Person } from '~/types/maintenance'
 
 type ChecklistKind = 'START' | 'END'
-type ChecklistStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED'
+type ChecklistStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'COMPLETED'
 type ChecklistItemResult = 'OK' | 'NOT_OK'
 
 type ChecklistTemplate = {
@@ -9,6 +9,8 @@ type ChecklistTemplate = {
     aircraftId: string
     kind: ChecklistKind
     items: string[]
+    /** false: a checklist is COMPLETED once a member confirms it, no operations administrator approves it */
+    approvalRequired: boolean
     updatedAt: string
 }
 
@@ -21,6 +23,7 @@ type ChecklistSummary = {
     /** YYYY-MM-DD */
     date: string
     status: ChecklistStatus
+    approvalRequired: boolean
     /** the initial recorder */
     createdBy: Person | null
     createdAt: string

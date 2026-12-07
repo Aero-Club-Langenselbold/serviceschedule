@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -49,6 +50,11 @@ public class OperationsChecklistTemplate extends AbstractPersistentEntity {
     @OrderColumn(name = "position")
     @Column(name = "text", length = 500, nullable = false)
     private List<String> items = new ArrayList<>();
+
+    /** Whether an operations administrator has to approve its checklists; without, a checklist is completed once a member confirms it. */
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean approvalRequired = true;
 
     @Column(nullable = false)
     private Instant updatedAt = Instant.now();

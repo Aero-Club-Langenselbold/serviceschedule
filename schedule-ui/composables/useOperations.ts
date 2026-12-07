@@ -3,9 +3,9 @@ import type { ChecklistKind, ChecklistStatus } from '~/types/operations'
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
 export const CHECKLIST_KINDS: ChecklistKind[] = ['START', 'END']
-export const CHECKLIST_STATUSES: ChecklistStatus[] = ['IN_PROGRESS', 'SUBMITTED', 'APPROVED']
+export const CHECKLIST_STATUSES: ChecklistStatus[] = ['IN_PROGRESS', 'SUBMITTED', 'APPROVED', 'COMPLETED']
 
-const STATUS_COLORS: Record<ChecklistStatus, BadgeColor> = { IN_PROGRESS: 'warning', SUBMITTED: 'info', APPROVED: 'success' }
+const STATUS_COLORS: Record<ChecklistStatus, BadgeColor> = { IN_PROGRESS: 'warning', SUBMITTED: 'info', APPROVED: 'success', COMPLETED: 'success' }
 
 /** The fixed link behind the QR code of an aircraft and kind; it always opens the checklist of the current day. */
 export const todayPath = (aircraftId: string, kind: ChecklistKind) => `/operations/checklist/${aircraftId}/${kind.toLowerCase()}`

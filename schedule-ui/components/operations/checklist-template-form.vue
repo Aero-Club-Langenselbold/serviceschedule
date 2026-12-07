@@ -5,6 +5,10 @@
         <UFormField :label="$t('operations.template.items')" :help="$t('operations.template.itemsHint')" required>
           <UTextarea v-model="items" :rows="6" autoresize class="w-full" :placeholder="$t('operations.template.itemsPlaceholder')" autofocus data-template-items />
         </UFormField>
+        <USwitch
+          v-model="approvalRequired" :label="$t('operations.template.approvalRequired')"
+          :description="$t('operations.template.approvalRequiredHint')" data-approval-required
+        />
       </form>
     </template>
     <template #footer>
@@ -29,6 +33,7 @@ const toast = useToast()
 const { kindLabel } = useOperations()
 
 const items = ref('')
+const approvalRequired = ref(true)
 const saving = ref(false)
 
 const title = computed(() => t(props.template ? 'operations.template.edit' : 'operations.template.add',
@@ -37,6 +42,7 @@ const title = computed(() => t(props.template ? 'operations.template.edit' : 'op
 watch(open, (isOpen) => {
   if (isOpen) {
     items.value = props.template?.items.join('\n') ?? ''
+    approvalRequired.value = props.template?.approvalRequired ?? true
   }
 }, { immediate: true })
 
@@ -47,7 +53,7 @@ const save = async () => {
   }
   saving.value = true
   const { data, error } = await useAPI<ChecklistTemplate>(`/operations/aircraft/${props.aircraftId}/templates/${props.kind}`,
-    { method: 'PUT', body: { items: lines } })
+    { method: 'PUT', body: { items: lines, approvalRequired: approvalRequired.value } })
   saving.value = false
 
   if (error.value) {

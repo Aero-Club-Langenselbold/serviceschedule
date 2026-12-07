@@ -8,7 +8,7 @@ const calls = () => (globalThis as any).__apiCalls as { url: string, options: an
 
 const detail = (overrides: Partial<ChecklistDetail> = {}, resultOfSecond: 'OK' | 'NOT_OK' | null = null): ChecklistDetail => ({
   checklist: {
-    id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: '2026-11-27', status: 'IN_PROGRESS',
+    id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: '2026-11-27', status: 'IN_PROGRESS', approvalRequired: true,
     createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
     itemCount: 2, checkedCount: resultOfSecond ? 2 : 1, notOkCount: resultOfSecond === 'NOT_OK' ? 1 : 0
   },
@@ -107,6 +107,14 @@ it ('Confirms the checklist only once every item is checked', async () => {
   await flushPromises()
   expect(calls().at(-1)).toMatchObject({ url: '/operations/checklists/c1/submit', options: { method: 'POST' } })
   expect((complete.emitted('update')!.at(-1)![0] as ChecklistDetail).checklist.status).toBe('SUBMITTED')
+})
+
+it ('Says the checklist is completed by confirming it when no approval is needed', async () => {
+  const value = detail()
+  value.checklist.approvalRequired = false
+  const wrapper = await mountView(value)
+  expect(wrapper.text()).toContain('The checklist can be completed once every item is checked.')
+  expect(wrapper.find('[data-submit]').text()).toBe('Completed')
 })
 
 it ('Shows a submitted checklist read only', async () => {

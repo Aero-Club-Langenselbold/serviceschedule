@@ -81,7 +81,9 @@
     </ol>
 
     <div v-if="detail.submittable || detail.approvable || detail.reopenable || (detail.editable && !detail.submittable)" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-      <p v-if="detail.editable && !detail.submittable" class="text-sm text-muted sm:mr-auto">{{ $t('operations.checklist.submitHint') }}</p>
+      <p v-if="detail.editable && !detail.submittable" class="text-sm text-muted sm:mr-auto">
+        {{ $t(summary.approvalRequired ? 'operations.checklist.submitHint' : 'operations.checklist.submitHintNoApproval') }}
+      </p>
       <UButton
         v-if="detail.reopenable" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="$t('operations.checklist.reopen')"
         :loading="busy" class="shrink-0" data-reopen @click="act('reopen')"
@@ -103,7 +105,10 @@
 <script lang="ts" setup>
 import type { ChecklistDetail, ChecklistPoint, ChecklistItemResult } from '~/types/operations'
 
-/** A checklist of a day: check items, comment, report defects, confirm complete; approve and send back for operations administrators. */
+/**
+ * A checklist of a day: check items, comment, report defects, confirm complete (completes it unless it needs approval);
+ * approve and send back for operations administrators.
+ */
 const props = defineProps<{ detail: ChecklistDetail }>()
 const emit = defineEmits<{ update: [detail: ChecklistDetail] }>()
 
@@ -158,7 +163,9 @@ const act = async (action: 'submit' | 'approve' | 'reopen') => {
     toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
-  toast.add({ title: t(`operations.checklist.${action}Success`), icon: 'i-lucide-circle-check', color: 'primary' })
-  emit('update', data.value as ChecklistDetail)
+  const result = data.value as ChecklistDetail
+  const message = action === 'submit' && result.checklist.status === 'COMPLETED' ? 'completeSuccess' : `${action}Success`
+  toast.add({ title: t(`operations.checklist.${message}`), icon: 'i-lucide-circle-check', color: 'primary' })
+  emit('update', result)
 }
 </script>
