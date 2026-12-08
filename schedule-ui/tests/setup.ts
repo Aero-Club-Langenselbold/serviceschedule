@@ -257,7 +257,11 @@ const notifications = () => ({
     items: [
         { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: '2026-11-10T11:00:00Z', read: false, actor: { id: 'u2', name: 'testadmin' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
         { id: 'n0', type: 'DEFECT_ASSIGNED', createdAt: '2026-11-01T11:00:00Z', read: true, actor: null, defect: { id: 'd2', title: 'Seil ausgefranst', aircraftId: 'w1', aircraftLabel: 'Winde 1', status: 'IN_PROGRESS' } },
-        { id: 'n2', type: 'CHECKLIST_SUBMITTED', createdAt: '2026-10-30T11:00:00Z', read: true, actor: { id: 'u1', name: 'Albers, Anna' }, defect: null, checklist: { id: 'c1', aircraftId: 'a1', registration: 'D-1234', kind: 'START', date: '2026-10-30', status: 'SUBMITTED' } }
+        { id: 'n2', type: 'CHECKLIST_SUBMITTED', createdAt: '2026-10-30T11:00:00Z', read: true, actor: { id: 'u1', name: 'Albers, Anna' }, defect: null, checklist: { id: 'c1', aircraftId: 'a1', registration: 'D-1234', kind: 'START', date: '2026-10-30', status: 'SUBMITTED' } },
+        { id: 'n3', type: 'REQUEST_CREATED', createdAt: '2026-10-29T11:00:00Z', read: true, actor: { id: 'u1', name: 'Albers, Anna' }, defect: null, checklist: null,
+          request: { id: 'rq2', headline: 'Dunkles Design', type: 'FEATURE', status: 'OPEN' } },
+        { id: 'n4', type: 'REQUEST_STATUS_CHANGED', createdAt: '2026-10-28T11:00:00Z', read: true, actor: { id: 'u2', name: 'testadmin' }, defect: null, checklist: null,
+          request: { id: 'rq1', headline: 'Login hängt', type: 'BUG', status: 'CLOSED' } }
     ]
 })
 
@@ -584,6 +588,12 @@ mockNuxtImport('useAPI', () => {
                 ],
                 attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'FUNCTION', value: 'Schatzmeister', members: 1, service: null }]
             } }, error: {} }
+        } else if (url.startsWith('/request/page')) {
+            const entry = { description: 'Text', createdAt: '2026-10-20T10:00:00Z', author: null, authorName: null, version: 0 }
+            return { data: { value: { totalElements: 2, content: [
+                { ...entry, id: 'rq2', headline: 'Dunkles Design', type: 'FEATURE', status: 'OPEN', description: 'Bitte ein dunkles Design' },
+                { ...entry, id: 'rq1', headline: 'Login hängt', type: 'BUG', status: 'CLOSED', description: 'Die Anmeldung hängt' }
+            ] } }, error: {} }
         } else if (url.startsWith('/participant/fetchByMail/')) {
             const username = url.split('/').pop()
             return {
@@ -687,6 +697,11 @@ mockNuxtImport('useAPI', () => {
                 { ...task, id: 'k1', title: 'Reifen prüfen', status: 'OPEN' },
                 { ...task, id: 'k2', title: 'Haube polieren', templateId: 't2', fromTemplate: true, status: 'DONE', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-10T10:00:00Z' }
             ] }, error: {} }
+        } else if (/^\/maintenance\/tasks\/[^/]+$/.test(url) && options?.method === 'PUT') {
+            // a saved task answers with its detail, like the backend
+            return { data: { value: { id: url.split('/')[3], aircraftId: 'a1', templateId: null, fromTemplate: false, defect: null, status: 'OPEN',
+                checklist: [], notes: [], materials: [], history: [], doneBy: null, doneAt: null, signedBy: null, signedAt: null, ...options.body,
+                workshopId: options.body?.workshopId ?? null } }, error: {} }
         } else if (url === '/maintenance/aircraft/a1/defects') {
             return { data: { value: defects().filter(defect => defect.aircraftId === 'a1') }, error: {} }
         } else if (url.startsWith('/maintenance/defects?aircraftId=')) {

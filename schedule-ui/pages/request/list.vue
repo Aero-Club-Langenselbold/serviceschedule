@@ -250,11 +250,26 @@ const fetchData = async () => {
     } else {
       userData.value = participantData.value
       listData.value = requestData.value
+      expandLinked()
     }
   } catch (err) {
     errorMessage.value = 'An error occurred while fetching the data.'
   }
 }
+
+/** ?request=<id> (from a notification) opens that entry, if it is on the page shown. */
+const route = useRoute()
+const expandLinked = () => {
+  const id = route.query.request
+  const index = listData.value?.content.findIndex(entry => entry.id === id) ?? -1
+  if (typeof id === 'string' && index >= 0) {
+    expanded.value = { [index]: true }
+  }
+}
+watch(() => route.query.request, async () => {
+  page.value = 1
+  await fetchData()
+})
 
 const openEditModal = (rowData: Request) => {
   // Populate the modal with the selected row's data

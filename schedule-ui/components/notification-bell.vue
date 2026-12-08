@@ -26,11 +26,17 @@
               <span class="mt-1.5 size-2 shrink-0 rounded-full" :class="item.read ? 'bg-transparent' : 'bg-primary'" />
               <span class="min-w-0 flex-1 space-y-0.5">
                 <span class="block text-sm" :class="item.read ? 'text-muted' : 'font-medium text-highlighted'">
-                  {{ $t(`notifications.${item.type}`, { actor: item.actor?.name ?? $t('notifications.someone') }) }}
+                  {{ $t(`notifications.${item.type}`, {
+                    actor: item.actor?.name ?? $t('notifications.someone'),
+                    status: item.request ? $t(`request.status.${item.request.status.toLowerCase()}`) : ''
+                  }) }}
                 </span>
                 <span v-if="item.defect" class="block truncate text-sm text-default">{{ item.defect.aircraftLabel }} · {{ item.defect.title }}</span>
                 <span v-if="item.checklist" class="block truncate text-sm text-default">
                   {{ item.checklist.registration }} · {{ kindLabel(item.checklist.kind) }} · {{ formatDay(item.checklist.date) }}
+                </span>
+                <span v-if="item.request" class="block truncate text-sm text-default" data-notification-request>
+                  {{ $t(`request.type.${item.request.type.toLowerCase()}`) }} · {{ item.request.headline }}
                 </span>
                 <span class="block text-xs text-muted">{{ formatWhen(item.createdAt) }}</span>
               </span>
@@ -79,6 +85,8 @@ const select = async (item: UserNotification) => {
     await navigateTo({ path: '/maintenance/defects', query: { defect: item.defect.id } })
   } else if (item.checklist) {
     await navigateTo(`/operations/checklists/${item.checklist.id}`)
+  } else if (item.request) {
+    await navigateTo({ path: '/request/list', query: { request: item.request.id } })
   }
 }
 

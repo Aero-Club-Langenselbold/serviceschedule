@@ -26,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractControllerUnitTest;
@@ -41,6 +42,9 @@ public class RequestControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private AchievementService achievementService;
+
+    @MockitoBean
+    private NotificationService notificationService;
 
     @Test
     void testListRequests() throws Exception {

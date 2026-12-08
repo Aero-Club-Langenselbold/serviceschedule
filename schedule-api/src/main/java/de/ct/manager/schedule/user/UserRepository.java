@@ -12,6 +12,13 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     Optional<User> findByUsername(String username);
 
+    /** The user of an e-mail address, ignoring case (members are linked to users that way). */
+    Optional<User> findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(String username);
+
+    /** Users holding the role, not deleted. */
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name = :role AND u.deletedAt IS NULL")
+    List<User> findAllWithRole(UserRole role);
+
     /** Users that were not deleted (deleted ones stay as anonymised rows, see {@link User#getDeletedAt()}). */
     List<User> findAllByDeletedAtIsNull();
 

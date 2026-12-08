@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 
@@ -31,6 +32,12 @@ class RequestServiceUnitTest {
 
     @Mock
     ParticipantRepository participantRepository;
+
+    @Mock
+    NotificationService notificationService;
+
+    @Mock
+    de.ct.manager.schedule.user.UserRepository userRepository;
 
     @InjectMocks
     RequestService requestService;
@@ -75,7 +82,9 @@ class RequestServiceUnitTest {
 
         when(requestRepository.save(request)).thenReturn(request);
 
-        Assertions.assertThat(requestService.createOrUpdateRequest(request)).isNotNull();
+        Assertions.assertThat(requestService.createOrUpdateRequest(request, null)).isNotNull();
+        // a new request is announced to the administrators
+        org.mockito.Mockito.verify(notificationService).requestCreated(request, null);
     }
 
     @Test

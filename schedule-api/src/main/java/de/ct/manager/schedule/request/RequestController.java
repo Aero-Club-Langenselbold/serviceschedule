@@ -78,7 +78,7 @@ public class RequestController {
     public ResponseEntity<Request> createOrUpdateRequest(@RequestBody Request request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         // the entity carries a fresh id from its constructor, so a new request is one that does not exist yet
         boolean created = request.getId() == null || request.getId().isEmpty() || requestService.getRequestById(request.getId()) == null;
-        Request saved = requestService.createOrUpdateRequest(request);
+        Request saved = requestService.createOrUpdateRequest(request, currentUser);
         if (created) {
             achievements.award(currentUser, Achievements.REQUEST_REPORTED);
         }

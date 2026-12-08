@@ -71,3 +71,17 @@ it ('Lists a submitted checklist and opens it', async () => {
   await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/operations/checklists/c1'))
   wrapper.unmount()
 })
+
+it ('Lists new and changed bug reports and feature requests and opens them', async () => {
+  const wrapper = await mountBell()
+  await openList(wrapper)
+  const list = document.body.querySelector('[data-notification-list]')!
+  expect(list.querySelector('[data-notification="n3"]')!.textContent).toContain('Albers, Anna reported a new entry')
+  expect(list.querySelector('[data-notification="n3"] [data-notification-request]')!.textContent).toContain('Feature · Dunkles Design')
+  expect(list.querySelector('[data-notification="n4"]')!.textContent).toContain('testadmin set your entry to “Closed”')
+  expect(list.querySelector('[data-notification="n4"] [data-notification-request]')!.textContent).toContain('Bug · Login hängt')
+
+  document.body.querySelector<HTMLButtonElement>('[data-notification="n4"]')!.click()
+  await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith({ path: '/request/list', query: { request: 'rq1' } }))
+  wrapper.unmount()
+})

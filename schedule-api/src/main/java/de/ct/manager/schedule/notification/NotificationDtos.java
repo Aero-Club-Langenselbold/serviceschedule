@@ -8,6 +8,8 @@ import de.ct.manager.schedule.maintenance.DefectStatus;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.operations.ChecklistKind;
 import de.ct.manager.schedule.operations.ChecklistStatus;
+import de.ct.manager.schedule.request.RequestStatus;
+import de.ct.manager.schedule.request.RequestType;
 
 public final class NotificationDtos {
 
@@ -20,9 +22,13 @@ public final class NotificationDtos {
     public record ChecklistRef(String id, String aircraftId, String registration, ChecklistKind kind, LocalDate date, ChecklistStatus status) {
     }
 
-    /** defect for DEFECT_ASSIGNED, checklist for CHECKLIST_SUBMITTED. */
+    /** A bug report or feature request; status: REQUEST_STATUS_CHANGED the status it was set to, else the current one. */
+    public record RequestRef(String id, String headline, RequestType type, RequestStatus status) {
+    }
+
+    /** defect for DEFECT_ASSIGNED, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED. */
     public record NotificationResponse(String id, NotificationType type, Instant createdAt, boolean read, Person actor, DefectSummary defect,
-            ChecklistRef checklist) {
+            ChecklistRef checklist, RequestRef request) {
     }
 
     /** The latest notifications of the user and how many of all their notifications are unread. */

@@ -16,7 +16,7 @@ import de.ct.manager.schedule.user.User;
 
 public interface UserNotificationRepository extends JpaRepository<UserNotification, String> {
 
-    @EntityGraph(attributePaths = { "actor", "defect", "defect.aircraft", "checklist", "checklist.aircraft" })
+    @EntityGraph(attributePaths = { "actor", "defect", "defect.aircraft", "checklist", "checklist.aircraft", "request" })
     List<UserNotification> findAllByUserOrderByCreatedAtDescIdDesc(User user, Pageable pageable);
 
     long countByUserAndReadAtIsNull(User user);

@@ -9,6 +9,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
@@ -23,12 +24,15 @@ public class RequestCommentService {
     private final RequestCommentRepository commentRepository;
     private final UserRepository userRepository;
     private final ParticipantRepository participantRepository;
+    private final NotificationService notificationService;
 
-    public RequestCommentService(RequestRepository requestRepository, RequestCommentRepository commentRepository, UserRepository userRepository, ParticipantRepository participantRepository) {
+    public RequestCommentService(RequestRepository requestRepository, RequestCommentRepository commentRepository, UserRepository userRepository,
+            ParticipantRepository participantRepository, NotificationService notificationService) {
         this.requestRepository = requestRepository;
         this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.participantRepository = participantRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -63,11 +67,15 @@ public class RequestCommentService {
             if (!isAdmin(currentUser)) {
                 throw new AccessDeniedException("Only administrators close or reject requests");
             }
-            request.setStatus(newStatus);
-            requestRepository.save(request);
         }
         User author = userRepository.findByUsername(currentUser.getUsername())
                 .orElseThrow(() -> new AccessDeniedException("Unknown user"));
+        if (newStatus != null) {
+            request.setStatus(newStatus);
+            requestRepository.save(request);
+            // the author hears of it (also with the comment, which they can read on the request)
+            notificationService.requestStatusChanged(request, newStatus, author);
+        }
 
         RequestComment comment = new RequestComment();
         comment.setRequest(request);

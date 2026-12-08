@@ -1,7 +1,9 @@
 import type { DefectStatus, Person } from '~/types/maintenance'
 import type { ChecklistKind, ChecklistStatus } from '~/types/operations'
 
-type NotificationType = 'DEFECT_ASSIGNED' | 'CHECKLIST_SUBMITTED'
+type NotificationType = 'DEFECT_ASSIGNED' | 'CHECKLIST_SUBMITTED' | 'REQUEST_CREATED' | 'REQUEST_STATUS_CHANGED'
+
+type RequestStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'REJECTED'
 
 type UserNotification = {
     id: string
@@ -11,6 +13,8 @@ type UserNotification = {
     actor: Person | null
     defect: { id: string, title: string, aircraftId: string, aircraftLabel: string, status: DefectStatus } | null
     checklist?: { id: string, aircraftId: string, registration: string, kind: ChecklistKind, date: string, status: ChecklistStatus } | null
+    /** A bug report or feature request; status: for REQUEST_STATUS_CHANGED the status it was set to. */
+    request?: { id: string, headline: string, type: 'BUG' | 'FEATURE', status: RequestStatus } | null
 }
 
 type Notifications = {

@@ -1,10 +1,11 @@
 <template>
   <header class="sticky top-0 z-50 border-b border-default bg-default/95 backdrop-blur" data-kiosk-header>
-    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 sm:px-6" :class="{ 'pb-3': !areaMenu }">
+    <!-- wraps on phones instead of letting the controls overlap -->
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 pt-3 sm:px-6" :class="{ 'pb-3': !areaMenu }">
       <NuxtLink :to="homePath" class="shrink-0" :aria-label="$t('kiosk.home')" data-kiosk-home>
         <img :src="logo" :alt="$t('app.logoAlt')" class="h-12 w-auto" data-club-logo>
       </NuxtLink>
-      <UBadge color="primary" variant="subtle" size="lg" icon="i-lucide-tablet-smartphone" :label="$t('kiosk.badge')" />
+      <UBadge color="primary" variant="subtle" size="lg" icon="i-lucide-tablet-smartphone" :label="$t('kiosk.badge')" class="max-sm:hidden" />
       <!-- the operation of this device (cookie): changing it opens its start page -->
       <UDropdownMenu :items="operationItems">
         <UButton
@@ -26,7 +27,11 @@
         <UDropdownMenu :items="languages">
           <UButton color="neutral" variant="ghost" size="xl" :aria-label="$t('nav.language')" :icon="locale === 'en' ? 'circle-flags:us' : 'circle-flags:de'" />
         </UDropdownMenu>
-        <UButton color="neutral" variant="outline" size="xl" icon="i-lucide-log-out" :label="$t('kiosk.logout')" data-kiosk-logout @click="signOut" />
+        <!-- only the icon on phones; the label stays for screen readers -->
+        <UButton
+          color="neutral" variant="outline" size="xl" icon="i-lucide-log-out" :label="$t('kiosk.logout')" :ui="{ label: 'max-sm:sr-only' }"
+          data-kiosk-logout @click="signOut"
+        />
       </div>
     </div>
 

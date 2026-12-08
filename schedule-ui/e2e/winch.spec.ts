@@ -296,14 +296,19 @@ test.describe('Windenbuch', () => {
     // nobody@example.org has no member with the service of the winch drivers
     await loginAs('nobody')
     await page.goto('/')
+    // wait for the tiles before checking one is missing (and before the next goto, the starting app still replaces the URL)
+    await expect(page.locator('main a[href="/maintenance"]')).toBeVisible()
     await expect(page.locator('main a[href="/maintenance/winch"]')).toHaveCount(0)
     await page.goto('/maintenance/winch')
     await expectPath(page, '/permission-denied')
     expect(api.sent('GET', '/maintenance/winch/days/today')).toHaveLength(0)
+    await expect(page.locator('main')).toBeVisible()
 
     // checklists, defect book and logbook stay open
     await page.goto('/maintenance/logbook')
     await expectPath(page, '/maintenance/logbook')
+    // wait for the page itself: the router still replaces the URL while the app starts, which would interrupt the next goto
+    await expect(page.getByRole('heading', { name: 'Logbuch', level: 1 })).toBeVisible()
     await page.goto('/operations')
     await expectPath(page, '/operations')
   })

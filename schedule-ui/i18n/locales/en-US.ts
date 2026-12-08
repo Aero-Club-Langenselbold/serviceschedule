@@ -1513,7 +1513,9 @@ export default defineI18nLocale(async locale => {
         markAllRead: 'Mark all as read',
         someone: 'Someone',
         DEFECT_ASSIGNED: '{actor} assigned a defect to you',
-        CHECKLIST_SUBMITTED: '{actor} confirmed a checklist for approval'
+        CHECKLIST_SUBMITTED: '{actor} confirmed a checklist for approval',
+        REQUEST_CREATED: '{actor} reported a new entry',
+        REQUEST_STATUS_CHANGED: '{actor} set your entry to “{status}”'
       },
       users: {
         title: 'Users',

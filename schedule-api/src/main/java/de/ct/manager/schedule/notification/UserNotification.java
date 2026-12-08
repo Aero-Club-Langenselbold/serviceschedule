@@ -7,6 +7,8 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.operations.OperationsChecklist;
+import de.ct.manager.schedule.request.Request;
+import de.ct.manager.schedule.request.RequestStatus;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
@@ -52,6 +54,18 @@ public class UserNotification extends AbstractPersistentEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private OperationsChecklist checklist;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "request_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Request request;
+
+    /** REQUEST_STATUS_CHANGED: the status the request was set to. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_status", length = 15)
+    private RequestStatus requestStatus;
 
     /** Who caused the notification, e.g. the administrator who assigned the defect. */
     @ManyToOne(fetch = FetchType.LAZY)

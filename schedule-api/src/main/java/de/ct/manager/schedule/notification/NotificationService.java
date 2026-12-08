@@ -15,11 +15,15 @@ import de.ct.manager.schedule.notification.NotificationDtos.ChecklistRef;
 import de.ct.manager.schedule.notification.NotificationDtos.DefectSummary;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationsResponse;
+import de.ct.manager.schedule.notification.NotificationDtos.RequestRef;
 import de.ct.manager.schedule.operations.OperationsChecklist;
+import de.ct.manager.schedule.request.Request;
+import de.ct.manager.schedule.request.RequestStatus;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRepository;
+import de.ct.manager.schedule.user.UserRole;
 
 /** Notifications in the header: created by other modules, read and dismissed by their recipient only. */
 @Service
@@ -88,6 +92,43 @@ public class NotificationService {
         notificationRepository.deleteUnreadByChecklist(checklist);
     }
 
+    /** Tells the administrators that a bug report or feature request was created; not the one who created it. */
+    @Transactional
+    public void requestCreated(Request request, User actor) {
+        userRepository.findAllWithRole(UserRole.ROLE_ADMIN).stream()
+                .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
+                .forEach(user -> {
+                    UserNotification notification = new UserNotification();
+                    notification.setUser(user);
+                    notification.setType(NotificationType.REQUEST_CREATED);
+                    notification.setRequest(request);
+                    notification.setActor(actor);
+                    notificationRepository.save(notification);
+                });
+    }
+
+    /**
+     * Tells the author of a bug report or feature request (the user of the author's e-mail address) that its status was
+     * changed; nobody is notified about their own change, nothing happens without author or user.
+     */
+    @Transactional
+    public void requestStatusChanged(Request request, RequestStatus status, User actor) {
+        if (request.getAuthor() == null || request.getAuthor().getEmail() == null) {
+            return;
+        }
+        userRepository.findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(request.getAuthor().getEmail())
+                .filter(author -> actor == null || !Objects.equals(actor.getId(), author.getId()))
+                .ifPresent(author -> {
+                    UserNotification notification = new UserNotification();
+                    notification.setUser(author);
+                    notification.setType(NotificationType.REQUEST_STATUS_CHANGED);
+                    notification.setRequest(request);
+                    notification.setRequestStatus(status);
+                    notification.setActor(actor);
+                    notificationRepository.save(notification);
+                });
+    }
+
     @Transactional(readOnly = true)
     public NotificationsResponse getNotifications(UserDetailsImpl currentUser) {
         User user = access.currentUser(currentUser);
@@ -119,7 +160,10 @@ public class NotificationService {
         OperationsChecklist checklist = notification.getChecklist();
         ChecklistRef checklistRef = checklist == null ? null : new ChecklistRef(checklist.getId(), checklist.getAircraft().getId(),
                 checklist.getAircraft().getRegistration(), checklist.getKind(), checklist.getDate(), checklist.getStatus());
+        Request request = notification.getRequest();
+        RequestRef requestRef = request == null ? null : new RequestRef(request.getId(), request.getHeadline(), request.getType(),
+                notification.getRequestStatus() != null ? notification.getRequestStatus() : request.getStatus());
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getCreatedAt(), notification.getReadAt() != null,
-                names.of(notification.getActor()), summary, checklistRef);
+                names.of(notification.getActor()), summary, checklistRef, requestRef);
     }
 }
