@@ -35,6 +35,10 @@
                     data-edit-template @click="edit(aircraft, kind)"
                   />
                   <UButton
+                    color="neutral" variant="ghost" icon="i-lucide-copy-plus" :aria-label="$t('operations.template.duplicate')"
+                    data-duplicate-template @click="startDuplicate(aircraft, kind)"
+                  />
+                  <UButton
                     :to="`/operations/print/${aircraft.aircraftId}/${kind.toLowerCase()}`" color="neutral" variant="ghost"
                     icon="i-lucide-qr-code" :aria-label="$t('operations.print.open')" data-print
                   />
@@ -62,11 +66,15 @@
       v-if="editing" v-model:open="formOpen" :aircraft-id="editing.aircraft.aircraftId" :registration="editing.aircraft.registration"
       :kind="editing.kind" :template="template(editing.aircraft, editing.kind)" @saved="load"
     />
+    <OperationsChecklistDuplicateForm
+      v-if="duplicating && overview" v-model:open="duplicateOpen" :aircraft="overview.aircraft" :source="duplicating.aircraft"
+      :kind="duplicating.kind" @duplicated="onDuplicated"
+    />
   </AppPage>
 </template>
 
 <script lang="ts" setup>
-import type { AircraftChecklists, ChecklistKind, OperationsOverview } from '~/types/operations'
+import type { AircraftChecklists, ChecklistKind, ChecklistTemplate, OperationsOverview } from '~/types/operations'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -96,6 +104,22 @@ const load = async () => {
 const edit = (aircraft: AircraftChecklists, kind: ChecklistKind) => {
   editing.value = { aircraft, kind }
   formOpen.value = true
+}
+
+const duplicating = ref<{ aircraft: AircraftChecklists, kind: ChecklistKind } | null>(null)
+const duplicateOpen = ref(false)
+const startDuplicate = (aircraft: AircraftChecklists, kind: ChecklistKind) => {
+  duplicating.value = { aircraft, kind }
+  duplicateOpen.value = true
+}
+/** The copy exists now: reload and open it for editing right away. */
+const onDuplicated = async (copy: ChecklistTemplate) => {
+  toast.add({ title: t('operations.template.duplicated'), icon: 'i-lucide-circle-check', color: 'primary' })
+  await load()
+  const aircraft = overview.value?.aircraft.find(candidate => candidate.aircraftId === copy.aircraftId)
+  if (aircraft) {
+    edit(aircraft, copy.kind)
+  }
 }
 
 const remove = async (aircraft: AircraftChecklists, kind: ChecklistKind) => {

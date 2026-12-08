@@ -219,6 +219,82 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(board.get(0).get("templateId").asText()).isEqualTo(template);
     }
 
+    // --- duplicating tasks
+
+    @Test
+    void testATaskIsDuplicatedOnItsBoardOpenAndUnticked() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        LocalDate today = LocalDate.now();
+        String visit = json(call(HttpMethod.POST, "workshop", ADMIN, slot(ask21, today, today.plusDays(7)))).get("id").asText();
+        String defect = json(call(HttpMethod.POST, "aircraft/" + ask21 + "/defects", USER,
+                Map.of("title", "Haube gerissen", "priority", "HIGH"))).at("/defect/id").asText();
+
+        Map<String, Object> request = new HashMap<>();
+        request.put("title", "Jahresnachprüfung");
+        request.put("description", "Nach Handbuch");
+        request.put("level", "EXPERIENCED");
+        request.put("durationMinutes", 120);
+        request.put("deadline", today.plusDays(5).toString());
+        request.put("workshopId", visit);
+        request.put("defectId", defect);
+        request.put("checklist", List.of("Ruder", "Haube"));
+        JsonNode original = json(call(HttpMethod.POST, "aircraft/" + ask21 + "/tasks", ADMIN, request));
+        String id = original.get("id").asText();
+        // finished and signed off: the duplicate must not take over any of it
+        call(HttpMethod.PUT, "tasks/" + id + "/status", USER, Map.of("status", "DONE"));
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + id + "/sign", ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + id + "/duplicate", USER, Map.of("name", "Kopie")).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> duplicated = call(HttpMethod.POST, "tasks/" + id + "/duplicate", ADMIN, Map.of("name", " Jahresnachprüfung (Kopie) "));
+        Assertions.assertThat(duplicated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode copy = json(duplicated);
+        Assertions.assertThat(copy.get("id").asText()).isNotEqualTo(id);
+        Assertions.assertThat(copy.get("title").asText()).isEqualTo("Jahresnachprüfung (Kopie)");
+        Assertions.assertThat(copy.get("aircraftId").asText()).isEqualTo(ask21);
+        Assertions.assertThat(copy.get("workshopId").asText()).isEqualTo(visit);
+        Assertions.assertThat(copy.get("description").asText()).isEqualTo("Nach Handbuch");
+        Assertions.assertThat(copy.get("level").asText()).isEqualTo("EXPERIENCED");
+        Assertions.assertThat(copy.get("durationMinutes").asInt()).isEqualTo(120);
+        Assertions.assertThat(copy.get("deadline").asText()).isEqualTo(today.plusDays(5).toString());
+        Assertions.assertThat(copy.get("status").asText()).isEqualTo("OPEN");
+        Assertions.assertThat(copy.get("signedAt").isNull()).isTrue();
+        Assertions.assertThat(copy.get("doneAt").isNull()).isTrue();
+        Assertions.assertThat(copy.get("defect").isNull()).isTrue();
+        Assertions.assertThat(copy.get("checklist")).hasSize(2);
+        Assertions.assertThat(copy.get("checklist").get(0).get("text").asText()).isEqualTo("Ruder");
+        Assertions.assertThat(copy.get("checklist").get(1).get("text").asText()).isEqualTo("Haube");
+        copy.get("checklist").forEach(item -> Assertions.assertThat(item.get("done").asBoolean()).isFalse());
+        Assertions.assertThat(copy.get("history")).hasSize(1);
+        Assertions.assertThat(copy.get("history").get(0).get("action").asText()).isEqualTo("CREATED");
+
+        // the copy is on the board of the visit and can be edited, the original stays signed off with its defect
+        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks?workshopId=" + visit, USER, null))).hasSize(2);
+        request.put("title", "Zweite Prüfung");
+        request.put("defectId", null);
+        Assertions.assertThat(json(call(HttpMethod.PUT, "tasks/" + copy.get("id").asText(), ADMIN, request)).get("title").asText())
+                .isEqualTo("Zweite Prüfung");
+        JsonNode unchanged = json(call(HttpMethod.GET, "tasks/" + id, USER, null));
+        Assertions.assertThat(unchanged.get("signedAt").isNull()).isFalse();
+        Assertions.assertThat(unchanged.get("defect").get("id").asText()).isEqualTo(defect);
+    }
+
+    @Test
+    void testATaskWithoutNameKeepsItsTitleAndUnknownTasksAreNotFound() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        String id = createTask(ask21, null, "Reifen wechseln", List.of()).get("id").asText();
+
+        JsonNode copy = json(call(HttpMethod.POST, "tasks/" + id + "/duplicate", ADMIN, null));
+        Assertions.assertThat(copy.get("title").asText()).isEqualTo("Reifen wechseln");
+        Assertions.assertThat(copy.get("workshopId").isNull()).isTrue();
+        Assertions.assertThat(copy.get("checklist")).isEmpty();
+        Assertions.assertThat(json(call(HttpMethod.GET, "aircraft/" + ask21 + "/tasks", USER, null))).hasSize(2);
+
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/unknown/duplicate", ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(call(HttpMethod.POST, "tasks/" + id + "/duplicate", ADMIN, Map.of("name", "x".repeat(256))).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     // --- inventory
 
     private static Map<String, Object> item(String name, String kind, String counting, Integer quantity) {
@@ -306,6 +382,66 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, item(" ", "CONSUMABLE", "COUNT", 1)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void testAnItemIsDuplicatedWithoutStockAndHistory() throws Exception {
+        Map<String, Object> request = item("Reifenschlauch 4.00-4", "SPARE_PART", "COUNT", 5);
+        request.put("unit", "Stück");
+        request.put("minQuantity", 1);
+        request.put("location", "Regal B");
+        request.put("comment", "Nur für Hauptfahrwerk");
+        request.put("aircraftTypes", List.of("ASK 21", "LS 8"));
+        String id = json(call(HttpMethod.POST, "inventory", ADMIN, request)).get("id").asText();
+        call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 4));
+
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/duplicate", USER, Map.of("name", "Kopie")).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> duplicated = call(HttpMethod.POST, "inventory/" + id + "/duplicate", ADMIN, Map.of("name", "Reifenschlauch 4.00-4 (Kopie)"));
+        Assertions.assertThat(duplicated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode copy = json(duplicated);
+        String copyId = copy.get("id").asText();
+        Assertions.assertThat(copyId).isNotEqualTo(id);
+        Assertions.assertThat(copy.get("name").asText()).isEqualTo("Reifenschlauch 4.00-4 (Kopie)");
+        Assertions.assertThat(copy.get("kind").asText()).isEqualTo("SPARE_PART");
+        Assertions.assertThat(copy.get("counting").asText()).isEqualTo("COUNT");
+        Assertions.assertThat(copy.get("unit").asText()).isEqualTo("Stück");
+        Assertions.assertThat(copy.get("minQuantity").asInt()).isEqualTo(1);
+        Assertions.assertThat(copy.get("location").asText()).isEqualTo("Regal B");
+        Assertions.assertThat(copy.get("comment").asText()).isEqualTo("Nur für Hauptfahrwerk");
+        Assertions.assertThat(copy.get("category").asText()).isEqualTo("AIRCRAFT");
+        Assertions.assertThat(copy.get("aircraftTypes").toString()).isEqualTo("[\"ASK 21\",\"LS 8\"]");
+        // nothing of the copy has been counted yet
+        Assertions.assertThat(copy.get("quantity").asInt()).isZero();
+        Assertions.assertThat(copy.get("status").asText()).isEqualTo("EMPTY");
+
+        JsonNode history = json(call(HttpMethod.GET, "inventory/" + copyId + "/history", USER, null));
+        Assertions.assertThat(history).hasSize(1);
+        Assertions.assertThat(history.get(0).get("action").asText()).isEqualTo("CREATED");
+        Assertions.assertThat(json(call(HttpMethod.GET, "inventory/" + id + "/history", USER, null))).hasSize(2);
+
+        // the copy is edited on its own, the original keeps its stock
+        request.put("name", "Reifenschlauch 5.00-5");
+        request.put("quantity", 2);
+        Assertions.assertThat(json(call(HttpMethod.PUT, "inventory/" + copyId, ADMIN, request)).get("name").asText()).isEqualTo("Reifenschlauch 5.00-5");
+        JsonNode items = json(call(HttpMethod.GET, "inventory", USER, null));
+        Assertions.assertThat(items).hasSize(2);
+        Assertions.assertThat(items.get(0).get("name").asText()).isEqualTo("Reifenschlauch 4.00-4");
+        Assertions.assertThat(items.get(0).get("quantity").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void testAnItemWithoutNameKeepsItsNameAndUnknownItemsAreNotFound() throws Exception {
+        String id = json(call(HttpMethod.POST, "inventory", ADMIN, item("Mehrzweckfett", "CONSUMABLE", "LEVEL", 1))).get("id").asText();
+
+        JsonNode copy = json(call(HttpMethod.POST, "inventory/" + id + "/duplicate", ADMIN, Map.of("name", "  ")));
+        Assertions.assertThat(copy.get("name").asText()).isEqualTo("Mehrzweckfett");
+        Assertions.assertThat(copy.get("counting").asText()).isEqualTo("LEVEL");
+        Assertions.assertThat(copy.get("quantity").asInt()).isZero();
+        Assertions.assertThat(copy.get("category").isNull()).isTrue();
+        Assertions.assertThat(json(call(HttpMethod.POST, "inventory/" + id + "/duplicate", ADMIN, null)).get("name").asText()).isEqualTo("Mehrzweckfett");
+
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/unknown/duplicate", ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     // --- stocktaking

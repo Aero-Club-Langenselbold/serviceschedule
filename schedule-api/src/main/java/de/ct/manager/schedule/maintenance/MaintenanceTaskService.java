@@ -110,6 +110,33 @@ public class MaintenanceTaskService {
         return toDetail(saved, currentUser);
     }
 
+    /**
+     * A new task on the same board (aircraft and workshop visit) with title, description, level, duration, deadline and
+     * the steps of the checklist of the original. It starts open with no step ticked, without notes, material, sign-off
+     * and defect (a defect is resolved by one task only) and is not counted as created from a template.
+     * Signed off tasks may be duplicated too: the original is only read.
+     */
+    @Transactional
+    public TaskDetail duplicate(String id, String title, UserDetailsImpl currentUser) {
+        MaintenanceTask original = find(id);
+        User actor = access.currentUser(currentUser);
+
+        MaintenanceTask copy = new MaintenanceTask();
+        copy.setAircraft(original.getAircraft());
+        copy.setWorkshopSlot(original.getWorkshopSlot());
+        copy.setTitle(title == null ? original.getTitle() : title);
+        copy.setDescription(original.getDescription());
+        copy.setLevel(original.getLevel());
+        copy.setDurationMinutes(original.getDurationMinutes());
+        copy.setDeadline(original.getDeadline());
+        replaceChecklist(copy, original.getChecklist().stream().map(MaintenanceTaskChecklistItem::getText).toList());
+        copy.log(TaskHistoryAction.CREATED, actor);
+        MaintenanceTask saved = taskRepository.save(copy);
+        achievements.award(actor, Achievements.TASK_CREATED);
+        log.info("User {} duplicated task {} on {}", currentUser.getUsername(), original.getTitle(), original.getAircraft().getRegistration());
+        return toDetail(saved, currentUser);
+    }
+
     @Transactional
     public TaskDetail update(String id, TaskRequest request, UserDetailsImpl currentUser) {
         MaintenanceTask task = findUnlocked(id);

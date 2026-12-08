@@ -34,7 +34,8 @@ export default defineI18nLocale(async locale => {
         moreInfo: 'More information',
         empty: 'No entries yet',
         close: 'Close',
-        unknownUser: 'Unknown user'
+        unknownUser: 'Unknown user',
+        copyName: '{name} (copy)'
       },
       permissionDenied: {
         title: 'Permission Denied',
@@ -769,6 +770,8 @@ export default defineI18nLocale(async locale => {
           add: 'Add task',
           edit: 'Edit task',
           delete: 'Delete task',
+          duplicate: 'Duplicate task',
+          duplicated: 'Task duplicated. Now adjust the copy.',
           deleteConfirm: 'Delete the task with its checklist, notes and history? Recorded material is booked back into the inventory.',
           title: 'Title',
           titlePlaceholder: 'e.g. Grease elevator connections',
@@ -1005,6 +1008,8 @@ export default defineI18nLocale(async locale => {
           edit: 'Edit item',
           delete: 'Delete item',
           deleteConfirm: 'Delete the item with its history?',
+          duplicate: 'Duplicate item',
+          duplicated: 'Item duplicated. Now adjust the copy, its stock starts at 0.',
           empty: 'No items yet.',
           noMatch: 'No items found.',
           search: 'Search items',
@@ -1393,6 +1398,13 @@ export default defineI18nLocale(async locale => {
           approvalRequired: 'Approval by operations admins required',
           approvalRequiredHint: 'Without approval the checklist is completed as soon as it is confirmed. The operations admins are not notified then.',
           delete: 'Delete checklist',
+          duplicate: 'Duplicate checklist',
+          duplicateTitle: 'Duplicate the {kind} checklist of {registration}',
+          duplicateTarget: 'Copy to',
+          duplicateHint: 'The copy takes over the items and the approval setting and opens for editing afterwards. Only targets without a checklist of their own can be chosen.',
+          duplicateNoTarget: 'Every aircraft and piece of equipment already has both checklists.',
+          duplicateConfirm: 'Duplicate',
+          duplicated: 'Checklist duplicated. Now adjust the copy.',
           deleteConfirm: 'Really delete the checklist? Checklists filled in stay in the archive. If it is created anew, a checklist started today and not yet confirmed is discarded the next time it is opened.'
         },
         today: {

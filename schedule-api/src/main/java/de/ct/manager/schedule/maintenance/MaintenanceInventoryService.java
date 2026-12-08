@@ -75,6 +75,30 @@ public class MaintenanceInventoryService {
         return toResponse(saved);
     }
 
+    /**
+     * A new item with everything of the original (kind, location, counting, unit, minimum, comment, category and types)
+     * except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
+     */
+    @Transactional
+    public InventoryItemResponse duplicate(String id, String name, UserDetailsImpl currentUser) {
+        MaintenanceInventoryItem original = find(id);
+        MaintenanceInventoryItem copy = new MaintenanceInventoryItem();
+        copy.setName(name == null ? original.getName() : name);
+        copy.setKind(original.getKind());
+        copy.setLocation(original.getLocation());
+        copy.setCounting(original.getCounting());
+        copy.setQuantity(0);
+        copy.setMinQuantity(original.getMinQuantity());
+        copy.setUnit(original.getUnit());
+        copy.setComment(original.getComment());
+        copy.setCategory(original.getCategory());
+        copy.getAircraftTypes().addAll(original.getAircraftTypes());
+        MaintenanceInventoryItem saved = itemRepository.save(copy);
+        addHistory(saved, InventoryHistoryAction.CREATED, null, access.currentUser(currentUser));
+        log.info("User {} duplicated inventory item {} as {}", currentUser.getUsername(), original.getName(), saved.getName());
+        return toResponse(saved);
+    }
+
     @Transactional
     public InventoryItemResponse update(String id, InventoryItemRequest request, UserDetailsImpl currentUser) {
         MaintenanceInventoryItem item = find(id);

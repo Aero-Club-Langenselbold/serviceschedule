@@ -259,6 +259,17 @@ public final class MaintenanceDtos {
             Person usedBy, Instant usedAt, boolean editable) {
     }
 
+    /**
+     * Duplicating an inventory item or a task: name (title) of the copy, null or blank keeps the one of the original.
+     * The client sends it, so the suffix ("(Kopie)") follows the language of the UI.
+     */
+    public record DuplicateRequest(@Size(max = 255) String name) {
+
+        public String nameOr(String original) {
+            return name == null || name.isBlank() ? original : name.strip();
+        }
+    }
+
     // --- inventory
 
     public record InventoryItemRequest(

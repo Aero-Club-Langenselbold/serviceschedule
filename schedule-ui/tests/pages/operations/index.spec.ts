@@ -85,3 +85,46 @@ it ('Switches off the approval of a checklist', async () => {
   expect(calls.filter(call => call.url === '/operations/aircraft/a1/templates/START').at(-1)!.options.body)
     .toEqual({ items: ['Haube reinigen', 'Reifendruck prüfen'], approvalRequired: false })
 })
+
+it ('Offers duplicating a checklist only to those who maintain them', async () => {
+  expect((await mountOverview()).find('[data-duplicate-template]').exists()).toBe(false)
+  expect((await mountOverview('testoperationsadmin')).findAll('[data-aircraft="a1"] [data-duplicate-template]')).toHaveLength(2)
+})
+
+it ('Duplicates a checklist onto an aircraft without one and opens the copy for editing', async () => {
+  const page = await mountOverview('testoperationsadmin')
+  try {
+    await page.find('[data-aircraft="a1"] [data-kind="START"] [data-duplicate-template]').trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Duplicate the Start of operations checklist of D-1234'))
+
+    // only targets without a checklist: a1 has both, the winch has only a start of operations checklist
+    const target = page.findComponent({ name: 'OperationsChecklistDuplicateForm' })
+    const options = (target.vm as unknown as { targets: { label: string, value: string }[] }).targets
+    expect(options.map(option => option.value)).toEqual(['a2|START', 'a2|END', 'w1|END'])
+    expect(options[0]!.label).toBe('D-5678 · Start of operations')
+
+    document.body.querySelector<HTMLButtonElement>('button[form="checklist-duplicate-form"]')!.click()
+    const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+    await vi.waitFor(() => expect(calls.some(call => call.url === '/operations/aircraft/a1/templates/START/duplicate')).toBe(true))
+    const duplicated = calls.filter(call => call.url === '/operations/aircraft/a1/templates/START/duplicate').at(-1)!
+    expect(duplicated.options).toMatchObject({ method: 'POST', body: { aircraftId: 'a2', kind: 'START' } })
+
+    // the form edits the copy with the items of the original
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Edit Start of operations checklist for D-5678'))
+    expect(document.body.querySelector<HTMLTextAreaElement>('[data-template-items]')!.value).toBe('Haube reinigen\nReifendruck prüfen')
+    await vi.waitFor(() => expect(page.find('[data-aircraft="a2"] [data-kind="START"] [data-edit-template]').exists()).toBe(true))
+  } finally {
+    delete (globalThis as any).__operationsCopy
+    page.unmount()
+  }
+})
+
+it ('Says so when every aircraft has both checklists', async () => {
+  const DuplicateForm = (await import('~/components/operations/checklist-duplicate-form.vue')).default
+  const template = (aircraftId: string, kind: 'START' | 'END') => ({ id: `${aircraftId}${kind}`, aircraftId, kind, items: ['x'], approvalRequired: true, updatedAt: '' })
+  const aircraft = { aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', startTemplate: template('a1', 'START'), endTemplate: template('a1', 'END'), todayStart: null, todayEnd: null }
+  const wrapper = await mountSuspended(DuplicateForm, { props: { aircraft: [aircraft], source: aircraft, kind: 'START', open: true } })
+  await vi.waitFor(() => expect(document.body.querySelector('[data-no-target]')).not.toBeNull())
+  expect(document.body.querySelector<HTMLButtonElement>('button[form="checklist-duplicate-form"]')!.disabled).toBe(true)
+  wrapper.unmount()
+})

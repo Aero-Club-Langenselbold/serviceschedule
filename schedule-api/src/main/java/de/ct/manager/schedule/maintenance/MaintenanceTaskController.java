@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ChecklistToggleRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.DuplicateRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialQuantityRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialUsageRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.NoteRequest;
@@ -61,6 +62,15 @@ public class MaintenanceTaskController {
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<TaskDetail> update(@PathVariable String id, @Valid @RequestBody TaskRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(taskService.update(id, request, currentUser));
+    }
+
+    /** A copy of the task on the same board, open and unticked; the UI opens it for editing right away. */
+    @PostMapping("/tasks/{id}/duplicate")
+    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    public ResponseEntity<TaskDetail> duplicate(@PathVariable String id, @Valid @RequestBody(required = false) DuplicateRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String title = request == null ? null : request.nameOr(null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(taskService.duplicate(id, title, currentUser));
     }
 
     @DeleteMapping("/tasks/{id}")

@@ -55,7 +55,30 @@ const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknow
     }
 }
 const checklistTemplate = (aircraftId: string, kind: string, items: string[], approvalRequired = true) => ({ id: `tpl-${aircraftId}-${kind}`, aircraftId, kind, items, approvalRequired, updatedAt: '2026-11-01T10:00:00Z' })
-const operationsOverview = () => ({
+const withOperationsCopy = (overview: { today: string, aircraft: any[] }) => {
+    const copy = (globalThis as any).__operationsCopy
+    if (copy) {
+        overview.aircraft = overview.aircraft.map(aircraft => aircraft.aircraftId !== copy.aircraftId ? aircraft
+            : { ...aircraft, [copy.kind === 'START' ? 'startTemplate' : 'endTemplate']: copy })
+    }
+    return overview
+}
+// A task of the board a1/s1 as the detail dialog loads it: k1 open with two steps, one ticked; k2 done and signed off.
+const taskDetail = (id: string) => ({
+    id, aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
+    title: id === 'k2' ? 'Haube polieren' : 'Reifen prüfen', description: 'Luftdruck laut Handbuch', level: 'EXPERIENCED',
+    status: id === 'k2' ? 'DONE' : 'IN_PROGRESS', durationMinutes: 30, deadline: null, fromTemplate: false, defect: null,
+    doneBy: id === 'k2' ? { id: '1', name: 'testuser' } : null, doneAt: id === 'k2' ? '2026-11-10T09:00:00Z' : null,
+    signedBy: id === 'k2' ? { id: 'u2', name: 'testadmin' } : null, signedAt: id === 'k2' ? '2026-11-10T10:00:00Z' : null,
+    checklist: [
+        { id: `${id}-c1`, text: 'Vorne', done: true, doneBy: { id: '1', name: 'testuser' }, doneAt: '2026-11-09T09:00:00Z' },
+        { id: `${id}-c2`, text: 'Hinten', done: id === 'k2', doneBy: null, doneAt: null }
+    ],
+    notes: [], materials: [],
+    history: [{ id: 'th1', action: 'CREATED', actor: { id: 'u2', name: 'testadmin' }, createdAt: '2026-11-01T10:00:00Z' }]
+})
+// A checklist copied in a test (globalThis.__operationsCopy, set by the duplicate endpoint) shows up in the overview.
+const operationsOverview = () => withOperationsCopy({
     today: dayFromToday(0),
     aircraft: [
         { aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', startTemplate: checklistTemplate('a1', 'START', ['Haube reinigen', 'Reifendruck prüfen']),
@@ -691,6 +714,15 @@ mockNuxtImport('useAPI', () => {
             const defect = defects().find(candidate => candidate.id === url.split('/')[3])!
             const comment = { id: 'ev-new', action: 'COMMENTED', content: options.body.content, actor: { id: '1', name: 'testuser' }, subject: null, createdAt: '2026-11-20T11:00:00Z', deletable: true }
             return { data: { value: { defect: { ...defect, commentCount: defect.commentCount + 1 }, events: [...defectEvents(defect), comment] } }, error: {} }
+        } else if (/^\/maintenance\/tasks\/[^/]+\/duplicate$/.test(url)) {
+            // the copy of a task: on the same board, open, steps unticked, without sign-off and defect
+            const original = taskDetail(url.split('/')[3]!)
+            return { data: { value: { ...original, id: 'k-copy', title: options.body?.name ?? original.title, status: 'OPEN', defect: null,
+                doneBy: null, doneAt: null, signedBy: null, signedAt: null, notes: [], materials: [],
+                checklist: original.checklist.map((item: any) => ({ ...item, id: `${item.id}-copy`, done: false, doneBy: null, doneAt: null })),
+                history: [{ id: 'th-copy', action: 'CREATED', actor: { id: '1', name: 'testmaintenanceadmin' }, createdAt: '2026-12-08T10:00:00Z' }] } }, error: {} }
+        } else if (/^\/maintenance\/tasks\/[^/]+$/.test(url) && options.method === 'GET') {
+            return { data: { value: taskDetail(url.split('/')[3]!) }, error: {} }
         } else if (/^\/maintenance\/tasks\/[^/]+\/status$/.test(url)) {
             return { data: { value: { id: url.split('/')[3], status: options.body.status } }, error: {} }
         } else if (url === '/maintenance/workshop') {
@@ -708,6 +740,12 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/inventory/stocktaking') {
             const corrected = options.body.counts.filter((count: any) => !(count.itemId === 'i1' && count.quantity === 2)).length
             return { data: { value: { counted: options.body.counts.length, corrected, items: [] } }, error: {} }
+        } else if (/^\/maintenance\/inventory\/[^/]+$/.test(url) && options.method === 'PUT') {
+            return { data: { value: { ...options.body, id: url.split('/')[3], status: options.body.quantity === 0 ? 'EMPTY' : 'OK' } }, error: {} }
+        } else if (/^\/maintenance\/inventory\/[^/]+\/duplicate$/.test(url)) {
+            // the copy of an item: everything but the stock
+            return { data: { value: { id: 'i-copy', name: options.body?.name ?? 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 0, minQuantity: 2,
+                unit: 'Dosen', location: 'Regal A', comment: null, category: null, aircraftTypes: [], status: 'EMPTY' } }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/history$/.test(url)) {
             return { data: { value: [
                 { id: 'h3', action: 'WINCH_CONSUMED', quantity: 2, change: -3, actor: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T11:00:00Z' },
@@ -722,6 +760,14 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { username: 'testuser', kioskPinSet: options.method === 'PUT' } }, error: {} }
         } else if (url === '/operations/overview') {
             return { data: { value: operationsOverview() }, error: {} }
+        } else if (/^\/operations\/aircraft\/[^/]+\/templates\/(START|END)\/duplicate$/.test(url)) {
+            // the copy of a template onto an aircraft and kind without one
+            const [, , , aircraftId, , kind] = url.split('/')
+            const source = operationsOverview().aircraft.find(aircraft => aircraft.aircraftId === aircraftId)!
+            const original = kind === 'START' ? source.startTemplate! : source.endTemplate!
+            const copy = checklistTemplate(options.body.aircraftId, options.body.kind, original.items, original.approvalRequired)
+            ;(globalThis as any).__operationsCopy = copy
+            return { data: { value: copy }, error: {} }
         } else if (/^\/operations\/aircraft\/[^/]+\/templates\/(START|END)$/.test(url)) {
             const [, , , aircraftId, , kind] = url.split('/')
             return { data: { value: options.method === 'PUT' ? checklistTemplate(aircraftId!, kind!, options.body.items, options.body.approvalRequired ?? true) : null }, error: {} }

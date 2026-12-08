@@ -163,6 +163,64 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(saveTemplate(aircraft, "START", ADMIN, List.of(" ")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    private ResponseEntity<String> duplicate(String aircraftId, String kind, Object role, String targetAircraftId, String targetKind) {
+        String path = "operations/aircraft/" + aircraftId + "/templates/" + kind + "/duplicate";
+        Map<String, Object> body = Map.of("aircraftId", targetAircraftId, "kind", targetKind);
+        return role instanceof HttpHeaders headers ? call(HttpMethod.POST, path, headers, body) : call(HttpMethod.POST, path, (UserRole) role, body);
+    }
+
+    @Test
+    void testATemplateIsCopiedToAnotherAircraftOrKind() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        String ls8 = createAircraft("LS 8", "D-5678");
+        Map<String, Object> body = new HashMap<>();
+        body.put("items", List.of("Haube reinigen", "Reifendruck"));
+        body.put("approvalRequired", false);
+        call(HttpMethod.PUT, "operations/aircraft/" + ask21 + "/templates/START", ADMIN, body);
+
+        // only maintenance and operations administrators copy
+        Assertions.assertThat(duplicate(ask21, "START", other(), ls8, "START").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        grant(USER_ID, "PERMISSION_OPERATIONS_MANAGE");
+
+        ResponseEntity<String> copied = duplicate(ask21, "START", USER, ls8, "START");
+        Assertions.assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode copy = json(copied);
+        Assertions.assertThat(copy.get("aircraftId").asText()).isEqualTo(ls8);
+        Assertions.assertThat(copy.get("kind").asText()).isEqualTo("START");
+        Assertions.assertThat(copy.get("items").toString()).isEqualTo("[\"Haube reinigen\",\"Reifendruck\"]");
+        Assertions.assertThat(copy.get("approvalRequired").asBoolean()).isFalse();
+        Assertions.assertThat(copy.get("id").asText())
+                .isNotEqualTo(json(call(HttpMethod.GET, "operations/aircraft/" + ask21 + "/templates/START", USER, null)).get("id").asText());
+
+        // the other kind of the same aircraft
+        JsonNode end = json(duplicate(ask21, "START", USER, ask21, "END"));
+        Assertions.assertThat(end.get("kind").asText()).isEqualTo("END");
+        Assertions.assertThat(end.get("items")).hasSize(2);
+
+        // the copy is independent of the original
+        saveTemplate(ls8, "START", USER, List.of("Nur noch das"));
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/aircraft/" + ask21 + "/templates/START", USER, null)).get("items")).hasSize(2);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM operations_checklist_template", Long.class)).isEqualTo(3);
+    }
+
+    @Test
+    void testACopyNeverReplacesAChecklist() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        String ls8 = createAircraft("LS 8", "D-5678");
+        saveTemplate(ask21, "START", ADMIN, List.of("Haube"));
+        saveTemplate(ls8, "START", ADMIN, List.of("Batterie"));
+
+        Assertions.assertThat(duplicate(ask21, "START", ADMIN, ls8, "START").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        Assertions.assertThat(duplicate(ask21, "START", ADMIN, ask21, "START").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(duplicate(ask21, "START", ADMIN, "unknown", "START").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(duplicate(ask21, "END", ADMIN, ls8, "END").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(call(HttpMethod.POST, "operations/aircraft/" + ask21 + "/templates/START/duplicate", ADMIN, Map.of("kind", "END"))
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/aircraft/" + ls8 + "/templates/START", USER, null)).get("items").toString())
+                .isEqualTo("[\"Batterie\"]");
+    }
+
     // --- the checklist of the day
 
     @Test

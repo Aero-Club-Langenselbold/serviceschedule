@@ -11,6 +11,10 @@
           <UBadge v-if="task.fromTemplate" color="neutral" variant="outline" icon="i-lucide-copy">{{ $t('maintenance.task.fromTemplate') }}</UBadge>
           <div v-if="canManage" class="ml-auto flex gap-1">
             <UButton v-if="!locked" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.task.edit')" @click="emit('edit', task)" />
+            <UButton
+              color="neutral" variant="ghost" icon="i-lucide-copy-plus" :aria-label="$t('maintenance.task.duplicate')" :loading="duplicating"
+              data-duplicate @click="duplicate"
+            />
             <ConfirmationDialog
               variant="ghost" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""
               :tooltip="$t('maintenance.task.delete')" :modal-title="$t('maintenance.task.deleteConfirm')"
@@ -132,7 +136,7 @@
 import type { Person, TaskDetail } from '~/types/maintenance'
 
 const props = defineProps<{ taskId: string | null }>()
-const emit = defineEmits<{ changed: [], deleted: [], edit: [task: TaskDetail] }>()
+const emit = defineEmits<{ changed: [], deleted: [], edit: [task: TaskDetail], duplicated: [task: TaskDetail] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
@@ -205,6 +209,24 @@ const addNote = async () => {
 }
 
 const deleteNote = (noteId: string) => send(`/notes/${noteId}`, 'DELETE')
+
+/** Copies the task (also a signed off one) onto the same board; the page opens the copy for editing. */
+const duplicating = ref(false)
+const duplicate = async () => {
+  if (!task.value) {
+    return
+  }
+  duplicating.value = true
+  const { data, error } = await useAPI<TaskDetail>(`/maintenance/tasks/${task.value.id}/duplicate`,
+    { method: 'POST', body: { name: t('common.copyName', { name: task.value.title }).slice(0, 255) } })
+  duplicating.value = false
+  if (error.value || !data.value) {
+    toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  toast.add({ title: t('maintenance.task.duplicated'), icon: 'i-lucide-circle-check', color: 'primary' })
+  emit('duplicated', data.value)
+}
 
 const remove = async () => {
   if (!task.value) {

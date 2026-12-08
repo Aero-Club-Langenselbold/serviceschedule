@@ -103,7 +103,7 @@
       </section>
     </div>
 
-    <MaintenanceTaskDetail v-model:open="detailOpen" :task-id="openTaskId" @changed="refresh" @deleted="refresh" @edit="editTask" />
+    <MaintenanceTaskDetail v-model:open="detailOpen" :task-id="openTaskId" @changed="refresh" @deleted="refresh" @edit="editTask" @duplicated="onTaskDuplicated" />
     <MaintenanceTaskForm
       v-model:open="taskFormOpen" :aircraft-id="aircraftId" :aircraft-label="aircraft ? `${aircraft.registration} · ${aircraft.type}` : undefined"
       :task="editedTask" :defect="defectForTask" :defects="defects" :workshops="visits" :workshop-id="selectedVisit?.id ?? null" @saved="onTaskSaved"
@@ -308,6 +308,11 @@ const openTaskForm = (task: TaskDetail | null, defect: Defect | null = null) => 
 const editTask = (task: TaskDetail) => {
   detailOpen.value = false
   openTaskForm(task)
+}
+// The copy is on the board of the original: close the original, show the copy on the board and edit it right away.
+const onTaskDuplicated = async (task: TaskDetail) => {
+  editTask(task)
+  await fetchData()
 }
 // The board switches to the visit of the saved task, so it shows up where it was put.
 const onTaskSaved = async (task: TaskDetail) => {

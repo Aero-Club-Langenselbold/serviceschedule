@@ -27,6 +27,7 @@ import de.ct.manager.schedule.operations.OperationsDtos.ChecklistDetail;
 import de.ct.manager.schedule.operations.OperationsDtos.ChecklistSummary;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.OverviewResponse;
+import de.ct.manager.schedule.operations.OperationsDtos.TemplateDuplicateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateResponse;
 import de.ct.manager.schedule.operations.OperationsDtos.TodayResponse;
@@ -60,6 +61,13 @@ public class OperationsChecklistController {
     public ResponseEntity<TemplateResponse> saveTemplate(@PathVariable String aircraftId, @PathVariable ChecklistKind kind,
             @Valid @RequestBody TemplateRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(checklistService.saveTemplate(aircraftId, kind, request, currentUser));
+    }
+
+    /** Copies the template to another aircraft/equipment or kind without one; the UI opens the copy for editing right away. */
+    @PostMapping("/aircraft/{aircraftId}/templates/{kind}/duplicate")
+    public ResponseEntity<TemplateResponse> duplicateTemplate(@PathVariable String aircraftId, @PathVariable ChecklistKind kind,
+            @Valid @RequestBody TemplateDuplicateRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(checklistService.duplicateTemplate(aircraftId, kind, request, currentUser));
     }
 
     @DeleteMapping("/aircraft/{aircraftId}/templates/{kind}")

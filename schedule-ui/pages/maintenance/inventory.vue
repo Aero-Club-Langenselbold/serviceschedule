@@ -67,6 +67,10 @@
             <UButton color="neutral" variant="ghost" icon="i-lucide-history" :aria-label="$t('maintenance.task.history')" @click="openHistory(item)" />
             <template v-if="canManageMaintenance">
               <UButton color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.inventory.edit')" @click="openForm(item)" />
+              <UButton
+                color="neutral" variant="ghost" icon="i-lucide-copy-plus" :aria-label="$t('maintenance.inventory.duplicate')"
+                :loading="duplicating === item.id" data-duplicate @click="duplicate(item)"
+              />
               <ConfirmationDialog
                 variant="ghost" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""
                 :tooltip="$t('maintenance.inventory.delete')" :modal-title="$t('maintenance.inventory.deleteConfirm')"
@@ -221,6 +225,22 @@ const onSaved = async (saved: InventoryItem) => {
     kind.value = saved.kind
   }
   await fetchData()
+}
+
+/** Copies the item (without stock) and opens the copy for editing right away. */
+const duplicating = ref<string | null>(null)
+const duplicate = async (item: InventoryItem) => {
+  duplicating.value = item.id
+  const { data, error } = await useAPI<InventoryItem>(`/maintenance/inventory/${item.id}/duplicate`,
+    { method: 'POST', body: { name: t('common.copyName', { name: item.name }).slice(0, 255) } })
+  duplicating.value = null
+  if (error.value || !data.value) {
+    toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  toast.add({ title: t('maintenance.inventory.duplicated'), icon: 'i-lucide-circle-check', color: 'primary' })
+  await fetchData()
+  openForm(items.value.find(entry => entry.id === data.value!.id) ?? data.value)
 }
 
 const remove = async (item: InventoryItem) => {

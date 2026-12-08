@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.DuplicateRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
@@ -67,6 +68,15 @@ public class MaintenanceInventoryController {
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<InventoryItemResponse> create(@Valid @RequestBody InventoryItemRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.create(request, currentUser));
+    }
+
+    /** A copy of the item without stock and history; the UI opens it for editing right away. */
+    @PostMapping("/{id}/duplicate")
+    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    public ResponseEntity<InventoryItemResponse> duplicate(@PathVariable String id, @Valid @RequestBody(required = false) DuplicateRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String name = request == null ? null : request.nameOr(null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.duplicate(id, name, currentUser));
     }
 
     @PutMapping("/{id}")

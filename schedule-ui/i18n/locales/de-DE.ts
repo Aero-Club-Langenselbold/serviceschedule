@@ -34,7 +34,8 @@ export default defineI18nLocale(async locale => {
         moreInfo: 'Weitere Informationen',
         empty: 'Keine Einträge vorhanden',
         close: 'Schließen',
-        unknownUser: 'Unbekannter Benutzer'
+        unknownUser: 'Unbekannter Benutzer',
+        copyName: '{name} (Kopie)'
       },
       permissionDenied: {
         title: 'Zugang verweigert',
@@ -769,6 +770,8 @@ export default defineI18nLocale(async locale => {
           add: 'Aufgabe anlegen',
           edit: 'Aufgabe bearbeiten',
           delete: 'Aufgabe löschen',
+          duplicate: 'Aufgabe duplizieren',
+          duplicated: 'Aufgabe dupliziert. Jetzt die Kopie anpassen.',
           deleteConfirm: 'Aufgabe mit Checkliste, Notizen und Verlauf löschen? Eingetragenes Material wird ins Inventar zurückgebucht.',
           title: 'Titel',
           titlePlaceholder: 'z. B. Höhenruder-Anschlüsse schmieren',
@@ -1005,6 +1008,8 @@ export default defineI18nLocale(async locale => {
           edit: 'Artikel bearbeiten',
           delete: 'Artikel löschen',
           deleteConfirm: 'Artikel samt Verlauf löschen?',
+          duplicate: 'Artikel duplizieren',
+          duplicated: 'Artikel dupliziert. Jetzt die Kopie anpassen, der Bestand beginnt bei 0.',
           empty: 'Noch keine Artikel angelegt.',
           noMatch: 'Keine Artikel gefunden.',
           search: 'Artikel suchen',
@@ -1393,6 +1398,13 @@ export default defineI18nLocale(async locale => {
           approvalRequired: 'Abnahme durch Betriebsadmin erforderlich',
           approvalRequiredHint: 'Ohne Abnahme gilt die Checkliste als abgeschlossen, sobald sie bestätigt wurde. Die Betriebsadmins werden dann nicht benachrichtigt.',
           delete: 'Checkliste löschen',
+          duplicate: 'Checkliste duplizieren',
+          duplicateTitle: '{kind}-Checkliste von {registration} duplizieren',
+          duplicateTarget: 'Kopieren nach',
+          duplicateHint: 'Die Kopie übernimmt die Prüfpunkte und die Einstellung zur Abnahme und öffnet sich danach zum Bearbeiten. Nur Ziele ohne eigene Checkliste stehen zur Wahl.',
+          duplicateNoTarget: 'Alle Flugzeuge und Geräte haben bereits beide Checklisten.',
+          duplicateConfirm: 'Duplizieren',
+          duplicated: 'Checkliste dupliziert. Jetzt die Kopie anpassen.',
           deleteConfirm: 'Checkliste wirklich löschen? Ausgefüllte Checklisten bleiben im Archiv. Wird sie neu angelegt, wird eine heute begonnene, noch nicht bestätigte Checkliste beim nächsten Aufruf verworfen.'
         },
         today: {

@@ -6,6 +6,7 @@ import java.util.List;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
@@ -20,6 +21,10 @@ public final class OperationsDtos {
 
     /** Blank items are left out; approvalRequired null keeps the setting of an existing template (new ones: required). */
     public record TemplateRequest(@NotEmpty @Size(max = 200) List<@NotNull @Size(max = 500) String> items, Boolean approvalRequired) {
+    }
+
+    /** Target of a copy of a template: another aircraft/equipment or the other kind, which has no template yet. */
+    public record TemplateDuplicateRequest(@NotBlank @Size(max = 36) String aircraftId, @NotNull ChecklistKind kind) {
     }
 
     public record TemplateResponse(String id, String aircraftId, ChecklistKind kind, List<String> items, boolean approvalRequired,

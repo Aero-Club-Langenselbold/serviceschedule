@@ -81,3 +81,27 @@ it ('Opens the task form for a defect coming from the defect book', async () => 
   await mountBoard('testmaintenanceadmin', '/maintenance/a1?newTaskFor=d1')
   await vi.waitFor(() => expect((document.body.querySelector('input[placeholder]') as HTMLInputElement | null)?.value).toBe('Riss in der Haube'))
 })
+
+it ('Opens the copy of a duplicated task for editing right away', async () => {
+  const page = await mountBoard('testmaintenanceadmin', '/maintenance/a1?task=k1')
+  const copy = { id: 'k-copy', aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
+    title: 'Reifen prüfen (copy)', description: 'Luftdruck laut Handbuch', level: 'EXPERIENCED', status: 'OPEN', durationMinutes: 30, deadline: null,
+    fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null,
+    checklist: [{ id: 'c1', text: 'Vorne', done: false, doneBy: null, doneAt: null }, { id: 'c2', text: 'Hinten', done: false, doneBy: null, doneAt: null }],
+    notes: [], materials: [], history: [] }
+
+  page.findComponent({ name: 'MaintenanceTaskDetail' }).vm.$emit('duplicated', copy)
+
+  // the detail of the original closes, the form edits the copy
+  await vi.waitFor(() => expect(useRoute().query.task).toBeUndefined())
+  // (a form of an earlier test may still be in the document: take the last one)
+  const form = () => [...document.body.querySelectorAll<HTMLFormElement>('form#task-form')].at(-1)!
+  await vi.waitFor(() => expect(form().querySelector('input')?.value).toBe('Reifen prüfen (copy)'))
+  expect(document.body.textContent).toContain('Edit task')
+  expect([...form().querySelectorAll('textarea')].map(area => area.value)).toContain('Vorne\nHinten')
+
+  form().dispatchEvent(new Event('submit'))
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/tasks/k-copy' && call.options.method === 'PUT')).toBe(true))
+  page.unmount()
+})

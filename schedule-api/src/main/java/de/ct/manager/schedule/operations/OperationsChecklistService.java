@@ -41,6 +41,7 @@ import de.ct.manager.schedule.operations.OperationsDtos.ChecklistSummary;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemResponse;
 import de.ct.manager.schedule.operations.OperationsDtos.OverviewResponse;
+import de.ct.manager.schedule.operations.OperationsDtos.TemplateDuplicateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateResponse;
 import de.ct.manager.schedule.operations.OperationsDtos.TodayResponse;
@@ -167,6 +168,35 @@ public class OperationsChecklistService {
         template.setUpdatedAt(Instant.now());
         OperationsChecklistTemplate saved = templateRepository.save(template);
         log.info("User {} saved the {} checklist of {}", currentUser.getUsername(), kind, aircraft.getRegistration());
+        return toTemplate(saved);
+    }
+
+    /**
+     * Copies a template (items and whether it needs approval) to another aircraft/equipment or to the other kind.
+     * The target must not have a template yet ({@code 409}), so a copy never replaces one; the source is only read.
+     */
+    @Transactional
+    public TemplateResponse duplicateTemplate(String aircraftId, ChecklistKind kind, TemplateDuplicateRequest request, UserDetailsImpl currentUser) {
+        requireTemplates(currentUser);
+        MaintenanceAircraft aircraft = aircraftService.find(aircraftId);
+        OperationsChecklistTemplate original = templateRepository.findByAircraftAndKind(aircraft, kind)
+                .orElseThrow(() -> MaintenanceAccess.notFound("Checklist template"));
+        MaintenanceAircraft target = aircraftRepository.findById(request.aircraftId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
+        if (target.getId().equals(aircraft.getId()) && request.kind() == kind) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A checklist cannot be copied onto itself");
+        }
+        if (templateRepository.findByAircraftAndKind(target, request.kind()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The target already has such a checklist");
+        }
+        OperationsChecklistTemplate copy = new OperationsChecklistTemplate();
+        copy.setAircraft(target);
+        copy.setKind(request.kind());
+        copy.getItems().addAll(original.getItems());
+        copy.setApprovalRequired(original.isApprovalRequired());
+        OperationsChecklistTemplate saved = templateRepository.save(copy);
+        log.info("User {} copied the {} checklist of {} to the {} checklist of {}", currentUser.getUsername(), kind, aircraft.getRegistration(),
+                request.kind(), target.getRegistration());
         return toTemplate(saved);
     }
 

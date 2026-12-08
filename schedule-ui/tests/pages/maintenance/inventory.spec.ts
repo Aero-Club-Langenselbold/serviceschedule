@@ -86,3 +86,34 @@ it ('Filters by the aircraft/equipment named in the link', async () => {
   await flushPromises()
   expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i3', 'i4'])
 })
+
+it ('Duplicates an item and opens the copy for editing right away', async () => {
+  await useUserStore().login({ username: 'testmaintenanceadmin', password: 'howwouldiknow' })
+  const page = await mountSuspended(Inventory, {
+    route: '/maintenance/inventory', global: { stubs: { ConfirmationDialog: true, MaintenanceInventoryHistory: true } }
+  })
+  await vi.waitFor(() => expect(page.find('[data-item="i1"]').exists()).toBe(true))
+
+  await page.find('[data-item="i1"] [data-duplicate]').trigger('click')
+
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/inventory/i1/duplicate')).toBe(true))
+  const duplicated = calls.filter(call => call.url === '/maintenance/inventory/i1/duplicate').at(-1)!
+  expect(duplicated.options.method).toBe('POST')
+  expect(duplicated.options.body).toEqual({ name: 'Politur (copy)' })
+
+  // the form edits the copy (not a new item and not the original)
+  await vi.waitFor(() => expect(document.body.querySelector<HTMLInputElement>('form#inventory-form input')?.value).toBe('Politur (copy)'))
+  expect(document.body.textContent).toContain('Edit item')
+  document.body.querySelector<HTMLButtonElement>('button[form="inventory-form"]')!.click()
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/inventory/i-copy' && call.options.method === 'PUT')).toBe(true))
+  expect(calls.some(call => call.url === '/maintenance/inventory/i1' && call.options.method === 'PUT')).toBe(false)
+  page.unmount()
+})
+
+it ('Offers duplicating only to maintenance administrators', async () => {
+  const userPage = await mountInventory()
+  expect(userPage.find('[data-duplicate]').exists()).toBe(false)
+  const adminPage = await mountInventory('testmaintenanceadmin')
+  expect(adminPage.findAll('[data-duplicate]')).toHaveLength(3)
+})
