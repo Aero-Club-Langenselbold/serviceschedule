@@ -117,3 +117,10 @@ it ('Offers duplicating only to maintenance administrators', async () => {
   const adminPage = await mountInventory('testmaintenanceadmin')
   expect(adminPage.findAll('[data-duplicate]')).toHaveLength(3)
 })
+
+it ('Names the compound material an item works with', async () => {
+  const page = await mountInventory()
+  expect(page.find('[data-item="i1"] [data-item-compatible]').text()).toBe('Works with: Reifenschlauch 4.00-4')
+  expect(page.find('[data-item="i2"] [data-item-compatible]').text()).toBe('Works with: Batterie 12 V')
+  expect(page.find('[data-item="i6"] [data-item-compatible]').exists()).toBe(false)
+})

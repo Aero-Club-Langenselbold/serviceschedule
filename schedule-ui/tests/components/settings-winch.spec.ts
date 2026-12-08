@@ -143,6 +143,26 @@ it ('Edits the questions of an incident type', async () => {
   await vi.waitFor(() => expect(page.find('[data-option="wt1"] [data-questions]').text()).toContain('Wer hat repariert?'))
 })
 
+it ('Sets the material of an incident type, none meaning every item', async () => {
+  const page = await mountSettings()
+  expect(page.find('[data-option="wt1"] [data-type-material-row]').text()).toContain('Mehrzweckfett')
+  expect(page.find('[data-option="wt2"] [data-type-material-row]').text()).toContain('Any material of the inventory')
+
+  await page.find('[data-option="wt2"] [data-edit-type-materials]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-material-editor]')).not.toBeNull())
+  const editor = page.findComponent({ name: 'MaintenanceWinchMaterialEditor' })
+  const state = (editor.vm as any).$.setupState
+  await vi.waitFor(() => expect(state.choices.length).toBeGreaterThan(0))
+  expect(state.chosen).toEqual([])
+  // two items of different compounds are allowed, with a hint
+  state.chosen = ['i1', 'i2']
+  await vi.waitFor(() => expect(document.querySelector('[data-several-compounds]')).not.toBeNull())
+  document.querySelector('[data-material-editor]')!.dispatchEvent(new Event('submit'))
+  await vi.waitFor(() => expect(lastCall('/maintenance/winch/settings/incident-types/wt2/materials')).toBeDefined())
+  expect(lastCall('/maintenance/winch/settings/incident-types/wt2/materials')!.options).toMatchObject({ method: 'PUT', body: { itemIds: ['i1', 'i2'] } })
+  await vi.waitFor(() => expect(page.find('[data-option="wt2"] [data-type-material-row]').text()).toContain('i1 · i2'))
+})
+
 it ('Needs two options for a choice', async () => {
   const page = await mountSettings()
   await page.find('[data-option="wt2"] [data-edit-questions]').trigger('click')

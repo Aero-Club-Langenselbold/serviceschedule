@@ -12,10 +12,12 @@ const aircraftTypes: AircraftTypeOption[] = [{ category: 'AIRCRAFT', type: 'ASK 
 
 const grease: InventoryItem = {
   id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null,
-  comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK'
+  comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK', compatibleItemIds: ['i7']
 }
+const pin: InventoryItem = { ...grease, id: 'i7', name: 'Sicherungsstift', kind: 'SPARE_PART', counting: 'COUNT', compatibleItemIds: ['i6'] }
+const shackle: InventoryItem = { ...grease, id: 'i8', name: 'Schäkel', kind: 'SPARE_PART', counting: 'COUNT', compatibleItemIds: [] }
 
-const mountForm = async (props: { item?: InventoryItem | null, kind?: InventoryKind } = {}) => {
+const mountForm = async (props: { item?: InventoryItem | null, kind?: InventoryKind, items?: InventoryItem[] } = {}) => {
   const wrapper = await mountSuspended(InventoryForm, { props: { open: true, aircraftTypes, ...props } })
   await vi.waitFor(() => expect(document.body.querySelector('#inventory-form')).not.toBeNull())
   await flushPromises()
@@ -87,4 +89,26 @@ it ('Needs a category for spare parts', async () => {
   setName('Batterie')
   await submit()
   expect(lastCall('/maintenance/inventory')!.options.body).toMatchObject({ kind: 'SPARE_PART', category: 'AIRCRAFT' })
+})
+
+const compatibleSelect = (wrapper: Awaited<ReturnType<typeof mountForm>>) =>
+  wrapper.findAllComponents({ name: 'USelectMenu' }).find(select => select.vm.$attrs['data-testid'] === 'inventory-compatible')!
+
+it ('Links compound material the item works with, never the item itself', async () => {
+  const wrapper = await mountForm({ item: grease, items: [grease, pin, shackle] })
+  // the links of the item, also those set in the other item
+  expect(compatibleSelect(wrapper).props('modelValue')).toEqual(['i7'])
+  expect((compatibleSelect(wrapper).props('items') as { value: string }[]).map(item => item.value)).toEqual(['i7', 'i8'])
+
+  compatibleSelect(wrapper).vm.$emit('update:modelValue', ['i7', 'i8'])
+  await flushPromises()
+  await submit()
+  expect(lastCall('/maintenance/inventory/i6')!.options).toMatchObject({ method: 'PUT', body: { compatibleItemIds: ['i7', 'i8'] } })
+})
+
+it ('Starts a new item without compound material', async () => {
+  await mountForm({ items: [grease, pin] })
+  setName('Mutter M8')
+  await submit()
+  expect(lastCall('/maintenance/inventory')!.options.body).toMatchObject({ name: 'Mutter M8', compatibleItemIds: [] })
 })

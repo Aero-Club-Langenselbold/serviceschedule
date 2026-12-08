@@ -77,8 +77,8 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         for (String table : List.of("winch_book_setting", "user_notification", "maintenance_logbook_material", "maintenance_logbook_performer",
                 "maintenance_logbook_entry", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
                 "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident", "winch_rope_day",
-                "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type",
-                "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions",
+                "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type_material",
+                "winch_incident_type", "maintenance_inventory_compatibility", "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions",
                 "participant_service", "participant", "service")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
@@ -715,11 +715,11 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         String riss = idOf(settings.get("incidentTypes"), "Seilriss");
         // the texts of the migration with their placeholders
         JsonNode texts = settings.get("logbookTexts");
-        Assertions.assertThat(names(texts, "/key")).hasSize(14).startsWith("SUMMARY", "SUMMARY_LAUNCHES", "SUMMARY_INCIDENTS");
+        Assertions.assertThat(names(texts, "/key")).hasSize(15).startsWith("SUMMARY", "SUMMARY_LAUNCHES", "SUMMARY_INCIDENTS");
         Assertions.assertThat(texts.get(0).get("template").asText()).isEqualTo("Windenbetrieb[: {parts}]");
         Assertions.assertThat(names(texts.get(5).get("required"), "")).containsExactly("type");
         Assertions.assertThat(names(texts.get(5).get("optional"), "")).containsExactly("time", "driver", "comment");
-        Assertions.assertThat(names(texts.get(13).get("numbers"), "")).containsExactly("launches");
+        Assertions.assertThat(names(texts.get(14).get("numbers"), "")).containsExactly("launches");
         Map<String, String> defaults = logbookTexts(settings);
 
         String winch = linkWinch();
@@ -932,6 +932,124 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         history = json(call(HttpMethod.GET, "maintenance/inventory/" + weakLink + "/history", USER, null));
         Assertions.assertThat(history.at("/0/action").asText()).isEqualTo("WINCH_RETURNED");
         Assertions.assertThat(history.at("/0/change").asInt()).isEqualTo(3);
+    }
+
+    // --- material of the incident types and compound material
+
+    private ResponseEntity<String> setTypeMaterials(UserRole role, String typeId, List<String> itemIds) {
+        return call(HttpMethod.PUT, "maintenance/winch/settings/incident-types/" + typeId + "/materials", role, Map.of("itemIds", itemIds));
+    }
+
+    /** Links an item with others (compound material), as maintenance administrators do in the inventory. */
+    private void link(String itemId, String name, List<String> compatible) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("name", name);
+        item.put("kind", "CONSUMABLE");
+        item.put("counting", "COUNT");
+        item.put("quantity", 10);
+        item.put("unit", "Stk");
+        item.put("compatibleItemIds", compatible);
+        expectStatus(call(HttpMethod.PUT, "maintenance/inventory/" + itemId, ADMIN, item), HttpStatus.OK);
+    }
+
+    private static Map<String, Object> used(String itemId) {
+        return Map.of("itemId", itemId, "quantity", 1);
+    }
+
+    @Test
+    void testIncidentTypesNameTheMaterialThatMayBeUsed() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        String schlaufe = idOf(settings.get("incidentTypes"), "Schlaufe");
+        String splice = inventoryItem("Spleißhülse", "CONSUMABLE", 10, null, null);
+        String weakLink = inventoryItem("Sollbruchstelle", "CONSUMABLE", 10, null, null);
+        String tape = inventoryItem("Klebeband", "CONSUMABLE", 10, null, null);
+
+        // winch book administrators only, known items only
+        expectStatus(setTypeMaterials(USER, riss, List.of(splice)), HttpStatus.FORBIDDEN);
+        expectStatus(setTypeMaterials(ADMIN, riss, List.of(splice, "unknown")), HttpStatus.BAD_REQUEST);
+        expectStatus(setTypeMaterials(ADMIN, "unknown", List.of(splice)), HttpStatus.NOT_FOUND);
+        ResponseEntity<String> saved = setTypeMaterials(ADMIN, riss, List.of(splice, tape));
+        expectStatus(saved, HttpStatus.OK);
+        Assertions.assertThat(names(typeOf(json(saved), "Seilriss").get("materials"), "/name")).containsExactly("Klebeband", "Spleißhülse");
+        Assertions.assertThat(typeOf(json(saved), "Schlaufe").get("materials")).isEmpty();
+        // replacing keeps the rows of items still chosen
+        saved = setTypeMaterials(ADMIN, riss, List.of(tape, splice, weakLink));
+        expectStatus(saved, HttpStatus.OK);
+        Assertions.assertThat(names(typeOf(json(saved), "Seilriss").get("materials"), "/name")).containsExactly("Klebeband", "Sollbruchstelle", "Spleißhülse");
+        expectStatus(setTypeMaterials(ADMIN, riss, List.of(splice, tape)), HttpStatus.OK);
+
+        // the page of today offers them with the type
+        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
+        for (JsonNode type : today.get("incidentTypes")) {
+            if (type.get("id").asText().equals(riss)) {
+                Assertions.assertThat(names(type.get("materialItemIds"), "")).containsExactlyInAnyOrder(splice, tape);
+            } else {
+                Assertions.assertThat(type.get("materialItemIds")).isEmpty();
+            }
+        }
+
+        // only the material of the type can be used for it, a type without material allows every item
+        HttpHeaders user = createHeadersWithToken(USER);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(used(splice), used(weakLink))), HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(stock(splice)).isEqualTo(10);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(used(splice), used(tape))), HttpStatus.CREATED);
+        expectStatus(addIncident(user, seil1, schlaufe, null, List.of(used(weakLink))), HttpStatus.CREATED);
+        Assertions.assertThat(stock(weakLink)).isEqualTo(9);
+
+        // a deleted item leaves the list; none left = every item again
+        expectStatus(call(HttpMethod.DELETE, "maintenance/inventory/" + tape, ADMIN, null), HttpStatus.NO_CONTENT);
+        JsonNode after = json(call(HttpMethod.GET, "maintenance/winch/settings", ADMIN, null));
+        Assertions.assertThat(names(typeOf(after, "Seilriss").get("materials"), "/name")).containsExactly("Spleißhülse");
+        expectStatus(setTypeMaterials(ADMIN, riss, List.of()), HttpStatus.OK);
+        expectStatus(addIncident(user, seil1, riss, null, List.of(used(weakLink))), HttpStatus.CREATED);
+    }
+
+    @Test
+    void testMaterialThatDoesNotWorkTogetherIsMarkedInTheIncidentAndTheLogbook() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        // two compounds: nut A with bolt B, bolt B with washer C (A and C do not work together); tape is no compound material
+        String nut = inventoryItem("Mutter A", "CONSUMABLE", 10, null, null);
+        String bolt = inventoryItem("Schraube B", "CONSUMABLE", 10, null, null);
+        String washer = inventoryItem("Scheibe C", "CONSUMABLE", 10, null, null);
+        String tape = inventoryItem("Klebeband", "CONSUMABLE", 10, null, null);
+        link(bolt, "Schraube B", List.of(nut, washer));
+        expectStatus(setTypeMaterials(ADMIN, riss, List.of(nut, bolt, washer, tape)), HttpStatus.OK);
+        linkWinch();
+        HttpHeaders user = createHeadersWithToken(USER);
+
+        // material of one compound, plus material without links: nothing to warn about
+        JsonNode day = json(addIncident(user, seil1, riss, null, List.of(used(nut), used(bolt), used(tape))));
+        JsonNode incident = rope(day, "Seil 1").at("/incidents/0");
+        Assertions.assertThat(names(incident.get("materials"), "/incompatible")).containsOnly("false");
+        String entryId = day.get("logbookEntryId").asText();
+        JsonNode entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("incompatibleMaterial").asBoolean()).isFalse();
+        Assertions.assertThat(entry.get("details").asText()).doesNotContain("ACHTUNG");
+
+        // the link is not transitive: nut A and washer C are recorded anyway, but marked
+        ResponseEntity<String> recorded = addIncident(user, seil1, riss, null, List.of(used(nut), used(bolt), used(washer), used(tape)));
+        expectStatus(recorded, HttpStatus.CREATED);
+        incident = rope(json(recorded), "Seil 1").at("/incidents/1");
+        Assertions.assertThat(names(incident.get("materials"), "/name")).containsExactly("Mutter A", "Schraube B", "Scheibe C", "Klebeband");
+        Assertions.assertThat(names(incident.get("materials"), "/incompatible")).containsExactly("true", "false", "true", "false");
+        Assertions.assertThat(stock(washer)).isEqualTo(9);
+        entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("incompatibleMaterial").asBoolean()).isTrue();
+        Assertions.assertThat(entry.get("details").asText())
+                .contains("Material: 1 Stk Mutter A, 1 Stk Schraube B, 1 Stk Scheibe C, 1 Stk Klebeband\n  ⚠ ACHTUNG – nicht zueinander passendes Material verwendet: Mutter A, Scheibe C");
+
+        // the mark is kept as recorded; once the incident is gone the logbook entry is no longer marked
+        link(nut, "Mutter A", List.of(bolt, washer));
+        Assertions.assertThat(names(rope(json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null)), "Seil 1").at("/incidents/1/materials"),
+                "/incompatible")).containsExactly("true", "false", "true", "false");
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/" + incident.get("id").asText(), user, null), HttpStatus.OK);
+        entry = json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null));
+        Assertions.assertThat(entry.get("incompatibleMaterial").asBoolean()).isFalse();
+        Assertions.assertThat(entry.get("details").asText()).doesNotContain("ACHTUNG");
     }
 
     // --- launches

@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -57,6 +58,7 @@ import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentResponse;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentTypeRef;
+import de.ct.manager.schedule.winch.WinchDtos.ItemRef;
 import de.ct.manager.schedule.winch.WinchDtos.MaterialRequest;
 import de.ct.manager.schedule.winch.WinchDtos.MaterialResponse;
 import de.ct.manager.schedule.winch.WinchDtos.OptionRef;
@@ -184,14 +186,19 @@ public class WinchBookService {
         List<OptionResponse> ropes = toOptions(options(WinchOptionKind.ROPES)).stream()
                 .map(rope -> {
                     long total = offsets.getOrDefault(rope.id(), 0) + totals.getOrDefault(rope.id(), 0L);
-                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total, null);
+                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total, null, null);
                 })
                 .toList();
-        Map<String, List<QuestionResponse>> questions = typeRepository.findAll().stream()
+        List<WinchIncidentType> allTypes = typeRepository.findAll();
+        Map<String, List<QuestionResponse>> questions = allTypes.stream()
                 .collect(Collectors.toMap(WinchIncidentType::getId, type -> questions(type)));
+        Map<String, List<ItemRef>> materials = allTypes.stream()
+                .collect(Collectors.toMap(WinchIncidentType::getId, type -> type.getMaterials().stream()
+                        .map(material -> new ItemRef(material.getItem().getId(), material.getItem().getName()))
+                        .sorted(Comparator.comparing(ItemRef::name, String.CASE_INSENSITIVE_ORDER)).toList()));
         List<OptionResponse> types = toOptions(options(WinchOptionKind.INCIDENT_TYPES)).stream()
                 .map(type -> new OptionResponse(type.id(), type.name(), type.position(), type.active(), type.used(), null,
-                        questions.getOrDefault(type.id(), List.of())))
+                        questions.getOrDefault(type.id(), List.of()), materials.getOrDefault(type.id(), List.of())))
                 .toList();
         de.ct.manager.schedule.service.Service driverService = settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getWinchDriverService).orElse(null);
         List<ServiceRef> services = serviceRepository.findAll().stream().map(WinchBookService::serviceRef)
@@ -290,6 +297,34 @@ public class WinchBookService {
         return getSettings();
     }
 
+    /**
+     * Sets the items of the inventory that may be used to fix an incident of the type (winch book administrators); none =
+     * every item. Incidents recorded before keep their material. Unknown items {@code 400}.
+     */
+    @Transactional
+    public SettingsResponse setTypeMaterials(String typeId, List<String> itemIds, UserDetailsImpl currentUser) {
+        access.requireManageWinch(currentUser);
+        WinchIncidentType type = typeRepository.findById(typeId).orElseThrow(() -> MaintenanceAccess.notFound("Incident type"));
+        Set<String> wanted = new LinkedHashSet<>(itemIds);
+        Map<String, MaintenanceInventoryItem> items = itemRepository.findAllById(wanted).stream()
+                .collect(Collectors.toMap(MaintenanceInventoryItem::getId, Function.identity()));
+        if (items.size() != wanted.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
+        }
+        // kept rows stay, so the unique (type, item) never sees a row deleted and inserted again in one flush
+        type.getMaterials().removeIf(material -> !wanted.contains(material.getItem().getId()));
+        Set<String> kept = type.getMaterials().stream().map(material -> material.getItem().getId()).collect(Collectors.toSet());
+        wanted.stream().filter(id -> !kept.contains(id)).forEach(id -> {
+            WinchIncidentTypeMaterial material = new WinchIncidentTypeMaterial();
+            material.setType(type);
+            material.setItem(items.get(id));
+            type.getMaterials().add(material);
+        });
+        typeRepository.saveAndFlush(type);
+        log.info("User {} set {} items of material for the incident type '{}'", currentUser.getUsername(), wanted.size(), type.getName());
+        return getSettings();
+    }
+
     /** The launches of every rope over all days, without the offset of the rope. */
     private Map<String, Long> launchTotals() {
         return launchRepository.sumByRope().stream()
@@ -341,7 +376,7 @@ public class WinchBookService {
         Set<String> used = options.usedIds().get();
         return options.all().get().stream()
                 .map(option -> new OptionResponse(option.getId(), option.getName(), option.getPosition(), option.isActive(), used.contains(option.getId()),
-                        null, null))
+                        null, null, null))
                 .toList();
     }
 
@@ -452,7 +487,7 @@ public class WinchBookService {
         incident.setDriver(driver);
         incident.setComment(blankToNull(request.comment()));
         applyAnswers(incident, type, request.answers() == null ? List.of() : request.answers());
-        List<MaintenanceInventoryItem> items = materialItems(request.materials() == null ? List.of() : request.materials());
+        List<MaintenanceInventoryItem> items = materialItems(type, request.materials() == null ? List.of() : request.materials());
         WinchDay day = todayForWriting(driver);
         incident.setDay(day);
         incidentRepository.save(incident);
@@ -518,13 +553,20 @@ public class WinchBookService {
         }
     }
 
-    /** The items of the material lines, checked before anything is written: they exist and items of a category fit the winch. */
-    private List<MaintenanceInventoryItem> materialItems(List<MaterialRequest> requests) {
+    /**
+     * The items of the material lines, checked before anything is written: they exist, are material of the type (if it
+     * names any, else every item may be used) and items of a category fit the winch.
+     */
+    private List<MaintenanceInventoryItem> materialItems(WinchIncidentType type, List<MaterialRequest> requests) {
         MaintenanceAircraft winch = requests.isEmpty() ? null : logbook.winch();
+        Set<String> allowed = type.getMaterials().stream().map(material -> material.getItem().getId()).collect(Collectors.toSet());
         List<MaintenanceInventoryItem> items = new ArrayList<>();
         for (MaterialRequest request : requests) {
             MaintenanceInventoryItem item = itemRepository.findById(request.itemId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item"));
+            if (!allowed.isEmpty() && !allowed.contains(item.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, item.getName() + " is not material of " + type.getName());
+            }
             if (item.getCategory() != null && (winch == null || !item.fits(winch))) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The item does not fit the winch");
             }
@@ -536,8 +578,16 @@ public class WinchBookService {
         return items;
     }
 
-    /** Material lines of a new incident; items counted in units are booked out of the stock. */
+    /**
+     * Material lines of a new incident; items counted in units are booked out of the stock. Compound material that does
+     * not work with another line is marked (recorded anyway, the UI warned before).
+     */
     private void applyMaterials(WinchIncident incident, List<MaterialRequest> requests, List<MaintenanceInventoryItem> items, User actor) {
+        Set<String> incompatible = inventoryService.incompatible(items.stream().map(MaintenanceInventoryItem::getId).toList());
+        if (!incompatible.isEmpty()) {
+            log.warn("User {} used material that does not work together for an incident: {}", actor.getUsername(),
+                    items.stream().filter(item -> incompatible.contains(item.getId())).map(MaintenanceInventoryItem::getName).distinct().toList());
+        }
         for (int index = 0; index < requests.size(); index++) {
             MaintenanceInventoryItem item = items.get(index);
             boolean counted = item.getCounting() == InventoryCounting.COUNT;
@@ -548,6 +598,7 @@ public class WinchBookService {
             material.setUnit(counted ? item.getUnit() : null);
             material.setQuantity(counted ? requests.get(index).quantity() : null);
             material.setPosition(index);
+            material.setIncompatible(incompatible.contains(item.getId()));
             incident.getMaterials().add(material);
             inventoryService.book(item, material.booked(), actor, InventoryHistoryAction.WINCH_CONSUMED, InventoryHistoryAction.WINCH_RETURNED);
             achievements.award(actor, Achievements.INVENTORY_USED);
@@ -912,7 +963,7 @@ public class WinchBookService {
                                                 .map(answer -> new AnswerResponse(answer.getQuestion(), answer.getAnswerType(), answer.getAnswer())).toList(),
                                         incident.getMaterials().stream()
                                                 .map(material -> new MaterialResponse(material.getId(), material.getItem() == null ? null : material.getItem().getId(),
-                                                        material.getItemName(), material.getUnit(), material.getQuantity()))
+                                                        material.getItemName(), material.getUnit(), material.getQuantity(), material.isIncompatible()))
                                                 .toList(),
                                         canManage || (isToday && MaintenanceAccess.isSameUser(incident.getDriver(), currentUser))))
                                 .toList(),
@@ -931,7 +982,9 @@ public class WinchBookService {
                 found.getRemarkUpdatedAt())).orElse(new RemarkResponse(null, null, null, null));
         List<IncidentTypeRef> types = isToday
                 ? typeRepository.findAllByOrderByPositionAscNameAsc().stream().filter(WinchOption::isActive)
-                        .map(type -> new IncidentTypeRef(type.getId(), type.getName(), questions(type))).toList()
+                        .map(type -> new IncidentTypeRef(type.getId(), type.getName(), questions(type),
+                                type.getMaterials().stream().map(material -> material.getItem().getId()).toList()))
+                        .toList()
                 : List.of();
         AircraftRef winch = Optional.ofNullable(logbook.winch()).map(WinchBookService::aircraftRef).orElse(null);
         return new DayDetail(date, isToday, day.isPresent(), remark, sortedPeople(day.map(WinchDay::getDrivers).orElse(Set.of()), names),

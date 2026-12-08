@@ -34,6 +34,9 @@
             <span v-if="item.category" class="inline-flex items-center gap-1" data-item-fits>
               <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
             </span>
+            <span v-if="item.compatibleItemIds?.length" class="inline-flex items-center gap-1" data-item-compatible>
+              <UIcon name="i-lucide-link" class="size-3.5" />{{ $t('maintenance.inventory.worksWith', { names: compatibleNames(item) }) }}
+            </span>
             <span v-if="item.counting === 'COUNT' && item.minQuantity !== null" class="inline-flex items-center gap-1">
               <UIcon name="i-lucide-arrow-down-to-line" class="size-3.5" />{{ $t('maintenance.inventory.minimum', { stock: formatStock({ ...item, quantity: item.minQuantity }) }) }}
             </span>
@@ -82,7 +85,7 @@
       </li>
     </ul>
 
-    <MaintenanceInventoryForm v-model:open="formOpen" :item="edited" :kind="kind" :aircraft-types="aircraftTypes" @saved="onSaved" />
+    <MaintenanceInventoryForm v-model:open="formOpen" :item="edited" :kind="kind" :aircraft-types="aircraftTypes" :items="items" @saved="onSaved" />
     <MaintenanceInventoryHistory v-model:open="historyOpen" :item="historyItem" />
   </AppPage>
 </template>
@@ -162,6 +165,13 @@ const visible = computed(() => {
     .filter(fitsFilter)
     .filter(item => !shortOnly.value || item.status !== 'OK')
 })
+
+/** The names of the compound material an item works with. */
+const compatibleNames = (item: InventoryItem) => item.compatibleItemIds
+  .map(id => items.value.find(other => other.id === id)?.name)
+  .filter(Boolean)
+  .sort((a, b) => a!.localeCompare(b!))
+  .join(', ')
 
 const LEVEL_COLORS = { 2: 'success', 1: 'warning', 0: 'error' } as const
 const levelColor = (level: number) => LEVEL_COLORS[level as 0 | 1 | 2]

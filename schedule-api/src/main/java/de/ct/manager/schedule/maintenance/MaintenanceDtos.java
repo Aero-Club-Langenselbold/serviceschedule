@@ -283,7 +283,12 @@ public final class MaintenanceDtos {
             @Size(max = 5000) String comment,
             /** Required for spare parts, ignored for consumables. */
             EquipmentCategory category,
-            Set<@NotBlank @Size(max = 100) String> aircraftTypes) {
+            Set<@NotBlank @Size(max = 100) String> aircraftTypes,
+            /**
+             * Compound material: the items this one works with; the link counts for both items, so it is set in one of
+             * them. null keeps the links as they are (a new item has none).
+             */
+            @Size(max = 200) Set<@NotBlank @Size(max = 36) String> compatibleItemIds) {
     }
 
     public record InventoryQuantityRequest(@NotNull @PositiveOrZero @Max(1_000_000) Integer quantity) {
@@ -301,7 +306,9 @@ public final class MaintenanceDtos {
             String comment,
             EquipmentCategory category,
             List<String> aircraftTypes,
-            InventoryStockStatus status) {
+            InventoryStockStatus status,
+            /** Compound material: the items this one works with, wherever the link was set. */
+            List<String> compatibleItemIds) {
     }
 
     /** quantity: the stock after the action; change: what the action changed (negative = taken out), null on creation. */

@@ -18,6 +18,7 @@ const LOGBOOK_TEXTS = [
   { key: 'ANSWER_YES', template: 'Ja', required: [], optional: [], numbers: [] },
   { key: 'ANSWER_NO', template: 'Nein', required: [], optional: [], numbers: [] },
   { key: 'INCIDENT_MATERIAL', template: '  Material: {material}', required: ['material'], optional: [], numbers: [] },
+  { key: 'INCOMPATIBLE_MATERIAL', template: '  ⚠ ACHTUNG – nicht zueinander passendes Material verwendet: {material}', required: ['material'], optional: [], numbers: [] },
   { key: 'ROPE_REMARK', template: '• Bemerkung: {remark}', required: ['remark'], optional: [], numbers: [] },
   { key: 'PHOTOS', template: '• {photos} {photos|Foto|Fotos} im Windenbuch', required: ['photos'], optional: [], numbers: ['photos'] },
   { key: 'TRAINING_HEADER', template: 'Ausbildung', required: [], optional: [], numbers: [] },
@@ -173,11 +174,11 @@ function createState() {
     // material of the inventory recorded on defects, by defect id
     defectMaterials: {} as Record<string, any[]>,
     inventory: [
-      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK' },
-      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK' },
+      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
+      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
       // consumables of a category, like spare parts
-      { id: 'i3', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK' },
-      { id: 'i4', name: 'Haubenpolitur', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 3, minQuantity: null, unit: 'Dosen', comment: null, category: 'AIRCRAFT', aircraftTypes: [], status: 'OK' },
+      { id: 'i3', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK', compatibleItemIds: [] },
+      { id: 'i4', name: 'Haubenpolitur', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 3, minQuantity: null, unit: 'Dosen', comment: null, category: 'AIRCRAFT', aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
     ] as any[],
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
@@ -887,7 +888,7 @@ export class MockApi {
     const total = (rope: any) => (rope.launchOffset ?? 0) + counted(rope)
     const settings = () => ({
       ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(({ launchOffset, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
-      incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, launchTotal: null, used: used('incident-types', o.id) })),
+      incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, materials: o.materials ?? [], launchTotal: null, used: used('incident-types', o.id) })),
       defectAircraft: w.defectAircraft ?? null,
       winchDriverService: w.driverService,
       services: serviceOptions(),
@@ -896,7 +897,7 @@ export class MockApi {
     const serviceOptions = () => [...this.state.services.map((service: any) => ({ id: service.id, name: service.servicename })),
       { id: 's-winch', name: 'Windenfahrer' }].sort((a, b) => a.name.localeCompare(b.name))
     const ref = (o: any) => ({ id: o.id, name: o.name, active: o.active })
-    const typeRef = (o: any) => ({ id: o.id, name: o.name, questions: o.questions ?? [] })
+    const typeRef = (o: any) => ({ id: o.id, name: o.name, questions: o.questions ?? [], materialItemIds: (o.materials ?? []).map((item: any) => item.id) })
     const remark = (text: string | null, version: number | null, by: any) => ({ text, version: text ? version : null, updatedBy: text ? by : null, updatedAt: text ? new Date().toISOString() : null })
     const touch = (date: string) => {
       const day = w.days[date] ??= { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [], photos: [], incidents: [], launches: {} }
@@ -973,6 +974,12 @@ export class MockApi {
       if (!manage) return new HttpError(403)
       const type = w.incidentTypes.find((o: any) => o.id === m![1])
       type.questions = body.questions.map((q: any, index: number) => ({ ...q, id: q.id ?? `q-${type.id}-${Date.now()}-${index}` }))
+      return settings()
+    }
+    if ((m = key.match(/^PUT \/settings\/incident-types\/([^/]+)\/materials$/))) {
+      if (!manage) return new HttpError(403)
+      const type = w.incidentTypes.find((o: any) => o.id === m![1])
+      type.materials = body.itemIds.map((id: string) => ({ id, name: this.state.inventory.find((item: any) => item.id === id)?.name ?? id }))
       return settings()
     }
     if ((m = key.match(/^(POST|PUT|DELETE) \/settings\/(ropes|incident-types)(?:\/([^/]+))?$/))) {

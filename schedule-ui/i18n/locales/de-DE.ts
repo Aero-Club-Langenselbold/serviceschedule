@@ -962,6 +962,8 @@ export default defineI18nLocale(async locale => {
           entriesOfDefect: 'Logbuch',
           noEntriesOfDefect: 'Noch nicht im Logbuch dokumentiert.',
           winchBookHint: 'Dieser Eintrag kommt aus dem Windenbuch und ändert sich mit jedem Eintrag dort.',
+          incompatibleMaterial: 'Unpassendes Material',
+          incompatibleMaterialHint: 'Bei einem Vorfall wurde Material verbraucht, das nicht zueinander passt (verschiedene Verbundmaterialien). Bitte prüfen.',
           openWinchDay: 'Im Windenbuch öffnen',
           document: 'Im Logbuch dokumentieren'
         },
@@ -1025,6 +1027,10 @@ export default defineI18nLocale(async locale => {
           fits: 'Passt für Muster/Typen',
           fitsCategory: 'Passt für Kategorie',
           fitsHint: 'Leer lassen, damit der Artikel für alle Muster/Typen der Kategorie passt.',
+          compatible: 'Verbundmaterial – funktioniert mit',
+          compatibleHint: 'Material, das nur zusammen mit diesem funktioniert (z. B. Mutter und passende Schraube). Die Verbindung gilt für beide Materialien und muss nur bei einem gepflegt werden. Sie gilt nicht über Ecken: passt A zu B und B zu C, passt A nicht automatisch zu C.',
+          compatibleNone: 'Kein Verbundmaterial',
+          worksWith: 'Funktioniert mit: {names}',
           allEquipment: 'Alle Geräte',
           allEquipmentHint: 'Ohne Kategorie passt der Verbrauchsstoff für alle Flugzeuge, Fahrzeuge und Geräte.',
           counting: 'Zählweise',
@@ -1264,6 +1270,7 @@ export default defineI18nLocale(async locale => {
               ANSWER_YES: { label: 'Antwort „Ja“', hint: 'So erscheint „Ja“ bei Ja/Nein-Fragen.' },
               ANSWER_NO: { label: 'Antwort „Nein“', hint: 'So erscheint „Nein“ bei Ja/Nein-Fragen.' },
               INCIDENT_MATERIAL: { label: 'Material des Vorfalls', hint: 'Nur bei Vorfällen mit Material.' },
+              INCOMPATIBLE_MATERIAL: { label: 'Unpassendes Verbundmaterial', hint: 'Nur bei Vorfällen, deren Material nicht zueinander passt; hebt sie im Logbuch hervor.' },
               ROPE_REMARK: { label: 'Bemerkung zum Seil', hint: 'Nur mit Bemerkung.' },
               PHOTOS: { label: 'Fotos', hint: 'Nur bei Seilen mit Fotos.' },
               TRAINING_HEADER: { label: 'Überschrift Ausbildung', hint: 'Nur an Tagen mit Windenschülern.' },
@@ -1355,7 +1362,21 @@ export default defineI18nLocale(async locale => {
           title: 'Verbrauchtes Material (optional)',
           add: 'Material aus dem Inventar',
           hint: 'Stückzahlen werden aus dem Inventar abgebucht, Füllstände nur vermerkt.',
-          stock: 'Bestand: {stock}'
+          stock: 'Bestand: {stock}',
+          hintOfType: 'Nur das für diesen Vorfall hinterlegte Material. Stückzahlen werden aus dem Inventar abgebucht, Füllstände nur vermerkt.',
+          incompatible: 'Material passt nicht zusammen',
+          incompatibleHint: 'Diese Materialien gehören zu verschiedenen Verbundmaterialien: {names}. Der Vorfall kann trotzdem erfasst werden, wird aber im Windenbuch und im Logbuch hervorgehoben.',
+          incompatibleRecorded: 'Nicht zueinander passendes Material: {names}'
+        },
+        typeMaterials: {
+          all: 'Alles Material des Inventars',
+          edit: 'Material | 1 Material | {count} Materialien',
+          title: 'Material für „{type}“',
+          hint: 'Nur dieses Material kann beim Erfassen des Vorfalls verbraucht werden. Ohne Auswahl ist alles Material des Inventars erlaubt.',
+          label: 'Material zum Beheben',
+          severalCompounds: 'Mehrere Verbundmaterialien',
+          severalCompoundsHint: 'Einige der gewählten Materialien passen nicht zueinander. Werden sie zusammen verbraucht, warnt das Windenbuch und hebt den Vorfall im Logbuch hervor.',
+          saved: 'Material gespeichert'
         }
       },
       operations: {

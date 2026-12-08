@@ -44,11 +44,16 @@
               :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :loading="loadingItems" data-add-material
             />
           </div>
-          <p class="text-xs text-muted">{{ $t('winch.materials.hint') }}</p>
+          <p class="text-xs text-muted">{{ type?.materialItemIds?.length ? $t('winch.materials.hintOfType') : $t('winch.materials.hint') }}</p>
           <ul v-if="materials.length" class="divide-y divide-default rounded-lg border border-default" data-materials>
-            <li v-for="(line, index) in materials" :key="line.item.id" class="flex flex-wrap items-center gap-3 px-3 py-2" data-material>
+            <li
+              v-for="(line, index) in materials" :key="line.item.id" class="flex flex-wrap items-center gap-3 px-3 py-2"
+              :class="incompatible.has(line.item.id) ? 'bg-warning/10' : ''" :data-incompatible="incompatible.has(line.item.id) || undefined" data-material
+            >
               <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-highlighted">{{ line.item.name }}</span>
+                <span class="flex items-center gap-1 truncate font-medium text-highlighted">
+                  <UIcon v-if="incompatible.has(line.item.id)" name="i-lucide-triangle-alert" class="size-4 shrink-0 text-warning" />{{ line.item.name }}
+                </span>
                 <span v-if="line.item.counting === 'LEVEL'" class="text-xs text-muted">{{ $t('maintenance.logbook.levelOnly') }}</span>
                 <span v-else class="text-xs text-muted">{{ $t('winch.materials.stock', { stock: formatStock(line.item) }) }}</span>
               </span>
@@ -65,6 +70,11 @@
               />
             </li>
           </ul>
+          <!-- compound material of different compounds: recorded anyway, but marked in the winch book and the logbook -->
+          <UAlert
+            v-if="incompatible.size" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="$t('winch.materials.incompatible')"
+            :description="$t('winch.materials.incompatibleHint', { names: incompatibleNames })" data-incompatible-warning
+          />
         </section>
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -79,10 +89,12 @@
 <script lang="ts" setup>
 import type { Aircraft, InventoryItem } from '~/types/maintenance'
 import type { WinchDay, WinchIncidentType, WinchQuestion, WinchRopeEntries } from '~/types/winch'
+import { incompatibleItems } from '~/composables/useMaintenance'
 
 /**
  * Records an incident of a rope: the answers to the questions of its type (required ones first), a comment and the
- * material taken from the inventory. Spare parts are offered when they fit the winch the winch book is linked to.
+ * material taken from the inventory: the material of the type (every item if it names none); spare parts only when they
+ * fit the winch the winch book is linked to. Compound material that does not work together is warned about, but recorded.
  */
 const props = defineProps<{ rope: WinchRopeEntries | null, type: WinchIncidentType | null, winch: WinchDay['winch'] }>()
 const emit = defineEmits<{ recorded: [detail: WinchDay], failed: [error: any] }>()
@@ -111,10 +123,16 @@ const answerOf = (question: WinchQuestion) => (answers[question.id] ?? '').trim(
 const missing = (question: WinchQuestion) => question.required && !answerOf(question)
 const invalidNumber = (question: WinchQuestion) => !!answerOf(question) && !NUMBER.test(answerOf(question))
 
+/** The items of the type, or every item if it names none; spare parts only when they fit the winch. */
 const itemChoices = computed(() => items.value
+  .filter(item => !props.type?.materialItemIds?.length || props.type.materialItemIds.includes(item.id))
   .filter(item => itemFits(item, winchEquipment.value))
   .filter(item => !materials.value.some(line => line.item.id === item.id))
   .map(item => ({ label: item.name, value: item.id })))
+
+/** Compound material that does not work with another chosen item (checked again by the backend). */
+const incompatible = computed(() => incompatibleItems(materials.value.map(line => ({ id: line.item.id, compatibleItemIds: line.item.compatibleItemIds ?? [] }))))
+const incompatibleNames = computed(() => materials.value.filter(line => incompatible.value.has(line.item.id)).map(line => line.item.name).join(', '))
 
 watch(materialToAdd, (itemId) => {
   const item = items.value.find(candidate => candidate.id === itemId)

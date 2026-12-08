@@ -14,7 +14,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/** A kind of incident that can be recorded for a rope, e.g. "Seilriss", with the questions the winch driver answers. */
+/** A kind of incident that can be recorded for a rope, e.g. "Seilriss", with the questions the winch driver answers
+ * and the material that fixes it. */
 @Entity
 @Table(name = "winch_incident_type")
 @Data
@@ -27,4 +28,11 @@ public class WinchIncidentType extends WinchOption {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<WinchIncidentQuestion> questions = new ArrayList<>();
+
+    /** The material that may be used to fix the incident; empty = every item of the inventory. */
+    @OneToMany(mappedBy = "type", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<WinchIncidentTypeMaterial> materials = new ArrayList<>();
 }

@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Writes the days of the winch book into the logbook of the winch, the equipment the winch book is linked to (settings).
  * Every day has one entry of the kind {@link LogbookKind#WINCH_BOOK}: summary (launches, incidents), details (remarks,
- * incidents with their answers and material, photos), the winch drivers as performers and the material of the incidents
+ * incidents with their answers and material, material that does not work together marked, photos), the winch drivers as performers and the material of the incidents
  * (only listed, the incidents booked it). The winch book calls {@link #sync} after every change of a day, so the entry
  * always shows the day as it is; it is removed with the day. Without a link there are no such entries; linking (or
  * changing the link) writes the entries of all days anew. The texts come from the templates the winch book
@@ -188,6 +188,7 @@ public class WinchLogbook {
         Set<String> performers = entry.getPerformers().stream().map(User::getId).collect(Collectors.toSet());
         day.getDrivers().stream().filter(user -> !performers.contains(user.getId())).forEach(entry.getPerformers()::add);
         writeMaterials(entry, incidents);
+        entry.setIncompatibleMaterial(incidents.stream().flatMap(incident -> incident.getMaterials().stream()).anyMatch(WinchIncidentMaterial::isIncompatible));
     }
 
     /** The templates of the administrators; a missing one renders nothing, so its line is left out. */
@@ -251,6 +252,10 @@ public class WinchLogbook {
                 if (!incident.getMaterials().isEmpty()) {
                     texts.add(lines, WinchLogbookText.INCIDENT_MATERIAL,
                             values("material", incident.getMaterials().stream().map(WinchIncidentMaterial::label).collect(Collectors.joining(", "))));
+                }
+                if (incident.getMaterials().stream().anyMatch(WinchIncidentMaterial::isIncompatible)) {
+                    texts.add(lines, WinchLogbookText.INCOMPATIBLE_MATERIAL, values("material", incident.getMaterials().stream()
+                            .filter(WinchIncidentMaterial::isIncompatible).map(WinchIncidentMaterial::getItemName).distinct().collect(Collectors.joining(", "))));
                 }
             });
             remarks.stream().filter(remark -> remark.getRope().getId().equals(rope.getId()) && remark.getRemark() != null)

@@ -20,7 +20,7 @@ beforeEach(() => { calls().length = 0 })
 
 it ('Lists every text with its required and optional placeholders and a preview', async () => {
   const page = await mountSettings()
-  expect(page.findAll('[data-logbook-text]')).toHaveLength(14)
+  expect(page.findAll('[data-logbook-text]')).toHaveLength(15)
   expect((input(page, 'INCIDENT').element as HTMLInputElement).value).toBe('• {time} {type}[ ({driver})][: {comment}]')
 
   const incident = row(page, 'INCIDENT')
@@ -59,7 +59,7 @@ it ('Shows what is wrong at the field and saves only valid texts', async () => {
   await flushPromises()
   const body = lastCall('/maintenance/winch/settings/logbook-texts')!.options
   expect(body.method).toBe('PUT')
-  expect(Object.keys(body.body.texts)).toHaveLength(14)
+  expect(Object.keys(body.body.texts)).toHaveLength(15)
   expect(body.body.texts).toMatchObject({ ROPE: 'Rope {rope}[: {launches} {launches|launch|launches}]', ANSWER: '{question}: {answer}', ANSWER_YES: 'Ja' })
   // saved: nothing left to save
   await vi.waitFor(() => expect(page.find('[data-save-logbook-texts]').attributes('disabled')).toBeDefined())

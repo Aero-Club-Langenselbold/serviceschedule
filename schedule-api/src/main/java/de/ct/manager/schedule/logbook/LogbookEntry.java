@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -95,6 +96,11 @@ public class LogbookEntry extends AbstractPersistentEntity {
 
     @Column
     private Instant updatedAt;
+
+    /** Written by the winch book: an incident of the day used material that does not work together. */
+    @ColumnDefault("false")
+    @Column(name = "incompatible_material", nullable = false)
+    private boolean incompatibleMaterial;
 
     /** The people who did the work. */
     @ManyToMany(fetch = FetchType.LAZY)

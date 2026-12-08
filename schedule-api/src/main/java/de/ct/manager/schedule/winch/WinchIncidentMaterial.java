@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.winch;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -51,6 +52,14 @@ public class WinchIncidentMaterial extends AbstractPersistentEntity {
 
     @Column(nullable = false)
     private int position;
+
+    /**
+     * Compound material that does not work with another line of the incident, as found when it was recorded (see
+     * {@link de.ct.manager.schedule.maintenance.InventoryCompatibility}).
+     */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean incompatible;
 
     /** Units booked out of the stock for this line (0 for LEVEL items and lines whose item was deleted). */
     public int booked() {

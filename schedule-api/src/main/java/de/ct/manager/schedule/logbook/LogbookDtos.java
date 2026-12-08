@@ -75,6 +75,8 @@ public final class LogbookDtos {
             boolean editable,
             boolean deletable,
             /** Written by the winch book: the day (= date) is changed there, the entry follows it. */
-            boolean winchBook) {
+            boolean winchBook,
+            /** Written by the winch book: an incident of the day used material that does not work together. */
+            boolean incompatibleMaterial) {
     }
 }

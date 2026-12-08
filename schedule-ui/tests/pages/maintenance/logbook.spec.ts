@@ -45,6 +45,14 @@ it ('Shows a day of the winch book read only and opens it in the winch book', as
   expect(page.find('[data-kind-filter="WINCH_BOOK"]').text()).toBe('Winch book')
 })
 
+it ('Marks days of the winch book whose incidents used material that does not work together', async () => {
+  const page = await mountLogbook('/maintenance/logbook?entry=lb-winch')
+  expect(page.find('[data-entry="lb-winch"] [data-incompatible-material]').text()).toBe('Mismatched material')
+  expect(page.find('[data-entry="lb1"] [data-incompatible-material]').exists()).toBe(false)
+  await vi.waitFor(() => expect(document.querySelector('[data-logbook-detail] [data-incompatible-material]')).not.toBeNull())
+  expect(document.querySelector('[data-logbook-detail] [data-incompatible-material]')!.textContent).toContain('different compound materials')
+})
+
 afterEach(() => {
   delete (globalThis as any).__winchNoAccess
   useKioskOperation().value = null

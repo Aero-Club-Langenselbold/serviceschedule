@@ -11,6 +11,8 @@ export type WinchOption = {
     launchTotal?: number | null
     /** Only incident types: the questions the winch driver answers. */
     questions?: WinchQuestion[] | null
+    /** Only incident types: the items of the inventory that may be used to fix it, empty = every item. */
+    materials?: { id: string, name: string }[] | null
 }
 
 /** How a question of an incident type is answered; YES_NO answers are stored as YES/NO. */
@@ -28,11 +30,12 @@ export type WinchQuestion = {
 /** id null for a new question. */
 export type WinchQuestionInput = Omit<WinchQuestion, 'id'> & { id: string | null }
 
-/** A kind of incident that can be recorded today, with its questions. */
+/** A kind of incident that can be recorded today, with its questions and the items that may be used (empty = every item). */
 export type WinchIncidentType = {
     id: string
     name: string
     questions: WinchQuestion[]
+    materialItemIds: string[]
 }
 
 /** The answer to a question, with the question as it was asked. */
@@ -42,13 +45,17 @@ export type WinchAnswer = {
     answer: string
 }
 
-/** Material of the inventory used for an incident; itemId null once the item was deleted. */
+/**
+ * Material of the inventory used for an incident; itemId null once the item was deleted. incompatible: compound material
+ * that did not work with another line of the incident when it was recorded.
+ */
 export type WinchMaterial = {
     id: string
     itemId: string | null
     name: string
     unit: string | null
     quantity: number | null
+    incompatible: boolean
 }
 
 export type WinchSettings = {
@@ -67,7 +74,7 @@ export type WinchSettings = {
 export type WinchServiceRef = { id: string, name: string }
 
 export type WinchLogbookTextKey = 'SUMMARY' | 'SUMMARY_LAUNCHES' | 'SUMMARY_INCIDENTS' | 'DAY_REMARK' | 'ROPE' | 'INCIDENT' | 'ANSWER'
-    | 'ANSWER_YES' | 'ANSWER_NO' | 'INCIDENT_MATERIAL' | 'ROPE_REMARK' | 'PHOTOS' | 'TRAINING_HEADER' | 'TRAINING'
+    | 'ANSWER_YES' | 'ANSWER_NO' | 'INCIDENT_MATERIAL' | 'INCOMPATIBLE_MATERIAL' | 'ROPE_REMARK' | 'PHOTOS' | 'TRAINING_HEADER' | 'TRAINING'
 
 /**
  * A template of the logbook texts: required placeholders must appear as {name}, optional ones may; numbers also allow

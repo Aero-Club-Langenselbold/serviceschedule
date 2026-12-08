@@ -28,10 +28,19 @@ public final class WinchDtos {
 
     /**
      * used: referenced by recorded entries, so removing it only deactivates it. launchTotal: only ropes, the launches
-     * counted in total (null for incident types). questions: only incident types (null for ropes).
+     * counted in total (null for incident types). questions and materials (the items that may be used to fix it, empty =
+     * every item): only incident types (null for ropes).
      */
     public record OptionResponse(String id, String name, int position, boolean active, boolean used, Long launchTotal,
-            List<QuestionResponse> questions) {
+            List<QuestionResponse> questions, List<ItemRef> materials) {
+    }
+
+    /** An item of the inventory. */
+    public record ItemRef(String id, String name) {
+    }
+
+    /** The items that may be used to fix an incident of a type; empty = every item. Replaces the former ones. */
+    public record TypeMaterialsRequest(@NotNull @Size(max = 200) List<@NotBlank @Size(max = 36) String> itemIds) {
     }
 
     /** options: the choices of CHOICE questions, empty for the other answer types. */
@@ -134,16 +143,19 @@ public final class WinchDtos {
     public record AnswerResponse(String question, WinchAnswerType answerType, String answer) {
     }
 
-    /** itemId null: the item was deleted meanwhile. */
-    public record MaterialResponse(String id, String itemId, String name, String unit, Integer quantity) {
+    /**
+     * itemId null: the item was deleted meanwhile. incompatible: compound material that did not work with another line of
+     * the incident when it was recorded.
+     */
+    public record MaterialResponse(String id, String itemId, String name, String unit, Integer quantity, boolean incompatible) {
     }
 
     public record IncidentResponse(String id, OptionRef type, Person driver, Instant createdAt, String comment, List<AnswerResponse> answers,
             List<MaterialResponse> materials, boolean deletable) {
     }
 
-    /** A kind of incident that can be recorded today, with its questions. */
-    public record IncidentTypeRef(String id, String name, List<QuestionResponse> questions) {
+    /** A kind of incident that can be recorded today, with its questions and the items that may be used (empty = every item). */
+    public record IncidentTypeRef(String id, String name, List<QuestionResponse> questions, List<String> materialItemIds) {
     }
 
     public record PhotoResponse(String id, String filename, String contentType, long size, Person uploadedBy, Instant uploadedAt, boolean deletable) {

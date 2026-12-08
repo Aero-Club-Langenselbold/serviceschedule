@@ -91,6 +91,13 @@
                 <UIcon name="i-lucide-package" class="mt-0.5 size-3.5 shrink-0 text-muted" />
                 {{ incident.materials.map(materialLabel).join(', ') }}
               </p>
+              <p
+                v-if="incident.materials.some(material => material.incompatible)" class="mt-1 flex items-start gap-1 text-sm font-medium text-warning"
+                data-incident-incompatible
+              >
+                <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-3.5 shrink-0" />
+                {{ $t('winch.materials.incompatibleRecorded', { names: incident.materials.filter(material => material.incompatible).map(material => material.name).join(', ') }) }}
+              </p>
             </div>
             <ConfirmationDialog
               v-if="incident.deletable" variant="ghost" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""

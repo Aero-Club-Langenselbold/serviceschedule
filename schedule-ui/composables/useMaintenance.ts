@@ -21,6 +21,23 @@ export const itemFits = (item: Pick<InventoryItem, 'kind' | 'category' | 'aircra
     (!item.category && item.kind !== 'SPARE_PART')
     || (!!aircraft && item.category === aircraft.category && (!item.aircraftTypes.length || item.aircraftTypes.includes(aircraft.type)))
 
+/**
+ * Compound material that does not work with another of the used items, as the backend checks it: every pair of
+ * different items with links (compound material) has to be linked; items without any link fit everything, links are not
+ * transitive. Returns the ids of the items of such pairs.
+ */
+export const incompatibleItems = (used: Pick<InventoryItem, 'id' | 'compatibleItemIds'>[]) => {
+    const compound = used.filter((item, index) => item.compatibleItemIds.length && used.findIndex(other => other.id === item.id) === index)
+    const result = new Set<string>()
+    compound.forEach((one, index) => compound.slice(index + 1).forEach((other) => {
+        if (!one.compatibleItemIds.includes(other.id) && !other.compatibleItemIds.includes(one.id)) {
+            result.add(one.id)
+            result.add(other.id)
+        }
+    }))
+    return result
+}
+
 /** Sorts aircraft/equipment by category (in the order of EQUIPMENT_CATEGORIES), then by registration. */
 export const byCategory = <T extends Pick<Aircraft, 'category' | 'registration'>>(list: T[]) => [...list].sort((a, b) =>
     EQUIPMENT_CATEGORIES.indexOf(a.category) - EQUIPMENT_CATEGORIES.indexOf(b.category) || a.registration.localeCompare(b.registration))

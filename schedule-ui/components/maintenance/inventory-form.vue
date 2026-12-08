@@ -28,6 +28,13 @@
           </UFormField>
         </div>
         <p class="-mt-3 text-xs text-muted">{{ form.category ? $t('maintenance.inventory.fitsHint') : $t('maintenance.inventory.allEquipmentHint') }}</p>
+        <UFormField :label="$t('maintenance.inventory.compatible')" :help="$t('maintenance.inventory.compatibleHint')">
+          <USelectMenu
+            v-model="form.compatibleItemIds" :items="compatibleChoices" value-key="value" multiple class="w-full"
+            :placeholder="$t('maintenance.inventory.compatibleNone')" :search-input="{ placeholder: $t('maintenance.inventory.search') }"
+            icon="i-lucide-link" data-testid="inventory-compatible"
+          />
+        </UFormField>
         <UFormField :label="$t('maintenance.inventory.counting')">
           <URadioGroup v-model="counting" orientation="horizontal" variant="table" :items="countingItems" />
         </UFormField>
@@ -63,7 +70,8 @@
 import type { AircraftTypeOption, EquipmentCategory, InventoryCounting, InventoryItem, InventoryItemInput, InventoryKind } from '~/types/maintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
-const props = defineProps<{ item?: InventoryItem | null, aircraftTypes: AircraftTypeOption[], kind?: InventoryKind }>()
+/** items: the whole inventory, to choose the compound material the item works with. */
+const props = defineProps<{ item?: InventoryItem | null, aircraftTypes: AircraftTypeOption[], kind?: InventoryKind, items?: InventoryItem[] }>()
 const emit = defineEmits<{ saved: [item: InventoryItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -73,7 +81,7 @@ const { levelName, categoryItems } = useMaintenance()
 
 const empty = (): InventoryItemInput => ({
   name: '', kind: props.kind ?? 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 0,
-  minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: []
+  minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: []
 })
 const form = ref<InventoryItemInput>(empty())
 const location = ref('')
@@ -108,6 +116,10 @@ watch(() => form.value.kind, (kind) => {
     categoryChoice.value = 'AIRCRAFT'
   }
 })
+// every other item; a link counts for both items, so the list shows links set in the other item too
+const compatibleChoices = computed(() => (props.items ?? [])
+  .filter(other => other.id !== props.item?.id)
+  .map(other => ({ label: other.name, value: other.id, description: t(`maintenance.inventory.kinds.${other.kind}`) })))
 const typeItems = computed(() => [...new Set([
   ...props.aircraftTypes.filter(option => option.category === form.value.category).map(option => option.type),
   ...createdTypes.value, ...form.value.aircraftTypes
@@ -126,7 +138,9 @@ const counting = computed({
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    form.value = props.item ? { ...props.item, aircraftTypes: [...props.item.aircraftTypes] } : empty()
+    form.value = props.item
+      ? { ...props.item, aircraftTypes: [...props.item.aircraftTypes], compatibleItemIds: [...(props.item.compatibleItemIds ?? [])] }
+      : empty()
     if (form.value.kind === 'SPARE_PART' && !form.value.category) {
       form.value.category = 'AIRCRAFT'
     }

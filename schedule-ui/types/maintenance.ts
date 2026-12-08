@@ -97,6 +97,8 @@ type InventoryItem = {
     /** … and the types of it, empty means every type of the category. */
     aircraftTypes: string[]
     status: InventoryStockStatus
+    /** Compound material: the items this one works with (the link counts for both, wherever it was set). */
+    compatibleItemIds: string[]
 }
 
 type InventoryItemInput = Omit<InventoryItem, 'id' | 'status'>
@@ -292,6 +294,8 @@ type LogbookEntry = {
     deletable: boolean
     /** Written by the winch book: the day (= date) is changed there. */
     winchBook: boolean
+    /** Written by the winch book: an incident of the day used material that does not work together. */
+    incompatibleMaterial: boolean
 }
 
 /** A material line: id keeps a line of the entry, itemId adds one; quantity for items counted as COUNT. */

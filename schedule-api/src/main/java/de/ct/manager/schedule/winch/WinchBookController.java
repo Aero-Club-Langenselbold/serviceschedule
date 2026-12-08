@@ -35,6 +35,7 @@ import de.ct.manager.schedule.winch.WinchDtos.OptionCreateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionUpdateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OrderRequest;
 import de.ct.manager.schedule.winch.WinchDtos.QuestionsRequest;
+import de.ct.manager.schedule.winch.WinchDtos.TypeMaterialsRequest;
 import de.ct.manager.schedule.winch.WinchDtos.RemarkRequest;
 import de.ct.manager.schedule.winch.WinchDtos.SettingsResponse;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingLaunchesRequest;
@@ -118,6 +119,13 @@ public class WinchBookController {
     public ResponseEntity<SettingsResponse> setQuestions(@PathVariable String id, @Valid @RequestBody QuestionsRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.setQuestions(id, request.questions(), currentUser));
+    }
+
+    /** Sets the items of the inventory that may be used to fix an incident of the type, none = every item (winch book administrators). */
+    @PutMapping("/settings/incident-types/{id}/materials")
+    public ResponseEntity<SettingsResponse> setTypeMaterials(@PathVariable String id, @Valid @RequestBody TypeMaterialsRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setTypeMaterials(id, request.itemIds(), currentUser));
     }
 
     @PutMapping("/settings/{kind}/{id}")

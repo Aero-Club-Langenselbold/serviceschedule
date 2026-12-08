@@ -27,12 +27,15 @@
         <button
           type="button"
           class="flex w-full flex-col gap-2 rounded-xl border border-default bg-default p-4 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
-          @click="openEntry(entry.id)"
+          :class="entry.incompatibleMaterial ? 'border-warning' : ''" @click="openEntry(entry.id)"
         >
           <span class="flex flex-wrap items-center gap-2">
             <span class="text-sm font-medium text-muted">{{ formatDay(entry.date) }}</span>
             <span class="font-semibold text-highlighted [overflow-wrap:anywhere]">{{ entry.summary }}</span>
             <UBadge :color="logbookKindColor(entry.kind)" :icon="logbookKindIcon(entry.kind)" variant="subtle" size="sm">{{ $t(`maintenance.logbook.kinds.${entry.kind}`) }}</UBadge>
+            <UBadge v-if="entry.incompatibleMaterial" color="warning" icon="i-lucide-triangle-alert" variant="solid" size="sm" data-incompatible-material>
+              {{ $t('maintenance.logbook.incompatibleMaterial') }}
+            </UBadge>
           </span>
           <span v-if="entry.details" class="line-clamp-2 text-sm text-muted">{{ entry.details }}</span>
           <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">

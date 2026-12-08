@@ -98,7 +98,9 @@ const winchQuestions = () => [
     { id: 'q3', question: 'Neue Seillänge (m)', answerType: 'NUMBER', options: [], required: false }
 ]
 const winchTypes = () => [{ id: 'wt1', name: 'Seilriss', active: true }, { id: 'wt2', name: 'Schlaufe', active: true }]
-const winchIncidentTypes = () => [{ id: 'wt1', name: 'Seilriss', questions: winchQuestions() }, { id: 'wt2', name: 'Schlaufe', questions: [] }]
+// a rope break may only be fixed with Mehrzweckfett, a loop with every item
+const winchIncidentTypes = () => [{ id: 'wt1', name: 'Seilriss', questions: winchQuestions(), materialItemIds: ['i2'] },
+    { id: 'wt2', name: 'Schlaufe', questions: [], materialItemIds: [] }]
 const winchRemark = (text: string | null, version: number | null = text ? 3 : null) =>
     ({ text, version, updatedBy: text ? { id: 'u1', name: 'Albers, Anna' } : null, updatedAt: text ? '2026-11-27T09:00:00Z' : null })
 // Winch training: Tina instructs Sven today; Sven and Sara are students. A member who does not instruct sees the
@@ -141,7 +143,7 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
         { rope: { id: 'r1', name: 'Seil 1', active: true }, remark: winchRemark(null),
           incidents: [{ id: 'wi1', type: winchTypes()[0], driver: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T10:15:00Z', comment: 'am Startplatz',
             answers: [{ question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', answer: 'YES' }],
-            materials: [{ id: 'wm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', quantity: 1 }], deletable: true }],
+            materials: [{ id: 'wm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', quantity: 1, incompatible: false }], deletable: true }],
           photos: [{ id: 'wp1', filename: 'seil.jpg', contentType: 'image/jpeg', size: 1234, uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-27T10:20:00Z', deletable: false }],
           launches: 14, launchTotal: 1514, launchesUpdatedBy: { id: 'u1', name: 'Albers, Anna' }, launchesUpdatedAt: '2026-11-27T11:30:00Z' },
         { rope: { id: 'r2', name: 'Seil 2', active: true }, remark: winchRemark('Kausch aufgeraut', 1), incidents: [], photos: [],
@@ -167,6 +169,7 @@ const winchLogbookTexts = () => [
     { key: 'ANSWER_YES', template: 'Ja', required: [], optional: [], numbers: [] },
     { key: 'ANSWER_NO', template: 'Nein', required: [], optional: [], numbers: [] },
     { key: 'INCIDENT_MATERIAL', template: '  Material: {material}', required: ['material'], optional: [], numbers: [] },
+    { key: 'INCOMPATIBLE_MATERIAL', template: '  ⚠ ACHTUNG – nicht zueinander passendes Material verwendet: {material}', required: ['material'], optional: [], numbers: [] },
     { key: 'ROPE_REMARK', template: '• Bemerkung: {remark}', required: ['remark'], optional: [], numbers: [] },
     { key: 'PHOTOS', template: '• {photos} {photos|Foto|Fotos} im Windenbuch', required: ['photos'], optional: [], numbers: ['photos'] },
     { key: 'TRAINING_HEADER', template: 'Ausbildung', required: [], optional: [], numbers: [] },
@@ -180,8 +183,8 @@ const winchSettings = () => ({
         { id: 'r0', name: 'Altes Seil', position: 2, active: false, used: true, launchTotal: 4210 }
     ],
     incidentTypes: [
-        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true, launchTotal: null, questions: winchQuestions() },
-        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null, questions: [] }
+        { id: 'wt1', name: 'Seilriss', position: 0, active: true, used: true, launchTotal: null, questions: winchQuestions(), materials: [{ id: 'i2', name: 'Mehrzweckfett' }] },
+        { id: 'wt2', name: 'Schlaufe', position: 1, active: true, used: false, launchTotal: null, questions: [], materials: [] }
     ],
     // linked to "Winde 1" of the defect book unless a test sets globalThis.__winchUnlinked
     defectAircraft: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' },
@@ -192,7 +195,8 @@ const winchSettings = () => ({
 // Logbook: a repair of the ASK 21 by the signed in user (with material, a defect and a photo), a maintenance of the winch
 // by somebody else and an old entry whose material was deleted from the inventory.
 const logbookEntries = () => {
-    const base = { version: 0, details: null, materials: [], defects: [], photos: [], createdAt: '2026-11-20T10:00:00Z', updatedBy: null, updatedAt: null, editable: false, deletable: false }
+    const base = { version: 0, details: null, materials: [], defects: [], photos: [], createdAt: '2026-11-20T10:00:00Z', updatedBy: null, updatedAt: null, editable: false, deletable: false,
+        incompatibleMaterial: false }
     return [
         { ...base, id: 'lb1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-11-20', kind: 'REPAIR', summary: 'Haube geklebt', details: 'Mit Acrifix, 24 h aushärten lassen',
           performers: [{ id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, version: 2,
@@ -209,7 +213,8 @@ const logbookEntries = () => {
         // a day of the winch book, written by the winch book
         { ...base, id: 'lb-winch', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', date: '2026-09-15', kind: 'WINCH_BOOK',
           summary: 'Windenbetrieb: 14 Starts, 1 Vorfall (Seilriss)', details: 'Seil 1 – 14 Starts\n• 11:15 Seilriss (testuser)',
-          performers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, winchBook: true }
+          performers: [{ id: 'u1', name: 'Albers, Anna' }, { id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, winchBook: true,
+          incompatibleMaterial: true }
     ].map(entry => ({ winchBook: false, ...entry }))
 }
 const logbookFromBody = (body: any, id: string) => ({
@@ -728,13 +733,15 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/workshop') {
             return { data: { value: workshopSlots() }, error: {} }
         } else if (url === '/maintenance/inventory') {
-            const item = { location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [] }
+            // compound material: Politur works with the inner tube, Mehrzweckfett with the battery (so Politur and Mehrzweckfett do not work together)
+            const item = { location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: [] }
             return { data: { value: [
-                { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A', status: 'LOW' },
-                { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK' },
+                { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A', status: 'LOW',
+                  compatibleItemIds: ['i3'] },
+                { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK', compatibleItemIds: ['i4'] },
                 { ...item, id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: ['Winde'], counting: 'LEVEL', quantity: 2, status: 'OK' },
-                { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY' },
-                { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK' },
+                { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY', compatibleItemIds: ['i1'] },
+                { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK', compatibleItemIds: ['i2'] },
                 { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
             ] }, error: {} }
         } else if (url === '/maintenance/inventory/stocktaking') {
@@ -897,7 +904,9 @@ mockNuxtImport('useAPI', () => {
             const incident = { id: 'wi-new', type: winchTypes().find(type => type.id === options.body.typeId), driver: { id: '1', name: 'testuser' },
                 createdAt: '2026-11-27T11:00:00Z', comment: options.body.comment,
                 answers: options.body.answers.map((answer: any) => ({ question: question(answer.questionId).question, answerType: question(answer.questionId).answerType, answer: answer.answer })),
-                materials: options.body.materials.map((line: any) => ({ id: `wm-${line.itemId}`, itemId: line.itemId, name: line.itemId, unit: null, quantity: line.quantity })),
+                // Politur (i1) and Mehrzweckfett (i2) are compound material of different compounds
+                materials: options.body.materials.map((line: any) => ({ id: `wm-${line.itemId}`, itemId: line.itemId, name: line.itemId, unit: null, quantity: line.quantity,
+                    incompatible: ['i1', 'i2'].includes(line.itemId) && ['i1', 'i2'].every(id => options.body.materials.some((other: any) => other.itemId === id)) })),
                 deletable: true }
             return { data: { value: { ...day, ropes: day.ropes.map(rope => rope.rope.id === options.body.ropeId ? { ...rope, incidents: [...rope.incidents, incident] } : rope) } }, error: {} }
         } else if (/^\/maintenance\/winch\/incidents\/[^/]+$/.test(url)) {
@@ -927,6 +936,10 @@ mockNuxtImport('useAPI', () => {
             if (sub === 'questions') {
                 settings.incidentTypes = settings.incidentTypes.map(option => option.id === id
                     ? { ...option, questions: options.body.questions.map((question: any, index: number) => ({ ...question, id: question.id ?? `q-new-${index}` })) }
+                    : option)
+            } else if (sub === 'materials') {
+                settings.incidentTypes = settings.incidentTypes.map(option => option.id === id
+                    ? { ...option, materials: options.body.itemIds.map((itemId: string) => ({ id: itemId, name: itemId })) }
                     : option)
             } else if (sub === 'launch-total') {
                 settings.ropes = settings.ropes.map(option => option.id === id ? { ...option, launchTotal: options.body.launchTotal } : option)

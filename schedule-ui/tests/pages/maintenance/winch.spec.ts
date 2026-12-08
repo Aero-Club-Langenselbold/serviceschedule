@@ -320,6 +320,44 @@ it ('Records material of the inventory with the incident', async () => {
   expect(lastCall('/maintenance/winch/incidents')!.options.body.materials).toEqual([{ itemId: 'i1', quantity: 2 }])
 })
 
+it ('Offers only the material set for the incident type', async () => {
+  const page = await mountWinch()
+  await page.find('[data-rope="r2"] [data-add-incident="wt1"]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-incident-form]')).not.toBeNull())
+  const state = (page.findComponent({ name: 'MaintenanceWinchIncidentForm' }).vm as any).$.setupState
+  await vi.waitFor(() => expect(state.itemChoices.map((choice: any) => choice.label)).toEqual(['Mehrzweckfett']))
+  expect(document.querySelector('[data-incident-materials]')!.textContent).toContain('Only the material set for this incident.')
+  // the modal would stay in the body for the next test
+  page.unmount()
+})
+
+it ('Warns when material of different compounds is used together and records it anyway', async () => {
+  const page = await mountWinch()
+  await page.find('[data-rope="r2"] [data-add-incident="wt2"]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-incident-form]')).not.toBeNull())
+  // the form just opened (a modal of a test before may still be in the body)
+  const form = () => [...document.querySelectorAll('[data-incident-form]')].at(-1)!
+  const state = (page.findComponent({ name: 'MaintenanceWinchIncidentForm' }).vm as any).$.setupState
+  await vi.waitFor(() => expect(state.itemChoices).toHaveLength(2))
+
+  // Politur works with the inner tube, Mehrzweckfett with the battery: each alone is fine
+  state.materialToAdd = 'i1'
+  await vi.waitFor(() => expect(form().querySelectorAll('[data-material]')).toHaveLength(1))
+  expect(form().querySelector('[data-incompatible-warning]')).toBeNull()
+  state.materialToAdd = 'i2'
+  await vi.waitFor(() => expect(form().querySelectorAll('[data-material]')).toHaveLength(2))
+  await vi.waitFor(() => expect(form().querySelector('[data-incompatible-warning]')).not.toBeNull())
+  expect(form().querySelector('[data-incompatible-warning]')!.textContent).toContain('Politur, Mehrzweckfett')
+  expect(form().querySelectorAll('[data-material][data-incompatible]')).toHaveLength(2)
+
+  ;(form().querySelector('[data-confirm-incident]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(page.find('[data-rope="r2"] [data-incident="wi-new"]').exists()).toBe(true))
+  expect(lastCall('/maintenance/winch/incidents')!.options.body.materials).toEqual([{ itemId: 'i1', quantity: 1 }, { itemId: 'i2', quantity: null }])
+  // the recorded incident shows which material does not fit
+  expect(page.find('[data-incident="wi-new"] [data-incident-incompatible]').text()).toContain('Material that does not work together: i1, i2')
+  expect(page.find('[data-incident="wi1"] [data-incident-incompatible]').exists()).toBe(false)
+})
+
 it ('Opens the camera first on phones and tablets, the gallery as second choice', async () => {
   const matchMedia = window.matchMedia
   window.matchMedia = vi.fn((query: string) => ({ matches: query === '(pointer: coarse)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as any

@@ -962,6 +962,8 @@ export default defineI18nLocale(async locale => {
           entriesOfDefect: 'Logbook',
           noEntriesOfDefect: 'Not documented in the logbook yet.',
           winchBookHint: 'This entry comes from the winch book and follows every change made there.',
+          incompatibleMaterial: 'Mismatched material',
+          incompatibleMaterialHint: 'An incident used material that does not work together (different compound materials). Please check.',
           openWinchDay: 'Open in the winch book',
           document: 'Document in logbook'
         },
@@ -1025,6 +1027,10 @@ export default defineI18nLocale(async locale => {
           fits: 'Fits types',
           fitsCategory: 'Fits category',
           fitsHint: 'Leave empty so the item fits every type of the category.',
+          compatible: 'Compound material – works with',
+          compatibleHint: 'Items that only work together with this one (e.g. a nut and the matching bolt). The link counts for both items and is set in one of them. It does not carry over: if A works with B and B with C, A does not automatically work with C.',
+          compatibleNone: 'No compound material',
+          worksWith: 'Works with: {names}',
           allEquipment: 'All equipment',
           allEquipmentHint: 'Without a category the consumable fits every aircraft, vehicle and equipment.',
           counting: 'Counted as',
@@ -1264,6 +1270,7 @@ export default defineI18nLocale(async locale => {
               ANSWER_YES: { label: 'Answer "yes"', hint: 'How "yes" of yes/no questions appears.' },
               ANSWER_NO: { label: 'Answer "no"', hint: 'How "no" of yes/no questions appears.' },
               INCIDENT_MATERIAL: { label: 'Material of the incident', hint: 'Only for incidents with material.' },
+              INCOMPATIBLE_MATERIAL: { label: 'Mismatched compound material', hint: 'Only for incidents whose material does not work together; marks them in the logbook.' },
               ROPE_REMARK: { label: 'Remark on the rope', hint: 'Only with a remark.' },
               PHOTOS: { label: 'Photos', hint: 'Only for ropes with photos.' },
               TRAINING_HEADER: { label: 'Heading of the training', hint: 'Only on days with winch students.' },
@@ -1355,7 +1362,21 @@ export default defineI18nLocale(async locale => {
           title: 'Material used (optional)',
           add: 'Material from the inventory',
           hint: 'Units are booked out of the inventory, fill levels are only noted.',
-          stock: 'Stock: {stock}'
+          stock: 'Stock: {stock}',
+          hintOfType: 'Only the material set for this incident. Units are booked out of the inventory, fill levels are only noted.',
+          incompatible: 'Material does not work together',
+          incompatibleHint: 'These items belong to different compound materials: {names}. The incident can be recorded anyway, but it is marked in the winch book and the logbook.',
+          incompatibleRecorded: 'Material that does not work together: {names}'
+        },
+        typeMaterials: {
+          all: 'Any material of the inventory',
+          edit: 'Material | 1 item | {count} items',
+          title: 'Material for “{type}”',
+          hint: 'Only this material can be used when recording the incident. Without a choice any material of the inventory is allowed.',
+          label: 'Material to fix it',
+          severalCompounds: 'Several compound materials',
+          severalCompoundsHint: 'Some of the chosen items do not work together. If they are used together, the winch book warns and marks the incident in the logbook.',
+          saved: 'Material saved'
         }
       },
       operations: {

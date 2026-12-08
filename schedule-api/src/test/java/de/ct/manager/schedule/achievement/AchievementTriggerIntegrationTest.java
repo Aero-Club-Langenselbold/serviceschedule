@@ -264,7 +264,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testLogbookEntryWithMaterialAndPhoto() {
         String itemId = inventoryService.create(new InventoryItemRequest("Politur", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                "Dosen", null, null, null), admin).id();
+                "Dosen", null, null, null, null), admin).id();
 
         String entryId = logbookService.create(new LogbookEntryRequest(aircraftId, today(), LogbookKind.REPAIR, "Haube poliert", null,
                 Set.of(MEMBER_ID), List.of(new MaterialRequest(null, itemId, 1)), Set.of(), false, null), member).id();
@@ -285,9 +285,9 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testALowerCountReportsTheUseOfInventory() {
         String counted = inventoryService.create(new InventoryItemRequest("Klebeband", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                null, null, null, null), admin).id();
+                null, null, null, null, null), admin).id();
         String level = inventoryService.create(new InventoryItemRequest("Fett", InventoryKind.CONSUMABLE, null, InventoryCounting.LEVEL,
-                InventoryCounting.LEVEL_FULL, null, null, null, null, null), admin).id();
+                InventoryCounting.LEVEL_FULL, null, null, null, null, null, null), admin).id();
 
         // counting up (a delivery) is no use
         inventoryService.count(counted, 8, member);

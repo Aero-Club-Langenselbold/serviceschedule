@@ -2,6 +2,7 @@ package de.ct.manager.schedule.maintenance;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,18 +42,76 @@ public class MaintenanceInventoryService {
     private final MaintenanceInventoryHistoryRepository historyRepository;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
+    private final MaintenanceInventoryCompatibilityRepository compatibilityRepository;
 
     public MaintenanceInventoryService(MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryHistoryRepository historyRepository,
-            MaintenanceAccess access, AchievementService achievements) {
+            MaintenanceAccess access, AchievementService achievements, MaintenanceInventoryCompatibilityRepository compatibilityRepository) {
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.access = access;
         this.achievements = achievements;
+        this.compatibilityRepository = compatibilityRepository;
     }
 
     @Transactional(readOnly = true)
     public List<InventoryItemResponse> getItems() {
-        return itemRepository.findAllByOrderByNameAsc().stream().map(MaintenanceInventoryService::toResponse).toList();
+        Map<String, Set<String>> links = compatibility();
+        return itemRepository.findAllByOrderByNameAsc().stream().map(item -> toResponse(item, links)).toList();
+    }
+
+    /** Compound material: every linked item with the items it works with, both directions. */
+    @Transactional(readOnly = true)
+    public Map<String, Set<String>> compatibility() {
+        return InventoryCompatibility.both(compatibilityRepository.findAllPairs());
+    }
+
+    /** The items of the used ones that do not work with another used one (see {@link InventoryCompatibility#incompatible}). */
+    @Transactional(readOnly = true)
+    public Set<String> incompatible(Collection<String> usedIds) {
+        return usedIds.size() < 2 ? Set.of() : InventoryCompatibility.incompatible(usedIds, compatibility());
+    }
+
+    private InventoryItemResponse toResponse(MaintenanceInventoryItem item) {
+        return toResponse(item, compatibility());
+    }
+
+    /**
+     * Sets the items an item works with: links to the others are added, links not listed removed, wherever they were set
+     * (the link belongs to both items). Unknown items or the item itself {@code 400}.
+     */
+    private void setCompatible(MaintenanceInventoryItem item, Set<String> otherIds) {
+        Set<String> wanted = new HashSet<>(otherIds);
+        if (wanted.contains(item.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An item cannot be linked with itself");
+        }
+        Map<String, MaintenanceInventoryItem> others = itemRepository.findAllById(wanted).stream()
+                .collect(Collectors.toMap(MaintenanceInventoryItem::getId, Function.identity()));
+        if (others.size() != wanted.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
+        }
+        List<MaintenanceInventoryCompatibility> existing = compatibilityRepository.findAllOf(item.getId());
+        Set<String> kept = new HashSet<>();
+        for (MaintenanceInventoryCompatibility link : existing) {
+            String other = link.getItem().getId().equals(item.getId()) ? link.getOtherItem().getId() : link.getItem().getId();
+            if (wanted.contains(other)) {
+                kept.add(other);
+            } else {
+                compatibilityRepository.delete(link);
+            }
+        }
+        compatibilityRepository.flush();
+        for (String otherId : wanted) {
+            if (kept.contains(otherId)) {
+                continue;
+            }
+            MaintenanceInventoryItem other = others.get(otherId);
+            boolean first = item.getId().compareTo(otherId) < 0;
+            MaintenanceInventoryCompatibility link = new MaintenanceInventoryCompatibility();
+            link.setItem(first ? item : other);
+            link.setOtherItem(first ? other : item);
+            compatibilityRepository.save(link);
+        }
+        compatibilityRepository.flush();
     }
 
     @Transactional(readOnly = true)
@@ -69,15 +128,18 @@ public class MaintenanceInventoryService {
     public InventoryItemResponse create(InventoryItemRequest request, UserDetailsImpl currentUser) {
         MaintenanceInventoryItem item = new MaintenanceInventoryItem();
         apply(item, request);
-        MaintenanceInventoryItem saved = itemRepository.save(item);
+        MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
+        if (request.compatibleItemIds() != null) {
+            setCompatible(saved, request.compatibleItemIds());
+        }
         addHistory(saved, InventoryHistoryAction.CREATED, null, access.currentUser(currentUser));
         log.info("User {} added inventory item {}", currentUser.getUsername(), saved.getName());
         return toResponse(saved);
     }
 
     /**
-     * A new item with everything of the original (kind, location, counting, unit, minimum, comment, category and types)
-     * except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
+     * A new item with everything of the original (kind, location, counting, unit, minimum, comment, category, types and
+     * the compound material it works with) except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
      */
     @Transactional
     public InventoryItemResponse duplicate(String id, String name, UserDetailsImpl currentUser) {
@@ -93,7 +155,9 @@ public class MaintenanceInventoryService {
         copy.setComment(original.getComment());
         copy.setCategory(original.getCategory());
         copy.getAircraftTypes().addAll(original.getAircraftTypes());
-        MaintenanceInventoryItem saved = itemRepository.save(copy);
+        MaintenanceInventoryItem saved = itemRepository.saveAndFlush(copy);
+        // a variant of the original works with the same compound material
+        setCompatible(saved, compatibility().getOrDefault(original.getId(), Set.of()));
         addHistory(saved, InventoryHistoryAction.CREATED, null, access.currentUser(currentUser));
         log.info("User {} duplicated inventory item {} as {}", currentUser.getUsername(), original.getName(), saved.getName());
         return toResponse(saved);
@@ -106,6 +170,9 @@ public class MaintenanceInventoryService {
         InventoryCounting countingBefore = item.getCounting();
         apply(item, request);
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
+        if (request.compatibleItemIds() != null) {
+            setCompatible(saved, request.compatibleItemIds());
+        }
         // a change of the way it is counted makes the difference meaningless
         Integer change = countingBefore == saved.getCounting() ? saved.getQuantity() - before : null;
         addHistory(saved, InventoryHistoryAction.UPDATED, change, access.currentUser(currentUser));
@@ -259,9 +326,10 @@ public class MaintenanceInventoryService {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static InventoryItemResponse toResponse(MaintenanceInventoryItem item) {
+    private static InventoryItemResponse toResponse(MaintenanceInventoryItem item, Map<String, Set<String>> links) {
         return new InventoryItemResponse(item.getId(), item.getName(), item.getKind(), item.getLocation(), item.getCounting(),
                 item.getQuantity(), item.getMinQuantity(), item.getUnit(), item.getComment(),
-                item.getCategory(), item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus());
+                item.getCategory(), item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus(),
+                links.getOrDefault(item.getId(), Set.of()).stream().sorted().toList());
     }
 }

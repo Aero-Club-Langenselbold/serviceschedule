@@ -32,6 +32,8 @@ public enum WinchLogbookText {
     ANSWER_NO(List.of(), List.of()),
     /** The material of an incident, joined by ", ". */
     INCIDENT_MATERIAL(List.of("material"), List.of()),
+    /** Material of an incident that does not work together (compound material of different compounds), joined by ", ". */
+    INCOMPATIBLE_MATERIAL(List.of("material"), List.of()),
     /** The remark of a rope. */
     ROPE_REMARK(List.of("remark"), List.of()),
     /** The photos of a rope. */

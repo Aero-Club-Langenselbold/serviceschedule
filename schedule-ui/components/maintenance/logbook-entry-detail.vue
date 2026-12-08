@@ -27,6 +27,11 @@
           <UButton v-if="winchDayReachable" :to="winchDayPath(entry.date)" icon="i-lucide-truck" :label="$t('maintenance.logbook.openWinchDay')" data-open-winch-day />
         </div>
 
+        <UAlert
+          v-if="entry.incompatibleMaterial" color="warning" variant="subtle" icon="i-lucide-triangle-alert"
+          :title="$t('maintenance.logbook.incompatibleMaterial')" :description="$t('maintenance.logbook.incompatibleMaterialHint')" data-incompatible-material
+        />
+
         <p v-if="entry.details" class="whitespace-pre-line text-default [overflow-wrap:anywhere]" data-entry-details>{{ entry.details }}</p>
 
         <dl class="grid gap-3 sm:grid-cols-2">

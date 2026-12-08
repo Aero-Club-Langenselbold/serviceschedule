@@ -411,7 +411,7 @@ public class LogbookService {
         return new LogbookEntryResponse(entry.getId(), entry.getVersion(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(),
                 entry.getDate(), entry.getKind(), entry.getSummary(), entry.getDetails(), performers, materials, defects, photoResponses,
                 names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable,
-                entry.isFromWinchBook());
+                entry.isFromWinchBook(), entry.isIncompatibleMaterial());
     }
 
     private static Set<String> ids(Collection<? extends AbstractPersistentEntity> entities) {
