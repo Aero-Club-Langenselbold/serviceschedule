@@ -41,10 +41,21 @@ public enum WinchLogbookText {
     /** Heading of the winch training. */
     TRAINING_HEADER(List.of(), List.of()),
     /** A student at the side of an instructor. */
-    TRAINING(List.of("student", "launches"), List.of("instructor"));
+    TRAINING(List.of("student", "launches"), List.of("instructor")),
+    /**
+     * Summary of the logbook entry written when a rope is retired (an entry of its own, editable like any other);
+     * launches = its launch total.
+     */
+    ROPE_RETIRED(List.of("rope"), List.of("launches")),
+    /** Its time in use: from (empty if unknown) and to as dates, days with entries, launch total. */
+    ROPE_RETIRED_USE(List.of("to"), List.of("from", "days", "launches")),
+    /** Its incidents, only when there were any; types = count and type, joined by ", ". */
+    ROPE_RETIRED_INCIDENTS(List.of("incidents"), List.of("types")),
+    /** The comment given when retiring it, only with a comment. */
+    ROPE_RETIRED_COMMENT(List.of("comment"), List.of());
 
     /** Placeholders holding numbers, wherever they are used. */
-    static final Set<String> NUMBERS = Set.of("launches", "incidents", "photos");
+    static final Set<String> NUMBERS = Set.of("launches", "incidents", "photos", "days");
 
     /** Longest template, as the column allows. */
     public static final int MAX_LENGTH = 300;

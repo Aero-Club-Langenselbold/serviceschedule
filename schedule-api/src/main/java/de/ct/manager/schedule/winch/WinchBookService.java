@@ -360,6 +360,7 @@ public class WinchBookService {
      * Retires a rope ("Seil ausbuchen", winch book administrators): keeps its totals (launches incl. the offset, days and
      * incidents by type, in service from – to) for the statistics, takes it out of use and puts a new rope with the same
      * name and position in its place, without launches and incidents. The old rope stays with its entries in the book.
+     * While the winch book is linked to equipment, a logbook entry of the winch records the retirement.
      * A retired rope or one not in the list {@code 404}.
      */
     @Transactional
@@ -399,6 +400,7 @@ public class WinchBookService {
         ropeRepository.saveAndFlush(successor);
         retirement.setSuccessor(successor);
         retirementRepository.saveAndFlush(retirement);
+        logbook.retired(retirement, retirement.getRetiredBy());
         log.info("User {} retired the rope '{}' after {} launches on {} days, new rope {}", currentUser.getUsername(), rope.getName(),
                 retirement.getLaunches(), retirement.getDays(), successor.getId());
         return getSettings();

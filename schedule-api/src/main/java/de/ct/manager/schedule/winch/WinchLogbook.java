@@ -48,6 +48,7 @@ public class WinchLogbook {
 
     private static final int MAX_SUMMARY = 200;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final LogbookEntryRepository entryRepository;
     private final WinchBookSettingRepository settingRepository;
@@ -156,6 +157,48 @@ public class WinchLogbook {
         if (!missing.isEmpty()) {
             log.info("Wrote {} days of the winch book into the logbook", missing.size());
         }
+    }
+
+    /**
+     * After a rope was retired: a maintenance entry of its own in the logbook of the winch (today, the administrator as
+     * creator and performer) with its totals, the incidents by type and the comment. Unlike the days of the winch book
+     * it is an ordinary entry, editable and deletable like any other, and not rewritten when the texts change. Without a
+     * link there is no logbook of the winch, so nothing is written. Answers the entry, or null.
+     */
+    public LogbookEntry retired(WinchRopeRetirement retirement, User actor) {
+        MaintenanceAircraft winch = winch();
+        if (winch == null) {
+            return null;
+        }
+        Texts texts = new Texts(logbookTexts.parsed());
+        String summary = texts.render(WinchLogbookText.ROPE_RETIRED, values("rope", retirement.getRopeName(), "launches", retirement.getLaunches())).strip();
+        if (summary.isEmpty()) {
+            // only without a stored template; the entry needs a summary
+            summary = retirement.getRopeName();
+        }
+        List<String> lines = new ArrayList<>();
+        texts.add(lines, WinchLogbookText.ROPE_RETIRED_USE, values("from", retirement.getUsedFrom() != null ? DATE.format(retirement.getUsedFrom()) : null,
+                "to", DATE.format(retirement.getUsedTo()), "days", retirement.getDays(), "launches", retirement.getLaunches()));
+        int incidents = retirement.getIncidents().stream().mapToInt(WinchRetiredIncidents::getIncidents).sum();
+        if (incidents > 0) {
+            texts.add(lines, WinchLogbookText.ROPE_RETIRED_INCIDENTS, values("incidents", incidents, "types", retirement.getIncidents().stream()
+                    .map(row -> row.getIncidents() + "× " + row.getTypeName()).collect(Collectors.joining(", "))));
+        }
+        if (retirement.getComment() != null) {
+            texts.add(lines, WinchLogbookText.ROPE_RETIRED_COMMENT, values("comment", retirement.getComment()));
+        }
+
+        LogbookEntry entry = new LogbookEntry();
+        entry.setAircraft(winch);
+        entry.setDate(retirement.getUsedTo());
+        entry.setKind(LogbookKind.MAINTENANCE);
+        entry.setSummary(summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…");
+        entry.setDetails(lines.isEmpty() ? null : String.join("\n", lines));
+        entry.setCreatedBy(actor);
+        if (actor != null) {
+            entry.getPerformers().add(actor);
+        }
+        return entryRepository.saveAndFlush(entry);
     }
 
     // --- the content of the entry

@@ -715,7 +715,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         String riss = idOf(settings.get("incidentTypes"), "Seilriss");
         // the texts of the migration with their placeholders
         JsonNode texts = settings.get("logbookTexts");
-        Assertions.assertThat(names(texts, "/key")).hasSize(15).startsWith("SUMMARY", "SUMMARY_LAUNCHES", "SUMMARY_INCIDENTS");
+        Assertions.assertThat(names(texts, "/key")).hasSize(19).startsWith("SUMMARY", "SUMMARY_LAUNCHES", "SUMMARY_INCIDENTS");
         Assertions.assertThat(texts.get(0).get("template").asText()).isEqualTo("Windenbetrieb[: {parts}]");
         Assertions.assertThat(names(texts.get(5).get("required"), "")).containsExactly("type");
         Assertions.assertThat(names(texts.get(5).get("optional"), "")).containsExactly("time", "driver", "comment");
@@ -1305,6 +1305,68 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(second.get("launches").asLong()).isEqualTo(1);
         Assertions.assertThat(second.get("incidents")).isEmpty();
         Assertions.assertThat(second.get("comment").isNull()).isTrue();
+        // without a link to equipment there is no logbook of the winch to write into
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM maintenance_logbook_entry", Integer.class)).isZero();
+    }
+
+    @Test
+    void testRetiringARopeWritesAnEditableEntryIntoTheLogbookOfTheWinch() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String seil2 = idOf(settings.get("ropes"), "Seil 2");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        String schlaufe = idOf(settings.get("incidentTypes"), "Schlaufe");
+        String winch = linkWinch();
+        LocalDate first = today().minusDays(30);
+        earlierDay("d-first", first, seil1, riss);
+        launchesOn("d-first", seil1, 20);
+        earlierDay("d-mid", today().minusDays(10), seil1, riss);
+        jdbcTemplate.update("INSERT INTO winch_incident (id, version, day_id, rope_id, type_id, driver_id, created_at) VALUES ('d-mid-i2', 0, 'd-mid', ?, ?, ?, CURRENT_TIMESTAMP)",
+                seil1, schlaufe, USER_ID);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", ADMIN, Map.of("launchTotal", 100)), HttpStatus.OK);
+
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes/" + seil1 + "/retire", ADMIN, Map.of("comment", "Verschlissen")), HttpStatus.OK);
+
+        JsonNode entries = json(call(HttpMethod.GET, "maintenance/logbook?aircraftId=" + winch + "&kind=MAINTENANCE", ADMIN, null)).get("content");
+        Assertions.assertThat(entries).hasSize(1);
+        JsonNode entry = entries.get(0);
+        java.time.format.DateTimeFormatter date = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        Assertions.assertThat(entry.get("date").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Seil 1 ausgebucht nach 100 Starts");
+        Assertions.assertThat(entry.get("details").asText()).isEqualTo("Im Einsatz vom " + date.format(first) + " bis " + date.format(today())
+                + ", an 2 Tagen, 100 Starts\n3 Vorfälle: 2× Seilriss, 1× Schlaufe\nGrund: Verschlissen");
+        Assertions.assertThat(names(entry.get("performers"), "/id")).containsExactly("5678");
+        Assertions.assertThat(entry.get("winchBook").asBoolean()).isFalse();
+        Assertions.assertThat(entry.get("editable").asBoolean()).isTrue();
+        Assertions.assertThat(entry.get("deletable").asBoolean()).isTrue();
+        String entryId = entry.get("id").asText();
+
+        // an ordinary entry: the rules of the logbook apply, others than creator, performers and administrators may not edit it
+        Map<String, Object> request = new HashMap<>(Map.of("aircraftId", winch, "date", today().toString(), "kind", "REPAIR",
+                "summary", "Seil 1 getauscht", "details", "Neues Seil eingezogen", "performerIds", List.of("5678", USER_ID),
+                "version", entry.get("version").asInt()));
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, USER, null)).get("editable").asBoolean()).isFalse();
+        expectStatus(call(HttpMethod.PUT, "maintenance/logbook/" + entryId, USER, request), HttpStatus.FORBIDDEN);
+        ResponseEntity<String> updated = call(HttpMethod.PUT, "maintenance/logbook/" + entryId, ADMIN, request);
+        expectStatus(updated, HttpStatus.OK);
+        Assertions.assertThat(json(updated).get("summary").asText()).isEqualTo("Seil 1 getauscht");
+        Assertions.assertThat(json(updated).get("kind").asText()).isEqualTo("REPAIR");
+        // changing the texts does not touch it
+        Map<String, String> texts = logbookTexts(json(call(HttpMethod.GET, "maintenance/winch/settings", ADMIN, null)));
+        Map<String, String> changed = new HashMap<>(texts);
+        changed.put("ROPE_RETIRED", "Rope {rope} retired");
+        try {
+            expectStatus(putTexts(ADMIN, changed), HttpStatus.OK);
+            Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/logbook/" + entryId, ADMIN, null)).get("summary").asText()).isEqualTo("Seil 1 getauscht");
+            // a rope without entries and comment: only what is known, with the texts as they are now
+            expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes/" + seil2 + "/retire", ADMIN, Map.of()), HttpStatus.OK);
+            JsonNode all = json(call(HttpMethod.GET, "maintenance/logbook?aircraftId=" + winch, ADMIN, null)).get("content");
+            Assertions.assertThat(names(all, "/summary")).containsExactlyInAnyOrder("Seil 1 getauscht", "Rope Seil 2 retired");
+        } finally {
+            expectStatus(putTexts(ADMIN, texts), HttpStatus.OK);
+        }
+        // and it can be deleted like any other
+        expectStatus(call(HttpMethod.DELETE, "maintenance/logbook/" + entryId, ADMIN, null), HttpStatus.NO_CONTENT);
     }
 
     @Test

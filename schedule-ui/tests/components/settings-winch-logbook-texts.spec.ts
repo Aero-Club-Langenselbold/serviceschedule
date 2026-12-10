@@ -20,7 +20,7 @@ beforeEach(() => { calls().length = 0 })
 
 it ('Lists every text with its required and optional placeholders and a preview', async () => {
   const page = await mountSettings()
-  expect(page.findAll('[data-logbook-text]')).toHaveLength(15)
+  expect(page.findAll('[data-logbook-text]')).toHaveLength(19)
   expect((input(page, 'INCIDENT').element as HTMLInputElement).value).toBe('• {time} {type}[ ({driver})][: {comment}]')
 
   const incident = row(page, 'INCIDENT')
@@ -38,6 +38,12 @@ it ('Lists every text with its required and optional placeholders and a preview'
   expect(row(page, 'SUMMARY').find('[data-logbook-preview-short]').text()).toBe('Windenbetrieb')
   expect(row(page, 'ANSWER').find('[data-logbook-preview]').text()).toContain('Was the rope break fixed? Ja')
   expect(row(page, 'DAY_REMARK').find('[data-logbook-preview-short]').exists()).toBe(false)
+  // the texts of a retired rope: dates and days as samples, an old rope without start and entries in the short form
+  const use = row(page, 'ROPE_RETIRED_USE')
+  expect(use.find('[data-logbook-preview]').text()).toContain('Im Einsatz vom 04/01/2025 bis 10/10/2026, an 4 Tagen, 2 Starts')
+  expect(use.find('[data-logbook-preview-short]').text()).toBe('Im Einsatz bis 10/10/2026')
+  expect(use.find('[data-placeholder="days"]').text()).toContain('number')
+  expect(row(page, 'ROPE_RETIRED').find('[data-logbook-preview]').text()).toContain('Rope 1 ausgebucht nach 2 Starts')
 })
 
 it ('Shows what is wrong at the field and saves only valid texts', async () => {
@@ -59,7 +65,7 @@ it ('Shows what is wrong at the field and saves only valid texts', async () => {
   await flushPromises()
   const body = lastCall('/maintenance/winch/settings/logbook-texts')!.options
   expect(body.method).toBe('PUT')
-  expect(Object.keys(body.body.texts)).toHaveLength(15)
+  expect(Object.keys(body.body.texts)).toHaveLength(19)
   expect(body.body.texts).toMatchObject({ ROPE: 'Rope {rope}[: {launches} {launches|launch|launches}]', ANSWER: '{question}: {answer}', ANSWER_YES: 'Ja' })
   // saved: nothing left to save
   await vi.waitFor(() => expect(page.find('[data-save-logbook-texts]').attributes('disabled')).toBeDefined())

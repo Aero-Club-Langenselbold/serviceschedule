@@ -114,16 +114,19 @@ const samples = computed<LogbookValues>(() => {
     return parsedTemplate ? renderLogbookTemplate(parsedTemplate, values) : ''
   }
   const base: LogbookValues = {
-    launches: 2, incidents: 1, photos: 3, time: '14:35',
-    ...Object.fromEntries(['types', 'remark', 'rope', 'type', 'driver', 'comment', 'question', 'material', 'student', 'instructor']
+    launches: 2, incidents: 1, photos: 3, days: 4, time: '14:35',
+    ...Object.fromEntries(['types', 'remark', 'rope', 'type', 'driver', 'comment', 'question', 'material', 'student', 'instructor', 'from', 'to']
       .map(name => [name, t(`winch.settings.logbookTexts.samples.${name}`)]))
   }
   const parts = [render('SUMMARY_LAUNCHES', base), render('SUMMARY_INCIDENTS', base)].filter(part => part.trim()).join(', ')
   return { ...base, parts, answer: render('ANSWER_YES', base) }
 })
 
-/** Values the winch book may leave empty: no driver, comment or launch count, a day without launches and incidents. */
-const MAY_BE_EMPTY = ['parts', 'launches', 'driver', 'comment']
+/**
+ * Values the winch book may leave empty: no driver, comment or launch count, a day without launches and incidents, a
+ * retired rope without known start or entries.
+ */
+const MAY_BE_EMPTY = ['parts', 'launches', 'driver', 'comment', 'from', 'days']
 
 /**
  * The text with every sample value, and with the values that may be missing left empty (only if the template has an

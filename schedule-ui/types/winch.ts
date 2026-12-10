@@ -75,6 +75,7 @@ export type WinchServiceRef = { id: string, name: string }
 
 export type WinchLogbookTextKey = 'SUMMARY' | 'SUMMARY_LAUNCHES' | 'SUMMARY_INCIDENTS' | 'DAY_REMARK' | 'ROPE' | 'INCIDENT' | 'ANSWER'
     | 'ANSWER_YES' | 'ANSWER_NO' | 'INCIDENT_MATERIAL' | 'INCOMPATIBLE_MATERIAL' | 'ROPE_REMARK' | 'PHOTOS' | 'TRAINING_HEADER' | 'TRAINING'
+    | 'ROPE_RETIRED' | 'ROPE_RETIRED_USE' | 'ROPE_RETIRED_INCIDENTS' | 'ROPE_RETIRED_COMMENT'
 
 /**
  * A template of the logbook texts: required placeholders must appear as {name}, optional ones may; numbers also allow

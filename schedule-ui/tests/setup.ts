@@ -176,7 +176,12 @@ const winchLogbookTexts = () => [
     { key: 'PHOTOS', template: '• {photos} {photos|Foto|Fotos} im Windenbuch', required: ['photos'], optional: [], numbers: ['photos'] },
     { key: 'TRAINING_HEADER', template: 'Ausbildung', required: [], optional: [], numbers: [] },
     { key: 'TRAINING', template: '• {student} – {launches} {launches|Schlepp|Schlepps}[ (Ausbilder: {instructor})]', required: ['student', 'launches'],
-      optional: ['instructor'], numbers: ['launches'] }
+      optional: ['instructor'], numbers: ['launches'] },
+    { key: 'ROPE_RETIRED', template: '{rope} ausgebucht[ nach {launches} {launches|Start|Starts}]', required: ['rope'], optional: ['launches'], numbers: ['launches'] },
+    { key: 'ROPE_RETIRED_USE', template: 'Im Einsatz[ vom {from}] bis {to}[, an {days} {days|Tag|Tagen}][, {launches} {launches|Start|Starts}]', required: ['to'],
+      optional: ['from', 'days', 'launches'], numbers: ['days', 'launches'] },
+    { key: 'ROPE_RETIRED_INCIDENTS', template: '{incidents} {incidents|Vorfall|Vorfälle}[: {types}]', required: ['incidents'], optional: ['types'], numbers: ['incidents'] },
+    { key: 'ROPE_RETIRED_COMMENT', template: 'Grund: {comment}', required: ['comment'], optional: [], numbers: [] }
 ]
 const winchSettings = () => ({
     ropes: [

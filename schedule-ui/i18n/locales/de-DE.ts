@@ -1217,7 +1217,7 @@ export default defineI18nLocale(async locale => {
           action: 'Seil ausbuchen',
           title: 'Seil ausbuchen',
           titleOf: '{name} ausbuchen',
-          hint: 'Das Seil wird mit seinem Stand archiviert: Starts, Vorfälle nach Art und Einsatzzeitraum erscheinen in der Statistik, seine Tage bleiben im Windenbuch. An seine Stelle tritt ein neues Seil „{name}“ ohne Starts und ohne Vorfälle.',
+          hint: 'Das Seil wird mit seinem Stand archiviert: Starts, Vorfälle nach Art und Einsatzzeitraum erscheinen in der Statistik, seine Tage bleiben im Windenbuch. An seine Stelle tritt ein neues Seil „{name}“ ohne Starts und ohne Vorfälle. Ist das Windenbuch mit einem Gerät verknüpft, entsteht im Logbuch der Winde ein Wartungseintrag dazu.',
           total: 'Starts gesamt: {launches}',
           comment: 'Grund',
           optional: 'optional',
@@ -1339,7 +1339,11 @@ export default defineI18nLocale(async locale => {
               ROPE_REMARK: { label: 'Bemerkung zum Seil', hint: 'Nur mit Bemerkung.' },
               PHOTOS: { label: 'Fotos', hint: 'Nur bei Seilen mit Fotos.' },
               TRAINING_HEADER: { label: 'Überschrift Ausbildung', hint: 'Nur an Tagen mit Windenschülern.' },
-              TRAINING: { label: 'Windenschüler', hint: 'Eine Zeile je Schüler und Ausbilder.' }
+              TRAINING: { label: 'Windenschüler', hint: 'Eine Zeile je Schüler und Ausbilder.' },
+              ROPE_RETIRED: { label: 'Seil ausgebucht: Zusammenfassung', hint: 'Beim Ausbuchen eines Seils entsteht ein eigener Wartungseintrag, der wie jeder andere bearbeitet werden kann. Geänderte Texte gelten erst für das nächste Ausbuchen.' },
+              ROPE_RETIRED_USE: { label: 'Seil ausgebucht: Einsatzzeit', hint: 'Erste Zeile der Details; der Beginn fehlt bei alten Seilen ohne Einträge.' },
+              ROPE_RETIRED_INCIDENTS: { label: 'Seil ausgebucht: Vorfälle', hint: 'Nur bei Seilen mit Vorfällen; die Arten mit ihrer Anzahl.' },
+              ROPE_RETIRED_COMMENT: { label: 'Seil ausgebucht: Grund', hint: 'Nur, wenn beim Ausbuchen ein Grund angegeben wurde.' }
             },
             placeholders: {
               parts: 'die Teile Starts und Vorfälle, mit Komma verbunden; leer an Tagen ohne beides',
@@ -1357,9 +1361,14 @@ export default defineI18nLocale(async locale => {
               material: 'das Material',
               photos: 'Anzahl Fotos',
               student: 'Name des Schülers',
-              instructor: 'Name des Ausbilders'
+              instructor: 'Name des Ausbilders',
+              from: 'Datum, seit dem das Seil im Einsatz war (kann fehlen)',
+              to: 'Datum des Ausbuchens',
+              days: 'Anzahl Tage mit Einträgen'
             },
             samples: {
+              from: '01.04.2025',
+              to: '10.10.2026',
               types: 'Seilriss',
               remark: 'Viel Seitenwind',
               rope: 'Seil 1',

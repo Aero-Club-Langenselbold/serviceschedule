@@ -1217,7 +1217,7 @@ export default defineI18nLocale(async locale => {
           action: 'Retire rope',
           title: 'Retire rope',
           titleOf: 'Retire {name}',
-          hint: 'The rope is archived with its totals: launches, incidents by type and the period in service appear in the statistics, its days stay in the winch book. A new rope “{name}” without launches and incidents takes its place.',
+          hint: 'The rope is archived with its totals: launches, incidents by type and the period in service appear in the statistics, its days stay in the winch book. A new rope “{name}” without launches and incidents takes its place. While the winch book is linked to equipment, a maintenance entry is written into the logbook of the winch.',
           total: 'Launches in total: {launches}',
           comment: 'Reason',
           optional: 'optional',
@@ -1339,7 +1339,11 @@ export default defineI18nLocale(async locale => {
               ROPE_REMARK: { label: 'Remark on the rope', hint: 'Only with a remark.' },
               PHOTOS: { label: 'Photos', hint: 'Only for ropes with photos.' },
               TRAINING_HEADER: { label: 'Heading of the training', hint: 'Only on days with winch students.' },
-              TRAINING: { label: 'Winch student', hint: 'One line per student and instructor.' }
+              TRAINING: { label: 'Winch student', hint: 'One line per student and instructor.' },
+              ROPE_RETIRED: { label: 'Rope retired: summary', hint: 'Retiring a rope writes a maintenance entry of its own that can be edited like any other. Changed texts apply from the next retirement on.' },
+              ROPE_RETIRED_USE: { label: 'Rope retired: time in use', hint: 'First line of the details; the start is missing for old ropes without entries.' },
+              ROPE_RETIRED_INCIDENTS: { label: 'Rope retired: incidents', hint: 'Only for ropes with incidents; the kinds with their number.' },
+              ROPE_RETIRED_COMMENT: { label: 'Rope retired: reason', hint: 'Only when a reason was given when retiring it.' }
             },
             placeholders: {
               parts: 'the parts launches and incidents, joined by commas; empty on days without either',
@@ -1357,9 +1361,14 @@ export default defineI18nLocale(async locale => {
               material: 'the material',
               photos: 'number of photos',
               student: 'name of the student',
-              instructor: 'name of the instructor'
+              instructor: 'name of the instructor',
+              from: 'date the rope was in use since (may be missing)',
+              to: 'date of the retirement',
+              days: 'number of days with entries'
             },
             samples: {
+              from: '04/01/2025',
+              to: '10/10/2026',
               types: 'Rope break',
               remark: 'Strong crosswind',
               rope: 'Rope 1',
