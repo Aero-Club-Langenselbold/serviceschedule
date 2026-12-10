@@ -1,151 +1,462 @@
 # Aktionsplan: Mandantenfähigkeit (Vereine)
 
-Stand: 2026-12-03 – Planung, noch nichts umgesetzt (Vorarbeiten VF-API-Key, Sicherheitsfrage und Entfernen von FF4j eingearbeitet).
+Stand: 2026-12-10. Das ist die Planung, umgesetzt ist noch nichts davon. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.40` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
 
 Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benutzer, Einstellungen und Branding und kann nicht auf Daten anderer Vereine zugreifen.
 
-> **Hinweis:** Vor der Umsetzung sind noch Anpassungen geplant, die Vorbedingungen ändern oder schon auf die Mandantenfähigkeit einzahlen. Vor dem Start jeder Phase gegen den aktuellen Code prüfen (Tabellenliste, Flags, Settings-Keys, Endpunkte) und Abschnitt [Vorarbeiten und Änderungen am Plan](#vorarbeiten-und-änderungen-am-plan) pflegen.
+> **Hinweis:** Vor dem Start jeder Phase den Plan gegen den aktuellen Code prüfen (Tabellenliste, Eindeutigkeiten, Settings-Keys, Endpunkte, Rechteprüfungen). Was sich ändert, in [Vorarbeiten und Änderungen am Plan](#vorarbeiten-und-änderungen-am-plan) eintragen.
 
 ## Entscheidungen
 
 | Thema | Entscheidung |
 |---|---|
 | Trennung der Daten | eine Datenbank, ein Schema, `tenant_id`-Spalte; zusätzlich Postgres Row Level Security (RLS) als zweite Sicherung |
+| Mitgliederdaten | Wer kein Super-Admin ist, kommt **unter keinen Umständen** an Mitglieder- oder Kontodaten anderer Vereine, auch nicht als Vereins-Admin, nicht über die Mitgliederverwaltung und nicht über die Frage, ob eine E-Mail anderswo ein Konto hat. Siehe [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten) |
 | Erkennung des Vereins | aus dem Benutzerkonto: der aktive Verein steht im JWT (Claim `tenant`) |
 | Konten | ein Konto (E-Mail) kann Mitglied in mehreren Vereinen sein; Rollen, Rechte und Kiosk-PIN gelten je Mitgliedschaft |
-| Vereinswahl (lokaler Login) | nach dem Login wählen (bei nur einem Verein direkt hinein), Wechsel im Kontomenü stellt ein neues JWT aus; letzter Verein wird auf dem Gerät gemerkt |
+| Rollen | **Super-Admin** (`ROLE_SUPER_ADMIN`, global am Konto, plattformweite Rechte) und **Vereins-Admin** (`ROLE_ADMIN`, je Mitgliedschaft, nur Vereinsdaten). Der Super-Admin steht **nicht** über dem Vereins-Admin: Fachdaten eines Vereins sieht er nur über „Als Verein arbeiten“, und jeder dieser Zugriffe wird protokolliert. Siehe [Rollenmodell](#rollenmodell) |
+| Bug-/Feature-Wünsche | vereinsübergreifend; jeder sieht, bearbeitet und löscht nur seine eigenen Wünsche. Super-Admins dürfen das zusätzlich bei allen Wünschen, und nur sie ändern den Status (auch schließen und ablehnen) und werden benachrichtigt. Vereins-Admins haben dieselben Rechte wie alle Mitglieder. Siehe [Bugliste](#bugliste) |
+| Module | Super-Admins schalten Module je Verein zu oder ab. Rechte eines Moduls lassen sich nur vergeben, solange es aktiv ist. Wird das letzte Modul eines Rechts abgeschaltet, wird das Recht allen Mitgliedern des Vereins entzogen. Siehe [Module](#module) |
+| Vereinswahl (lokaler Login) | nach dem Login wählen (bei nur einem Verein direkt hinein); der Wechsel im Kontomenü stellt ein neues JWT aus; der letzte Verein wird auf dem Gerät gemerkt |
 | Vereinswahl (VF-Login) | Verein **vor** dem Login wählen, Anmeldung gegen den Vereinsflieger dieses Vereins |
+| Admin-Login | eigener lokaler Zugang (E-Mail + Passwort, dazu TOTP als Pflicht) nur für Vereins-Admins und Super-Admins; volle Vereins-Admin-Sitzung; das erste Passwort setzt man über einen Einladungs-Link, den die Oberfläche anzeigt (kein E-Mail-Versand). Er ist unabhängig davon verfügbar, ob ein VF-Key gesetzt ist. Damit richten neue Vereine ihren Key ein, und nach dem Löschen oder Unlesbarwerden des Keys kommt man weiter hinein. Siehe [Konzept Admin-Login](#konzept-admin-login-vereinsflieger-unabhängiger-zugang) |
 | Kiosk | Verein wird beim Kiosk-Login gewählt und im `localStorage` gemerkt |
 | Vereinsflieger | API-Key je Verein, verschlüsselt in den Vereinseinstellungen. VF-Login ist aktiv, sobald der Verein einen Key hat – **kein eigener Schalter**. Die Sicherheitsfrage gehört zum VF-Login: Pflicht mit Key, ohne Key nie gefragt; sie hält Rateversuche von VF fern. `vf.api.url` bleibt global (der Key bestimmt den VF-Verein, eine Club-ID wird nicht gebraucht) |
-| Vereinsübergreifend geteilt | Trophäen-Katalog (Code), Bug-/Feature-Wünsche, Feiertags-Stammdaten (Land/Bundesland wählt jeder Verein) |
+| Vereinsübergreifend geteilt | Trophäen-Katalog (Code) und Trophäentexte (`achievement_text`), Bug-/Feature-Wünsche, Feiertags-Stammdaten (Land/Bundesland wählt jeder Verein) |
 | Branding je Verein | Logo, Name und Kurzname, Primärfarbe (feste Palette), Favicon |
-| Module | Plattform-Admin schaltet Module je Verein frei; Alarm nur bei Aero-Club Langenselbold |
-| Plattform-Admin | neue globale Rolle; verwaltet Vereine, darf als Verein arbeiten (Impersonation), jeder Zugriff wird protokolliert |
-| Bestand | alle vorhandenen Daten gehören dem Aero-Club Langenselbold, alle Benutzer werden dessen Mitglieder mit ihren bisherigen Rollen/Rechten |
+| Bestand | alle vorhandenen Daten gehören dem Aero-Club Langenselbold, alle Benutzer werden dessen Mitglieder mit ihren bisherigen Rollen und Rechten; heutige `ROLE_ADMIN` werden Vereins-Admins von Langenselbold **und** Super-Admins |
 | Lebenszyklus | Vereine können (mit Karenzzeit) gelöscht werden; Datenexport je Verein |
+| Hilfe | Die PDF-Anleitung für den Dienstplan wird gelöscht und durch eine HTML-Hilfe für die **ganze Anwendung** ersetzt, auf Deutsch und Englisch, Teil der App, jederzeit über „?“ erreichbar, Sprache umschaltbar. Sie wird mit jeder Änderung im selben PR angepasst und durch Tests aktuell gehalten. Siehe [Hilfe](#hilfe-anleitung-in-der-app) |
 
 ### Aufgelöste Widersprüche
 
 - Feature-Flags gibt es nicht mehr: FF4j samt Tabellen ist entfernt (`V3.21`). Der VF-Login ergibt sich aus dem gesetzten Key, die Sicherheitsfrage aus dem VF-Login, und Trophäen sind immer aktiv. Was je Verein schaltbar sein soll, wird ein Modul (`tenant_module`); ein globales Flag-Framework wird dafür nicht gebraucht.
-- **Fallback `vf.api.key` aus den Properties:** Er gilt heute für die ganze Installation. Mit mehreren Vereinen würde er jeden Verein ohne eigenen Key auf den VF-Login des Aero-Club Langenselbold schalten. Deshalb trägt der Admin den Key in Produktion **vor Phase 1** in den Einstellungen ein. Er wandert dann mit `common_settings` zu Langenselbold. Der Property-Fallback ist seit dem 2026-12-07 entfernt.
+- **Fallback `vf.api.key` aus den Properties:** Er galt für die ganze Installation und hätte jeden Verein ohne eigenen Key auf den VF-Login von Langenselbold geschaltet. Seit dem 2026-12-07 ist er entfernt, und der Key ist in Produktion in den Einstellungen eingetragen.
+- **Globale Bug-/Feature-Wünsche** (bisher offen): Schließen, Ablehnen, Statusänderung und Löschen sind künftig dem Super-Admin vorbehalten (siehe [Bugliste](#bugliste)). Kein Vereins-Admin entscheidet mehr über Wünsche anderer Vereine.
+- **Plattform-Admin = Super-Admin:** Der frühere Arbeitstitel „Plattform-Admin“ (`ROLE_PLATFORM_ADMIN`) heißt jetzt durchgängig Super-Admin (`ROLE_SUPER_ADMIN`). Die Plattformseiten bleiben unter `/platform`.
+
+### Entschieden am 2026-12-10 (Antworten auf die Rückfragen)
+
+1. **E-Mail-Versand:** Einladungen und Rücksetzungen erst einmal nur als Link, den die Oberfläche einmal anzeigt und der Einladende weitergibt. SMTP kommt in einem späteren Schritt und ist nicht Teil dieses Plans.
+2. **Zweiter Faktor:** TOTP ist beim Admin-Login Pflicht.
+3. **Sitzung des Admin-Logins:** eine volle Vereins-Admin-Sitzung.
+4. **Lokales Passwort für normale Mitglieder:** nein. In Vereinen mit VF-Key bleibt der lokale Zugang Admins vorbehalten; Einladungs-Links gibt es nur für Admin-Zugänge. Die Registrierung mit Registrierungsschlüssel bleibt, wie sie ist (nur für Vereine ohne Key), und wird nicht durch Einladungen ersetzt.
+5. **Module und Rechte:** Die Modulliste passt. Rechte, die mehrere Module verwalten, bleiben so und werden erst entzogen, wenn keines ihrer Module mehr aktiv ist.
+6. **Super-Admins:** alle heutigen Admins von Langenselbold.
 
 ### Offene Punkte
 
-- **Globale Bug-/Feature-Wünsche:** Heute schließt/lehnt `ROLE_ADMIN` ab – künftig wäre das ein Vereins-Admin, der über Wünsche anderer Vereine entscheidet. Vorschlag: Schließen/Ablehnen nur durch den Plattform-Admin, als Autor wird zusätzlich der Verein angezeigt.
-- **Zeitzone:** bleibt `schedule.calendar.timezone` global, oder je Verein einstellbar?
-- **Konten ohne nutzbares Passwort:** Konten, die der VF-Login anlegt, bekommen kein nutzbares lokales Passwort (heute steht die E-Mail unverschlüsselt im Feld, das BCrypt nie akzeptiert). Ohne Feature-Flag reicht schon das Entfernen des Keys, und alle Mitglieder landen beim lokalen Login, ohne sich anmelden zu können. Mit Mitgliedschaften in mehreren Vereinen (ein VF-Verein, ein lokaler) tritt das regelmäßig auf. Vorschlag: In Phase 2/3 einen Ablauf „Passwort setzen/zurücksetzen“ per E-Mail-Link vorsehen und das Feld beim VF-Login mit einem zufälligen BCrypt-Hash belegen.
+- **Zeitzone:** bleibt `schedule.calendar.timezone` global, oder ist sie je Verein einstellbar? Betroffen wären „heute“ in Windenbuch, Checklisten und Logbuch, ICS, Statistik-Zeiträume und der Cron von `UserCleanupJob`. Voraussetzung für beides ist die [Bereinigung der Zeitbehandlung](#bereinigung-der-zeitbehandlung) in Phase 0: Danach hängt kein gespeicherter Wert mehr von der Zeitzone des Servers ab, und „heute“ kommt nur noch aus einer Stelle, die sich je Verein umstellen lässt.
+- **Konten ohne nutzbares Passwort:** Konten, die der VF-Login anlegt, bekommen kein nutzbares lokales Passwort. Heute schreibt `VFConnector#signIn` die E-Mail unverschlüsselt in das Feld, und BCrypt akzeptiert das nie. Künftig bekommt das Feld einen zufälligen BCrypt-Hash. Admins kommen über den [Admin-Login](#konzept-admin-login-vereinsflieger-unabhängiger-zugang) immer hinein. Normale Mitglieder eines VF-Vereins kommen nach dem Löschen des Keys bewusst nicht hinein, bis ein Admin den Key wieder einträgt (Entscheidung 4).
+- **Lokale Registrierung:** `/auth/signup` mit Registrierungsschlüssel (`pages/register.vue`) bleibt. Bei mehreren Vereinen muss sie den Verein kennen (Schlüssel je Teilnehmer, also je Verein eindeutig) und nur für Vereine ohne VF-Key offen sein. Sie darf nicht verraten, ob es die E-Mail in einem anderen Verein gibt (siehe [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten)).
 
-## Ausgangslage (Stand 2026-12-03)
+## Rollenmodell
+
+| | Super-Admin | Vereins-Admin | Mitglied |
+|---|---|---|---|
+| Speicherort | `auth_user` (global; bis Phase 1 in `auth_user_roles`) | `tenant_membership_role` | `tenant_membership_role` (`ROLE_USER`) |
+| Vergibt | Super-Admins auf `/platform` (der letzte Super-Admin kann sich das Recht nicht selbst entziehen, `400`) | Vereins-Admins auf der Benutzerseite des Vereins (wie heute `PUT /user/{id}/roles`) | – |
+| Vereine, Module, Status, Löschung, Export anderer Vereine | ja | nein | nein |
+| Bugliste verwalten (alle sehen, Status, schließen, ablehnen, löschen) | ja | nein (wie Mitglied) | nein |
+| Vereinsdaten, Benutzer und Rechte im Verein, Vereinseinstellungen (Branding, VF-Key, Sicherheitsfrage, Alarmpasswort), Trophäen vergeben, Impersonation von Mitgliedern | nur über „Als Verein arbeiten“ (protokolliert) | ja, nur für aktive Module | nein |
+| Fachrechte `PERMISSION_*` | – | alle über die Hierarchie, begrenzt auf aktive Module | wenn vergeben und das Modul aktiv ist |
+
+- Hierarchie: `ROLE_ADMIN > PERMISSION_*` bleibt bestehen und gilt je Mitgliedschaft. `ROLE_SUPER_ADMIN` steht **nicht** in der Hierarchie über `ROLE_ADMIN`. Beim Arbeiten als Verein bekommt das Token `ROLE_ADMIN` im Verein (Phase 5).
+- `UserRole.assignable()` darf `ROLE_SUPER_ADMIN` nie liefern (heute filtert es nur `ROLE_USER` heraus). Der Check-Constraint von `auth_role` wird um `ROLE_SUPER_ADMIN` erweitert.
+- Erste Super-Admins: Die Migration aus Phase 0 gibt allen heutigen `ROLE_ADMIN` zusätzlich `ROLE_SUPER_ADMIN`; sie bleiben auch Vereins-Admins von Langenselbold. Für eine leere Installation (ohne Admin) vergibt die Property `app.bootstrapSuperAdmin=<E-Mail>` die Rolle beim Start, solange es keinen Super-Admin gibt, und protokolliert das. Danach ist sie wirkungslos.
+- Kiosk-Sitzungen haben nie Admin- oder Super-Admin-Rechte (wie heute).
+- Stellen, die heute `ROLE_ADMIN` prüfen und **plattformweit** werden: `RequestController` (Liste/Seite), `RequestCommentService#isAdmin`, `NotificationService#requestCreated` (`findAllWithRole(ROLE_ADMIN)`). Stellen, die **vereinsbezogen** bleiben (`ROLE_ADMIN` der Mitgliedschaft): `UserController`, `SettingsController` (Common Settings), `VFApiKeyController`, `AchievementController` (vergeben/entziehen), `UserService` (eigene Admin-Rolle, Löschen, Impersonation, Cleanup) und `VFConnector#signIn` (Admins ohne Teilnehmer dürfen hinein: künftig Vereins-Admin des gewählten Vereins).
+- Frontend: `stores/user.ts` bekommt `isSuperAdmin`. `isAdmin` bedeutet Vereins-Admin. Die Middleware `admin.ts` bleibt beim Vereins-Admin, neu kommt `super-admin.ts` für `/platform` hinzu.
+
+## Bugliste
+
+Heute: `ROLE_ADMIN` sieht alle Wünsche, schließt bzw. lehnt per Kommentar ab und bekommt `REQUEST_CREATED`. Gelöscht wird mit `PERMISSION_SCHEDULE_MANAGE`. Alle anderen sehen nur ihre eigenen Wünsche.
+
+Künftig gilt: **Owner** ist der Autor eines Wunsches (das Konto, das ihn angelegt hat, `request.author_user_id`).
+
+| Aktion | Owner | Super-Admin | alle anderen (auch Vereins-Admins) |
+|---|---|---|---|
+| Liste, Seite, Einzelabruf | nur eigene | alle Wünsche aller Vereine (mit Vereinsname am Autor) | nur eigene |
+| Titel und Beschreibung bearbeiten | eigene | alle | – |
+| Löschen | eigene | alle | – |
+| Kommentieren | eigene, solange offen | alle | – |
+| Status ändern, schließen, ablehnen | – | ja | – |
+| Benachrichtigung bei neuem Wunsch | – | ja | – |
+| Benachrichtigung bei Statusänderung | ja (eigene) | – | – |
+
+- Fremde Wünsche (nicht Owner, kein Super-Admin) antworten überall mit `404`, nicht `403`, damit sich IDs nicht erraten lassen.
+- Der Status ist beim Speichern durch den Owner kein Feld der Anfrage: Das Backend übernimmt ihn unverändert aus der Datenbank. Statusänderungen nur über einen eigenen Endpunkt bzw. Kommentar mit `status`, nur für Super-Admins.
+- **Lücken im heutigen Code** (in Phase 0 schließen, vor der Mandantenfähigkeit):
+  - `GET /request/fetch/{id}` prüft weder Owner noch Admin: Jeder angemeldete Benutzer liest jeden Wunsch per ID.
+  - `POST /request/save` mit vorhandener ID ändert jeden Wunsch, auch fremde, einschließlich des Status. Damit umgeht man die Regel, dass nur Admins schließen oder ablehnen.
+  - `DELETE /request/delete/{id}` verlangt `PERMISSION_SCHEDULE_MANAGE`: Jeder Dienstplan-Admin löscht beliebige Wünsche, der Owner dagegen nicht einmal seine eigenen.
+  - Bis Phase 1 `author_user_id` bringt, wird der Owner wie heute über die Teilnehmer-E-Mail = Benutzername (ohne Groß-/Kleinschreibung) erkannt.
+- **Autor vereinsübergreifend:** `request.participant_id` zeigt heute auf einen Teilnehmer, also auf eine Vereinstabelle. Eine globale Tabelle darf nicht auf Vereinsdaten verweisen: Mit RLS sieht der Super-Admin den Teilnehmer nicht, und Löschkaskaden würden über Vereinsgrenzen laufen. In Phase 1 kommen deshalb `request.author_user_id` (FK `auth_user`, `SET NULL`) und `request.tenant_id` (nullable, FK `tenant` `SET NULL`, nur zur Anzeige und Filterung, **ohne** RLS) hinzu. `author_name` bleibt erhalten. `participant_id` wird aus dem Bestand übernommen (E-Mail → Konto) und dann entfernt. `request_comment.author_id` zeigt schon auf `auth_user`.
+- **Benachrichtigungen:** `REQUEST_CREATED`/`REQUEST_STATUS_CHANGED` sind Plattform-Benachrichtigungen: `user_notification.tenant_id` ist für sie `NULL`, und die Glocke zeigt sie in jedem Verein. Der Autor wird über `author_user_id` gefunden statt über die Teilnehmer-E-Mail.
+- Die Bugliste ist kein Modul, sie steht allen Vereinen offen.
+
+## Abschottung der Mitgliederdaten
+
+Grundsatz: Wer kein Super-Admin ist, kann auf **keinem** Weg Mitglieder- oder Kontodaten eines anderen Vereins lesen, ändern oder auch nur erschließen. Das gilt ausdrücklich für Vereins-Admins, Mitglieder- und Dienstplan-Admins und für die Mitgliederverwaltung. „Erschließen“ heißt auch: Eine Antwort darf nicht verraten, ob eine E-Mail in einem anderen Verein ein Konto oder eine Mitgliedschaft hat. Super-Admins sehen Vereinsdaten nur über „Als Verein arbeiten“ (protokolliert); die Plattformseiten zeigen keine Mitgliederdaten.
+
+**Datenmodell**
+
+- `auth_user` ist nur noch die Anmeldeidentität: E-Mail, Passwort-Hash, TOTP-Secret, `deleted_at`, `ROLE_SUPER_ADMIN`. Alles Vereinsbezogene liegt an der Mitgliedschaft oder am Teilnehmer.
+- `auth_user.display_name` (heute der zuletzt bekannte Teilnehmername) zieht nach `tenant_membership.display_name` um und wird aus `auth_user` entfernt. Sonst stünde der Name aus Verein A in jeder Namensauflösung von Verein B.
+- Kein Endpunkt liefert Felder von `auth_user` außer über eine Mitgliedschaft im aktiven Verein, und dann nur die E-Mail. Andere Mitgliedschaften, Super-Admin-Status, TOTP-Status oder letzte Anmeldung eines Kontos sieht ein Vereins-Admin nie.
+- `auth_user_aud` (Envers) wird nicht ausgeliefert; die `_aud`-Tabellen der Mitgliedschaft und der Teilnehmer sind vereinsgebunden.
+
+**Mitgliederverwaltung (Teilnehmer)**
+
+- Liste, Suche, Filter, Anlegen, Bearbeiten, Löschen und Inline-Bearbeitung (`ParticipantController`, `ParticipantRepository#findMembers`) arbeiten nur auf Teilnehmern des aktiven Vereins (`@TenantId` + RLS).
+- Eindeutigkeit der E-Mail gilt je Verein (`(tenant_id, email)`). „E-Mail schon vergeben“ bezieht sich nur auf den eigenen Verein.
+- Import (CSV und Vereinsflieger): `ParticipantService#compare` und `#acceptImport` vergleichen und verknüpfen nur mit Teilnehmern des eigenen Vereins. Der Diff (neu/geändert/fehlend) zeigt nie, dass eine E-Mail anderswo existiert. Die VF-Sitzung für den Import ist an (Verein, Benutzer) gebunden.
+- Mitgliedsstatus, Windenrollen und Verfügbarkeiten hängen am Teilnehmer und sind damit vereinsgebunden.
+
+**Benutzerseite und Konten**
+
+- Die Benutzerseite listet nur Mitgliedschaften des aktiven Vereins.
+- „Hinzufügen per E-Mail“: Gibt es das Konto schon (in einem anderen Verein), entsteht still nur die Mitgliedschaft. Die Antwort ist in beiden Fällen gleich und enthält keine Daten des Kontos.
+- Ein Vereins-Admin ändert nie die E-Mail, das Passwort oder TOTP eines Kontos. Er sieht nicht, ob ein Konto eines dieser Dinge hat. Sonst könnte er über ein geteiltes Konto die Mitgliedschaft in einem anderen Verein übernehmen.
+- Admin-Einladungen durch einen Vereins-Admin: Hat das Konto noch keinen nutzbaren Zugang (Passwort + TOTP), setzt der Link ihn. Hat es schon einen, setzt der Link nichts zurück, sondern verweist auf den vorhandenen Zugang. Für den Einladenden sieht beides gleich aus.
+- Passwort und TOTP zurücksetzen dürfen nur der Kontoinhaber selbst (angemeldet, mit aktuellem Passwort und TOTP) und Super-Admins.
+- „Löschen“ entfernt die Mitgliedschaft. Ob das Konto danach anonymisiert wird (keine weitere Mitgliedschaft), entscheidet das Backend ohne Rückmeldung an den Vereins-Admin.
+- `UserCleanupJob` betrachtet je Verein nur dessen Mitgliedschaften.
+
+**Impersonation und Vereinswechsel**
+
+- Ein Vereins-Admin arbeitet nur als Mitglied des aktiven Vereins; das Token trägt genau diesen Verein.
+- `POST /auth/switch-tenant/{id}` und `GET /auth/tenants` werden in einer Impersonations-Sitzung abgelehnt (`403`), sonst käme ein Vereins-Admin über ein Mitglied, das auch anderswo Mitglied ist, in dessen andere Vereine. Ebenso in Kiosk-Sitzungen.
+
+**Anmeldung und öffentliche Endpunkte**
+
+- Lokaler Login, VF-Login, Admin-Login, Kiosk-Login und Registrierung antworten gleich, egal ob das Konto nicht existiert, nur in einem anderen Verein Mitglied ist oder das Passwort falsch ist (`401` bzw. dieselbe Fehlermeldung). Sperren nach Fehlversuchen zählen je (Verein, Konto).
+- `GET /auth/tenants` listet nur die eigenen Mitgliedschaften des angemeldeten Kontos. Die öffentliche Vereinsauswahl (`/public/tenants`) zeigt nur Name, Slug und Branding der Vereine, keine Mitgliederzahlen.
+
+**Namen, Auswahllisten und Auswertungen**
+
+- `Person`-Namen, `GET /maintenance/logbook/people`, zuweisbare Benutzer, Windenfahrer und -ausbildung, Benachrichtigungen (Akteur), Rangliste der Trophäen, Statistiken und „Meine Dienste“ (Kollegen) lösen Namen nur über Teilnehmer bzw. Mitgliedschaften des aktiven Vereins auf. Ein Konto ohne Mitgliedschaft im Verein erscheint mit dem dort gespeicherten Namen (`display_name` der früheren Mitgliedschaft, `participant_name`) oder als „Unbekannter Benutzer“, nie mit Daten aus einem anderen Verein.
+- Die Bugliste zeigt Autor und Verein nur dem Super-Admin; der Owner sieht nur seine eigenen Wünsche.
+- Der Export enthält nur Daten des eigenen Vereins; Konten nur mit der E-Mail ihrer Mitgliedschaft.
+
+**Absicherung**
+
+- RLS auf allen Vereinstabellen, einschließlich Mitgliedschaft, Teilnehmer und `_aud`.
+- Eigene Testsuite „Mitgliederdaten“ (Phase 7): Konto in beiden Vereinen; Vereins-Admin und Mitglieder-Admin von A versuchen Liste, Suche, Einzelabruf per ID, Hinzufügen per E-Mail (gleiche Antwort), Einladung (setzt nichts zurück), Löschen, Import-Diff, Impersonation mit anschließendem Vereinswechsel, Namensauflösung; dazu gleiche Fehlerantworten bei allen Logins.
+
+## Module
+
+Super-Admins schalten Module je Verein zu oder ab (`tenant_module`). Die Basis ist immer aktiv: Mitglieder, Benutzer, Einstellungen, Benachrichtigungen, Bugliste und Profil.
+
+| Modul | Umfang | Rechte, die das Modul verwalten |
+|---|---|---|
+| `SCHEDULE` | Dienste, Dienstpläne und Generierung, Verfügbarkeiten, Meine Dienste, PDF/CSV/ICS, Feiertage | `PERMISSION_SCHEDULE_MANAGE` |
+| `MAINTENANCE` | Wartungsboards, Vorlagen, Werkstattplan | `PERMISSION_MAINTENANCE_MANAGE` |
+| `DEFECTS` | Mängelbuch | `PERMISSION_MAINTENANCE_MANAGE` |
+| `INVENTORY` | Inventar, Wareneingang, Inventur, Verbundmaterial | `PERMISSION_MAINTENANCE_MANAGE` |
+| `LOGBOOK` | Logbuch | `PERMISSION_MAINTENANCE_MANAGE` |
+| `CHECKLISTS` | Betriebs-Checklisten, Archiv | `PERMISSION_OPERATIONS_MANAGE`, `PERMISSION_MAINTENANCE_MANAGE` (Vorlagen) |
+| `WINCH` | Windenbuch, Windenausbildung, Windenbuch-Einstellungen | `PERMISSION_OPERATIONS_MANAGE`, `PERMISSION_MAINTENANCE_MANAGE` |
+| `ALARM` | Alarmanlage | `PERMISSION_ALARM_MANAGE` |
+| `ACHIEVEMENTS` | Trophäen | – (Vergabe durch Vereins-Admin) |
+| `STATISTICS` | Statistik (Tabs nur für aktive Module) | – (je Tab das Recht des Bereichs) |
+
+`PERMISSION_MEMBER_MANAGE` gehört zur Basis und ist immer vergebbar.
+
+Abhängigkeiten:
+
+- Geräte (`maintenance_aircraft`) sind Stammdaten der Basis, sobald eines der Module `MAINTENANCE`, `DEFECTS`, `LOGBOOK`, `CHECKLISTS` oder `WINCH` aktiv ist. Pflegen dürfen sie dann Wartungs- **oder** Betriebsadmins; heute dürfen es nur Wartungsadmins.
+- Querverweise erscheinen nur, wenn das Zielmodul aktiv ist:
+  - Windenbuch → Mängelbuch, Logbuch, Inventar und Checklisten
+  - Checkliste → „Mangel melden“
+  - Mängelbuch → Logbuch und Aufgabe
+  - Material auf Aufgaben, Mängeln, Logbuch und Störungen → Inventar
+- Das Windenbuch schreibt `WINCH_BOOK`-Einträge ins Logbuch. Ohne `LOGBOOK` schreibt es nichts; beim Zuschalten schreibt `WinchLogbook#writeMissing` die fehlenden Einträge.
+- Die Windenausbildung und der Windenfahrerdienst brauchen `SCHEDULE` nicht: Der Dienst ist ein Teilnehmerdienst und lässt sich auch ohne Dienstplangenerierung pflegen.
+
+Regeln:
+
+1. **Durchsetzung:** `@RequiresModule(Module.X)` an Controllern liefert `404`, wenn das Modul nicht aktiv ist. Dazu kommt `ModuleAccess#isActive(module)` in Diensten mit Querverweisen (z. B. Material, Logbuch des Windenbuchs) und in `MaintenanceAccess#canManage*`. Der `AlarmPassphraseFilter` betrachtet nur Vereine mit `ALARM`.
+2. **Rechte vergeben:** `PUT /user/{id}/permissions` antwortet mit `400`, wenn ein Recht kein aktives Modul hat. `GET /user/permissions` liefert nur vergebbare Rechte.
+3. **Abschalten:** In derselben Transaktion werden die Rechte, die danach kein aktives Modul mehr haben, aus allen Mitgliedschaften des Vereins gelöscht. Ein Recht mit mehreren Modulen bleibt, solange eines davon aktiv ist; die Modulprüfung (`404`) begrenzt seine Wirkung trotzdem auf die aktiven Module. Entzogene Rechte stehen mit Mitglied und Recht im `platform_audit_log`. Ungelesene Benachrichtigungen des Moduls (`DEFECT_ASSIGNED`, `CHECKLIST_SUBMITTED`) werden gelöscht.
+4. **Zuschalten:** Die Daten sind wieder da (Abschalten löscht nichts). Entzogene Rechte kommen **nicht** automatisch zurück, der Vereins-Admin vergibt sie neu.
+5. **UI:** Menüs, Startkacheln, Einstellungs-Tabs (z. B. „Windenbuch“ nur mit `WINCH`), Statistik-Tabs, Kiosk-Betriebe (Windenbetrieb nur mit `WINCH`, Werkstattbetrieb nur mit `MAINTENANCE`), Rechte auf der Benutzerseite und Trophäen-Kategorien (`AchievementCategory` ↔ Modul) richten sich nach den aktiven Modulen. Verdiente Trophäen abgeschalteter Module bleiben gespeichert, sind aber ausgeblendet und zählen nicht zu den Punkten.
+6. **Seiten:** `GET /tenant/current` liefert die aktiven Module. `stores/user.ts` verknüpft jedes `can*` mit dem Modul, damit nichts sichtbar ist, was das Backend mit `404` ablehnt.
+
+## Konzept Admin-Login (Vereinsflieger-unabhängiger Zugang)
+
+Problem heute: Ist ein Key gesetzt, kennt die Login-Seite nur den VF-Login. Den Key speichern kann aber nur, wer schon angemeldet ist. Ein neuer Verein mit VF kommt deshalb nur über den lokalen Login hinein, braucht dafür aber ein lokales Passwort, das es nirgends gibt. Wird der Key gelöscht, landen alle beim lokalen Login, ohne nutzbares Passwort (siehe Offene Punkte). Ist der Key unlesbar (Verschlüsselungsschlüssel geändert), ist der Login `503`, und nur ein Eingriff in die Datenbank hilft. Das trifft auch den Ein-Verein-Betrieb schon heute.
+
+Konzept (Rückfragen 1–4 entschieden am 2026-12-10):
+
+1. **Eigener Zugang `/login/admin`**, verlinkt unten auf der Login-Seite („Zugang für Vereins-Admins“). Endpunkt `POST /auth/admin/signin` `{ tenant, username, password, totp }`. Er ruft nie Vereinsflieger auf und fragt keine Sicherheitsfrage (die schützt nur VF). Zugelassen sind Konten mit `ROLE_ADMIN` in der Mitgliedschaft des gewählten Vereins und Super-Admins (ohne Verein → `/platform`). Alle anderen bekommen dieselbe Antwort wie bei falschem Passwort (`401`), damit sich Admin-Konten nicht erraten lassen. Das Token ist ein normales, volles Vereins-Admin-Token mit dem Claim `loginMethod: admin`.
+2. **Zugangsdaten:** Das lokale Passwort liegt als BCrypt-Hash am Konto (`auth_user.password`). Ein zweiter Faktor (TOTP) ist Pflicht (`auth_user.totp_secret`, verschlüsselt mit `SecretCipher`), weil dieser Zugang an Vereinsflieger vorbeiführt und ein einfaches Passwort sonst das schwächste Glied wäre. Bei Fehlversuchen wird gesperrt wie im Kiosk (5 Fehlversuche → 15 Minuten, je Konto und Verein, dazu eine Begrenzung je IP).
+3. **Erstes Passwort per Einladungs-Link:** Der Super-Admin legt den Verein an und erzeugt eine Einladung für den ersten Vereins-Admin (`POST /platform/tenants/{id}/invitations` `{ email }`). Es entsteht ein Einmal-Link `/login/setup?token=…` (nur der Hash in der DB, 72 h gültig, einmalig). Die Oberfläche zeigt ihn genau einmal an, der Einladende gibt ihn selbst weiter; E-Mails verschickt die Anwendung nicht (SMTP folgt in einem späteren Schritt, außerhalb dieses Plans). Über den Link setzt der Admin Passwort und TOTP. Vereins-Admins laden auf dieselbe Weise weitere Admins ihres Vereins ein, aber nur mit den Grenzen aus [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten): Ein Konto mit vorhandenem Zugang wird nicht zurückgesetzt. Zurücksetzen (Passwort/TOTP verloren) dürfen nur Super-Admins und der Kontoinhaber selbst. Einladungen gibt es nur für Admin-Zugänge, nie für normale Mitglieder.
+4. **Ablauf für einen neuen Verein mit Vereinsflieger:** Einladung → Passwort und TOTP setzen → Admin-Login → Tab „Verein“: Sicherheitsfrage, dann den Key mit Testanmeldung speichern (wie heute: Das VF-Konto muss die E-Mail des Admins haben) → Mitglieder importieren (CSV oder VF-Import mit Zugangsdaten). Ab jetzt melden sich die Mitglieder über VF an. Die VF-Anmeldung verlangt einen Teilnehmer, deshalb muss der Import vorher passieren.
+5. **Key gelöscht oder unlesbar:** Der Admin-Login bleibt immer verfügbar. Der Admin trägt den Key neu ein. Normale Mitglieder eines VF-Vereins kommen bis dahin bewusst nicht hinein; ein lokales Passwort für sie gibt es nicht.
+6. **Admin-Rechte entzogen:** Das Passwort bleibt, aber der Admin-Login lehnt ab. In einem Verein ohne Key gilt es weiter für den normalen lokalen Login.
+7. **Bestand:** Die heutigen Admins von Langenselbold (alle zugleich Super-Admins) haben über VF angelegte Konten ohne Passwort. Sie melden sich weiter über VF an und erzeugen sich angemeldet selbst ihren Admin-Zugang (Passwort + TOTP einrichten im Profil; das Profil bietet das nur Konten mit Admin-Rolle an); gegenseitig können sie sich als Super-Admins Einladungs-Links erzeugen.
+8. **Vorarbeit:** Der Admin-Login lässt sich schon im Ein-Verein-Betrieb bauen (Phase 0); der Verein wird erst ab Phase 3 abgefragt.
+
+## Hilfe (Anleitung in der App)
+
+Heute gibt es nur `Anleitung-Dienstplan.pdf` (Root) für Mitglieder: Quellen in `docs/anleitung-dienstplan/` (`anleitung.html`, `generate.cjs` mit erfundenen Beispieldaten gegen den statischen Build, Screenshots), nur Deutsch, nur Dienstplan, nur mit VF-Login, und sie veraltet, sobald jemand vergisst, sie neu zu erzeugen.
+
+Künftig:
+
+1. **Löschen:** `Anleitung-Dienstplan.pdf`, `docs/anleitung-dienstplan/` (Text, Generator, Screenshots) und der Abschnitt „Member guide“ in `CLAUDE.md` entfallen.
+2. **Teil der App:** Die Hilfe liegt in `schedule-ui` und wird mit `nuxt generate` gebaut und ausgeliefert, also immer passend zur Version, die läuft (auch im Kiosk, ohne eigenen Server).
+   - Seiten `/help` (Übersicht mit Suche) und `/help/<thema>`; eigenes Layout mit Inhaltsverzeichnis. Gedruckt wird aus dem Browser (Print-CSS ohne Kopf, Menü und „?“); eine PDF-Datei gibt es nicht mehr.
+   - Inhalte als Markdown je Thema und Sprache: `schedule-ui/help/de/<thema>.md` und `help/en/<thema>.md`, mit Frontmatter (`title`, `order`, `audience`: Mitglied/Admin-Recht, später `module`). Eingelesen zur Build-Zeit (`import.meta.glob` als Text) und mit einem schlanken Markdown-Renderer dargestellt; kein CMS, keine Datenbank.
+   - Bezeichnungen der Oberfläche werden nicht abgeschrieben, sondern verwiesen: `{{t:maintenance.defect.report}}` wird beim Anzeigen aus den i18n-Dateien ersetzt. Ein umbenannter Button stimmt damit in der Hilfe sofort, ein entfernter Schlüssel lässt den Test scheitern.
+3. **Über „?“ erreichbar:** ein „?“-Symbol im Kopf (`nav-menu.vue`), im Kiosk-Kopf (`kiosk-header.vue`) und auf der Login-Seite. Es öffnet das Thema der aktuellen Seite: Jede Seite nennt es in `definePageMeta({ help: 'maintenance/defects' })`, ohne Angabe die Übersicht.
+   - **Größere Dialoge haben ein eigenes „?“** in ihrem Kopf, das direkt zum passenden Abschnitt springt (`<HelpButton topic="maintenance/defects#melden" />`, eine gemeinsame Komponente). Es öffnet die Hilfe in einem neuen Tab bzw. einer Seitenleiste, damit die Eingaben im Dialog erhalten bleiben. Mindestens: Formulare zum Anlegen und Bearbeiten (Aufgabe, Mangel, Logbucheintrag, Inventarartikel, Vorlage, Dienst, Mitglied, Werkstattzeitraum), Störung melden, Wareneingang, Inventur, Plan erzeugen, unbesetzte Dienste, Aus Vorlagen anlegen, Duplizieren, Fragen und Material der Störungstypen, Logbuchtexte, Rechte und Rollen, VF-Key, Import. Kleine Bestätigungen (`ConfirmationDialog`) bekommen keines.
+4. **Sprache:** Die Hilfe folgt der Sprache der Oberfläche; auf den Hilfeseiten lässt sie sich mit dem vorhandenen Sprachumschalter wechseln (wirkt wie in der App überall). Es gibt keinen stillen Rückfall auf die andere Sprache: fehlt ein Thema in einer Sprache, scheitert der Test.
+5. **Umfang:** die ganze Anwendung, gegliedert nach Bereichen; Admin-Themen getrennt von Mitglieder-Themen:
+   - Anmeldung (VF mit Sicherheitsfrage und 2FA, lokal, Registrierung, Kiosk mit PIN und Betrieb), Startseite, Profil und Kiosk-PIN, Benachrichtigungen, Trophäen, Bugliste
+   - Dienstpläne: Verfügbarkeiten, veröffentlichte Pläne, Meine Dienste und ICS; Admin: Dienste und Einstellungen, Pläne erzeugen und bearbeiten, Verfügbarkeitsmatrix, unbesetzte Dienste, Export
+   - Mitglieder: Liste, Status, Import (CSV/Vereinsflieger); Benutzer und Rechte; Einstellungen je Tab
+   - Wartung: Übersicht, Boards und Aufgaben, Vorlagen, Werkstattplan, Mängelbuch, Inventar (Wareneingang, Inventur, Verbundmaterial), Logbuch, Material
+   - Betrieb: Checklisten (Ausfüllen, QR-Code, Freigabe, Archiv), Windenbuch (Störungen, Starts, Fotos, Seile), Windenausbildung
+   - Alarmanlage, Statistik
+   - mit der Mandantenfähigkeit dazu: Vereinswahl, Vereinswechsel, Admin-Login und Einladung, Tab „Verein“, Module, Super-Admin
+6. **Sichtbarkeit:**
+   - **Vor der Anmeldung** sind nur die Anmelde-Themen lesbar (Frontmatter `public: true`: VF-Login mit Sicherheitsfrage und 2FA, lokaler Login, Registrierung, Kiosk-Login, Admin-Login und Einladung, später Vereinswahl). Das „?“ der Login-Seite führt dorthin; alle anderen Themen verlangen eine Anmeldung (Weiterleitung zum Login).
+   - **Angemeldet** sind alle Themen sichtbar, auch die Admin-Themen. Die Übersicht stellt die Themen voran, die der Leser nutzen kann (Rechte aus `stores/user.ts`, später aktive Module), und kennzeichnet Admin-Themen („für Dienstplan-Admins“ usw.).
+   - Die Hilfe enthält keine Geheimnisse (keine Sicherheitsantwort, keine echten Daten). Vereinsneutral formuliert, ohne Namen von Langenselbold.
+7. **Screenshots:** automatisch erzeugt, je Sprache: ein Playwright-Skript (`pnpm help:screenshots`) startet den statischen Build mit den erfundenen Daten aus `e2e/support/mock-api.ts` (ersetzt `generate.cjs`), stellt die Sprache um und legt die Bilder unter `public/help/<sprache>/` ab; Markierungen per Konfiguration je Bild. Sie werden nach UI-Änderungen an den betroffenen Seiten neu erzeugt.
+8. **Automatisch aktuell halten** (was sich prüfen lässt, prüft ein Test; den Text schreibt der PR):
+   - Regel in `CLAUDE.md`: Jede sichtbare Änderung passt im selben PR die Hilfe in **beiden** Sprachen an (Claude schreibt die englische Fassung mit, keine gesonderte Durchsicht vor dem Merge) und erzeugt betroffene Screenshots neu; neue Seiten bekommen ein Thema, neue größere Dialoge ein „?“ mit Abschnitt.
+   - `tests/help/help.spec.ts`: jede Seite unter `pages/` hat `help` (oder steht auf einer Ausnahmeliste, z. B. Druckansichten); jedes genannte Thema und jeder Abschnitt eines Dialog-„?“ (`HelpButton`) existiert in `de` und `en`; beide Sprachen haben dieselben Themen und dieselbe Überschriftenstruktur (Anker); alle `{{t:…}}`-Schlüssel, Links auf Themen und App-Routen und Bilder existieren; kein deutscher Text in den englischen Themen (wie `tests/i18n/locales.spec.ts`).
+   - e2e: „?“ öffnet auf ausgewählten Seiten und in ausgewählten Dialogen das richtige Thema bzw. den Abschnitt (die Eingaben im Dialog bleiben), der Sprachwechsel schaltet den Inhalt um, ohne Anmeldung sind nur die Anmelde-Themen erreichbar, im Kiosk alle.
+9. **Technik:** `/help` ist ein Kiosk-Pfad (`isKioskPath`, `kiosk.global.ts`). Eine eigene Middleware `help` lässt ohne Anmeldung nur Themen mit `public: true` (und die Übersicht mit genau diesen) durch. Das ist eine reine UI-Grenze: Die Texte liegen im ausgelieferten Bundle und enthalten deshalb nichts Vertrauliches. Keine Backend-Änderung.
+
+### Entschieden zur Hilfe (2026-12-10)
+
+1. Ohne Anmeldung sind nur die Anmelde-Themen erreichbar.
+2. Admin-Themen sind für alle Angemeldeten sichtbar.
+3. Gedruckt wird aus dem Browser, eine PDF-Datei gibt es nicht mehr.
+4. Claude schreibt die englischen Texte mit jeder Änderung mit.
+5. Größere Dialoge bekommen ein eigenes „?“, das zum passenden Abschnitt springt.
+
+## Ausgangslage (Stand 2026-12-10, Migrationen bis `V3.40`)
 
 - Keine Tabelle hat einen Vereinsbezug. `auth_user.username` ist global eindeutig, Rollen (`auth_user_roles`), Rechte (`auth_user_permissions`) und Kiosk-PIN (`auth_user.kiosk_pin`) hängen am Benutzer.
-- Envers-Auditing mit `_aud`-Tabellen und `revinfo`.
-- Einzelzeilen-Einstellungen: `common_settings` (Keys `min_participation_count`, `security_feature_question`, `security_feature_answer`, `alarm_password`, `vf_api_key`), `selected_state`, `winch_book_setting` (id `winch-book`).
-  - Frage und Antwort stehen ebenfalls in `INTERNAL_KEYS` und werden in der VF-Karte gepflegt (`PUT /settings/vf-api-key/security-question`). Kein Common Setting ist mehr öffentlich, den öffentlichen Endpunkt `GET /settings/common-setting/{key}` gibt es nicht mehr.
-  - `vf_api_key` steht in `SettingConstants.INTERNAL_KEYS`: Der Wert ist AES-256-GCM-verschlüsselt (`util/SecretCipher`, Schlüssel `app.settingsEncryptionKey` aus der Umgebung, AAD = Setting-Key). Er ist nur über `/settings/vf-api-key` schreibbar und wird nie ausgeliefert.
-- VF: `vf.api.url` global in `application.properties`. Der API-Key kommt nur aus `common_settings` (`VFApiKeyStore`), einen Fallback aus den Properties gibt es nicht mehr. Der VF-Login ist aktiv, sobald ein Key da ist. Öffentlich ist nur `GET /auth/login-options` → `{ vfLogin, securityQuestion }`. Mit Key gilt: Ohne Sicherheitsfrage wird kein Key gespeichert (`428`), und der Login ist geschlossen (`503`). Die Antwort wird vor jedem VF-Aufruf geprüft.
-- Keine Feature-Flags und kein FF4j mehr (`V3.19`, `V3.20`, Tabellen `feature_flags_*` gelöscht mit `V3.21`). Trophäen sind immer aktiv.
-- Admins können schon heute als anderer Benutzer arbeiten (`POST /user/{id}/impersonate`, JWT-Claim `impersonator`, Banner in `nav-menu.vue`).
-- Alarmanlage meldet sich per Header `X-Alarm-Passphrase` (`AlarmPassphraseFilter`, Wert aus `common_settings`).
+- Rollen: nur `ROLE_USER` und `ROLE_ADMIN` (`V3.7`). Rechte: `PERMISSION_SCHEDULE_MANAGE`, `_ALARM_MANAGE`, `_MAINTENANCE_MANAGE`, `_OPERATIONS_MANAGE` und `_MEMBER_MANAGE` (`V3.26`). Die Hierarchie `ROLE_ADMIN > PERMISSION_*` steht in `WebSecurityConfig#roleHierarchy`. „Windenbuch-Admin“ bedeutet Wartungs- **oder** Betriebsadmin (`MaintenanceAccess#canManageWinch`); Windenausbildung vergeben Betriebs- und Mitgliederadmins.
+- Bugliste: siehe [Bugliste](#bugliste) (Admin-Sicht, Benachrichtigungen `V3.34`, Lücken).
+- Envers-Auditing mit `_aud`-Tabellen (`auth_user`, `participant`, `participant_service`, `service`, `service_settings`, `service_date`, `plan`, `plan_entry`, `date_participant_availability`) und `revinfo`.
+- Einzelzeilen- und Einstellungstabellen:
+  - `common_settings`: Keys `min_participation_count`, `security_feature_question`, `security_feature_answer`, `alarm_password` und `vf_api_key`. Frage, Antwort und Key stehen in `INTERNAL_KEYS`; der Key ist AES-256-GCM-verschlüsselt mit AAD = Setting-Key.
+  - `selected_state`
+  - `winch_book_setting` (id `winch-book`, mit Defekt-Gerät und `winch_driver_service_id`)
+  - `member_status` (Statusliste des Vereins)
+  - `winch_logbook_text` (PK `text_key`, Vorlagen der Logbuchtexte)
+- Lesen mit reinem JDBC, also vorbei an Hibernate und `@TenantId`:
+  - `AchievementTexts` liest `achievement_text`, das global bleibt.
+  - `WinchLogbookTexts` liest `winch_logbook_text`, das je Verein gilt. Das braucht einen expliziten Vereinsfilter, und der Cache muss je Verein getrennt sein.
+- VF: `vf.api.url` global, der Key nur aus `common_settings` (`VFApiKeyStore`). Öffentlich ist nur `GET /auth/login-options` → `{ vfLogin, securityQuestion }`. Mit Key gilt: Ohne Frage wird kein Key gespeichert (`428`), und der Login ist geschlossen (`503`). Die Antwort wird vor jedem VF-Aufruf geprüft. `VFConnector` hält die VF-Sitzung für den Mitgliederimport im Speicher, nach Benutzername. Konten, die der VF-Login anlegt, haben als Passwort die E-Mail im Klartext (nie gültig).
+- Lokale Registrierung `/auth/signup` mit Registrierungsschlüssel des Teilnehmers (`pages/register.vue`).
+- Keine Feature-Flags und kein FF4j mehr (`V3.19`–`V3.21`). Trophäen sind immer aktiv.
+- Admins arbeiten schon heute als anderer Benutzer (`POST /user/{id}/impersonate`, nicht als Admin, JWT-Claim `impersonator`, Banner in `nav-menu.vue`).
+- Die Alarmanlage meldet sich per Header `X-Alarm-Passphrase` (`AlarmPassphraseFilter`, Wert aus `common_settings`).
+- Kiosk: Betrieb je Gerät im Cookie `kioskOperation` (Winden-, Flug-, Werkstattbetrieb), Sperre bei Fehlversuchen im Speicher nach Benutzername.
+- Statistik (`statistics`): reine Lesezugriffe, prüft je Endpunkt die Rechte des Bereichs.
 - Logo statisch in `schedule-ui/assets/logo.png`, Farben statisch in `app.config.ts`.
-- Geplante Jobs: `UserCleanupJob`.
-- 2 native Queries (`nativeQuery = true`).
+- Geplante Jobs: nur `UserCleanupJob`. Kein `@Async`.
+- Zeitzonen: nirgends fest eingestellt (kein `TZ`, kein `user.timezone`, kein `hibernate.jdbc.time_zone`); die JVM läuft in Produktion in UTC (Default von `eclipse-temurin`), lokal in der Zone des Rechners. Zeitpunkte (`Instant` in `timestamptz`) und Kalendertage (`LocalDate` in `date`) sind eindeutig, ein Teil der Werte hängt aber an der JVM-Zone (siehe [Bereinigung der Zeitbehandlung](#bereinigung-der-zeitbehandlung)).
+- 2 native Queries (`LogbookEntryRepository`).
+- Heute global eindeutig, künftig je Verein:
+  - `participant.email` (`unique_email`) und `service.servicename`
+  - `maintenance_aircraft.registration`
+  - `member_status.name`
+  - `winch_day.day_date`, `winch_rope (name, retirement_key)`, `winch_incident_type.name`
+  - `winch_logbook_text.text_key` (PK)
+  - `alarm.alarm_timestamp`, `alarm_device_status.alarm_timestamp`
+  - `common_settings.key`
+  - `user_achievement (user_id, achievement_key)`
+  - Alle übrigen Eindeutigkeiten hängen an einer Elternzeile und sind damit schon vereinsgebunden.
+
+## Phase 0 – Vorarbeiten im Ein-Verein-Betrieb (`V3.x`, vor `V4`)
+
+Diese Änderungen sind ohne Mandantenfähigkeit nützlich und nehmen den späteren Phasen Risiko ab. Jede ist ein eigener PR.
+
+1. **Super-Admin:** `ROLE_SUPER_ADMIN` in `UserRole` und im Check-Constraint, nicht in `assignable()`, nicht in der Hierarchie über `ROLE_ADMIN`. Migration: alle heutigen `ROLE_ADMIN` bekommen zusätzlich `ROLE_SUPER_ADMIN`; `app.bootstrapSuperAdmin` nur für leere Installationen. Vergeben und Entziehen erst einmal per API für Super-Admins (die Seite folgt in Phase 5).
+2. **Bugliste:** Owner-Regeln wie unter [Bugliste](#bugliste): Owner sehen, bearbeiten und löschen nur ihre eigenen Wünsche, Super-Admins alle; Status nur Super-Admins. Damit sind die drei Lücken geschlossen (`fetch`, `save` fremder Wünsche/Status, `delete`). Benachrichtigungen an Super-Admins statt an `ROLE_ADMIN`. UI: Statusauswahl und Abschließen/Ablehnen nur für `isSuperAdmin`, Löschen für Owner und Super-Admins.
+3. **Admin-Login** mit Passwort, TOTP und Einladungs-/Rücksetz-Link, noch ohne Vereinswahl.
+4. **Zufälliger BCrypt-Hash** statt E-Mail im Passwortfeld bei VF-Konten, dazu eine Migration für die bestehenden Konten. Wer schon ein lokales Passwort hat, behält es.
+5. **Hilfe** wie unter [Hilfe](#hilfe-anleitung-in-der-app): PDF-Anleitung und `docs/anleitung-dienstplan/` löschen, HTML-Hilfe für die ganze Anwendung in Deutsch und Englisch mit „?“, Screenshots und Tests. Erst mit diesem PR kommt die Hilfe in `CLAUDE.md` (eigener Abschnitt mit Aufbau, Regel „Hilfe im selben PR in beiden Sprachen anpassen“ und Screenshot-Befehl; der Abschnitt „Member guide“ entfällt). Die Themen zu Super-Admin, Admin-Login und Bugliste aus den Punkten 1–4 gehören hinein. Ab hier passt jede weitere Phase die Hilfe im selben PR an.
+6. **Bereinigung der Zeitbehandlung** wie unter [Bereinigung der Zeitbehandlung](#bereinigung-der-zeitbehandlung).
+
+### Bereinigung der Zeitbehandlung
+
+Ziel: Kein gespeicherter oder berechneter Wert hängt mehr von der Zeitzone der JVM ab. Es gibt danach nur noch drei Arten: **Zeitpunkte** (`Instant` in `timestamp with time zone`), **Kalendertage** (`LocalDate` in `date`) und **Ortszeiten des Vereins** (`LocalDateTime`/`LocalTime`, bewusst ohne Zone). „Heute“ und „jetzt als Ortszeit“ kommen nur aus einer Stelle mit `schedule.calendar.timezone`, die in der Mandantenfähigkeit je Verein umgestellt werden kann.
+
+Stand (2026-12-10), was heute an der JVM-Zone hängt:
+
+- `Instant` in `timestamp` **ohne** Zone: `winch_training.created_at`/`updated_at`, `participant_winch_role.granted_at`, `winch_rope_retirement.retired_at`. Hibernate schreibt die Wanduhrzeit der JVM (Produktion: UTC).
+- `java.util.Date` für Kalendertage: `participant.date_of_birth` (`date`), `service_date.date` (`date`), `date_participant_availability.date` (`date`), `plan.date_from`/`date_until` (`timestamp`!), jeweils auch in den `_aud`-Tabellen; dazu `ImportedParticipant`, `AvailabilityMatrix`, `SettingsService`, `ScheduleStatisticsService`.
+- `java.util.Date` für einen Zeitpunkt: `request.created_at` (`timestamptz`, unkritisch, aber uneinheitlich).
+- Umrechnungen mit der JVM-Zone: `ZoneId.systemDefault()` in `Participant` (Alter), `ParticipantService`, `VFMemberImportService`, `Plan`, `PlanService`, `PlanBalancer`; `SimpleDateFormat` ohne Zone in `ParticipantAssignment`, `DateAssignment`, `PlanService` und im `Date`-Serializer von `JacksonConfig` (`yyyy-MM-dd`); `LocalDate.now()` ohne Zone in `Participant#getAge` und `MaintenanceAircraftService`.
+- In Ordnung und bleibt: `plan_entry.start_time`/`end_time` (`LocalDateTime`, Ortszeit des Vereins, ICS rechnet mit `schedule.calendar.timezone` um), `service_settings`/`service_date` Uhrzeiten (`LocalTime`), alle übrigen `Instant` in `timestamptz`, alle `LocalDate` in `date`. `JwtUtils` nutzt `Date` nur für Zeitpunkte (unkritisch).
+- Alarm: `alarm.alarm_timestamp`/`system_timestamp`, `alarm_device_status.alarm_timestamp` sind `LocalDateTime`, wie das Gerät sie schickt. Bleibt so, wird aber als „Ortszeit des Geräts = Ortszeit des Vereins“ dokumentiert; vor der Umsetzung prüfen, in welcher Zone das Gerät sendet.
+
+Schritte (eigene PRs, in dieser Reihenfolge):
+
+1. **JVM-Zone festschreiben:** `-Duser.timezone=UTC` im `ENTRYPOINT` des `schedule-api/Dockerfile` (und `TZ=UTC`), damit sich das Verhalten nicht mit dem Basis-Image ändert. Das ist die Voraussetzung für die Migrationen unten (pgjdbc setzt die Sitzungszone der Datenbank aus der JVM-Zone, die Umwandlung `timestamp` → `timestamptz` liest die alten Werte in dieser Zone).
+2. **Zeitpunkte:** die vier `timestamp`-Spalten mit `Instant` per Flyway auf `timestamp with time zone` umstellen (`ALTER TABLE … ALTER COLUMN … SET DATA TYPE timestamp with time zone`, läuft auf Postgres und H2; die alten Werte sind UTC-Wanduhrzeit und werden mit Sitzungszone UTC richtig übernommen). `Request#createdAt` wird `Instant`.
+3. **Kalendertage:** `Participant#dateOfBirth`, `ServiceDate#date`, `DateParticipantAvailability#date`, `Plan#dateFrom`/`dateUntil` und die abhängigen Klassen werden `LocalDate`. `plan.date_from`/`date_until` (und `plan_aud`) werden `date`; vorher an einer Kopie der Produktionsdaten prüfen, dass alle Werte auf 00:00 UTC stehen (sonst würde das Abschneiden einen Tag verschieben).
+   - API: Der `Date`-Serializer liefert schon heute `yyyy-MM-dd`, `LocalDate` liefert dasselbe – die Antworten ändern sich nicht. Eingehend akzeptiert ein Deserializer übergangsweise auch volle ISO-Zeitstempel (die UI schickt heute UTC-Mitternacht) und nimmt davon das UTC-Datum; danach die UI auf reine Datumswerte umstellen und den Übergang entfernen.
+   - Der `Date`-Serializer in `JacksonConfig` entfällt danach.
+4. **Eine Uhr für den Verein:** eine Bean (z. B. `ClubClock` mit `today()`, `now()` als `LocalDateTime`, `zone()`), gespeist aus `schedule.calendar.timezone`; alle Stellen, die heute `LocalDate.now(zone)` selbst bilden (Windenbuch, Checklisten, Logbuch, Statistik, ICS, Kiosk-Sperre …) und die beiden ohne Zone nutzen sie. In der Mandantenfähigkeit liefert sie die Zone des aktiven Vereins, falls die Zeitzone je Verein kommt. Tests können die Uhr festsetzen.
+5. **Plangenerierung (heikel, siehe `CLAUDE.md`):** In `PlanService` (u. a. Z. 240, 295, 462, 509), `PlanBalancer` (Z. 205), `Plan` (Z. 68), `ParticipantAssignment` und `DateAssignment` werden **nur** Typen und Datumsvergleiche ersetzt (`Date` + `SimpleDateFormat`/`systemDefault()` → `LocalDate`), keine Logik, keine Reihenfolge, keine Tie-Breaks. Nachweis: Die bestehenden Tests (`PlanServiceUnitTest`, `PlanServiceMinimumAgeUnitTest`, `PlanServiceUnassignableDateUnitTest`, `PlanServiceSpreadUnitTest`, `PlanBalancerUnitTest`, `PlanServiceInvariantUnitTest`) bleiben unverändert grün; ein zusätzlicher Test erzeugt dieselben Pläne unter verschiedenen JVM-Zonen und vergleicht sie. Dem Auftraggeber werden die geänderten Zeilen genannt; erwartetes Ergebnis: gleiche Pläne wie bisher in Produktion (UTC), lokal unter Europe/Berlin keine verschobenen Tage mehr.
+6. **Absichern:**
+   - Die Backend-Tests laufen zusätzlich in einer weit entfernten Zone (Surefire-Lauf mit `-Duser.timezone=Pacific/Kiritimati`, UTC+14, und einer mit UTC−10), damit Abhängigkeiten von der JVM-Zone auffallen.
+   - ArchUnit-Regeln: kein `java.util.Date` in Entities und DTOs, kein `ZoneId.systemDefault()`, kein `LocalDate.now()`/`LocalDateTime.now()` ohne Zone außerhalb von `ClubClock`, kein `SimpleDateFormat`; `Instant`-Felder nur auf `timestamptz` (Test gegen das Schema).
+   - `CLAUDE.md` bekommt die Regel: Zeitpunkte `Instant` + `timestamptz`, Tage `LocalDate` + `date`, Ortszeiten nur mit Begründung, „heute“ nur über `ClubClock`.
 
 ## Phase 1 – Datenmodell (Flyway `V4.x`)
 
 1. **Neue Tabellen**
    - `tenant`: id, `slug` (eindeutig), name, short_name, Status `ACTIVE`/`DISABLED`/`DELETION_PENDING` (Check-Constraint), `deletion_due_at`.
    - `tenant_branding`: Logo und Favicon als `bytea` mit Content-Type, `primary_color` (Check-Constraint auf eine feste Palette, damit Kontraste stimmen).
-   - `tenant_module`: (tenant_id, module) eindeutig, Check-Constraint auf `SCHEDULE`, `MAINTENANCE`, `OPERATIONS`, `WINCH`, `LOGBOOK`, `ALARM`, `ACHIEVEMENTS`, `STATISTICS`.
-   - ~~`tenant_vf_config`~~ entfällt. Der verschlüsselte Key bleibt als `vf_api_key` in `common_settings`, das ohnehin `tenant_id` bekommt. Die URL bleibt global, eine Club-ID und `login_enabled` braucht es nicht mehr. Sicherheitsfrage und Antwort bleiben in `common_settings` und gelten damit je Verein; einen Schalter braucht es nicht.
-   - `tenant_membership`: (tenant_id, user_id) eindeutig, `kiosk_pin`, `display_name`, `deleted_at`; darunter `tenant_membership_role` und `tenant_membership_permission` (Check-Constraints wie heute).
-   - `platform_audit_log`: Plattform-Admin, Verein, Methode, Pfad, Zeitpunkt.
-2. **`auth_user` wird globale Identität:** E-Mail, Passwort, `deleted_at` und die neue globale Rolle `ROLE_PLATFORM_ADMIN`. Rollen, Rechte und PIN ziehen in die Mitgliedschaft um.
-3. **`tenant_id` (NOT NULL, FK auf `tenant` mit `ON DELETE CASCADE`, Index) an jede Vereinstabelle** – auch an Kindtabellen und `_aud`-Tabellen, damit RLS-Policies einheitlich sind und native Queries abgedeckt werden.
-   - Betroffen: `participant*`, `service*`, `plan*`, `date_participant_availability`, `common_settings`, `selected_state`, alle `maintenance_*`, `operations_*`, `winch_*`, `alarm`, `alarm_device_status`, `user_notification`, `user_achievement`.
-   - **Nicht** betroffen: `country`, `state`, `holiday`, `state_holiday`, `request`, `request_comment`, `revinfo`, `auth_user`, `auth_role`.
-4. **Eindeutigkeiten je Verein:** z. B. `winch_day.date`, Seil- und Störungstypnamen, `operations_checklist (aircraft_id, kind, checklist_date)`, `common_settings.key`, `user_achievement (tenant_id, user_id, achievement_key)`. `winch_book_setting` und `selected_state` werden zu einer Zeile je Verein.
-5. **Bestandsmigration:**
-   - Verein „Aero-Club Langenselbold“ mit fester ID anlegen und alle Zeilen damit befüllen.
-   - Jedem Benutzer eine Mitgliedschaft mit seinen bisherigen Rollen, Rechten und PIN geben.
+   - `tenant_module`: (tenant_id, module) eindeutig, Check-Constraint auf `SCHEDULE`, `MAINTENANCE`, `DEFECTS`, `INVENTORY`, `LOGBOOK`, `CHECKLISTS`, `WINCH`, `ALARM`, `ACHIEVEMENTS`, `STATISTICS` (siehe [Module](#module)).
+   - ~~`tenant_vf_config`~~ entfällt. Der verschlüsselte Key bleibt als `vf_api_key` in `common_settings`, das ohnehin `tenant_id` bekommt. Sicherheitsfrage und Antwort bleiben in `common_settings` und gelten damit je Verein.
+   - `tenant_membership`: (tenant_id, user_id) eindeutig, `kiosk_pin`, `display_name`, `deleted_at`; darunter `tenant_membership_role` (`ROLE_USER`, `ROLE_ADMIN`) und `tenant_membership_permission` (Check-Constraints wie heute).
+   - `tenant_invitation` (aus Phase 0, um `tenant_id` erweitert): Token-Hash, Konto, Zweck (`ADMIN_SETUP`/`PASSWORD_RESET`), `expires_at`, `used_at`.
+   - `platform_audit_log`: Super-Admin, Verein, Aktion (Anfrage beim Arbeiten als Verein, Modul an/aus mit entzogenen Rechten, Vereinsstatus), Methode, Pfad, Zeitpunkt.
+2. **`auth_user` wird globale Identität:** E-Mail, Passwort, TOTP, `deleted_at` und die globale Rolle `ROLE_SUPER_ADMIN`. `ROLE_USER`/`ROLE_ADMIN`, Rechte und PIN ziehen in die Mitgliedschaft um.
+3. **`tenant_id` (NOT NULL, FK auf `tenant` mit `ON DELETE CASCADE`, Index) an jede Vereinstabelle** – auch an Kindtabellen und `_aud`-Tabellen, damit die RLS-Policies einheitlich sind und native und JDBC-Abfragen abgedeckt werden.
+   - Betroffen sind:
+     - `participant*` (auch `participant_winch_role`), `member_status`
+     - `service*`, `plan*`, `date_participant_availability`
+     - `common_settings`, `selected_state`
+     - alle `maintenance_*` (auch `_inventory_stock`, `_inventory_compatibility`, `_material_usage`, `_logbook_*`)
+     - `operations_*`
+     - alle `winch_*` (auch `_training`, `_logbook_text`, `_rope_retirement*`, `_incident_question`/`_answer`/`_material`, `_incident_type_material`, `_launch_count`)
+     - `alarm`, `alarm_device_status`
+     - `user_achievement`
+   - Mit **nullable** `tenant_id`: `user_notification` (`NULL` für Plattform-Benachrichtigungen der Bugliste; RLS-Policy `tenant_id IS NULL OR tenant_id = …`) und `request` (nur Anzeige, ohne RLS, siehe Bugliste).
+   - **Nicht** betroffen: `country`, `state`, `holiday`, `state_holiday`, `request_comment`, `achievement_text`, `revinfo`, `auth_user`, `auth_role`.
+4. **Eindeutigkeiten je Verein:** alle unter Ausgangslage genannten global eindeutigen Spalten bekommen `tenant_id` dazu, z. B. `(tenant_id, email)`, `(tenant_id, servicename)`, PK `winch_logbook_text (tenant_id, text_key)` und `user_achievement (tenant_id, user_id, achievement_key)`. `winch_book_setting` und `selected_state` werden zu einer Zeile je Verein. Ein neuer Verein bekommt bei der Anlage die Vorgaben: Seile, Störungstypen mit Frage, Logbuchtexte, Mitgliedsstatus und Windenbuch-Einstellung. Diese Vorgaben kommen aus einer Vorlage (heute stehen sie nur in den Migrationen). Sie sind Einstellungen und dürfen nicht in Code-Konstanten landen.
+5. **Bugliste:** `request.author_user_id` und `request.tenant_id` anlegen, aus `participant_id` befüllen und `participant_id` danach entfernen (siehe [Bugliste](#bugliste)).
+6. **Bestandsmigration:**
+   - Den Verein „Aero-Club Langenselbold“ mit fester ID anlegen und alle Zeilen damit befüllen.
+   - Jedem Benutzer eine Mitgliedschaft mit seinen bisherigen Rollen (`ROLE_USER`/`ROLE_ADMIN`), Rechten und seiner PIN geben. `ROLE_SUPER_ADMIN` bleibt am Konto.
    - Alle Module aktivieren, `ALARM` nur hier.
-   - Die Zeile `vf_api_key` wandert mit `common_settings` zu Langenselbold (Voraussetzung: Key vorher in Produktion eingetragen, siehe Aufgelöste Widersprüche). Sicherheitsfrage und Antwort wandern mit (vorher prüfen, dass sie in Produktion gesetzt sind, sonst ist der VF-Login nach dem Deploy geschlossen).
-   - Die verschlüsselten Werte sind heute nur an den Setting-Key gebunden (AAD). Sobald sie auch an den Verein gebunden werden (AAD `tenantId:key`, Format `v2:`), müssen sie neu verschlüsselt werden. SQL kann das nicht, dafür braucht es eine Java-Migration oder ein Umschlüsseln beim ersten Lesen (`v1` lesen, `v2` schreiben).
-   - Ablauf je Tabelle: Spalte nullable anlegen → befüllen → NOT NULL. Muss auf Postgres und H2 laufen; Entity-Mappings passend halten (Tests erzeugen das Schema per Hibernate).
-6. **RLS nur für Postgres:** herstellerspezifischer Ordner (`spring.flyway.locations=classpath:db/migration,classpath:db/vendor/{vendor}`).
+   - `common_settings` mit `vf_api_key`, Sicherheitsfrage und Antwort wandern zu Langenselbold. Vorher prüfen, dass Frage und Antwort in Produktion gesetzt sind, sonst ist der VF-Login nach dem Deploy geschlossen.
+   - Die verschlüsselten Werte sind heute nur an den Setting-Key gebunden (AAD). Sobald sie auch an den Verein gebunden werden (AAD `tenantId:key`, Format `v2:`), müssen sie neu verschlüsselt werden. SQL kann das nicht; dafür braucht es eine Java-Migration oder ein Umschlüsseln beim ersten Lesen (`v1` lesen, `v2` schreiben). Dasselbe gilt für TOTP-Secrets aus Phase 0, falls sie an den Verein gebunden werden (Vorschlag: nicht, sie gehören zum Konto).
+   - Ablauf je Tabelle: Spalte nullable anlegen → befüllen → NOT NULL. Die Migration muss auf Postgres und H2 laufen, die Entity-Mappings müssen passen (die Tests erzeugen das Schema per Hibernate).
+7. **RLS nur für Postgres:** herstellerspezifischer Ordner (`spring.flyway.locations=classpath:db/migration,classpath:db/vendor/{vendor}`).
    - `ENABLE` und `FORCE ROW LEVEL SECURITY`, Policy `tenant_id = current_setting('app.tenant_id')`.
    - Die Anwendung nutzt eine DB-Rolle, der die Tabellen nicht gehören; Flyway läuft als Eigentümer.
 
 ## Phase 2 – Backend-Grundlagen
 
-1. **Vereinsbasis für Entities:** `AbstractTenantEntity extends AbstractPersistentEntity` mit Hibernate `@TenantId` (automatischer Filter, Spalte wird beim Speichern gesetzt). `CurrentTenantIdentifierResolver` liest aus einem `TenantContext`. Ein ArchUnit-Test stellt sicher, dass jede Entity der Vereinspakete davon erbt.
-2. **`TenantContext`** wird im `AuthTokenFilter` aus dem JWT gesetzt. Rollen und Rechte werden bei jeder Anfrage aus der Mitgliedschaft gelesen (Änderungen wirken sofort). Gelöschte Mitgliedschaft oder deaktivierter Verein → `403`.
-3. **RLS-Variable:** eigener `JpaTransactionManager`, der in `doBegin` `set_config('app.tenant_id', ?, true)` ausführt. Kontexte ohne Verein (Jobs, Plattformseiten) brauchen eine ausdrückliche Lösung, kein stilles „alles sehen“.
-   - Dazu gehören auch die Pfade **vor** dem Login: `VFApiKeyStore` (VF-Login, `login-options`) bekommt den Verein als Parameter und setzt Kontext und RLS-Variable selbst, statt einen `TenantContext` aus dem JWT zu erwarten.
-4. **Verein über Thread-Grenzen tragen:** Trophäen-Vergabe nach dem Commit (neue Transaktion), `@Async` und Benachrichtigungen bekommen den Verein mit (Wrapper für Runnable/TransactionSynchronization). `@Scheduled`-Jobs (`UserCleanupJob`) laufen je Verein in einer Schleife.
-5. **Fremde Vereins-IDs → `404`** (nicht `403`), damit sich keine IDs erraten lassen. Native Queries und `LogbookEntryRepository#deleteDefectLinks`/`#deleteByAircraftId` gezielt prüfen. Querverweise im Request-Body (`aircraftId`, `itemId`, `assigneeIds`, `templateIds` …) müssen zum Verein gehören.
-6. **Module:** Annotation `@RequiresModule(Module.X)` auf Controllern → `404` bei nicht freigeschaltetem Modul; Heute sind Trophäen immer aktiv; `ACHIEVEMENTS` wird damit das erste abschaltbare Modul. `GET /tenant/current` liefert Verein, Branding und aktive Module.
+1. **Vereinsbasis für Entities:** `AbstractTenantEntity extends AbstractPersistentEntity` mit Hibernate `@TenantId` (automatischer Filter, die Spalte wird beim Speichern gesetzt). `CurrentTenantIdentifierResolver` liest aus einem `TenantContext`. Ein ArchUnit-Test stellt sicher, dass jede Entity der Vereinspakete davon erbt.
+2. **`TenantContext`** wird im `AuthTokenFilter` aus dem JWT gesetzt. Rollen und Rechte werden bei jeder Anfrage aus der Mitgliedschaft gelesen (Änderungen wirken sofort), `ROLE_SUPER_ADMIN` aus dem Konto. Eine gelöschte Mitgliedschaft oder ein deaktivierter Verein ergeben `403`.
+3. **RLS-Variable:** ein eigener `JpaTransactionManager`, der in `doBegin` `set_config('app.tenant_id', ?, true)` ausführt. Für Kontexte ohne Verein (Jobs, Plattformseiten, Bugliste) braucht es eine ausdrückliche Lösung, kein stilles „alles sehen“.
+   - Dazu gehören auch die Pfade **vor** dem Login: `VFApiKeyStore` (VF-Login, `login-options`) und der Admin-Login bekommen den Verein als Parameter und setzen Kontext und RLS-Variable selbst, statt einen `TenantContext` aus dem JWT zu erwarten.
+   - JDBC-Leser (`WinchLogbookTexts`) filtern ausdrücklich nach dem Verein und cachen je Verein.
+4. **Verein über Thread-Grenzen tragen:** Die Trophäen-Vergabe nach dem Commit (neue Transaktion) und die Benachrichtigungen bekommen den Verein mit (Wrapper für Runnable/TransactionSynchronization). `@Scheduled`-Jobs (`UserCleanupJob`) laufen je Verein in einer Schleife.
+5. **Fremde Vereins-IDs → `404`** (nicht `403`), damit sich keine IDs erraten lassen. Native Queries und `LogbookEntryRepository#deleteDefectLinks`/`#deleteByAircraftId` gezielt prüfen. Querverweise im Request-Body müssen zum Verein gehören: `aircraftId`, `itemId`, `assigneeIds`, `templateIds`, `compatibleItemIds`, `serviceId`/`winchDriverService`, `studentId`/`instructorId`, `ropeId`/`typeId` usw.
+6. **Module:** `ModuleAccess`, die Annotation `@RequiresModule` und die Regeln unter [Module](#module), einschließlich Rechtevergabe (`400`) und Rechteentzug beim Abschalten. Trophäen werden damit erstmals abschaltbar (`ACHIEVEMENTS`). `GET /tenant/current` liefert Verein, Branding und aktive Module.
 
 ## Phase 3 – Anmeldung, Vereinswechsel, Kiosk
 
-1. **JWT-Claims:** `sub` (Benutzer), `tenant`, Kiosk-Claim wie heute.
+1. **JWT-Claims:** `sub` (Benutzer), `tenant`, Kiosk-Claim wie heute, `loginMethod` (`local`/`vf`/`admin`/`kiosk`).
    - Der bestehende Claim `impersonator` (Admin arbeitet als Benutzer) bleibt.
-   - Die Plattform-Impersonation braucht einen eigenen Claim (z. B. `platformImpersonator`), damit Protokoll und Banner beide Fälle unterscheiden.
-   - Benutzer-Impersonation nur innerhalb des aktiven Vereins.
-2. **Lokaler Login:** E-Mail + Passwort. Ein Verein: direkt hinein. Mehrere: Auswahlseite (`GET /auth/tenants`), `POST /auth/switch-tenant/{id}` stellt ein neues Token aus. Letzter Verein im `localStorage`.
+   - Die Plattform-Impersonation braucht einen eigenen Claim (`superAdminImpersonator`), damit Protokoll und Banner beide Fälle unterscheiden.
+   - Die Benutzer-Impersonation ist nur innerhalb des aktiven Vereins möglich.
+2. **Lokaler Login:** E-Mail + Passwort. Bei einem Verein geht es direkt hinein. Bei mehreren gibt es eine Auswahlseite (`GET /auth/tenants`); `POST /auth/switch-tenant/{id}` stellt ein neues Token aus (nur zu eigenen Mitgliedschaften, nie in Impersonations- oder Kiosk-Sitzungen). Der letzte Verein steht im `localStorage`. Nur für Vereine ohne VF-Key: Wer in einem VF-Verein Mitglied ist, wählt diesen Verein über den VF-Login.
 3. **VF-Login:** „Mit Vereinsflieger anmelden“ zeigt eine Vereinsauswahl (`GET /public/tenants?vf=true`, nur Vereine mit gesetztem Key, `VFApiKeyStore#isEnabled(tenant)`).
-   - Die Login-Seite schaltet heute ganz auf VF um, wenn ein Key gesetzt ist. Künftig zeigt sie das lokale Formular und zusätzlich den VF-Button, sobald mindestens ein Verein VF nutzt.
-   - `GET /auth/login-options` liefert dann `{ vfLogin }` für alle Vereine (oder je `?tenant=`) und nie Namen oder Keys.
-   - Der Property-Fallback `vf.api.key` ist entfernt (bereits erledigt, 2026-12-07).
-   - `VFConnector#signIn(tenant, …)` nutzt die VF-Konfiguration dieses Vereins, verlangt einen Teilnehmer in diesem Verein und legt Konto bzw. Mitgliedschaft an. Sicherheitsfrage und 2FA hängen am gewählten Verein: `login-options` liefert die Frage des gewählten Vereins, die Antwort wird vor dem VF-Aufruf gegen dessen Einstellung geprüft.
-4. **Kiosk:** Verein + E-Mail + PIN (`POST /auth/kiosk/signin` um `tenantId` erweitert). PIN je Mitgliedschaft, Sperre nach Fehlversuchen je (Verein, Benutzer).
-5. **Öffentliche Endpunkte:** `GET /public/tenants/{slug}/branding` (Logo/Favicon auf der Login-Seite nach der Wahl). Die Sicherheitsfrage je Verein liefert `login-options` (nur bei VF-Login). Antwort und Alarmpasswort bleiben privat.
+   - Die Login-Seite schaltet heute ganz auf VF um, wenn ein Key gesetzt ist. Künftig zeigt sie das lokale Formular und zusätzlich den VF-Button, sobald mindestens ein Verein VF nutzt. Dazu kommt immer der Link zum Admin-Login.
+   - `GET /auth/login-options?tenant=` liefert `{ vfLogin, securityQuestion }` des gewählten Vereins, nie den Key.
+   - `VFConnector#signIn(tenant, …)` nutzt die VF-Konfiguration dieses Vereins, verlangt einen Teilnehmer in diesem Verein (Vereins-Admins ausgenommen) und legt Konto bzw. Mitgliedschaft an. Die Antwort auf die Sicherheitsfrage wird vor dem VF-Aufruf gegen die Einstellung dieses Vereins geprüft. Die VF-Sitzung für den Import wird nach (Verein, Benutzer) gemerkt.
+4. **Admin-Login:** Vereinswahl ergänzen (`POST /auth/admin/signin` mit `tenant`). Für Super-Admins ist der Verein optional.
+5. **Kiosk:** Verein + E-Mail + PIN (`POST /auth/kiosk/signin` um `tenantId` erweitert). PIN je Mitgliedschaft, Sperre nach Fehlversuchen je (Verein, Benutzer). Kiosk-Betriebe nur für aktive Module.
+6. **Registrierung** (`/auth/signup`): bleibt (Entscheidung 4): Verein abfragen, nur für Vereine ohne Key, Registrierungsschlüssel je Verein; gleiche Fehlerantwort, egal ob die E-Mail anderswo ein Konto hat.
+7. **Öffentliche Endpunkte:** `GET /public/tenants/{slug}/branding` (Logo/Favicon auf der Login-Seite nach der Wahl). Die Sicherheitsfrage liefert `login-options`. Antwort und Alarmpasswort bleiben privat.
 
 ## Phase 4 – Vereinsbezogene Einstellungen und Benutzer
 
-1. **Einstellungen je Verein:** `common_settings`, Bundesland, Windenbuch-Einstellungen, VF-Key. Neuer Einstellungs-Tab „Verein“ für Vereins-Admins: Branding, VF (die vorhandene Karte `components/settings/vf-api-key.vue` zieht dorthin), aktive Module (nur lesend).
-   - Die Testanmeldung beim Speichern (VF-Konto = eigener Benutzername) bleibt. Sie verhindert auch, dass ein Plattform-Admin beim Arbeiten als Verein dessen Key austauscht.
-2. **Benutzerseite** zeigt die Mitglieder des aktiven Vereins. „Hinzufügen“ per E-Mail legt eine Mitgliedschaft (und bei Bedarf ein Konto) an. „Löschen“ entfernt die Mitgliedschaft; ein Konto ohne weitere Mitgliedschaft wird anonymisiert (`UserService#anonymize` aufteilen). `UserCleanupJob` entfernt je Verein Mitgliedschaften ohne Teilnehmer.
-3. **Teilnehmer und Namen:** Benutzer ↔ Teilnehmer per E-Mail **innerhalb des Vereins** (`linkedParticipant`, „Meine Dienste“, Namensauflösung `Person`).
-4. **Benachrichtigungen:** Glocke zeigt nur den aktiven Verein, optional ein Hinweis auf Ungelesenes in anderen Vereinen.
-5. **Alarm:** `alarm_password` ist eine Vereinseinstellung. `AlarmPassphraseFilter` sucht den Verein mit aktivem Modul `ALARM` und passender Passphrase und setzt dessen Kontext – das Gerät muss nicht umgestellt werden.
-6. **Trophäen:** Vergabe, Seltenheit, Punkte und Rangliste je Verein.
+1. **Einstellungen je Verein:**
+   - `common_settings`, Bundesland, Mitgliedsstatus, Windenbuch-Einstellungen und Logbuchtexte, VF-Key.
+   - Neuer Einstellungs-Tab „Verein“ für Vereins-Admins: Branding, VF (die vorhandene Karte `components/settings/vf-api-key.vue` zieht aus dem Tab „Administration“ dorthin), Admin-Zugänge und Einladungen, aktive Module (nur lesend).
+   - Die Testanmeldung beim Speichern des Keys bleibt (VF-Konto = eigener Benutzername). Sie verhindert auch, dass ein Super-Admin beim Arbeiten als Verein dessen Key austauscht.
+2. **Benutzerseite:**
+   - Zeigt die Mitglieder des aktiven Vereins.
+   - „Hinzufügen“ per E-Mail legt eine Mitgliedschaft an, bei Bedarf auch ein Konto; die Antwort verrät nicht, ob das Konto schon bestand.
+   - „Löschen“ entfernt die Mitgliedschaft; ein Konto ohne weitere Mitgliedschaft (und ohne `ROLE_SUPER_ADMIN`) wird anonymisiert (`UserService#anonymize` aufteilen), ohne Rückmeldung darüber an den Vereins-Admin.
+   - Keine Kontodaten außer der E-Mail, keine Änderung von E-Mail, Passwort oder TOTP durch Vereins-Admins (siehe [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten)).
+   - `UserCleanupJob` entfernt je Verein Mitgliedschaften ohne Teilnehmer, Vereins-Admins ausgenommen.
+   - Rechte nur für aktive Module.
+3. **Teilnehmer und Namen:** Benutzer ↔ Teilnehmer per E-Mail **innerhalb des Vereins**: `linkedParticipant`, „Meine Dienste“, Namensauflösung `Person`, Windenfahrer (`WinchBookAccess`), Windenausbildung.
+4. **Benachrichtigungen:** Die Glocke zeigt den aktiven Verein und die Plattform-Benachrichtigungen (`tenant_id IS NULL`), optional einen Hinweis auf Ungelesenes in anderen Vereinen.
+5. **Alarm:** `alarm_password` ist eine Vereinseinstellung. `AlarmPassphraseFilter` sucht den Verein mit aktivem Modul `ALARM` und passender Passphrase und setzt dessen Kontext; das Gerät muss nicht umgestellt werden.
+6. **Trophäen:** Vergabe, Seltenheit, Punkte und Rangliste je Verein, Kategorien nach aktiven Modulen.
 
-## Phase 5 – Plattform-Admin
+## Phase 5 – Super-Admin
 
-1. **Seiten `/platform`** (eigene Middleware, nicht im Kiosk): Vereine anlegen/bearbeiten/deaktivieren, Module freischalten, ersten Vereins-Admin einladen, Löschung einplanen und zurücknehmen. Der Plattform-Admin sieht dort keine Fachdaten.
-2. **Als Verein arbeiten:** `POST /platform/tenants/{id}/impersonate` stellt ein kurzlebiges Token mit `impersonatedBy` und `ROLE_ADMIN` im Verein aus. Ein Filter schreibt jede Anfrage in `platform_audit_log`. Die UI zeigt ein dauerhaftes Banner „Du arbeitest als …“ mit Beenden. Vereins-Admins sehen das Protokoll ihres Vereins.
-3. **Löschen:** Job löscht Vereine nach Ablauf der Karenzzeit (Cascade über `tenant`), Konten ohne Mitgliedschaft werden anonymisiert.
-4. **Export:** `GET /tenant/export` (Vereins-Admin) liefert ein ZIP mit JSON je Tabelle sowie Fotos und Logo; bei großen Datenmengen als Hintergrundauftrag mit Download-Link. Geheimnisse bleiben draußen: `SettingConstants.INTERNAL_KEYS` (VF-Key), Sicherheitsantwort, Alarmpasswort, Passwort-Hashes und PINs.
+1. **Seiten `/platform`** (Middleware `super-admin`, nicht im Kiosk):
+   - Vereine anlegen, bearbeiten und deaktivieren
+   - Module zu- und abschalten: Vor dem Abschalten zeigt eine Bestätigung, welche Rechte welchen Mitgliedern entzogen werden.
+   - den ersten Vereins-Admin einladen
+   - Super-Admins verwalten
+   - Löschung einplanen und zurücknehmen
+   - Bugliste aller Vereine
+
+   Fachdaten der Vereine sieht der Super-Admin dort nicht.
+2. **Als Verein arbeiten:** `POST /platform/tenants/{id}/impersonate` stellt ein kurzlebiges Token mit `superAdminImpersonator` und `ROLE_ADMIN` im Verein aus. Ein Filter schreibt jede Anfrage in `platform_audit_log`. Die UI zeigt ein dauerhaftes Banner „Du arbeitest als …“ mit Beenden. Vereins-Admins sehen das Protokoll ihres Vereins (Zugriffe und Moduländerungen).
+3. **Löschen:** Ein Job löscht Vereine nach Ablauf der Karenzzeit (Cascade über `tenant`). Konten ohne Mitgliedschaft und ohne Super-Admin-Rolle werden anonymisiert. Wünsche der Bugliste bleiben erhalten (`request.tenant_id SET NULL`).
+4. **Export:** `GET /tenant/export` (Vereins-Admin) liefert ein ZIP mit JSON je Tabelle sowie Fotos und Logo; bei großen Datenmengen als Hintergrundauftrag mit Download-Link. Geheimnisse bleiben draußen: `SettingConstants.INTERNAL_KEYS` (VF-Key, Sicherheitsfrage/-antwort), Alarmpasswort, Passwort-Hashes, TOTP-Secrets, PINs und Einladungs-Tokens.
 
 ## Phase 6 – Frontend
 
-- `stores/user.ts`: `memberships`, `activeTenant`, `switchTenant`, `isPlatformAdmin`. Neuer `tenant`-Store mit Branding und Modulen (blendet z. B. Trophäen aus, heute `useAchievements().achievementsEnabled`).
-- Login-Seite: VF-Vereinsauswahl, Vereinsauswahl nach dem Login, Vereinswahl im Kiosk-Tab.
-- Branding zur Laufzeit: `nav-menu.vue`, `kiosk-header.vue` und Login-Seite laden das Logo vom API statt aus `assets/logo.png`; Primärfarbe über `useAppConfig().ui.colors.primary`; Favicon über `useHead`; Seitentitel mit Vereinsname.
+- `stores/user.ts`: `memberships`, `activeTenant`, `switchTenant`, `isSuperAdmin`; alle `can*` zusätzlich an das Modul gebunden. Ein neuer `tenant`-Store hält Branding und Module (blendet z. B. Trophäen aus, heute `useAchievements().achievementsEnabled`).
+- Login-Seite: VF-Vereinsauswahl, Vereinsauswahl nach dem Login, Vereinswahl im Kiosk-Tab, Link zum Admin-Login. Neue Seiten `/login/admin` und `/login/setup`.
+- Branding zur Laufzeit:
+  - `nav-menu.vue`, `kiosk-header.vue` und die Login-Seite laden das Logo vom API statt aus `assets/logo.png`.
+  - Primärfarbe über `useAppConfig().ui.colors.primary`, Favicon über `useHead`.
+  - Seitentitel mit Vereinsname.
 - Backend-Ausgaben: PDF-/CSV-Export und ICS (`PRODID`, Kalendername) mit Vereinsname/Logo.
-- Neue Seiten: Einstellungs-Tab „Verein“, `/platform`-Seiten, Banner beim Arbeiten als Verein; Menüs nach Modulen ein-/ausblenden.
-- Alle Texte in `de-DE.ts` **und** `en-US.ts`.
-- Mocks in `tests/setup.ts` und `e2e/support/mock-api.ts` um Verein, Mitgliedschaften und Module erweitern.
+- Neue Seiten: Einstellungs-Tab „Verein“, `/platform`-Seiten, Banner beim Arbeiten als Verein.
+- Nach Modulen ein- und ausblenden: Menüs, Startkacheln, Einstellungs-, Statistik- und Kiosk-Bereiche.
+- Bugliste: Statusänderung und Abschließen/Ablehnen nur für `isSuperAdmin`, Löschen für Owner und Super-Admins, Autor und Vereinsname nur für Super-Admins.
+- Alle Texte in `de-DE.ts` **und** `en-US.ts`; neue Rollen- und Modulnamen unter `users.*`.
+- Hilfe: neue Themen (Vereinswahl, Vereinswechsel, Tab „Verein“, Module, Super-Admin), Sichtbarkeit nach aktiven Modulen, Screenshots neu, jeweils in beiden Sprachen.
+- Mocks in `tests/setup.ts` und `e2e/support/mock-api.ts` um Verein, Mitgliedschaften, Module und Super-Admin erweitern.
 
 ## Phase 7 – Tests und Absicherung
 
-1. `AbstractIntegrationTest` mit zwei Vereinen (`scripts/test-users.sql` erweitern) und Tokens je Verein, inkl. eines Benutzers, der Mitglied in beiden ist.
-2. **Trennungstest-Suite:** Für jede Endpunkt-Familie prüfen, dass Verein B Ressourcen von Verein A weder lesen, ändern, löschen noch verknüpfen kann (`404`) – auch über Querverweise im Request-Body.
+1. `AbstractIntegrationTest` mit zwei Vereinen (`scripts/test-users.sql` erweitern) und Tokens je Verein, inklusive eines Benutzers, der Mitglied in beiden ist, und eines Super-Admins.
+2. **Trennungstest-Suite:** Für jede Endpunkt-Familie prüfen, dass Verein B Ressourcen von Verein A weder lesen, ändern, löschen noch verknüpfen kann (`404`) – auch über Querverweise im Request-Body und über JDBC-Leser.
 3. **RLS-Test mit Testcontainers-Postgres** (neue Testabhängigkeit, eigenes Maven-Profil); H2 kann RLS nicht prüfen.
-4. Tests für Vereinswechsel, VF je Verein, Kiosk mit Vereinswahl, Module (`404`), Impersonation mit Protokoll, Export, Vereinslöschung.
-5. ArchUnit-Test: jede Vereins-Entity ist mandantenfähig.
+4. **Rollen- und Modultests:**
+   - Bugliste: Owner sieht, bearbeitet und löscht eigene Wünsche; fremde Wünsche `404` für Mitglieder und Vereins-Admins; Status nur Super-Admin, auch nicht über `save`
+   - Mitgliederdaten: die Testsuite aus [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten)
+   - Module: `404`, Rechtevergabe `400`, Rechteentzug beim Abschalten, Rechte mit mehreren Modulen
+   - Admin-Login: Einladungs-Link (einmalig, Ablauf, setzt vorhandenen Zugang nicht zurück), TOTP, Sperre, Ablehnung ohne Admin-Rolle, verfügbar trotz fehlendem oder unlesbarem Key
+5. Tests für Vereinswechsel, VF je Verein, Kiosk mit Vereinswahl, Impersonation mit Protokoll, Export und Vereinslöschung.
+6. ArchUnit-Test: Jede Vereins-Entity ist mandantenfähig.
+7. Hilfe: `tests/help/help.spec.ts` und die e2e-Prüfungen aus [Hilfe](#hilfe-anleitung-in-der-app) bleiben grün; neue Seiten haben ein Thema.
 
 ## Phase 8 – Umsetzungsreihenfolge (einzelne PRs)
 
-1. Datenmodell, Migration und `@TenantId`-Grundlagen, Bestand an Langenselbold. Danach muss alles unverändert funktionieren – mit genau einem Verein.
-2. Mitgliedschaften, JWT mit Verein, Vereinswechsel, Benutzerseite.
-3. Einstellungen je Verein, VF je Verein, Kiosk.
-4. Module, Alarm-Zuordnung, Trophäen und Benachrichtigungen je Verein.
-5. Branding (Backend und UI, PDF/ICS).
-6. RLS und Testcontainers.
-7. Plattform-Admin, Impersonation, Protokoll.
-8. Export und Vereinslöschung.
-9. Doku: `CLAUDE.md`, `Anleitung-Dienstplan.pdf` (Vereinswahl beim Login), Deploy-Hinweise (zweite DB-Rolle). Der Verschlüsselungsschlüssel `app.settingsEncryptionKey` existiert schon. Er ist ab Phase 3 Pflicht, weil es den Property-Fallback dann nicht mehr gibt.
+1. Phase 0: Super-Admin (alle heutigen Admins), Bugliste mit Owner-Regeln (Lücken schließen), Admin-Login, zufällige Passwort-Hashes, Hilfe, Bereinigung der Zeitbehandlung – im Ein-Verein-Betrieb. Die Zeitbereinigung muss vor Phase 1 fertig sein (die `V4`-Migration fasst dieselben Tabellen an). Die Bugliste zuerst, sie schließt bestehende Lücken; die Hilfe am Ende von Phase 0, damit sie die neuen Rollen und den Admin-Login schon beschreibt.
+2. Datenmodell, Migration und `@TenantId`-Grundlagen, Bestand an Langenselbold. Danach muss alles unverändert funktionieren – mit genau einem Verein.
+3. Mitgliedschaften, JWT mit Verein, Vereinswechsel, Benutzerseite.
+4. Einstellungen je Verein (inklusive Vorgaben für neue Vereine), VF je Verein, Admin-Login mit Vereinswahl, Kiosk.
+5. Module mit Rechteregeln, Alarm-Zuordnung, Trophäen und Benachrichtigungen je Verein.
+6. Branding (Backend und UI, PDF/ICS).
+7. RLS und Testcontainers.
+8. Super-Admin-Seiten, Impersonation, Protokoll.
+9. Export und Vereinslöschung.
+10. Doku:
+    - `CLAUDE.md` (Rollen und Rechte, Module, Bugliste)
+    - Hilfe (Vereinswahl beim Login, Einrichtung eines Vereins: Einladung, Admin-Login, VF-Key) – laufend in jedem PR, hier nur die Schlussdurchsicht
+    - Deploy-Hinweise (zweite DB-Rolle, `app.bootstrapSuperAdmin` für leere Installationen)
+
+    `app.settingsEncryptionKey` ist Pflicht, da die Keys nur noch in den Einstellungen liegen.
 
 Vor der Migration in Produktion: Backup ziehen und die Migration vorher an einer Kopie der Produktionsdaten testen.
 
@@ -159,3 +470,9 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 | 2026-12-03 | Feature-Flag `securityQuestionFeature` entfernt (`V3.20`). Die Sicherheitsfrage gehört zum VF-Login: Pflicht, sobald ein Key gesetzt ist (Key nur mit Frage speicherbar, `428`; ohne Frage ist der VF-Login geschlossen, `503`). Sie wird vor jedem VF-Aufruf geprüft, ohne Key nie gefragt. Gepflegt wird sie in der VF-Karte, sie steht in `INTERNAL_KEYS`. Die Frage kommt über `login-options`, der öffentliche Endpunkt `GET /settings/common-setting/{key}` und `PUBLIC_KEYS` sind entfernt. | 1 (kein Schalter für die Sicherheitsfrage; Frage/Antwort wandern mit `common_settings`), 3 (`login-options` je Verein liefert dessen Frage; keine öffentlichen Settings-Endpunkte mehr), 4 (Frage in der VF-Karte im Tab „Verein“) |
 | 2026-12-03 | FF4j vollständig entfernt (Abhängigkeiten, `featureflag`-Paket, `/featureflag`, Frontend-Feature-Store), Tabellen `feature_flags_*` gelöscht (`V3.21`). Trophäen sind immer aktiv. | 1 (FF4j-Tabellen entfallen aus der Liste der globalen Tabellen), 2 (`@RequiresModule` ersetzt kein Flag mehr, Trophäen werden erst mit `tenant_module` abschaltbar), 6 (`useFeatureStore` gibt es nicht mehr, Module kommen aus dem neuen `tenant`-Store) |
 | 2026-12-07 | Property-Fallback `vf.api.key` entfernt: Der VF-API-Key kommt nur noch aus den Einstellungen (`common_settings.vf_api_key`), `source` ist `DATABASE` oder `NONE`. Der Key ist in Produktion über die Einstellungen eingetragen. | 1 (Voraussetzung erfüllt), 3 (Fallback-Entfernung erledigt) |
+| 2026-12-10 | Abgleich mit dem Code bis `V3.40`. **Neue Tabellen** seit dem letzten Stand: `achievement_text` (global), `member_status`, `participant_winch_role`, `winch_training`, `winch_logbook_text`, `winch_incident_question`/`_answer`/`_material`, `winch_incident_type_material`, `winch_rope_retirement`(`_incident`), `maintenance_inventory_compatibility`, `maintenance_inventory_stock`. **Gefunden:** Global eindeutig sind `participant.email`, `service.servicename`, `maintenance_aircraft.registration`, `member_status.name` und PK `winch_logbook_text.text_key`. `WinchLogbookTexts` liest per JDBC an `@TenantId` vorbei. `request.participant_id` verweist aus der globalen Bugliste auf Vereinsdaten. `PERMISSION_MEMBER_MANAGE` ist neu. Rechte gelten für mehrere Module (Windenbuch-Admin = Wartung oder Betrieb). Es gibt Lücken in der Bugliste (`fetch`/`save`/`delete` ohne Prüfung). | 1 (Tabellenliste, Eindeutigkeiten, `request.author_user_id`/`tenant_id`, nullable `tenant_id` in `user_notification`, Vorgaben für neue Vereine), 2 (JDBC-Leser, Querverweise), 4 (Mitgliedsstatus, Logbuchtexte, Windenfahrer je Verein) |
+| 2026-12-10 | **Neue Anforderungen:** `ROLE_ADMIN` wird aufgeteilt in Super-Admin (`ROLE_SUPER_ADMIN`, global, ersetzt den „Plattform-Admin“) und Vereins-Admin (`ROLE_ADMIN` je Mitgliedschaft). Die Bugliste verwalten nur Super-Admins, Vereins-Admins haben dort die Rechte aller Mitglieder. Super-Admins schalten Module je Verein; Rechte gibt es nur für aktive Module und sie werden beim Abschalten entzogen. Der Admin-Login ohne Vereinsflieger erlaubt die Einrichtung des Keys und den Zugang ohne Key. | neue Phase 0 (im Ein-Verein-Betrieb vorziehbar), 1 (`tenant_module` erweitert, `tenant_invitation`, Rollen in der Mitgliedschaft), 2 (Modulregeln), 3 (Admin-Login mit Vereinswahl), 5 (Super-Admin), 6, 7, 8 |
+| 2026-12-10 | **Rückfragen beantwortet und Abschottung ergänzt:** Einladungen nur als angezeigter Link (SMTP später), TOTP Pflicht, volle Admin-Sitzung, kein lokales Passwort für normale Mitglieder (Registrierung bleibt), Module und Rechte wie vorgeschlagen, alle heutigen Admins werden Super-Admins. Bugliste: Owner sehen, bearbeiten und löschen nur eigene Wünsche, Super-Admins alle, Status nur Super-Admins. Neuer Abschnitt [Abschottung der Mitgliederdaten](#abschottung-der-mitgliederdaten): kein Zugriff und kein Erschließen von Mitglieder- oder Kontodaten anderer Vereine für Nicht-Super-Admins (u. a. `display_name` an die Mitgliedschaft, gleiche Antworten beim Hinzufügen und bei Logins, kein Zurücksetzen fremder Zugänge, kein Vereinswechsel in Impersonation). | 0 (Super-Admin-Migration, Bugliste), 1 (`display_name` → `tenant_membership`), 3 (Logins, `switch-tenant`), 4 (Benutzerseite, Import), 7 (Testsuite Mitgliederdaten) |
+| 2026-12-10 | **Hilfe:** `Anleitung-Dienstplan.pdf` und `docs/anleitung-dienstplan/` werden gelöscht und durch eine HTML-Hilfe für die ganze Anwendung (Deutsch und Englisch) in der App ersetzt: über „?“ mit dem Thema der aktuellen Seite, Sprache umschaltbar, Markdown im Repository mit Verweisen auf i18n-Schlüssel, automatisch erzeugte Screenshots, Tests für Vollständigkeit beider Sprachen. In `CLAUDE.md` erst mit dem Hilfe-PR in Phase 0. | 0 (neuer Punkt 5), 6, 7, 8 (Doku) |
+| 2026-12-10 | **Rückfragen zur Hilfe beantwortet:** ohne Anmeldung nur die Anmelde-Themen, Admin-Themen für alle Angemeldeten sichtbar, Drucken aus dem Browser statt PDF, Claude schreibt Englisch mit, größere Dialoge bekommen ein eigenes „?“ mit Sprung zum Abschnitt. | 0 (Punkt 5), 7 |
+| 2026-12-10 | **Bereinigung der Zeitbehandlung** als Vorarbeit (Phase 0, Punkt 6): JVM-Zone festschreiben, `Instant` nur in `timestamptz` (vier Spalten), Kalendertage als `LocalDate` statt `java.util.Date` (`plan.date_from`/`date_until` → `date`), `ZoneId.systemDefault()`/`SimpleDateFormat` entfernen, eine Uhr `ClubClock` für „heute“, Plangenerierung nur mit Typänderungen und Nachweis, Tests in fremden JVM-Zonen und ArchUnit-Regeln. | 0, offener Punkt Zeitzone, 1 (vor `V4`) |
