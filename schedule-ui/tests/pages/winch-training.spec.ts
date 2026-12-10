@@ -6,6 +6,7 @@ import WinchTraining from '~/pages/winch-training.vue'
 // The tooltip of the confirmation dialog needs the provider of UApp, which the test mount lacks: the stub renders the
 // props, the test calls onConfirm itself.
 const stubs = {
+  UTooltip: { template: '<slot />' },
   ConfirmationDialog: {
     props: ['onConfirm', 'modalTitle', 'tooltip'],
     template: '<button type="button" data-confirm :data-title="modalTitle" :aria-label="tooltip" @click="onConfirm()" />'
@@ -34,7 +35,10 @@ it ('Lists the students with launches and days, the entries on demand', async ()
   const page = await mountPage()
   expect(page.findAll('[data-student]').map(student => student.attributes('data-student'))).toEqual(['p-sara', 'p-sven'])
   const sven = page.find('[data-student="p-sven"]')
-  expect(sven.find('[data-student-totals]').text()).toBe('9 launches on 2 days')
+  expect(sven.find('[data-student-totals]').text()).toBe('39 launches on 10 days')
+  expect(sven.find('[data-totals-set]').text()).toContain('Totals set on')
+  expect(sven.find('[data-totals-set]').text()).toContain('by Betrieb, Bea')
+  expect(page.find('[data-student="p-sara"] [data-totals-set]').exists()).toBe(false)
   expect(sven.text()).toContain('Last on')
   expect(page.find('[data-student="p-sara"] [data-student-totals]').text()).toBe('no launches on no day')
   // Sara has no entries to show
@@ -138,4 +142,43 @@ it ('Warns when no service of the winch drivers is chosen and links the settings
   } finally {
     delete (globalThis as any).__winchNoService
   }
+})
+
+it ('Sets the totals of a student taken over from an earlier system and resets them', async () => {
+  const page = await mountPage()
+  await page.find('[data-student="p-sven"] [data-edit-totals]').trigger('click')
+  await flushPromises()
+  const dialog = page.findComponent({ name: 'MaintenanceWinchTrainingTotals' })
+  await vi.waitFor(() => expect(document.body.querySelector('[data-recorded]')).not.toBeNull())
+  const body = () => document.body
+  // preset with the totals, the winch book's part below
+  expect(body().querySelector('[data-recorded]')!.textContent).toContain('Recorded in the winch book: 9 launches on 2 days')
+  const launches = dialog.findAllComponents({ name: 'UInputNumber' })[0]!
+  const days = dialog.findAllComponents({ name: 'UInputNumber' })[1]!
+  expect(launches.props('modelValue')).toBe(39)
+  expect(days.props('modelValue')).toBe(10)
+
+  // more days than launches is refused before saving
+  launches.vm.$emit('update:modelValue', 3)
+  await flushPromises()
+  expect(body().textContent).toContain('Every day needs at least one launch.')
+  expect((body().querySelector('[data-save]') as HTMLButtonElement).disabled).toBe(true)
+
+  launches.vm.$emit('update:modelValue', 50)
+  days.vm.$emit('update:modelValue', 12)
+  await flushPromises()
+  ;(body().querySelector('[data-save]') as HTMLButtonElement).click()
+  await flushPromises()
+  expect(lastCall('/winch-training/students/p-sven/totals')!.options).toMatchObject({ method: 'PUT', body: { launches: 50, days: 12 } })
+  await vi.waitFor(() => expect(page.find('[data-student="p-sven"] [data-student-totals]').text()).toBe('50 launches on 12 days'))
+
+  // reset after a long break: both 0
+  await page.find('[data-student="p-sven"] [data-edit-totals]').trigger('click')
+  await vi.waitFor(() => expect(body().querySelector('[data-reset]')).not.toBeNull())
+  ;(body().querySelector('[data-reset]') as HTMLButtonElement).click()
+  await flushPromises()
+  ;(body().querySelector('[data-save]') as HTMLButtonElement).click()
+  await flushPromises()
+  expect(lastCall('/winch-training/students/p-sven/totals')!.options.body).toEqual({ launches: 0, days: 0 })
+  await vi.waitFor(() => expect(page.find('[data-student="p-sven"] [data-student-totals]').text()).toBe('no launches on no day'))
 })

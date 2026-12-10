@@ -11,7 +11,7 @@ public interface ParticipantWinchRoleRepository extends JpaRepository<Participan
     @EntityGraph(attributePaths = "participant")
     List<ParticipantWinchRole> findAllByRole(WinchRole role);
 
-    @EntityGraph(attributePaths = "participant")
+    @EntityGraph(attributePaths = { "participant", "totalsSetBy" })
     List<ParticipantWinchRole> findAll();
 
     Optional<ParticipantWinchRole> findByParticipantIdAndRole(String participantId, WinchRole role);

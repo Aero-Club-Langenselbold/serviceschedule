@@ -7,7 +7,9 @@ import java.util.List;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 
 /** Winch training: students at the side of instructors in the winch book, the roles and the overview. */
 public final class WinchTrainingDtos {
@@ -37,11 +39,23 @@ public final class WinchTrainingDtos {
     public record RolesRequest(boolean instructor, boolean student) {
     }
 
+    public static final int MAX_TOTAL_LAUNCHES = 99_999;
+    public static final int MAX_TOTAL_DAYS = 9_999;
+
+    /** The totals of a student as they should be now (taken over from an earlier system, 0/0 = reset). */
+    public record TotalsRequest(@NotNull @PositiveOrZero @Max(MAX_TOTAL_LAUNCHES) Integer launches,
+            @NotNull @PositiveOrZero @Max(MAX_TOTAL_DAYS) Integer days) {
+    }
+
     public record StudentEntry(String id, LocalDate date, String instructorName, int launches) {
     }
 
-    /** A winch student: launches and days in total, newest entries first. */
-    public record StudentSummary(Person member, long launches, long days, LocalDate lastDate, Instant since, List<StudentEntry> entries) {
+    /**
+     * A winch student: launches and days in total (set totals included), newest entries first. recordedLaunches/-Days:
+     * what the winch book holds; totalsSetAt/-By: when and by whom the totals were set last (null: never).
+     */
+    public record StudentSummary(Person member, long launches, long days, LocalDate lastDate, Instant since, List<StudentEntry> entries,
+            long recordedLaunches, long recordedDays, Instant totalsSetAt, Person totalsSetBy) {
     }
 
     /** A winch instructor; winchDriver false: the service of the winch drivers is missing, so the role has no effect. */

@@ -114,11 +114,13 @@ const winchTraining = (overrides: Record<string, unknown> = {}) => ({
 })
 const winchTrainingOverview = () => ({
     students: [
-        { member: { id: 'p-sara', name: 'Anfang, Sara' }, launches: 0, days: 0, lastDate: null, since: '2026-11-01T10:00:00Z', entries: [] },
-        { member: { id: 'p-sven', name: 'Schüler, Sven' }, launches: 9, days: 2, lastDate: '2026-11-27', since: '2026-10-01T10:00:00Z', entries: [
+        { member: { id: 'p-sara', name: 'Anfang, Sara' }, launches: 0, days: 0, lastDate: null, since: '2026-11-01T10:00:00Z', entries: [],
+            recordedLaunches: 0, recordedDays: 0, totalsSetAt: null, totalsSetBy: null },
+        // Sven was taken over from the earlier system with 30 launches on 8 days, the winch book holds 9 on 2 more
+        { member: { id: 'p-sven', name: 'Schüler, Sven' }, launches: 39, days: 10, lastDate: '2026-11-27', since: '2026-10-01T10:00:00Z', entries: [
             { id: 'wtr1', date: '2026-11-27', instructorName: 'Test, Tina', launches: 4 },
             { id: 'wtr0', date: '2026-11-20', instructorName: 'Instruktor, Ivo', launches: 5 }
-        ] }
+        ], recordedLaunches: 9, recordedDays: 2, totalsSetAt: '2026-10-01T10:30:00Z', totalsSetBy: { id: 'u-ops', name: 'Betrieb, Bea' } }
     ],
     instructors: [
         { member: { id: 'p-ivo', name: 'Instruktor, Ivo' }, winchDriver: false, launches: 5, days: 1, since: '2026-10-01T10:00:00Z' },
@@ -145,9 +147,9 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
             answers: [{ question: 'Wurde der Seilriss behoben?', answerType: 'YES_NO', answer: 'YES' }],
             materials: [{ id: 'wm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', quantity: 1, incompatible: false }], deletable: true }],
           photos: [{ id: 'wp1', filename: 'seil.jpg', contentType: 'image/jpeg', size: 1234, uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-27T10:20:00Z', deletable: false }],
-          launches: 14, launchTotal: 1514, launchesUpdatedBy: { id: 'u1', name: 'Albers, Anna' }, launchesUpdatedAt: '2026-11-27T11:30:00Z' },
+          launches: 14, launchTotal: 1514, launchesUpdatedBy: { id: 'u1', name: 'Albers, Anna' }, launchesUpdatedAt: '2026-11-27T11:30:00Z', retiredOn: null },
         { rope: { id: 'r2', name: 'Seil 2', active: true }, remark: winchRemark('Kausch aufgeraut', 1), incidents: [], photos: [],
-          launches: 0, launchTotal: 230, launchesUpdatedBy: null, launchesUpdatedAt: null }
+          launches: 0, launchTotal: 230, launchesUpdatedBy: null, launchesUpdatedAt: null, retiredOn: null }
     ],
     incidentTypes: winchIncidentTypes(),
     editable: true,
@@ -279,9 +281,15 @@ const statistics = (area: string, params: URLSearchParams) => {
             incidentTypes: [{ id: 'wt1', name: 'Seilriss', active: true }, { id: 'wt2', name: 'Schlaufe', active: true }],
             incidents: { wt1: 2, wt2: 1 },
             ropes: [
-                { rope: { id: 'r1', name: 'Seil 1', active: true }, days: 3, launches: 30, incidents: { wt1: 2, wt2: 0 } },
-                { rope: { id: 'r2', name: 'Seil 2', active: false }, days: 1, launches: 10, incidents: { wt1: 0, wt2: 1 } }
+                { rope: { id: 'r1', name: 'Seil 1', active: true }, days: 3, launches: 30, incidents: { wt1: 2, wt2: 0 }, retiredOn: null },
+                { rope: { id: 'r2', name: 'Seil 2', active: false }, days: 1, launches: 10, incidents: { wt1: 0, wt2: 1 }, retiredOn: null },
+                { rope: { id: 'r0', name: 'Seil 1', active: false }, days: 1, launches: 0, incidents: { wt1: 0, wt2: 0 }, retiredOn: '2026-02-14' }
             ],
+            // the first Seil 1, retired in February after 812 launches
+            retiredRopes: [{ id: 'r0', name: 'Seil 1', usedFrom: '2025-04-05', usedTo: '2026-02-14', days: 61, launches: 812,
+                incidents: [{ typeId: 'wt1', typeName: 'Seilriss', incidents: 6 }, { typeId: 'wt2', typeName: 'Schlaufe', incidents: 2 },
+                    { typeId: null, typeName: 'Gelöschte Art', incidents: 1 }],
+                comment: 'Verschlissen', retiredBy: tina, retiredAt: '2026-02-14T16:00:00Z' }],
             drivers: [{ driver: tina, days: 3, launches: 40, incidents: { wt1: 2, wt2: 0 } }, { driver: { id: 'u9', name: null }, days: 1, launches: 10, incidents: { wt1: 0, wt2: 1 } }],
             months: ['2026-01', '2026-02', '2026-03'].map((month, index) => ({ month, days: 1, launches: [10, 20, 10][index], incidents: { wt1: index === 0 ? 2 : 0, wt2: index === 2 ? 1 : 0 } }))
         }
@@ -749,33 +757,38 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: workshopSlots() }, error: {} }
         } else if (url === '/maintenance/inventory') {
             // compound material: Politur works with the inner tube, Mehrzweckfett with the battery (so Politur and Mehrzweckfett do not work together)
-            const item = { location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: [] }
+            const item = { stocks: [], minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: [] }
             return { data: { value: [
-                { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A', status: 'LOW',
-                  compatibleItemIds: ['i3'] },
+                { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', stocks: [{ location: 'Regal A', quantity: 2 }], status: 'LOW',
+                  compatibleItemIds: ['i3'], supplier: 'Flugsportbedarf Meier', supplierPhone: '+49 6184 12345-0', supplierWebsite: 'https://www.meier.de/',
+                  articleNumber: 'P-100', price: 12.5 },
                 { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK', compatibleItemIds: ['i4'] },
                 { ...item, id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: ['Winde'], counting: 'LEVEL', quantity: 2, status: 'OK' },
                 { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY', compatibleItemIds: ['i1'] },
                 { ...item, id: 'i4', name: 'Batterie 12 V', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 3, unit: 'Stk.', status: 'OK', compatibleItemIds: ['i2'] },
-                { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK' }
+                { ...item, id: 'i5', name: 'Bremsbeläge', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 1, unit: 'Satz', aircraftTypes: ['LS 8'], status: 'OK',
+                  stocks: [{ location: 'Keller', quantity: 1 }, { location: 'Werkstattwagen', quantity: 0 }] }
             ] }, error: {} }
         } else if (url === '/maintenance/inventory/stocktaking') {
             const corrected = options.body.counts.filter((count: any) => !(count.itemId === 'i1' && count.quantity === 2)).length
-            return { data: { value: { counted: options.body.counts.length, corrected, items: [] } }, error: {} }
+            return { data: { value: { counted: new Set(options.body.counts.map((count: any) => count.itemId)).size, corrected, items: [] } }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+$/.test(url) && options.method === 'PUT') {
             return { data: { value: { ...options.body, id: url.split('/')[3], status: options.body.quantity === 0 ? 'EMPTY' : 'OK' } }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/duplicate$/.test(url)) {
             // the copy of an item: everything but the stock
             return { data: { value: { id: 'i-copy', name: options.body?.name ?? 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 0, minQuantity: 2,
-                unit: 'Dosen', location: 'Regal A', comment: null, category: null, aircraftTypes: [], status: 'EMPTY' } }, error: {} }
+                unit: 'Dosen', stocks: [{ location: 'Regal A', quantity: 0 }], comment: null, category: null, aircraftTypes: [], status: 'EMPTY' } }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/history$/.test(url)) {
             return { data: { value: [
                 { id: 'h3', action: 'WINCH_CONSUMED', quantity: 2, change: -3, actor: { id: '1', name: 'testuser' }, createdAt: '2026-11-27T11:00:00Z' },
                 { id: 'h2', action: 'COUNTED', quantity: 5, change: 1, actor: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-20T11:00:00Z' },
                 { id: 'h1', action: 'CREATED', quantity: 4, change: null, actor: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-01T11:00:00Z' }
             ] }, error: {} }
-        } else if (/^\/maintenance\/inventory\/[^/]+\/quantity$/.test(url)) {
-            return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, location: null, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
+        } else if (/^\/maintenance\/inventory\/i1\/receipt$/.test(url)) {
+            const quantity = 2 + options.body.quantity
+            return { data: { value: { id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity, minQuantity: 2, unit: 'Dosen', stocks: [{ location: 'Regal A', quantity }], comment: null, category: null, aircraftTypes: [], compatibleItemIds: ['i3'], status: quantity > 2 ? 'OK' : 'LOW' } }, error: {} }
+        } else if (/^\/maintenance\/inventory\/[^/]+\/receipt$/.test(url)) {
+            return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, stocks: [], minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
         } else if (url === '/user/me/settings') {
             return { data: { value: { username: 'testuser', kioskPinSet: false } }, error: {} }
         } else if (url === '/user/me/kiosk-pin') {
@@ -845,7 +858,8 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: winchDay({ date: '2026-11-20', today: false, editable: false, remarksEditable: false, incidentTypes: [],
                 training: winchTraining({ addable: false, instructors: [], students: [],
                     trainings: winchTraining().trainings.map(training => ({ ...training, editable: false })) }),
-                ropes: [{ ...winchDay().ropes[0], incidents: [{ ...winchDay().ropes[0]!.incidents[0], deletable: false }] }] }) }, error: {} }
+                // Seil 1 of that day was retired since
+                ropes: [{ ...winchDay().ropes[0], retiredOn: '2026-12-01', incidents: [{ ...winchDay().ropes[0]!.incidents[0], deletable: false }] }] }) }, error: {} }
         } else if (url === '/maintenance/winch/days/2026-11-21') {
             // an earlier day as a maintenance administrator sees it
             return { data: { value: winchDay({ date: '2026-11-21', today: false, editable: false, remarksEditable: true, incidentTypes: [] }) }, error: {} }
@@ -906,13 +920,20 @@ mockNuxtImport('useAPI', () => {
             const instructors = overview.instructors.filter(instructor => instructor.member.id !== id)
             if (options.body.student) {
                 students.push(overview.students.find(student => student.member.id === id)
-                    ?? { member: person, launches: 0, days: 0, lastDate: null, since: '2026-12-06T10:00:00Z', entries: [] })
+                    ?? { member: person, launches: 0, days: 0, lastDate: null, since: '2026-12-06T10:00:00Z', entries: [],
+                        recordedLaunches: 0, recordedDays: 0, totalsSetAt: null, totalsSetBy: null })
             }
             if (options.body.instructor) {
                 instructors.push(overview.instructors.find(instructor => instructor.member.id === id)
                     ?? { member: person, winchDriver: member.winchDriver, launches: 0, days: 0, since: '2026-12-06T10:00:00Z' })
             }
             return { data: { value: { ...overview, members, students, instructors } }, error: {} }
+        } else if (/^\/winch-training\/students\/[^/]+\/totals$/.test(url)) {
+            const id = url.split('/')[3]
+            const overview = winchTrainingOverview()
+            return { data: { value: { ...overview, students: overview.students.map(student => student.member.id === id
+                ? { ...student, launches: options.body.launches, days: options.body.days, totalsSetAt: '2026-12-10T09:00:00Z', totalsSetBy: { id: 'u-ops', name: 'Betrieb, Bea' } }
+                : student) } }, error: {} }
         } else if (url === '/maintenance/winch/incidents') {
             const day = winchDay()
             const question = (id: string) => winchQuestions().find(candidate => candidate.id === id)!
@@ -956,6 +977,9 @@ mockNuxtImport('useAPI', () => {
                 settings.incidentTypes = settings.incidentTypes.map(option => option.id === id
                     ? { ...option, materials: options.body.itemIds.map((itemId: string) => ({ id: itemId, name: itemId })) }
                     : option)
+            } else if (sub === 'retire') {
+                // a new rope with the same name takes the place of the retired one
+                settings.ropes = settings.ropes.map(option => option.id === id ? { ...option, id: `${id}-new`, launchTotal: 0, used: false, active: true } : option)
             } else if (sub === 'launch-total') {
                 settings.ropes = settings.ropes.map(option => option.id === id ? { ...option, launchTotal: options.body.launchTotal } : option)
             } else if (options.method === 'POST') {

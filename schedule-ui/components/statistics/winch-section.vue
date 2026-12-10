@@ -35,6 +35,11 @@
         <DataTable :data="stats.ropes" :columns="ropeColumns" />
       </StatisticsCard>
 
+      <StatisticsCard id="winch-retired-ropes" :title="$t('statistics.winch.retiredRopes')" :description="$t('statistics.winch.retiredRopesDescription')">
+        <DataTable v-if="stats.retiredRopes.length" :data="stats.retiredRopes" :columns="retiredColumns" />
+        <p v-else class="text-sm text-muted" data-no-retired-ropes>{{ $t('statistics.winch.noRetiredRopes') }}</p>
+      </StatisticsCard>
+
       <StatisticsCard id="winch-drivers" :title="$t('statistics.winch.perDriver')" :description="$t('statistics.winch.perDriverDescription')">
         <StatisticsChart
           v-if="stats.drivers.length" class="mb-4" :title="$t('statistics.winch.perDriver')" horizontal :labels="stats.drivers.map(row => personName(row.driver))"
@@ -48,13 +53,17 @@
 
 <script lang="ts" setup>
 import type { TableColumn } from '@nuxt/ui'
-import type { Counts, StatisticsPeriod, WinchStatistics } from '~/types/statistics'
+import type { Counts, StatisticsPeriod, WinchRetiredRope, WinchStatistics } from '~/types/statistics'
 
-/** Winch book: winch days, launches and incidents per rope, driver and month; incidents can be filtered by type. */
+/**
+ * Winch book: winch days, launches and incidents per rope, driver and month; incidents can be filtered by type. Retired
+ * ropes are listed with their totals as kept at the retirement.
+ */
 const props = defineProps<{ period: StatisticsPeriod }>()
 
 const { t } = useI18n()
 const { load, formatNumber, monthLabel, personName } = useStatistics()
+const { formatDay } = useMaintenance()
 
 const stats = ref<WinchStatistics | null>(null)
 const loading = ref(true)
@@ -93,12 +102,38 @@ const number = { class: { td: 'tabular-nums' } }
 const ropeColumns = computed<TableColumn<RopeRow>[]>(() => [
   {
     id: 'rope', header: t('statistics.winch.rope'), meta: { cardTitle: true },
-    cell: ({ row }) => row.original.rope.active ? row.original.rope.name : `${row.original.rope.name} (${t('statistics.inactive')})`
+    cell: ({ row }) => row.original.retiredOn
+      ? `${row.original.rope.name} (${t('statistics.winch.retiredOn', { date: formatDay(row.original.retiredOn) })})`
+      : row.original.rope.active ? row.original.rope.name : `${row.original.rope.name} (${t('statistics.inactive')})`
   },
   { accessorKey: 'days', header: t('statistics.winch.days'), meta: number },
   { accessorKey: 'launches', header: t('statistics.winch.launches'), meta: number },
   { id: 'incidents', header: t('statistics.winch.incidents'), cell: ({ row }) => String(sumSelected(row.original.incidents)), meta: number },
   { id: 'rate', header: t('statistics.winch.rate'), cell: ({ row }) => rate(sumSelected(row.original.incidents), row.original.launches), meta: number }
+])
+
+// incidents of a retired rope of the selected types; a type deleted meanwhile always counts
+const retiredIncidents = (rope: WinchRetiredRope) => rope.incidents.filter(row => !row.typeId || selected.value.includes(row.typeId))
+const retiredIncidentTotal = (rope: WinchRetiredRope) => retiredIncidents(rope).reduce((sum, row) => sum + row.incidents, 0)
+
+const retiredColumns = computed<TableColumn<WinchRetiredRope>[]>(() => [
+  { accessorKey: 'name', header: t('statistics.winch.rope'), meta: { cardTitle: true } },
+  {
+    id: 'used', header: t('statistics.winch.usedPeriod'),
+    cell: ({ row }) => `${row.original.usedFrom ? formatDay(row.original.usedFrom) : '?'} – ${formatDay(row.original.usedTo)}`
+  },
+  { accessorKey: 'days', header: t('statistics.winch.days'), meta: number },
+  { accessorKey: 'launches', header: t('statistics.winch.launches'), meta: number },
+  { id: 'incidents', header: t('statistics.winch.incidents'), cell: ({ row }) => String(retiredIncidentTotal(row.original)), meta: number },
+  {
+    id: 'byType', header: t('statistics.winch.incidentsByType'),
+    cell: ({ row }) => retiredIncidents(row.original).map(entry => `${entry.typeName} ${entry.incidents}`).join(' · ') || '–'
+  },
+  { id: 'rate', header: t('statistics.winch.rate'), cell: ({ row }) => rate(retiredIncidentTotal(row.original), row.original.launches), meta: number },
+  {
+    id: 'retired', header: t('statistics.winch.retiredBy'),
+    cell: ({ row }) => [personName(row.original.retiredBy), row.original.comment].filter(Boolean).join(': ')
+  }
 ])
 
 const driverColumns = computed<TableColumn<DriverRow>[]>(() => [

@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.maintenance;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -308,11 +310,11 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
-    void testAdministratorsManageItemsAndEveryoneCounts() throws Exception {
+    void testAdministratorsManageItemsAndEveryoneReceivesGoods() throws Exception {
         Map<String, Object> request = item("Politur", "CONSUMABLE", "COUNT", 3);
         request.put("unit", "Dosen");
         request.put("minQuantity", 2);
-        request.put("location", " Regal A ");
+        request.put("stocks", List.of(Map.of("location", " Regal A ", "quantity", 3)));
         request.put("aircraftTypes", List.of("ASK 21"));
 
         Assertions.assertThat(call(HttpMethod.POST, "inventory", USER, request).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -320,27 +322,32 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         JsonNode politur = json(created);
         String id = politur.get("id").asText();
-        Assertions.assertThat(politur.get("location").asText()).isEqualTo("Regal A");
+        Assertions.assertThat(politur.get("stocks").get(0).get("location").asText()).isEqualTo("Regal A");
+        Assertions.assertThat(politur.get("quantity").asInt()).isEqualTo(3);
         // without a category a consumable fits everything and keeps no types
         Assertions.assertThat(politur.get("category").isNull()).isTrue();
         Assertions.assertThat(politur.get("aircraftTypes")).isEmpty();
         Assertions.assertThat(politur.get("status").asText()).isEqualTo("OK");
 
-        JsonNode counted = json(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 2)));
-        Assertions.assertThat(counted.get("quantity").asInt()).isEqualTo(2);
-        Assertions.assertThat(counted.get("status").asText()).isEqualTo("LOW");
-        // a second count of the same user right after replaces the first one in the history
-        Assertions.assertThat(json(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 0))).get("status").asText())
-                .isEqualTo("EMPTY");
-        Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", -1)).getStatusCode())
+        // the stock is only raised by goods receipts: the amount received is added
+        JsonNode received = json(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 4)));
+        Assertions.assertThat(received.get("quantity").asInt()).isEqualTo(7);
+        Assertions.assertThat(received.get("status").asText()).isEqualTo("OK");
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 0)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", -1)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // never above the highest stock
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 999_999)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // counting in the list is gone
+        Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 2)).getStatusCode().is2xxSuccessful()).isFalse();
 
         JsonNode history = json(call(HttpMethod.GET, "inventory/" + id + "/history", USER, null));
         Assertions.assertThat(history).hasSize(2);
-        Assertions.assertThat(history.get(0).get("action").asText()).isEqualTo("COUNTED");
-        Assertions.assertThat(history.get(0).get("quantity").asInt()).isZero();
-        // the merged count changed the stock by 3 in total
-        Assertions.assertThat(history.get(0).get("change").asInt()).isEqualTo(-3);
+        Assertions.assertThat(history.get(0).get("action").asText()).isEqualTo("RECEIVED");
+        Assertions.assertThat(history.get(0).get("quantity").asInt()).isEqualTo(7);
+        Assertions.assertThat(history.get(0).get("change").asInt()).isEqualTo(4);
         Assertions.assertThat(history.get(0).get("actor").get("name").asText()).isEqualTo("test@test.com");
         Assertions.assertThat(history.get(1).get("action").asText()).isEqualTo("CREATED");
         Assertions.assertThat(history.get(1).get("change").isNull()).isTrue();
@@ -374,10 +381,16 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(level.get("minQuantity").isNull()).isTrue();
 
         String id = level.get("id").asText();
-        Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 3)).getStatusCode())
+        // a receipt of a fill level raises it, never lowers it or keeps it
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 2)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
-        Assertions.assertThat(json(call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 1))).get("status").asText())
-                .isEqualTo("LOW");
+        Map<String, Object> low = item("Mehrzweckfett", "CONSUMABLE", "LEVEL", 0);
+        String lowId = json(call(HttpMethod.POST, "inventory", ADMIN, low)).get("id").asText();
+        JsonNode raised = json(call(HttpMethod.POST, "inventory/" + lowId + "/receipt", USER, Map.of("quantity", 1)));
+        Assertions.assertThat(raised.get("status").asText()).isEqualTo("LOW");
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + lowId + "/receipt", USER, Map.of("quantity", 3)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(json(call(HttpMethod.GET, "inventory/" + lowId + "/history", USER, null)).get(0).get("change").asInt()).isEqualTo(1);
         Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, item("Lack", "CONSUMABLE", "LEVEL", 5)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         Assertions.assertThat(call(HttpMethod.POST, "inventory", ADMIN, item(" ", "CONSUMABLE", "COUNT", 1)).getStatusCode())
@@ -385,15 +398,57 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
+    void testAnItemKeepsItsMasterData() throws Exception {
+        Map<String, Object> request = item("Motoröl 15W-50", "CONSUMABLE", "COUNT", 4);
+        request.put("unit", "l");
+        request.put("supplier", " Flugsportbedarf Meier ");
+        request.put("supplierPhone", "+49 6184 12345-0");
+        request.put("supplierWebsite", "www.flugsport-meier.de/oel");
+        request.put("articleNumber", "AS-1550");
+        request.put("price", new BigDecimal("12.5"));
+        JsonNode created = json(call(HttpMethod.POST, "inventory", ADMIN, request));
+        String id = created.get("id").asText();
+        Assertions.assertThat(created.get("supplier").asText()).isEqualTo("Flugsportbedarf Meier");
+        Assertions.assertThat(created.get("supplierPhone").asText()).isEqualTo("+49 6184 12345-0");
+        // a website without scheme becomes https, so it can be linked
+        Assertions.assertThat(created.get("supplierWebsite").asText()).isEqualTo("https://www.flugsport-meier.de/oel");
+        Assertions.assertThat(created.get("articleNumber").asText()).isEqualTo("AS-1550");
+        Assertions.assertThat(created.get("price").decimalValue()).isEqualByComparingTo("12.50");
+
+        // the copy keeps the master data
+        JsonNode copy = json(call(HttpMethod.POST, "inventory/" + id + "/duplicate", ADMIN, Map.of("name", "Motoröl (Kopie)")));
+        Assertions.assertThat(copy.get("supplier").asText()).isEqualTo("Flugsportbedarf Meier");
+        Assertions.assertThat(copy.get("price").decimalValue()).isEqualByComparingTo("12.50");
+
+        // blank values remove it
+        request.put("supplier", " ");
+        request.put("supplierPhone", null);
+        request.put("supplierWebsite", "");
+        request.put("articleNumber", null);
+        request.put("price", null);
+        JsonNode cleared = json(call(HttpMethod.PUT, "inventory/" + id, ADMIN, request));
+        Assertions.assertThat(cleared.get("supplier").isNull()).isTrue();
+        Assertions.assertThat(cleared.get("supplierWebsite").isNull()).isTrue();
+        Assertions.assertThat(cleared.get("price").isNull()).isTrue();
+
+        for (Map.Entry<String, Object> invalid : List.<Map.Entry<String, Object>>of(Map.entry("supplierWebsite", "javascript:alert(1)"), Map.entry("supplierWebsite", "keine website"),
+                Map.entry("supplierPhone", "call me"), Map.entry("price", new BigDecimal("-1")), Map.entry("price", new BigDecimal("1.005")))) {
+            Map<String, Object> wrong = new HashMap<>(request);
+            wrong.put(invalid.getKey(), invalid.getValue());
+            Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id, ADMIN, wrong).getStatusCode()).as(invalid.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
     void testAnItemIsDuplicatedWithoutStockAndHistory() throws Exception {
         Map<String, Object> request = item("Reifenschlauch 4.00-4", "SPARE_PART", "COUNT", 5);
         request.put("unit", "Stück");
         request.put("minQuantity", 1);
-        request.put("location", "Regal B");
+        request.put("stocks", List.of(Map.of("location", "Regal B", "quantity", 5)));
         request.put("comment", "Nur für Hauptfahrwerk");
         request.put("aircraftTypes", List.of("ASK 21", "LS 8"));
         String id = json(call(HttpMethod.POST, "inventory", ADMIN, request)).get("id").asText();
-        call(HttpMethod.PUT, "inventory/" + id + "/quantity", USER, Map.of("quantity", 4));
+        call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 4));
 
         Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/duplicate", USER, Map.of("name", "Kopie")).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
@@ -407,7 +462,8 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(copy.get("counting").asText()).isEqualTo("COUNT");
         Assertions.assertThat(copy.get("unit").asText()).isEqualTo("Stück");
         Assertions.assertThat(copy.get("minQuantity").asInt()).isEqualTo(1);
-        Assertions.assertThat(copy.get("location").asText()).isEqualTo("Regal B");
+        // the same locations, empty
+        Assertions.assertThat(copy.get("stocks").toString()).isEqualTo("[{\"location\":\"Regal B\",\"quantity\":0}]");
         Assertions.assertThat(copy.get("comment").asText()).isEqualTo("Nur für Hauptfahrwerk");
         Assertions.assertThat(copy.get("category").asText()).isEqualTo("AIRCRAFT");
         Assertions.assertThat(copy.get("aircraftTypes").toString()).isEqualTo("[\"ASK 21\",\"LS 8\"]");
@@ -427,7 +483,7 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         JsonNode items = json(call(HttpMethod.GET, "inventory", USER, null));
         Assertions.assertThat(items).hasSize(2);
         Assertions.assertThat(items.get(0).get("name").asText()).isEqualTo("Reifenschlauch 4.00-4");
-        Assertions.assertThat(items.get(0).get("quantity").asInt()).isEqualTo(4);
+        Assertions.assertThat(items.get(0).get("quantity").asInt()).isEqualTo(9);
     }
 
     @Test
@@ -442,6 +498,110 @@ class MaintenanceWorkshopInventoryIntegrationTest extends AbstractIntegrationTes
         Assertions.assertThat(json(call(HttpMethod.POST, "inventory/" + id + "/duplicate", ADMIN, null)).get("name").asText()).isEqualTo("Mehrzweckfett");
 
         Assertions.assertThat(call(HttpMethod.POST, "inventory/unknown/duplicate", ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    // --- storage locations
+
+    @Autowired
+    private MaintenanceInventoryService inventoryService;
+
+    @Autowired
+    private MaintenanceInventoryItemRepository itemRepository;
+
+    private static Map<String, Object> stock(String location, Integer quantity) {
+        Map<String, Object> stock = new HashMap<>();
+        stock.put("location", location);
+        stock.put("quantity", quantity);
+        return stock;
+    }
+
+    private String stocks(String id) throws Exception {
+        StringBuilder result = new StringBuilder();
+        json(call(HttpMethod.GET, "inventory", USER, null)).forEach(node -> {
+            if (node.get("id").asText().equals(id)) {
+                node.get("stocks").forEach(stock -> result.append(stock.get("location").asText()).append('=').append(stock.get("quantity").asInt()).append(' '));
+                result.append("total=").append(node.get("quantity").asInt());
+            }
+        });
+        return result.toString();
+    }
+
+    @Test
+    void testTheStockOfSeveralLocationsAddsUp() throws Exception {
+        Map<String, Object> request = item("Motoröl", "CONSUMABLE", "COUNT", 99);
+        request.put("stocks", List.of(stock("Regal A", 3), stock("Keller", 5), stock("Anhänger", null)));
+        JsonNode oil = json(call(HttpMethod.POST, "inventory", ADMIN, request));
+        String id = oil.get("id").asText();
+        // the given total is ignored, the locations add up
+        Assertions.assertThat(stocks(id)).isEqualTo("Regal A=3 Keller=5 Anhänger=0 total=8");
+
+        // a receipt goes into the chosen location (ignoring case), else into the first one
+        call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 4, "location", "keller"));
+        call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 1));
+        Assertions.assertThat(stocks(id)).isEqualTo("Regal A=4 Keller=9 Anhänger=0 total=13");
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 1, "location", "Dachboden")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // booking out takes from the locations in their order, booking back goes to the first one
+        MaintenanceInventoryItem item = itemRepository.findById(id).orElseThrow();
+        inventoryService.book(item, 6, null, InventoryHistoryAction.TASK_CONSUMED, InventoryHistoryAction.TASK_RETURNED);
+        Assertions.assertThat(stocks(id)).isEqualTo("Regal A=0 Keller=7 Anhänger=0 total=7");
+        inventoryService.book(itemRepository.findById(id).orElseThrow(), -2, null, InventoryHistoryAction.TASK_CONSUMED, InventoryHistoryAction.TASK_RETURNED);
+        Assertions.assertThat(stocks(id)).isEqualTo("Regal A=2 Keller=7 Anhänger=0 total=9");
+        // never below zero
+        inventoryService.book(itemRepository.findById(id).orElseThrow(), 20, null, InventoryHistoryAction.TASK_CONSUMED, InventoryHistoryAction.TASK_RETURNED);
+        Assertions.assertThat(stocks(id)).isEqualTo("Regal A=0 Keller=0 Anhänger=0 total=0");
+
+        // the same name twice is refused
+        request.put("stocks", List.of(stock("Keller", 1), stock(" keller ", 2)));
+        Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id, ADMIN, request).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.PUT, "inventory/" + id, ADMIN, Map.of()).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // without locations the given stock counts again
+        request.put("stocks", List.of());
+        request.put("quantity", 6);
+        Assertions.assertThat(json(call(HttpMethod.PUT, "inventory/" + id, ADMIN, request)).get("quantity").asInt()).isEqualTo(6);
+        Assertions.assertThat(call(HttpMethod.POST, "inventory/" + id + "/receipt", USER, Map.of("quantity", 1, "location", "Keller")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // a fill level only names its locations
+        Map<String, Object> grease = item("Fett", "CONSUMABLE", "LEVEL", 1);
+        grease.put("stocks", List.of(stock("Regal A", 7), stock("Winde", null)));
+        String greaseId = json(call(HttpMethod.POST, "inventory", ADMIN, grease)).get("id").asText();
+        Assertions.assertThat(stocks(greaseId)).isEqualTo("Regal A=0 Winde=0 total=1");
+    }
+
+    @Test
+    void testAStocktakingCountsEveryLocation() throws Exception {
+        Map<String, Object> request = item("Motoröl", "CONSUMABLE", "COUNT", 0);
+        request.put("stocks", List.of(stock("Regal A", 3), stock("Keller", 5)));
+        String oil = json(call(HttpMethod.POST, "inventory", ADMIN, request)).get("id").asText();
+
+        // locations not counted keep their stock
+        JsonNode result = json(call(HttpMethod.POST, "inventory/stocktaking", ADMIN,
+                Map.of("counts", List.of(Map.of("itemId", oil, "location", "Keller", "quantity", 2)))));
+        Assertions.assertThat(result.get("counted").asInt()).isEqualTo(1);
+        Assertions.assertThat(result.get("corrected").asInt()).isEqualTo(1);
+        Assertions.assertThat(stocks(oil)).isEqualTo("Regal A=3 Keller=2 total=5");
+        JsonNode history = json(call(HttpMethod.GET, "inventory/" + oil + "/history", USER, null));
+        Assertions.assertThat(history.get(0).get("action").asText()).isEqualTo("STOCKTAKEN");
+        Assertions.assertThat(history.get(0).get("change").asInt()).isEqualTo(-3);
+
+        // stock moved from one shelf to the other is a correction, although the total stays
+        result = json(call(HttpMethod.POST, "inventory/stocktaking", ADMIN, Map.of("counts", List.of(
+                Map.of("itemId", oil, "location", "Regal A", "quantity", 1), Map.of("itemId", oil, "location", "keller", "quantity", 4)))));
+        Assertions.assertThat(result.get("counted").asInt()).isEqualTo(1);
+        Assertions.assertThat(result.get("corrected").asInt()).isEqualTo(1);
+        Assertions.assertThat(stocks(oil)).isEqualTo("Regal A=1 Keller=4 total=5");
+
+        // per location: without location, an unknown one or a location twice is refused
+        for (List<Map<String, Object>> counts : List.of(List.<Map<String, Object>>of(Map.of("itemId", oil, "quantity", 1)),
+                List.<Map<String, Object>>of(Map.of("itemId", oil, "location", "Dachboden", "quantity", 1)),
+                List.<Map<String, Object>>of(Map.of("itemId", oil, "location", "Keller", "quantity", 1), Map.of("itemId", oil, "location", "Keller", "quantity", 2)))) {
+            Assertions.assertThat(call(HttpMethod.POST, "inventory/stocktaking", ADMIN, Map.of("counts", counts)).getStatusCode())
+                    .as(counts.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        Assertions.assertThat(stocks(oil)).isEqualTo("Regal A=1 Keller=4 total=5");
     }
 
     // --- stocktaking

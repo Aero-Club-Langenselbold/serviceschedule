@@ -156,6 +156,42 @@ test.describe('Windenbuch', () => {
     await expect(page.locator('[data-count-launch]')).toHaveCount(0)
   })
 
+  test('Betriebs-Admins buchen ein verschlissenes Seil aus, ein neues gleichen Namens tritt an seine Stelle', async ({ page, api, loginAs }) => {
+    // 300 Starts vor dem Windenbuch, 25 am früheren Tag im Mai (mit einem Seilriss)
+    api.state.winch.ropes[0].launchOffset = 300
+    api.state.winch.days[`${year}-05-01`].launches = { r1: { count: 25, by: { id: 'u-ben', name: 'Becker, Ben' } } }
+    await loginAs('operations')
+    await page.goto('/maintenance/winch')
+    await rope(page, 'r1').getByRole('button', { name: 'Seil 1 ausbuchen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Starts gesamt: 325')
+    await expect(dialog).toContainText('An seine Stelle tritt ein neues Seil „Seil 1“ ohne Starts und ohne Vorfälle.')
+    await dialog.getByLabel('Grund').fill('Verschlissen, ersetzt')
+    await dialog.getByRole('button', { name: 'Ausbuchen und neues Seil anlegen' }).click()
+    await expect(toast(page, 'Seil 1 ausgebucht, neues Seil angelegt')).toBeVisible()
+    expect(api.sent('POST', '/maintenance/winch/settings/ropes/r1/retire')[0]!.body).toEqual({ comment: 'Verschlissen, ersetzt' })
+
+    // heute steht nur noch das neue Seil 1 da, bei null
+    await expect(page.locator('[data-rope]')).toHaveCount(2)
+    const fresh = page.locator('[data-rope]').first()
+    await expect(fresh).not.toHaveAttribute('data-rope', 'r1')
+    await expect(fresh.locator('h2')).toContainText('Seil 1')
+    await expect(fresh.locator('[data-launch-total]')).toHaveText('Gesamt: 0')
+
+    // der frühere Tag zeigt das alte Seil als ausgebucht
+    await page.goto(`/maintenance/winch/days/${year}-05-01`)
+    await expect(rope(page, 'r1').locator('[data-retired]')).toContainText('Ausgebucht am')
+    await expect(page.locator('[data-retire-rope]')).toHaveCount(0)
+
+    // die Statistik hält den Stand beim Ausbuchen fest
+    await page.goto('/statistics')
+    const retired = page.locator('[data-statistics-card="winch-retired-ropes"]')
+    await expect(retired).toContainText('Seil 1')
+    await expect(retired).toContainText('325')
+    await expect(retired).toContainText('Seilriss 1')
+    await expect(retired).toContainText('Verschlissen, ersetzt')
+  })
+
   test('frühere Tage stehen im Logbuch der Winde und sind nur zu lesen', async ({ page, api, loginAs }) => {
     api.state.winch.days[`${year - 1}-08-15`] = { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, photos: [],
       drivers: [{ id: 'u-ben', name: 'Becker, Ben' }],

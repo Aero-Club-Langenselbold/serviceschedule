@@ -9,9 +9,19 @@ export type PersonCount = { person: Person, count: number }
 
 export type WinchStatistics = {
     from: string, to: string, days: number, launches: number, incidentTypes: StatisticsRef[], incidents: Counts,
-    ropes: { rope: StatisticsRef, days: number, launches: number, incidents: Counts }[],
+    /** retiredOn: the day the rope was retired, null while in use. */
+    ropes: { rope: StatisticsRef, days: number, launches: number, incidents: Counts, retiredOn: string | null }[],
     drivers: { driver: Person, days: number, launches: number, incidents: Counts }[],
     months: { month: string, days: number, launches: number, incidents: Counts }[]
+    /** Retired ropes used in the period, with their totals over their whole life as kept at the retirement. */
+    retiredRopes: WinchRetiredRope[]
+}
+
+/** usedFrom null: unknown; incidents by type, typeId null when the type was deleted (its name is kept). */
+export type WinchRetiredRope = {
+    id: string, name: string, usedFrom: string | null, usedTo: string, days: number, launches: number,
+    incidents: { typeId: string | null, typeName: string, incidents: number }[],
+    comment: string | null, retiredBy: Person | null, retiredAt: string
 }
 
 export type ChecklistStatistics = {

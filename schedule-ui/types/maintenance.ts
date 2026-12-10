@@ -65,7 +65,7 @@ type InventoryKind = 'CONSUMABLE' | 'SPARE_PART'
 type InventoryCounting = 'COUNT' | 'LEVEL'
 type InventoryStockStatus = 'OK' | 'LOW' | 'EMPTY'
 type InventoryHistoryAction = 'CREATED' | 'UPDATED' | 'COUNTED' | 'LOGBOOK_CONSUMED' | 'LOGBOOK_RETURNED'
-    | 'TASK_CONSUMED' | 'TASK_RETURNED' | 'DEFECT_CONSUMED' | 'DEFECT_RETURNED' | 'WINCH_CONSUMED' | 'WINCH_RETURNED' | 'STOCKTAKEN'
+    | 'TASK_CONSUMED' | 'TASK_RETURNED' | 'DEFECT_CONSUMED' | 'DEFECT_RETURNED' | 'WINCH_CONSUMED' | 'WINCH_RETURNED' | 'STOCKTAKEN' | 'RECEIVED'
 
 /** Material of the inventory used for a task or a defect. counting null: the item was deleted. */
 type MaterialUsage = {
@@ -82,12 +82,20 @@ type MaterialUsage = {
     editable: boolean
 }
 
+/** The stock of an item in one storage location (always 0 for fill levels). */
+type InventoryStock = {
+    location: string
+    quantity: number
+}
+
 type InventoryItem = {
     id: string
     name: string
     kind: InventoryKind
-    location: string | null
+    /** Storage locations in order; for items counted in units their quantities add up to {@link quantity}, fill levels only name them. */
+    stocks: InventoryStock[]
     counting: InventoryCounting
+    /** The whole stock (the sum of the locations, if there are any) or the fill level. */
     quantity: number
     minQuantity: number | null
     unit: string | null
@@ -99,6 +107,13 @@ type InventoryItem = {
     status: InventoryStockStatus
     /** Compound material: the items this one works with (the link counts for both, wherever it was set). */
     compatibleItemIds: string[]
+    // master data ("Artikelstamm"); the website is always http(s)
+    supplier?: string | null
+    supplierPhone?: string | null
+    supplierWebsite?: string | null
+    articleNumber?: string | null
+    /** Price of one unit (or container) in euro. */
+    price?: number | null
 }
 
 type InventoryItemInput = Omit<InventoryItem, 'id' | 'status'>
@@ -319,7 +334,7 @@ export type {
     LogbookKind, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
-    InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
+    InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
     TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail
 }

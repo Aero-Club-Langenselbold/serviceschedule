@@ -474,3 +474,25 @@ it ('Warns when a student is entered twice for the same instructor', async () =>
   // the entry stays as it was
   expect(page.findAll('[data-training-entry]')).toHaveLength(1)
 })
+
+it ('Lets winch book administrators retire a rope of today, a new one takes its place', async () => {
+  // members do not retire ropes
+  let page = await mountWinch()
+  expect(page.find('[data-retire-rope]').exists()).toBe(false)
+  expect(page.find('[data-retired]').exists()).toBe(false)
+
+  page = await mountWinch('testoperationsadmin')
+  await page.find('[data-rope="r1"] [data-retire-rope]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-retire-total]')).not.toBeNull())
+  expect(document.body.querySelector('[data-retire-total]')!.textContent).toBe('Launches in total: 1514')
+  expect(document.body.textContent).toContain('A new rope “Seil 1” without launches and incidents takes its place.')
+  const comment = document.body.querySelector('[data-retire-comment]') as HTMLTextAreaElement
+  comment.value = 'Verschlissen'
+  comment.dispatchEvent(new Event('input'))
+  const loads = calls().filter(call => call.url === '/maintenance/winch/days/today').length
+  ;(document.body.querySelector('[data-retire-confirm]') as HTMLButtonElement).click()
+  await flushPromises()
+  expect(lastCall('/maintenance/winch/settings/ropes/r1/retire')!.options).toMatchObject({ method: 'POST', body: { comment: 'Verschlissen' } })
+  // the page of today is loaded again
+  await vi.waitFor(() => expect(calls().filter(call => call.url === '/maintenance/winch/days/today').length).toBeGreaterThan(loads))
+})

@@ -98,6 +98,10 @@ public final class WinchDtos {
     public record OptionUpdateRequest(@NotBlank @Size(max = 100) String name, boolean active) {
     }
 
+    /** Retires a rope and puts a new one with the same name in its place; comment: why, optional. */
+    public record RetireRopeRequest(@Size(max = 500) String comment) {
+    }
+
     /** Sets the total of a rope, e.g. 0 to reset it. */
     public record LaunchTotalRequest(@NotNull @PositiveOrZero @Max(MAX_LAUNCH_TOTAL) Integer launchTotal) {
     }
@@ -163,10 +167,11 @@ public final class WinchDtos {
 
     /**
      * launches: of the rope on that day; launchTotal: of the rope in total (as in the settings), as of now;
-     * launchesUpdatedBy/At: who changed the count of that day last.
+     * launchesUpdatedBy/At: who changed the count of that day last; retiredOn: the day the rope was retired ("ausgebucht",
+     * its launches and incidents are closed), null while in use.
      */
     public record RopeEntries(OptionRef rope, RemarkResponse remark, List<IncidentResponse> incidents, List<PhotoResponse> photos,
-            int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt) {
+            int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt, LocalDate retiredOn) {
     }
 
     /**

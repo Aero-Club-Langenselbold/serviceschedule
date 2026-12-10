@@ -11,7 +11,7 @@ const lastCall = (url: string) => calls().filter(call => call.url === url).at(-1
 const aircraftTypes: AircraftTypeOption[] = [{ category: 'AIRCRAFT', type: 'ASK 21' }, { category: 'OTHER', type: 'Winde' }]
 
 const grease: InventoryItem = {
-  id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null,
+  id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', stocks: [], counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null,
   comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK', compatibleItemIds: ['i7']
 }
 const pin: InventoryItem = { ...grease, id: 'i7', name: 'Sicherungsstift', kind: 'SPARE_PART', counting: 'COUNT', compatibleItemIds: ['i6'] }
@@ -111,4 +111,91 @@ it ('Starts a new item without compound material', async () => {
   setName('Mutter M8')
   await submit()
   expect(lastCall('/maintenance/inventory')!.options.body).toMatchObject({ name: 'Mutter M8', compatibleItemIds: [] })
+})
+
+it ('Takes the stock as a typed value without steppers', async () => {
+  const wrapper = await mountForm({ item: pin })
+  const stock = wrapper.findAllComponents({ name: 'UInputNumber' }).find(input => input.vm.$attrs['data-testid'] === 'inventory-quantity')!
+  expect(stock.props('increment')).toBe(false)
+  expect(stock.props('decrement')).toBe(false)
+})
+
+it ('Saves the master data and checks phone and website', async () => {
+  await mountForm({ item: { ...pin, supplier: 'Meier', supplierPhone: null, supplierWebsite: null, articleNumber: null, price: 4.2 } })
+  const input = (testId: string) => document.body.querySelector<HTMLInputElement>(`[data-testid="${testId}"] input, input[data-testid="${testId}"]`)!
+  const type = async (testId: string, value: string) => {
+    input(testId).value = value
+    input(testId).dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+  expect(input('inventory-supplier').value).toBe('Meier')
+  const save = () => document.body.querySelector<HTMLButtonElement>('button[form="inventory-form"]')!
+
+  await type('inventory-website', 'keine website')
+  expect(document.body.textContent).toContain('Not a valid website address.')
+  expect(save().disabled).toBe(true)
+  await type('inventory-website', 'www.meier.de')
+  await type('inventory-phone', 'call me')
+  expect(document.body.textContent).toContain('Only digits')
+  expect(save().disabled).toBe(true)
+  await type('inventory-phone', '06184 1234')
+  await type('inventory-article-number', ' P-7 ')
+  expect(save().disabled).toBe(false)
+
+  await submit()
+  expect(lastCall('/maintenance/inventory/i7')!.options.body).toMatchObject({
+    supplier: 'Meier', supplierPhone: '06184 1234', supplierWebsite: 'www.meier.de', articleNumber: 'P-7', price: 4.2
+  })
+})
+
+it ('Keeps a stock per storage location that adds up to the total', async () => {
+  await mountForm({ item: { ...pin, quantity: 5, unit: 'Stk.', stocks: [] } })
+  const rows = () => [...document.body.querySelectorAll('[data-stock-row]')]
+  const click = async (selector: string, index = 0) => {
+    document.body.querySelectorAll<HTMLButtonElement>(selector)[index]!.click()
+    await flushPromises()
+  }
+  const typeIn = async (input: HTMLInputElement, value: string) => {
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+
+  // the first location takes over the stock kept without location
+  await click('[data-add-location]')
+  expect(rows()).toHaveLength(1)
+  expect(document.body.querySelector('[data-testid="inventory-quantity"]')).toBeNull()
+  expect(document.body.querySelector('[data-stock-total]')!.textContent).toContain('Total stock: 5 Stk.')
+  // a location needs a name, and each name once
+  expect(document.body.textContent).toContain('Every storage location needs a name.')
+  await typeIn(rows()[0]!.querySelector('input')!, 'Regal A')
+  await click('[data-add-location]')
+  await typeIn(rows()[1]!.querySelector('input')!, 'regal a')
+  expect(document.body.textContent).toContain('Each storage location may appear only once.')
+  expect(document.body.querySelector<HTMLButtonElement>('button[form="inventory-form"]')!.disabled).toBe(true)
+  await typeIn(rows()[1]!.querySelector('input')!, 'Keller')
+  expect(document.body.querySelector<HTMLButtonElement>('button[form="inventory-form"]')!.disabled).toBe(false)
+
+  await submit()
+  expect(lastCall('/maintenance/inventory/i7')!.options.body).toMatchObject({
+    quantity: 5, stocks: [{ location: 'Regal A', quantity: 5 }, { location: 'Keller', quantity: 0 }]
+  })
+})
+
+it ('Gives the stock back to the item when the last location is removed', async () => {
+  await mountForm({ item: { ...pin, quantity: 4, stocks: [{ location: 'Regal A', quantity: 4 }] } })
+  document.body.querySelector<HTMLButtonElement>('[data-remove-location]')!.click()
+  await flushPromises()
+  expect(document.body.querySelector('[data-stock-row]')).toBeNull()
+  await submit()
+  expect(lastCall('/maintenance/inventory/i7')!.options.body).toMatchObject({ quantity: 4, stocks: [] })
+})
+
+it ('Lists only the names of the locations of a fill level', async () => {
+  await mountForm({ item: { ...grease, stocks: [{ location: 'Winde', quantity: 0 }] } })
+  expect(document.body.querySelectorAll('[data-stock-row]')).toHaveLength(1)
+  expect(document.body.querySelector('[data-stock-quantity]')).toBeNull()
+  expect(document.body.querySelector('[data-stock-total]')).toBeNull()
+  await submit()
+  expect(lastCall('/maintenance/inventory/i6')!.options.body).toMatchObject({ quantity: 2, stocks: [{ location: 'Winde', quantity: 0 }] })
 })

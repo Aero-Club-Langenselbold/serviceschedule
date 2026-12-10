@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import InventoryHistory from '~/components/maintenance/inventory-history.vue'
 
 const item = {
-  id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', location: 'Regal A',
+  id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', stocks: [{ location: 'Regal A', quantity: 2 }],
   comment: null, category: null, aircraftTypes: [], status: 'LOW'
 }
 

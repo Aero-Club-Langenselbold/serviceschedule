@@ -39,12 +39,35 @@ it ('Shows the spare parts with the aircraft types they fit and filters them', a
   expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i3'])
 })
 
-it ('Lets every user count a fill level', async () => {
+it ('Shows the stock without changing it in the list', async () => {
   const page = await mountInventory()
-  const low = page.find('[data-item="i2"]').findAll('button').find(button => button.text() === 'Low')!
-  await low.trigger('click')
-  expect(low.attributes('aria-pressed')).toBe('true')
-  await vi.waitFor(() => expect(page.find('[data-item="i2"]').text()).toContain('Running low'))
+  expect(page.find('[data-item="i1"] [data-stock]').text()).toBe('2 Dosen')
+  expect(page.find('[data-item="i2"] [data-stock]').text()).toBe('Enough')
+  // no steppers or level buttons any more
+  expect(page.find('[data-item] input').exists()).toBe(false)
+  expect(page.find('[data-item="i2"]').findAll('button').some(button => button.text() === 'Low')).toBe(false)
+  // a full fill level cannot receive more
+  expect(page.find('[data-item="i2"] [data-receipt]').attributes('disabled')).toBeDefined()
+  expect(page.find('[data-item="i1"] [data-receipt]').attributes('disabled')).toBeUndefined()
+})
+
+it ('Lets every user book a goods receipt', async () => {
+  await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
+  const page = await mountSuspended(Inventory, { route: '/maintenance/inventory', global: { stubs: { ConfirmationDialog: true, MaintenanceInventoryHistory: true } } })
+  await vi.waitFor(() => expect(page.find('[data-item="i1"]').exists()).toBe(true))
+
+  await page.find('[data-item="i1"] [data-receipt]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('#inventory-receipt')).not.toBeNull())
+  page.findComponent({ name: 'MaintenanceInventoryReceipt' }).findComponent({ name: 'UInputNumber' }).vm.$emit('update:modelValue', 4)
+  await flushPromises()
+  document.body.querySelector('#inventory-receipt')!.dispatchEvent(new Event('submit'))
+
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/inventory/i1/receipt')).toBe(true))
+  expect(calls.filter(call => call.url === '/maintenance/inventory/i1/receipt').at(-1)!.options).toMatchObject({ method: 'POST', body: { quantity: 4 } })
+  await vi.waitFor(() => expect(page.find('[data-item="i1"] [data-stock]').text()).toBe('6 Dosen'))
+  expect(page.find('[data-item="i1"]').text()).not.toContain('Running low')
+  page.unmount()
 })
 
 it ('Offers the administration only to maintenance administrators', async () => {
@@ -123,4 +146,29 @@ it ('Names the compound material an item works with', async () => {
   expect(page.find('[data-item="i1"] [data-item-compatible]').text()).toBe('Works with: Reifenschlauch 4.00-4')
   expect(page.find('[data-item="i2"] [data-item-compatible]').text()).toBe('Works with: Batterie 12 V')
   expect(page.find('[data-item="i6"] [data-item-compatible]').exists()).toBe(false)
+})
+
+it ('Shows the master data of an item with phone and website as links', async () => {
+  const page = await mountInventory()
+  const master = page.find('[data-item="i1"] [data-item-master]')
+  expect(master.text()).toContain('Flugsportbedarf Meier')
+  expect(master.text()).toContain('Art. no. P-100')
+  expect(master.find('[data-item-price]').text()).toMatch(/12\.50.*per Dosen/)
+  expect(master.find('[data-item-phone]').attributes('href')).toBe('tel:+496184123450')
+  const website = master.find('[data-item-website]')
+  expect(website.attributes('href')).toBe('https://www.meier.de/')
+  expect(website.attributes('rel')).toContain('noopener')
+  expect(website.text()).toBe('www.meier.de')
+  // items without master data have no line for it
+  expect(page.find('[data-item="i2"] [data-item-master]').exists()).toBe(false)
+})
+
+it ('Shows the stock of every storage location and finds items by location', async () => {
+  const page = await mountInventory('testuser', '/maintenance/inventory?kind=SPARE_PART')
+  expect(page.find('[data-item="i5"] [data-item-locations]').text()).toBe('Keller: 1 Satz · Werkstattwagen: 0 Satz')
+  expect(page.find('[data-item="i5"] [data-stock]').text()).toBe('1 Satz')
+  expect(page.find('[data-item="i4"] [data-item-locations]').exists()).toBe(false)
+
+  await page.find('input[placeholder="Search items"]').setValue('werkstatt')
+  expect(page.findAll('[data-item]').map(item => item.attributes('data-item'))).toEqual(['i5'])
 })

@@ -174,11 +174,11 @@ function createState() {
     // material of the inventory recorded on defects, by defect id
     defectMaterials: {} as Record<string, any[]>,
     inventory: [
-      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
-      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
+      { id: 'i1', name: 'Motoröl', kind: 'CONSUMABLE', stocks: [], counting: 'COUNT', quantity: 10, minQuantity: null, unit: 'l', comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
+      { id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', stocks: [], counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
       // consumables of a category, like spare parts
-      { id: 'i3', name: 'Seilfett', kind: 'CONSUMABLE', location: null, counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK', compatibleItemIds: [] },
-      { id: 'i4', name: 'Haubenpolitur', kind: 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 3, minQuantity: null, unit: 'Dosen', comment: null, category: 'AIRCRAFT', aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
+      { id: 'i3', name: 'Seilfett', kind: 'CONSUMABLE', stocks: [], counting: 'LEVEL', quantity: 2, minQuantity: null, unit: null, comment: null, category: 'OTHER', aircraftTypes: ['Winde'], status: 'OK', compatibleItemIds: [] },
+      { id: 'i4', name: 'Haubenpolitur', kind: 'CONSUMABLE', stocks: [], counting: 'COUNT', quantity: 3, minQuantity: null, unit: 'Dosen', comment: null, category: 'AIRCRAFT', aircraftTypes: [], status: 'OK', compatibleItemIds: [] },
     ] as any[],
     notifications: [
       { id: 'n1', type: 'DEFECT_ASSIGNED', createdAt: time('2026-11-10', '11:00'), read: false, actor: { id: 'u-admin', name: 'admin@example.org' }, defect: { id: 'd1', title: 'Riss in der Haube', aircraftId: 'a1', aircraftLabel: 'D-1234', status: 'OPEN' } },
@@ -209,6 +209,8 @@ function createState() {
       instructors: ['p3'] as string[],
       students: ['p2'] as string[],
       trainings: [{ id: 'wtr-old', date: `${new Date().getFullYear()}-05-01`, instructorId: 'p3', studentId: 'p2', launches: 5 }] as any[],
+      // totals set by administrators as in the backend: total = offset + what the winch book holds; gone with the role
+      totals: {} as Record<string, { launchOffset: number, dayOffset: number, setAt: string, setBy: { id: string, name: string } | null }>,
     },
     winch: {
       // the service of the winch drivers chosen in the settings, null: none
@@ -216,10 +218,12 @@ function createState() {
       // the equipment the winch book is linked to (defect book, logbook), null: none
       defectAircraft: null as { id: string, label: string } | null,
       logbookTexts: LOGBOOK_TEXTS.map(text => ({ ...text })),
+      // the totals of retired ropes as kept at the retirement (statistics)
+      retiredRopes: [] as any[],
       ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, launchOffset: 0 },
         { id: 'r2', name: 'Seil 2', position: 1, active: true, launchOffset: 0 },
-        // launchOffset: correction of the total as in the backend (total = offset + launches of all days)
+        // launchOffset: correction of the total as in the backend (total = offset + launches of all days); retiredOn: retired ("ausgebucht")
       ] as any[],
       incidentTypes: ['Seilriss', 'Sollbruchstellenriss', 'Vorseilriss', 'Schlaufe', 'Sonstiges']
         .map((name, position) => ({ id: `t${position + 1}`, name, position, active: true, questions: position === 0
@@ -811,7 +815,7 @@ export class MockApi {
         inventory: ['MAINTENANCE', 'OPERATIONS'], alarm: ['ALARM'], schedule: ['SCHEDULE'],
       }
       if (!needs[m[1]!]!.some(right => rights.includes(right))) return new HttpError(403)
-      return statisticsOf(m[1]!, query)
+      return statisticsOf(m[1]!, query, this.state.winch.retiredRopes)
     }
     if (key === 'GET /alarm/page') return page_(s.alarms, query)
 
@@ -843,8 +847,11 @@ export class MockApi {
       return {
         students: t.students.map((id: string) => {
           const rows = t.trainings.filter((row: any) => row.studentId === id).sort((a: any, b: any) => b.date.localeCompare(a.date))
-          return { member: this.trainingMember(id), launches: sum(rows), days: days(rows), lastDate: rows[0]?.date ?? null, since: new Date().toISOString(),
-            entries: rows.map((row: any) => ({ id: row.id, date: row.date, instructorName: this.trainingMember(row.instructorId)?.name, launches: row.launches })) }
+          const totals = t.totals[id]
+          return { member: this.trainingMember(id), launches: (totals?.launchOffset ?? 0) + sum(rows), days: (totals?.dayOffset ?? 0) + days(rows),
+            lastDate: rows[0]?.date ?? null, since: new Date().toISOString(),
+            entries: rows.map((row: any) => ({ id: row.id, date: row.date, instructorName: this.trainingMember(row.instructorId)?.name, launches: row.launches })),
+            recordedLaunches: sum(rows), recordedDays: days(rows), totalsSetAt: totals?.setAt ?? null, totalsSetBy: totals?.setBy ?? null }
         }).sort((a: any, b: any) => byName(a.member, b.member)),
         instructors: t.instructors.map((id: string) => {
           const rows = t.trainings.filter((row: any) => row.instructorId === id)
@@ -862,8 +869,23 @@ export class MockApi {
       if (!this.trainingMember(id)) return new HttpError(404)
       if (body.instructor && !t.instructors.includes(id) && !this.winchDriver(id)) return new HttpError(400)
       t.instructors = t.instructors.filter((other: string) => other !== id).concat(body.instructor ? [id] : [])
-      if (!body.student) t.trainings = t.trainings.filter((row: any) => row.studentId !== id)
+      if (!body.student) {
+        t.trainings = t.trainings.filter((row: any) => row.studentId !== id)
+        delete t.totals[id]
+      }
       t.students = t.students.filter((other: string) => other !== id).concat(body.student ? [id] : [])
+      return overview()
+    }
+    const totals = path.match(/^\/winch-training\/students\/([^/]+)\/totals$/)
+    if (method === 'PUT' && totals) {
+      const id = totals[1]!
+      if (!t.students.includes(id)) return new HttpError(404)
+      const { launches, days } = body ?? {}
+      const valid = (value: any, max: number) => Number.isInteger(value) && value >= 0 && value <= max
+      if (!valid(launches, 99_999) || !valid(days, 9_999) || days > launches || (launches > 0 && days === 0)) return new HttpError(400)
+      const rows = t.trainings.filter((row: any) => row.studentId === id)
+      t.totals[id] = { launchOffset: launches - rows.reduce((total: number, row: any) => total + row.launches, 0),
+        dayOffset: days - new Set(rows.map((row: any) => row.date)).size, setAt: new Date().toISOString(), setBy: person(this.caller) }
       return overview()
     }
     return undefined
@@ -887,7 +909,8 @@ export class MockApi {
     const counted = (rope: any) => Object.values<any>(w.days).reduce((sum, day) => sum + (day.launches?.[rope.id]?.count ?? 0), 0)
     const total = (rope: any) => (rope.launchOffset ?? 0) + counted(rope)
     const settings = () => ({
-      ropes: [...w.ropes].sort((a, b) => a.position - b.position).map(({ launchOffset, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
+      ropes: [...w.ropes].filter(o => !o.retiredOn).sort((a, b) => a.position - b.position)
+        .map(({ launchOffset, retiredOn, ...o }) => ({ ...o, launchTotal: total({ ...o, launchOffset }), used: used('ropes', o.id) })),
       incidentTypes: [...w.incidentTypes].sort((a, b) => a.position - b.position).map(o => ({ ...o, materials: o.materials ?? [], launchTotal: null, used: used('incident-types', o.id) })),
       defectAircraft: w.defectAircraft ?? null,
       winchDriverService: w.driverService,
@@ -897,6 +920,9 @@ export class MockApi {
     const serviceOptions = () => [...this.state.services.map((service: any) => ({ id: service.id, name: service.servicename })),
       { id: 's-winch', name: 'Windenfahrer' }].sort((a, b) => a.name.localeCompare(b.name))
     const ref = (o: any) => ({ id: o.id, name: o.name, active: o.active })
+    // the days with launches or incidents of a rope
+    const datesOf = (rope: any) => Object.entries<any>(w.days)
+      .filter(([, day]) => !!day.launches?.[rope.id] || day.incidents.some((i: any) => i.ropeId === rope.id)).map(([date]) => date).sort()
     const typeRef = (o: any) => ({ id: o.id, name: o.name, questions: o.questions ?? [], materialItemIds: (o.materials ?? []).map((item: any) => item.id) })
     const remark = (text: string | null, version: number | null, by: any) => ({ text, version: text ? version : null, updatedBy: text ? by : null, updatedAt: text ? new Date().toISOString() : null })
     const touch = (date: string) => {
@@ -923,7 +949,8 @@ export class MockApi {
       const isToday = date === today()
       const mine = (p: any) => manage || (isToday && p?.id === me.id)
       const ropes = w.ropes.filter((r: any) => (isToday && r.active) || (day && (day.incidents.some((i: any) => i.ropeId === r.id)
-        || day.photos.some((p: any) => p.ropeId === r.id) || day.ropeRemarks[r.id] || day.launches?.[r.id]))).sort((a: any, b: any) => a.position - b.position)
+        || day.photos.some((p: any) => p.ropeId === r.id) || day.ropeRemarks[r.id] || day.launches?.[r.id])))
+        .sort((a: any, b: any) => a.position - b.position || Number(!!a.retiredOn) - Number(!!b.retiredOn))
       return {
         date, today: isToday, exists: !!day,
         remark: remark(day?.remark ?? null, day?.remarkVersion ?? null, day?.remarkUpdatedBy),
@@ -939,6 +966,7 @@ export class MockApi {
           launchTotal: total(r),
           launchesUpdatedBy: day?.launches?.[r.id]?.by ?? null,
           launchesUpdatedAt: day?.launches?.[r.id] ? new Date().toISOString() : null,
+          retiredOn: r.retiredOn ?? null,
         })),
         incidentTypes: isToday ? w.incidentTypes.filter((t: any) => t.active).sort((a: any, b: any) => a.position - b.position).map(typeRef) : [],
         // the winch book is not linked to equipment here, so there is no logbook entry
@@ -961,6 +989,21 @@ export class MockApi {
       if (!manage) return new HttpError(403)
       if (w.logbookTexts.some((text: any) => typeof body.texts?.[text.key] !== 'string' || !body.texts[text.key].trim())) return new HttpError(400)
       w.logbookTexts.forEach((text: any) => { text.template = body.texts[text.key] })
+      return settings()
+    }
+    if ((m = key.match(/^POST \/settings\/ropes\/([^/]+)\/retire$/))) {
+      if (!manage) return new HttpError(403)
+      const rope = w.ropes.find((o: any) => o.id === m![1] && !o.retiredOn)
+      if (!rope) return new HttpError(404)
+      const dates = datesOf(rope)
+      const incidents = Object.values<any>(w.days).flatMap(day => day.incidents.filter((i: any) => i.ropeId === rope.id))
+      w.retiredRopes.unshift({ id: rope.id, name: rope.name, usedFrom: dates[0] ?? today(), usedTo: today(), days: dates.length, launches: Math.max(0, total(rope)),
+        incidents: [...w.incidentTypes].sort((a, b) => a.position - b.position)
+          .map(type => ({ typeId: type.id, typeName: type.name, incidents: incidents.filter((i: any) => i.typeId === type.id).length }))
+          .filter(row => row.incidents > 0),
+        comment: body?.comment || null, retiredBy: me, retiredAt: new Date().toISOString() })
+      Object.assign(rope, { retiredOn: today(), active: false })
+      w.ropes.push({ id: `${rope.id}-${w.ropes.length + 1}`, name: rope.name, position: rope.position, active: true, launchOffset: 0 })
       return settings()
     }
     if ((m = key.match(/^PUT \/settings\/ropes\/([^/]+)\/launch-total$/))) {
@@ -1098,7 +1141,7 @@ class RawResponse {
 }
 
 /** Small evaluations per area for the statistics page; the period is echoed back. */
-function statisticsOf(area: string, query: URLSearchParams) {
+function statisticsOf(area: string, query: URLSearchParams, retiredRopes: any[] = []) {
   const period = { from: query.get('from'), to: query.get('to') }
   const months = ['01', '02', '03', '04', '05', '06'].map(month => `${(query.get('from') ?? '2026').slice(0, 4)}-${month}`)
   const monthRows = (keys: string[]) => months.map((month, index) => ({ month, counts: Object.fromEntries(keys.map((key, k) => [key, (index + k) % 4])) }))
@@ -1108,8 +1151,10 @@ function statisticsOf(area: string, query: URLSearchParams) {
       ...period, days: 12, launches: 340,
       incidentTypes: [{ id: 't1', name: 'Seilriss', active: true }, { id: 't2', name: 'Schlaufe', active: true }],
       incidents: { t1: 4, t2: 2 },
-      ropes: [{ rope: { id: 'r1', name: 'Seil 1', active: true }, days: 12, launches: 200, incidents: { t1: 3, t2: 1 } },
-        { rope: { id: 'r2', name: 'Seil 2', active: true }, days: 9, launches: 140, incidents: { t1: 1, t2: 1 } }],
+      ropes: [{ rope: { id: 'r1', name: 'Seil 1', active: true }, days: 12, launches: 200, incidents: { t1: 3, t2: 1 }, retiredOn: null },
+        { rope: { id: 'r2', name: 'Seil 2', active: true }, days: 9, launches: 140, incidents: { t1: 1, t2: 1 }, retiredOn: null }],
+      // the ropes retired in the winch book (every one, without looking at the period)
+      retiredRopes,
       drivers: [{ driver: anna, days: 8, launches: 230, incidents: { t1: 3, t2: 0 } }],
       months: months.map((month, index) => ({ month, days: 2, launches: 40 + index * 10, incidents: { t1: index % 2, t2: index % 3 === 0 ? 1 : 0 } })),
     }

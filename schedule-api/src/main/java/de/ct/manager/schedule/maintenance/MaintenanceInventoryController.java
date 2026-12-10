@@ -20,7 +20,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.DuplicateRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
-import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryQuantityRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryReceiptRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingResponse;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -49,12 +49,12 @@ public class MaintenanceInventoryController {
         return ResponseEntity.ok(inventoryService.getHistory(id));
     }
 
-    /** Every signed in user counts the stock. */
-    @PutMapping("/{id}/quantity")
+    /** Every signed in user books goods receipts; the list changes the stock nowhere else. */
+    @PostMapping("/{id}/receipt")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<InventoryItemResponse> count(@PathVariable String id, @Valid @RequestBody InventoryQuantityRequest request,
+    public ResponseEntity<InventoryItemResponse> receive(@PathVariable String id, @Valid @RequestBody InventoryReceiptRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(inventoryService.count(id, request.quantity(), currentUser));
+        return ResponseEntity.ok(inventoryService.receive(id, request.quantity(), request.location(), currentUser));
     }
 
     /** A stocktaking: maintenance administrators correct the stock of the counted items to what they really found. */

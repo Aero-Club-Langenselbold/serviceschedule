@@ -30,6 +30,9 @@ it ('Shows an earlier day read only', async () => {
   expect(launches.find('[data-launch-total]').text()).toBe('Total: 1514')
   expect(launches.find('[data-launches-input]').exists()).toBe(false)
   expect(launches.find('[data-count-launch]').exists()).toBe(false)
+  // the rope was retired since: marked, and nobody retires it again
+  expect(page.find('[data-rope="r1"] [data-retired]').text()).toBe('Retired on 12/01/2026')
+  expect(page.find('[data-retire-rope]').exists()).toBe(false)
   // the day is an entry in the logbook of the winch, which lists the earlier days
   expect(page.find('[data-logbook-entry]').attributes('href')).toBe('/maintenance/logbook?aircraft=w1&entry=lb-winch')
 })

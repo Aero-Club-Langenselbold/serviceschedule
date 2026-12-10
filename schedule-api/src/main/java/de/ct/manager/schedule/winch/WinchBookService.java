@@ -121,6 +121,7 @@ public class WinchBookService {
     private final ParticipantRepository participantRepository;
     private final ServiceRepository serviceRepository;
     private final WinchLogbookTexts logbookTexts;
+    private final WinchRopeRetirementRepository retirementRepository;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
@@ -129,7 +130,7 @@ public class WinchBookService {
             @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements, WinchLogbook logbook,
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
-            WinchLogbookTexts logbookTexts) {
+            WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -150,6 +151,7 @@ public class WinchBookService {
         this.trainingRoles = trainingRoles;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
+        this.retirementRepository = retirementRepository;
         this.logbookTexts = logbookTexts;
     }
 
@@ -167,7 +169,8 @@ public class WinchBookService {
 
     private Options<? extends WinchOption> options(WinchOptionKind kind) {
         return switch (kind) {
-            case ROPES -> new Options<>(ropeRepository, ropeRepository::findAllByOrderByPositionAscNameAsc, WinchRope::new,
+            // retired ropes are no option any more: not listed, not renamed, their names free again
+            case ROPES -> new Options<>(ropeRepository, ropeRepository::findInUse, this::newRope,
                     rope -> incidentRepository.existsByRope(rope) || photoRepository.existsByRope(rope) || ropeDayRepository.existsByRope(rope)
                             || launchRepository.existsByRope(rope),
                     () -> Stream.of(incidentRepository.findUsedRopeIds(), photoRepository.findUsedRopeIds(), ropeDayRepository.findUsedRopeIds(),
@@ -177,6 +180,13 @@ public class WinchBookService {
             case INCIDENT_TYPES -> new Options<>(typeRepository, typeRepository::findAllByOrderByPositionAscNameAsc, WinchIncidentType::new,
                     incidentRepository::existsByType, () -> new HashSet<>(incidentRepository.findUsedTypeIds()), "Incident type");
         };
+    }
+
+    /** A rope put into service today. */
+    private WinchRope newRope() {
+        WinchRope rope = new WinchRope();
+        rope.setInServiceSince(today());
+        return rope;
     }
 
     @Transactional(readOnly = true)
@@ -339,9 +349,58 @@ public class WinchBookService {
     public SettingsResponse setLaunchTotal(String ropeId, int launchTotal, UserDetailsImpl currentUser) {
         access.requireManageWinch(currentUser);
         WinchRope rope = findRope(ropeId);
+        requireNotRetired(rope);
         rope.setLaunchOffset(Math.toIntExact(launchTotal - launchRepository.sumOfRope(rope)));
         ropeRepository.save(rope);
         log.info("User {} set the launch total of '{}' to {}", currentUser.getUsername(), rope.getName(), launchTotal);
+        return getSettings();
+    }
+
+    /**
+     * Retires a rope ("Seil ausbuchen", winch book administrators): keeps its totals (launches incl. the offset, days and
+     * incidents by type, in service from – to) for the statistics, takes it out of use and puts a new rope with the same
+     * name and position in its place, without launches and incidents. The old rope stays with its entries in the book.
+     * A retired rope or one not in the list {@code 404}.
+     */
+    @Transactional
+    public SettingsResponse retireRope(String ropeId, String comment, UserDetailsImpl currentUser) {
+        access.requireManageWinch(currentUser);
+        WinchRope rope = ropeRepository.findInUse().stream().filter(candidate -> candidate.getId().equals(ropeId)).findFirst()
+                .orElseThrow(() -> MaintenanceAccess.notFound("Rope"));
+        LocalDate today = today();
+        java.util.TreeSet<LocalDate> dates = new java.util.TreeSet<>(launchRepository.findDatesOfRope(rope));
+        dates.addAll(incidentRepository.findDatesOfRope(rope));
+        Map<String, Integer> positions = typeRepository.findAllByOrderByPositionAscNameAsc().stream()
+                .collect(Collectors.toMap(WinchIncidentType::getId, WinchIncidentType::getPosition));
+
+        WinchRopeRetirement retirement = new WinchRopeRetirement();
+        retirement.setRope(rope);
+        retirement.setRopeName(rope.getName());
+        LocalDate first = dates.isEmpty() ? null : dates.first();
+        retirement.setUsedFrom(rope.getInServiceSince() != null && (first == null || !rope.getInServiceSince().isAfter(first)) ? rope.getInServiceSince() : first);
+        retirement.setUsedTo(today);
+        retirement.setDays(dates.size());
+        retirement.setLaunches(Math.toIntExact(Math.max(0, rope.getLaunchOffset() + launchRepository.sumOfRope(rope))));
+        retirement.setComment(blankToNull(comment));
+        retirement.setRetiredBy(access.currentUser(currentUser));
+        incidentRepository.countByTypeOfRope(rope).stream()
+                .map(row -> new WinchRetiredIncidents((WinchIncidentType) row[0], ((WinchIncidentType) row[0]).getName(), Math.toIntExact((Long) row[1])))
+                .sorted(Comparator.comparing((WinchRetiredIncidents row) -> positions.getOrDefault(row.getType().getId(), Integer.MAX_VALUE))
+                        .thenComparing(WinchRetiredIncidents::getTypeName))
+                .forEach(retirement.getIncidents()::add);
+
+        // the old rope frees its name before the new one takes it
+        rope.setRetirementKey(rope.getId());
+        rope.setActive(false);
+        ropeRepository.saveAndFlush(rope);
+        WinchRope successor = newRope();
+        successor.setName(rope.getName());
+        successor.setPosition(rope.getPosition());
+        ropeRepository.saveAndFlush(successor);
+        retirement.setSuccessor(successor);
+        retirementRepository.saveAndFlush(retirement);
+        log.info("User {} retired the rope '{}' after {} launches on {} days, new rope {}", currentUser.getUsername(), rope.getName(),
+                retirement.getLaunches(), retirement.getDays(), successor.getId());
         return getSettings();
     }
 
@@ -405,8 +464,14 @@ public class WinchBookService {
         return getSettings();
     }
 
+    /** An option of the list (a retired rope is none). */
+    private static <T extends WinchOption> T findOption(Options<T> options, String id) {
+        return options.all().get().stream().filter(option -> option.getId().equals(id)).findFirst()
+                .orElseThrow(() -> MaintenanceAccess.notFound(options.what()));
+    }
+
     private static <T extends WinchOption> void updateOption(Options<T> options, String id, String name, boolean active) {
-        T option = options.repository().findById(id).orElseThrow(() -> MaintenanceAccess.notFound(options.what()));
+        T option = findOption(options, id);
         option.setName(requireUniqueName(options.all().get(), name, id));
         option.setActive(active);
         options.repository().save(option);
@@ -422,7 +487,7 @@ public class WinchBookService {
     }
 
     private static <T extends WinchOption> boolean removeOption(Options<T> options, String id) {
-        T option = options.repository().findById(id).orElseThrow(() -> MaintenanceAccess.notFound(options.what()));
+        T option = findOption(options, id);
         if (options.used().test(option)) {
             option.setActive(false);
             options.repository().save(option);
@@ -615,6 +680,7 @@ public class WinchBookService {
         if (!isDeletable(day, incident.getDriver(), currentUser)) {
             throw new AccessDeniedException("Only own entries of today, or winch book administrators");
         }
+        requireNotRetired(incident.getRope());
         // the material goes back into the stock
         User actor = access.currentUser(currentUser);
         incident.getMaterials().forEach(material -> inventoryService.book(material.getItem(), -material.booked(), actor,
@@ -716,6 +782,7 @@ public class WinchBookService {
     @Transactional
     public DayDetail setLaunches(LocalDate date, String ropeId, int launches, UserDetailsImpl currentUser) {
         WinchRope rope = findRope(ropeId);
+        requireNotRetired(rope);
         Optional<WinchDay> existing = dayForRemark(date, currentUser);
         Optional<WinchLaunchCount> count = existing.flatMap(day -> launchRepository.findForUpdate(day, rope));
         if (count.isEmpty() && launches == 0) {
@@ -821,6 +888,13 @@ public class WinchBookService {
 
     private WinchRope findRope(String id) {
         return ropeRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Rope"));
+    }
+
+    /** The launches and incidents of a retired rope are closed: its totals were kept at the retirement. */
+    private static void requireNotRetired(WinchRope rope) {
+        if (rope.isRetired()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "'" + rope.getName() + "' is retired");
+        }
     }
 
     private static void requireActive(WinchOption option) {
@@ -945,13 +1019,14 @@ public class WinchBookService {
 
         // today every rope in use, plus those with entries; an earlier day only the ropes it has entries of
         Map<String, WinchRope> ropes = new LinkedHashMap<>();
-        Stream.concat(isToday ? ropeRepository.findAllByOrderByPositionAscNameAsc().stream().filter(WinchOption::isActive) : Stream.empty(),
+        Stream.concat(isToday ? ropeRepository.findInUse().stream().filter(WinchOption::isActive) : Stream.empty(),
                 Stream.of(incidents.stream().map(WinchIncident::getRope), photos.stream().map(WinchPhoto::getRope), remarks.stream().map(WinchRopeDay::getRope),
                         launches.values().stream().map(WinchLaunchCount::getRope))
                         .flatMap(Function.identity()))
                 .forEach(rope -> ropes.putIfAbsent(rope.getId(), rope));
+        // a retired rope after the new one with its name
         List<RopeEntries> ropeEntries = ropes.values().stream()
-                .sorted(Comparator.comparingInt(WinchRope::getPosition).thenComparing(WinchRope::getName))
+                .sorted(Comparator.comparingInt(WinchRope::getPosition).thenComparing(WinchRope::getName).thenComparing(WinchRope::isRetired))
                 .map(rope -> new RopeEntries(ref(rope),
                         remarks.stream().filter(remark -> remark.getRope().getId().equals(rope.getId())).findFirst()
                                 .map(remark -> new RemarkResponse(remark.getRemark(), remark.getVersion(), names.of(remark.getUpdatedBy()), remark.getUpdatedAt()))
@@ -975,7 +1050,8 @@ public class WinchBookService {
                         Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getLaunches).orElse(0),
                         rope.getLaunchOffset() + launchTotals.getOrDefault(rope.getId(), 0L),
                         Optional.ofNullable(launches.get(rope.getId())).map(count -> names.of(count.getUpdatedBy())).orElse(null),
-                        Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getUpdatedAt).orElse(null)))
+                        Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getUpdatedAt).orElse(null),
+                        rope.isRetired() ? retirementRepository.findByRope(rope).map(WinchRopeRetirement::getUsedTo).orElse(null) : null))
                 .toList();
 
         RemarkResponse remark = day.map(found -> new RemarkResponse(found.getRemark(), found.getVersion(), names.of(found.getRemarkUpdatedBy()),

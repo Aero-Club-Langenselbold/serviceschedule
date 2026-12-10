@@ -2,6 +2,7 @@ package de.ct.manager.schedule.winch;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -48,4 +49,26 @@ public class ParticipantWinchRole extends AbstractPersistentEntity {
 
     @Column(nullable = false)
     private Instant grantedAt = Instant.now();
+
+    /**
+     * Only students: corrections of the totals set by administrators (taken over from an earlier system or reset), total =
+     * offset + what the winch book holds. Negative after a reset.
+     */
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private int launchOffset;
+
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private int dayOffset;
+
+    /** When and by whom the totals were set last, null: never. */
+    private Instant totalsSetAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "totals_set_by_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User totalsSetBy;
 }

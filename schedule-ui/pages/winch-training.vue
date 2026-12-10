@@ -46,11 +46,20 @@
                     {{ $t('winchTraining.days', student.days) }}
                   </p>
                   <p v-if="student.lastDate" class="text-xs text-muted">{{ $t('winchTraining.lastDate', { date: formatDay(student.lastDate) }) }}</p>
+                  <p v-if="student.totalsSetAt" class="text-xs text-muted" data-totals-set>
+                    {{ $t('winchTraining.totals.setAt', { date: formatWhen(student.totalsSetAt), name: student.totalsSetBy?.name ?? $t('common.unknownUser') }) }}
+                  </p>
                 </div>
+                <UTooltip :text="$t('winchTraining.totals.edit')">
+                  <UButton
+                    icon="i-lucide-pencil-line" color="neutral" variant="ghost" :aria-label="$t('winchTraining.totals.edit')" data-edit-totals
+                    @click="totalsOf = student; totalsOpen = true"
+                  />
+                </UTooltip>
                 <ConfirmationDialog
                   variant="ghost" color="error" icon="i-lucide-user-minus" :loading="saving === student.member.id" :button-label="undefined" button-class=""
                   :tooltip="$t('winchTraining.revokeStudent')"
-                  :modal-title="$t('winchTraining.revokeStudentConfirm', { name: student.member.name, launches: student.launches })"
+                  :modal-title="$t('winchTraining.revokeStudentConfirm', { name: student.member.name, launches: student.recordedLaunches })"
                   :confirm-label="$t('winchTraining.revokeStudent')" :abort-label="$t('common.cancel')"
                   :on-confirm="() => revoke(student.member.id, { student: false })"
                 />
@@ -109,16 +118,18 @@
           </ul>
         </section>
       </div>
+      <MaintenanceWinchTrainingTotals v-model:open="totalsOpen" :student="totalsOf" @saved="overview = $event" />
     </template>
   </AppPage>
 </template>
 
 <script lang="ts" setup>
-import type { WinchTrainingMember, WinchTrainingOverview } from '~/types/winch'
+import type { WinchStudentSummary, WinchTrainingMember, WinchTrainingOverview } from '~/types/winch'
 
 /**
  * Winch training for operations and member administrators: who is winch student or instructor, the launches of the
  * students on how many days, and granting/revoking the roles. Revoking the student role deletes the student's launches.
+ * The totals of a student can be set (taken over from an earlier system) or reset to 0 after a long break.
  */
 definePageMeta({
   middleware: ['authenticated', 'winch-training']
@@ -126,7 +137,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const toast = useToast()
-const { formatDay } = useMaintenance()
+const { formatDay, formatWhen } = useMaintenance()
 const { canManageWinch, canUseWinch } = storeToRefs(useUserStore())
 
 const overview = ref<WinchTrainingOverview | null>(null)
@@ -134,6 +145,9 @@ const errorMessage = ref<string | null>(null)
 const memberId = ref<string | undefined>(undefined)
 const saving = ref<string | null>(null)
 const open = reactive<Record<string, boolean>>({})
+// the student whose totals are being set
+const totalsOf = ref<WinchStudentSummary | null>(null)
+const totalsOpen = ref(false)
 
 const memberItems = computed(() => (overview.value?.members ?? []).map(member => ({ label: member.name, value: member.id })))
 const chosen = computed(() => overview.value?.members.find(member => member.id === memberId.value) ?? null)

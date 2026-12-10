@@ -88,6 +88,19 @@ it ('Resets the total of a rope to 0 or sets it to another value', async () => {
   expect(calls()).toHaveLength(0)
 })
 
+it ('Retires a rope in the settings, a new one with the same name takes its place', async () => {
+  const page = await mountSettings()
+  expect(page.find('[data-option-list="incident-types"] [data-retire-rope]').exists()).toBe(false)
+  await page.find('[data-option="r1"] [data-retire-rope]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-retire-confirm]')).not.toBeNull())
+  ;(document.body.querySelector('[data-retire-confirm]') as HTMLButtonElement).click()
+  await flushPromises()
+  expect(lastCall('/maintenance/winch/settings/ropes/r1/retire')!.options).toMatchObject({ method: 'POST', body: { comment: null } })
+  await vi.waitFor(() => expect(page.find('[data-option="r1-new"]').exists()).toBe(true))
+  expect(names(page, 'ropes')).toEqual(['Seil 1', 'Seil 2', 'Altes Seil'])
+  expect((page.find('[data-option="r1-new"] [data-launch-total-input]').element as HTMLInputElement).value).toBe('0')
+})
+
 it ('Explains that used entries are only deactivated', async () => {
   const page = await mountSettings()
   expect(page.find('[data-option="r1"] confirmation-dialog-stub').attributes('confirmlabel')).toBe('Stop using')

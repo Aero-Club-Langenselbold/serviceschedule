@@ -41,6 +41,13 @@ it ('Shows every area to administrators and starts with the operations of the cu
   const ropes = page.find('[data-statistics-card="winch-ropes"]').text()
   expect(ropes).toContain('Seil 1')
   expect(ropes).toContain('Seil 2 (inactive)')
+  expect(ropes).toContain('Seil 1 (retired on 02/14/2026)')
+  // the retired ropes with their totals as kept at the retirement
+  const retired = page.find('[data-statistics-card="winch-retired-ropes"]').text()
+  expect(retired).toContain('04/05/2025 – 02/14/2026')
+  expect(retired).toContain('812')
+  expect(retired).toContain('Seilriss 6 · Schlaufe 2 · Gelöschte Art 1')
+  expect(retired).toContain('Test, Tina: Verschlissen')
   const drivers = page.find('[data-statistics-card="winch-drivers"]').text()
   expect(drivers).toContain('Test, Tina')
   expect(drivers).toContain('Unknown user')
@@ -61,6 +68,9 @@ it ('Filters the winch incidents by type without loading again', async () => {
   await page.find('[data-incident-type="wt1"]').trigger('click')
 
   expect(tile(page, 'winch-incidents')).toContain('1')
+  // the retired ropes follow the filter, a type deleted meanwhile always counts
+  expect(page.find('[data-statistics-card="winch-retired-ropes"]').text()).toContain('Schlaufe 2 · Gelöschte Art 1')
+  expect(page.find('[data-statistics-card="winch-retired-ropes"]').text()).not.toContain('Seilriss 6')
   expect(chartSeries(page, 'winch-incident-months').datasets.map(set => set.label)).toEqual(['Schlaufe'])
   expect(page.find('[data-incident-type="wt1"]').attributes('aria-pressed')).toBe('false')
   expect(statisticsCalls()).toHaveLength(loads)

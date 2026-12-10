@@ -30,7 +30,9 @@
             <UBadge v-if="item.status !== 'OK'" :color="stockColor(item.status)" variant="subtle" size="sm">{{ $t(`maintenance.inventory.status.${item.status}`) }}</UBadge>
           </div>
           <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <span v-if="item.location" class="inline-flex items-center gap-1"><UIcon name="i-lucide-map-pin" class="size-3.5" />{{ item.location }}</span>
+            <span v-if="item.stocks.length" class="inline-flex items-center gap-1" data-item-locations>
+              <UIcon name="i-lucide-map-pin" class="size-3.5" />{{ locationsLabel(item) }}
+            </span>
             <span v-if="item.category" class="inline-flex items-center gap-1" data-item-fits>
               <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
             </span>
@@ -41,29 +43,45 @@
               <UIcon name="i-lucide-arrow-down-to-line" class="size-3.5" />{{ $t('maintenance.inventory.minimum', { stock: formatStock({ ...item, quantity: item.minQuantity }) }) }}
             </span>
           </p>
+          <p v-if="hasMasterData(item)" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-item-master>
+            <span v-if="item.supplier" class="inline-flex items-center gap-1"><UIcon name="i-lucide-store" class="size-3.5" />{{ item.supplier }}</span>
+            <ULink v-if="item.supplierPhone" :href="`tel:${item.supplierPhone.replace(/[^0-9+]/g, '')}`" class="inline-flex items-center gap-1" data-item-phone>
+              <UIcon name="i-lucide-phone" class="size-3.5" />{{ item.supplierPhone }}
+            </ULink>
+            <ULink
+              v-if="item.supplierWebsite" :href="item.supplierWebsite" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1"
+              data-item-website
+            >
+              <UIcon name="i-lucide-globe" class="size-3.5" />{{ websiteLabel(item.supplierWebsite) }}
+            </ULink>
+            <span v-if="item.articleNumber" class="inline-flex items-center gap-1">
+              <UIcon name="i-lucide-barcode" class="size-3.5" />{{ $t('maintenance.inventory.articleNumberShort', { number: item.articleNumber }) }}
+            </span>
+            <span v-if="item.price !== null && item.price !== undefined" class="inline-flex items-center gap-1" data-item-price>
+              <UIcon name="i-lucide-euro" class="size-3.5" />{{ formatPrice(item) }}
+            </span>
+          </p>
           <p v-if="item.comment" class="flex items-start gap-1 text-sm text-default">
             <UIcon name="i-lucide-message-square" class="mt-0.5 size-3.5 shrink-0 text-muted" /><span class="whitespace-pre-line">{{ item.comment }}</span>
           </p>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-4">
-          <!-- Everybody counts the stock -->
-          <div class="flex items-center gap-2">
-            <template v-if="item.counting === 'COUNT'">
-              <UInputNumber
-                :model-value="item.quantity" :min="0" :max="1000000" class="w-36"
-                :aria-label="$t('maintenance.inventory.countOf', { name: item.name })"
-                @update:model-value="(value: number | null) => setQuantity(item, value ?? 0)"
-              />
-              <span class="max-w-16 truncate text-sm text-muted md:w-16">{{ item.unit }}</span>
-            </template>
-            <UFieldGroup v-else :aria-label="$t('maintenance.inventory.countOf', { name: item.name })">
-              <UButton
-                v-for="level in INVENTORY_LEVELS" :key="level" :label="levelName(level)" size="sm"
-                :color="item.quantity === level ? levelColor(level) : 'neutral'" :variant="item.quantity === level ? 'solid' : 'outline'"
-                :aria-pressed="item.quantity === level" class="w-18 justify-center sm:w-21" @click="setQuantity(item, level)"
-              />
-            </UFieldGroup>
+          <!-- The stock is only shown; everybody raises it by a goods receipt -->
+          <div class="flex items-center gap-3">
+            <span
+              v-if="item.counting === 'COUNT'" class="min-w-20 text-right font-medium tabular-nums text-highlighted"
+              :aria-label="$t('maintenance.inventory.countOf', { name: item.name })" data-stock
+            >{{ formatStock(item) }}</span>
+            <UBadge
+              v-else :color="levelColor(item.quantity)" variant="subtle" class="min-w-20 justify-center"
+              :aria-label="$t('maintenance.inventory.countOf', { name: item.name })" data-stock
+            >{{ levelName(item.quantity) }}</UBadge>
+            <UButton
+              color="neutral" variant="outline" icon="i-lucide-truck" :label="$t('maintenance.inventory.receipt')" size="sm"
+              :disabled="isFull(item)" :title="isFull(item) ? $t('maintenance.inventory.receiptFull') : undefined" data-receipt
+              @click="openReceipt(item)"
+            />
           </div>
 
           <div class="ml-auto flex shrink-0 gap-1">
@@ -87,6 +105,7 @@
 
     <MaintenanceInventoryForm v-model:open="formOpen" :item="edited" :kind="kind" :aircraft-types="aircraftTypes" :items="items" @saved="onSaved" />
     <MaintenanceInventoryHistory v-model:open="historyOpen" :item="historyItem" />
+    <MaintenanceInventoryReceipt v-model:open="receiptOpen" :item="receiptItem" @saved="onReceived" />
   </AppPage>
 </template>
 
@@ -98,7 +117,6 @@ definePageMeta({
 })
 
 const ALL_TYPES = 'all'
-const SAVE_DELAY = 600 // ms; clicks on a stepper are sent as one count
 
 const route = useRoute()
 const router = useRouter()
@@ -161,7 +179,8 @@ const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase(locale.value)
   return items.value
     .filter(item => item.kind === kind.value)
-    .filter(item => !query || item.name.toLocaleLowerCase(locale.value).includes(query) || item.location?.toLocaleLowerCase(locale.value).includes(query))
+    .filter(item => !query || item.name.toLocaleLowerCase(locale.value).includes(query)
+      || item.stocks.some(stock => stock.location.toLocaleLowerCase(locale.value).includes(query)))
     .filter(fitsFilter)
     .filter(item => !shortOnly.value || item.status !== 'OK')
 })
@@ -173,44 +192,42 @@ const compatibleNames = (item: InventoryItem) => item.compatibleItemIds
   .sort((a, b) => a!.localeCompare(b!))
   .join(', ')
 
+/** The storage locations, with their stock for items counted in units ("Regal A: 3 · Keller: 5"). */
+const locationsLabel = (item: InventoryItem) => item.counting === 'COUNT'
+  ? item.stocks.map(stock => t('maintenance.inventory.stockAtLocation', { location: stock.location, stock: formatStock({ ...item, quantity: stock.quantity }) })).join(' · ')
+  : item.stocks.map(stock => stock.location).join(', ')
+
+/** Master data ("Artikelstamm"): supplier, phone, website, article number, price. */
+const hasMasterData = (item: InventoryItem) => !!(item.supplier || item.supplierPhone || item.supplierWebsite || item.articleNumber)
+  || (item.price !== null && item.price !== undefined)
+/** The host and path of a website, without the scheme. */
+const websiteLabel = (website: string) => website.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+const formatPrice = (item: InventoryItem) => {
+  const price = new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }).format(item.price!)
+  return item.counting === 'COUNT' && item.unit ? t('maintenance.inventory.pricePer', { price, unit: item.unit }) : price
+}
+
 const LEVEL_COLORS = { 2: 'success', 1: 'warning', 0: 'error' } as const
 const levelColor = (level: number) => LEVEL_COLORS[level as 0 | 1 | 2]
 
-// --- counting: shown at once, saved after a short pause
+// --- goods receipt: the only change of the stock in the list
 
-const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const receiptOpen = ref(false)
+const receiptItem = ref<InventoryItem | null>(null)
+/** A fill level that is already "enough" cannot receive more. */
+const isFull = (item: InventoryItem) => item.counting === 'LEVEL' && item.quantity >= INVENTORY_LEVELS[0]
 
-const setQuantity = (item: InventoryItem, quantity: number) => {
-  item.quantity = quantity
-  clearTimeout(timers.get(item.id))
-  timers.set(item.id, setTimeout(() => saveQuantity(item), item.counting === 'LEVEL' ? 0 : SAVE_DELAY))
+const openReceipt = (item: InventoryItem) => {
+  receiptItem.value = item
+  receiptOpen.value = true
 }
 
-const saveQuantity = async (item: InventoryItem) => {
-  timers.delete(item.id)
-  const { data, error } = await useAPI<InventoryItem>(`/maintenance/inventory/${item.id}/quantity`, { method: 'PUT', body: { quantity: item.quantity } })
-  if (error.value || !data.value) {
-    toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
-    await fetchData()
-    return
-  }
-  // a later click may already wait to be saved; keep its quantity
-  const index = items.value.findIndex(entry => entry.id === item.id)
+const onReceived = (saved: InventoryItem) => {
+  const index = items.value.findIndex(entry => entry.id === saved.id)
   if (index >= 0) {
-    items.value[index] = timers.has(item.id) ? { ...data.value, quantity: items.value[index]!.quantity } : data.value
+    items.value[index] = saved
   }
 }
-
-onBeforeUnmount(() => {
-  // save pending counts instead of dropping them
-  for (const [id, timer] of timers) {
-    clearTimeout(timer)
-    const item = items.value.find(entry => entry.id === id)
-    if (item) {
-      void saveQuantity(item)
-    }
-  }
-})
 
 // --- administration
 

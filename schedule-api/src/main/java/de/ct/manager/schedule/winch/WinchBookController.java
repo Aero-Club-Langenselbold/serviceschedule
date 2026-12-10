@@ -31,6 +31,7 @@ import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
 import de.ct.manager.schedule.winch.WinchDtos.IncidentRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LaunchCountRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LaunchTotalRequest;
+import de.ct.manager.schedule.winch.WinchDtos.RetireRopeRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionCreateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OptionUpdateRequest;
 import de.ct.manager.schedule.winch.WinchDtos.OrderRequest;
@@ -105,6 +106,13 @@ public class WinchBookController {
     public ResponseEntity<SettingsResponse> reorder(@PathVariable String kind, @Valid @RequestBody OrderRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.reorder(kind(kind), request.ids(), currentUser));
+    }
+
+    /** Retires a rope and puts a new one with the same name, no launches and no incidents in its place (winch book administrators). */
+    @PostMapping("/settings/ropes/{id}/retire")
+    public ResponseEntity<SettingsResponse> retireRope(@PathVariable String id, @Valid @RequestBody(required = false) RetireRopeRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.retireRope(id, request == null ? null : request.comment(), currentUser));
     }
 
     /** Sets the total of a rope, e.g. 0 to reset it (winch book administrators). */

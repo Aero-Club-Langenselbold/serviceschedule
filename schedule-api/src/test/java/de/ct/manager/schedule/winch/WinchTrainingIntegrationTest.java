@@ -400,6 +400,103 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(tina.get("days").asLong()).isEqualTo(2);
     }
 
+    private ResponseEntity<String> setTotals(String member, Object role, Object launches, Object days) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("launches", launches);
+        body.put("days", days);
+        return role instanceof HttpHeaders headers ? call(HttpMethod.PUT, "winch-training/students/" + member + "/totals", headers, body)
+                : call(HttpMethod.PUT, "winch-training/students/" + member + "/totals", (UserRole) role, body);
+    }
+
+    @Test
+    void testAdministratorsSetTheTotalsOfAStudentTakenOverFromAnEarlierSystem() throws Exception {
+        setUpRoles();
+        LocalDate earlier = today().minusDays(7);
+        insertEarlierDay(earlier);
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + earlier + "/trainings", ADMIN, training(SVEN, TINA, 5)), HttpStatus.OK);
+
+        // Sven made 40 launches on 12 days in the old system, including the 5 on the day already in the book
+        ResponseEntity<String> response = setTotals(SVEN, ADMIN, 40, 12);
+        expectStatus(response, HttpStatus.OK);
+        JsonNode sven = student(json(response), SVEN);
+        Assertions.assertThat(sven.get("launches").asLong()).isEqualTo(40);
+        Assertions.assertThat(sven.get("days").asLong()).isEqualTo(12);
+        Assertions.assertThat(sven.get("recordedLaunches").asLong()).isEqualTo(5);
+        Assertions.assertThat(sven.get("recordedDays").asLong()).isEqualTo(1);
+        Assertions.assertThat(sven.get("totalsSetAt").isNull()).isFalse();
+        Assertions.assertThat(sven.get("totalsSetBy").get("id").isNull()).isFalse();
+        Assertions.assertThat(sven.get("entries")).hasSize(1);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT launch_offset FROM participant_winch_role WHERE participant_id = ? AND role = 'WINCH_STUDENT'",
+                Integer.class, SVEN)).isEqualTo(35);
+
+        // later entries count on from the totals; a second day adds one, a second entry on the same day only launches
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + today() + "/trainings", USER, training(SVEN, null, 4)), HttpStatus.OK);
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + today() + "/trainings", ADMIN, training(SVEN, IVO, 2)), HttpStatus.OK);
+        JsonNode overview = json(call(HttpMethod.GET, "winch-training", ADMIN, null));
+        sven = student(overview, SVEN);
+        Assertions.assertThat(sven.get("launches").asLong()).isEqualTo(46);
+        Assertions.assertThat(sven.get("days").asLong()).isEqualTo(13);
+        // the instructors count only what they supervised in the book
+        Assertions.assertThat(overview.get("instructors").get(1).get("launches").asLong()).isEqualTo(9);
+        // the other students are untouched
+        Assertions.assertThat(student(overview, SARA).get("launches").asLong()).isZero();
+        Assertions.assertThat(student(overview, SARA).get("totalsSetAt").isNull()).isTrue();
+    }
+
+    @Test
+    void testResettingTheTotalsOfAStudentKeepsTheEntriesAndCountsAnew() throws Exception {
+        setUpRoles();
+        LocalDate earlier = today().minusDays(400);
+        insertEarlierDay(earlier);
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + earlier + "/trainings", ADMIN, training(SVEN, TINA, 5)), HttpStatus.OK);
+
+        JsonNode sven = student(json(setTotals(SVEN, ADMIN, 0, 0)), SVEN);
+        Assertions.assertThat(sven.get("launches").asLong()).isZero();
+        Assertions.assertThat(sven.get("days").asLong()).isZero();
+        Assertions.assertThat(sven.get("entries")).hasSize(1);
+        Assertions.assertThat(sven.get("lastDate").asText()).isEqualTo(earlier.toString());
+
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/days/" + today() + "/trainings", USER, training(SVEN, null, 3)), HttpStatus.OK);
+        sven = student(json(call(HttpMethod.GET, "winch-training", ADMIN, null)), SVEN);
+        Assertions.assertThat(sven.get("launches").asLong()).isEqualTo(3);
+        Assertions.assertThat(sven.get("days").asLong()).isEqualTo(1);
+
+        // revoking the student role forgets the totals as well
+        setRoles(SVEN, false, false);
+        sven = student(setRoles(SVEN, false, true), SVEN);
+        Assertions.assertThat(sven.get("launches").asLong()).isZero();
+        Assertions.assertThat(sven.get("totalsSetAt").isNull()).isTrue();
+    }
+
+    @Test
+    void testOnlyTrainingAdministratorsSetValidTotalsOfStudents() throws Exception {
+        setUpRoles();
+        // members, also winch instructors, and maintenance administrators may not
+        expectStatus(setTotals(SVEN, USER, 10, 2), HttpStatus.FORBIDDEN);
+        grant(OTHER_ID, "PERMISSION_MAINTENANCE_MANAGE");
+        expectStatus(setTotals(SVEN, other(), 10, 2), HttpStatus.FORBIDDEN);
+        expectStatus(setTotals(SVEN, kiosk("admin@test.de"), 10, 2), HttpStatus.FORBIDDEN);
+        // operations and member administrators may
+        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        grant(OTHER_ID, "PERMISSION_MEMBER_MANAGE");
+        expectStatus(setTotals(SVEN, other(), 10, 2), HttpStatus.OK);
+        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        grant(OTHER_ID, "PERMISSION_OPERATIONS_MANAGE");
+        expectStatus(setTotals(SVEN, other(), 11, 3), HttpStatus.OK);
+
+        // only students: an instructor or an unknown member is 404
+        expectStatus(setTotals(TINA, ADMIN, 10, 2), HttpStatus.NOT_FOUND);
+        expectStatus(setTotals("unknown", ADMIN, 10, 2), HttpStatus.NOT_FOUND);
+        // every day needs a launch, values within the limits and given
+        expectStatus(setTotals(SVEN, ADMIN, 2, 3), HttpStatus.BAD_REQUEST);
+        expectStatus(setTotals(SVEN, ADMIN, 5, 0), HttpStatus.BAD_REQUEST);
+        expectStatus(setTotals(SVEN, ADMIN, -1, 0), HttpStatus.BAD_REQUEST);
+        expectStatus(setTotals(SVEN, ADMIN, 100_000, 1), HttpStatus.BAD_REQUEST);
+        expectStatus(setTotals(SVEN, ADMIN, null, 1), HttpStatus.BAD_REQUEST);
+        expectStatus(setTotals(SVEN, ADMIN, 10, null), HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(student(json(call(HttpMethod.GET, "winch-training", ADMIN, null)), SVEN).get("launches").asLong()).isEqualTo(11);
+    }
+
     @Test
     void testRevokingTheStudentRoleDeletesTheLaunchesAndTheDaysFollow() throws Exception {
         setUpRoles();

@@ -9,11 +9,6 @@
           <URadioGroup v-model="form.kind" orientation="horizontal" variant="table" :items="kindItems" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="$t('maintenance.inventory.location')">
-            <UInput v-model="location" :placeholder="$t('maintenance.inventory.locationPlaceholder')" maxlength="255" class="w-full" />
-          </UFormField>
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="$t('maintenance.inventory.fitsCategory')" :required="form.kind === 'SPARE_PART'">
             <USelect v-model="categoryChoice" :items="categoryChoices" class="w-full" data-testid="inventory-category" />
           </UFormField>
@@ -38,10 +33,7 @@
         <UFormField :label="$t('maintenance.inventory.counting')">
           <URadioGroup v-model="counting" orientation="horizontal" variant="table" :items="countingItems" />
         </UFormField>
-        <div v-if="form.counting === 'COUNT'" class="grid gap-4 sm:grid-cols-3">
-          <UFormField :label="$t('maintenance.inventory.quantity')">
-            <UInputNumber v-model="form.quantity" :min="0" :max="1000000" class="w-full" />
-          </UFormField>
+        <div v-if="form.counting === 'COUNT'" class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="$t('maintenance.inventory.unit')">
             <UInput v-model="unit" :placeholder="$t('maintenance.inventory.unitPlaceholder')" maxlength="30" class="w-full" />
           </UFormField>
@@ -52,6 +44,73 @@
         <UFormField v-else :label="$t('maintenance.inventory.quantity')">
           <URadioGroup v-model="form.quantity" orientation="horizontal" variant="table" :items="levelItems" />
         </UFormField>
+
+        <!-- storage locations: items counted in units keep a stock in each, which add up to the whole stock -->
+        <UFormField
+          :label="form.counting === 'COUNT' ? $t('maintenance.inventory.locationsAndStock') : $t('maintenance.inventory.locations')"
+          :help="form.counting === 'COUNT' ? $t('maintenance.inventory.locationsHint') : $t('maintenance.inventory.locationsLevelHint')"
+          :error="locationError" data-testid="inventory-stocks"
+        >
+          <div class="space-y-2">
+            <div v-for="(stock, index) in stocks" :key="stock.key" class="flex items-center gap-2" data-stock-row>
+              <UInput
+                v-model="stock.location" icon="i-lucide-map-pin" maxlength="255" class="min-w-0 flex-1"
+                :placeholder="$t('maintenance.inventory.locationPlaceholder')" :aria-label="$t('maintenance.inventory.location')" data-stock-location
+              />
+              <template v-if="form.counting === 'COUNT'">
+                <UInputNumber
+                  v-model="stock.quantity" :min="0" :max="1000000" :increment="false" :decrement="false" class="w-28"
+                  :aria-label="$t('maintenance.inventory.stockAt', { location: stock.location || $t('maintenance.inventory.location') })" data-stock-quantity
+                />
+                <span v-if="unit.trim()" class="hidden w-12 truncate text-sm text-muted sm:inline">{{ unit.trim() }}</span>
+              </template>
+              <UButton
+                color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="$t('maintenance.inventory.removeLocation')" data-remove-location
+                @click="removeLocation(index)"
+              />
+            </div>
+            <!-- without locations the stock is kept for the item as a whole -->
+            <UInputNumber
+              v-if="form.counting === 'COUNT' && !stocks.length" v-model="form.quantity" :min="0" :max="1000000" :increment="false" :decrement="false"
+              class="w-40" :aria-label="$t('maintenance.inventory.quantity')" data-testid="inventory-quantity"
+            />
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <UButton
+                color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="$t('maintenance.inventory.addLocation')" data-add-location
+                @click="addLocation"
+              />
+              <span v-if="form.counting === 'COUNT' && stocks.length" class="text-sm font-medium text-highlighted" data-stock-total>
+                {{ $t('maintenance.inventory.totalStock', { stock: formatStock({ counting: 'COUNT', quantity: stockTotal, unit: unit.trim() || null }) }) }}
+              </span>
+            </div>
+          </div>
+        </UFormField>
+        <fieldset class="space-y-4 rounded-lg border border-default p-4" data-testid="inventory-master-data">
+          <legend class="px-1 text-sm font-medium text-highlighted">{{ $t('maintenance.inventory.masterData') }}</legend>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="$t('maintenance.inventory.supplier')" class="sm:col-span-2">
+              <UInput v-model="master.supplier" icon="i-lucide-store" maxlength="255" class="w-full" data-testid="inventory-supplier" />
+            </UFormField>
+            <UFormField :label="$t('maintenance.inventory.supplierPhone')" :error="phoneError">
+              <UInput v-model="master.supplierPhone" type="tel" icon="i-lucide-phone" maxlength="50" class="w-full" data-testid="inventory-phone" />
+            </UFormField>
+            <UFormField :label="$t('maintenance.inventory.supplierWebsite')" :error="websiteError">
+              <UInput
+                v-model="master.supplierWebsite" type="url" inputmode="url" icon="i-lucide-globe" maxlength="480" class="w-full"
+                :placeholder="$t('maintenance.inventory.supplierWebsitePlaceholder')" data-testid="inventory-website"
+              />
+            </UFormField>
+            <UFormField :label="$t('maintenance.inventory.articleNumber')">
+              <UInput v-model="master.articleNumber" icon="i-lucide-barcode" maxlength="100" class="w-full" data-testid="inventory-article-number" />
+            </UFormField>
+            <UFormField :label="$t('maintenance.inventory.price')" :help="$t('maintenance.inventory.priceHint')">
+              <UInputNumber
+                v-model="master.price" :min="0" :max="99999999.99" :step="0.01" :increment="false" :decrement="false"
+                :format-options="{ style: 'currency', currency: 'EUR' }" class="w-full" data-testid="inventory-price"
+              />
+            </UFormField>
+          </div>
+        </fieldset>
         <UFormField :label="$t('maintenance.inventory.comment')" :help="$t('maintenance.inventory.commentHint')">
           <UTextarea v-model="comment" :rows="2" autoresize maxlength="5000" class="w-full" />
         </UFormField>
@@ -60,7 +119,7 @@
     <template #footer>
       <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <UButton color="neutral" variant="outline" :label="$t('common.cancel')" @click="open = false" />
-        <UButton type="submit" form="inventory-form" :label="$t('common.save')" :loading="saving" :disabled="!form.name.trim()" />
+        <UButton type="submit" form="inventory-form" :label="$t('common.save')" :loading="saving" :disabled="!form.name.trim() || !!phoneError || !!websiteError || !!locationError" />
       </div>
     </template>
   </UModal>
@@ -77,19 +136,25 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { levelName, categoryItems } = useMaintenance()
+const { levelName, categoryItems, formatStock } = useMaintenance()
 
 const empty = (): InventoryItemInput => ({
-  name: '', kind: props.kind ?? 'CONSUMABLE', location: null, counting: 'COUNT', quantity: 0,
+  name: '', kind: props.kind ?? 'CONSUMABLE', stocks: [], counting: 'COUNT', quantity: 0,
   minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: []
 })
 const form = ref<InventoryItemInput>(empty())
-const location = ref('')
+// storage locations as edited; the key keeps the rows apart while names are typed
+type StockRow = { key: number, location: string, quantity: number | null }
+const stocks = ref<StockRow[]>([])
+let nextKey = 0
+const stockRow = (location: string, quantity: number | null): StockRow => ({ key: nextKey++, location, quantity })
 const unit = ref('')
 const comment = ref('')
 // UInputNumber clears to null; null means "no minimum"
 const minQuantity = ref<number | null>(null)
 const createdTypes = ref<string[]>([])
+// master data as typed; blank values are sent as null
+const master = ref({ supplier: '', supplierPhone: '', supplierWebsite: '', articleNumber: '', price: null as number | null })
 const saving = ref(false)
 
 const kindItems = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value => ({ label: t(`maintenance.inventory.kinds.${value}`), value })))
@@ -125,13 +190,14 @@ const typeItems = computed(() => [...new Set([
   ...createdTypes.value, ...form.value.aircraftTypes
 ])].sort((a, b) => a.localeCompare(b)))
 
-// Switching the counting starts with a sensible stock: "enough" for a level, nothing for a count.
+// Switching the counting starts with a sensible stock: "enough" for a level, nothing for a count (also in the locations).
 const counting = computed({
   get: () => form.value.counting,
   set: (value: InventoryCounting) => {
     if (value !== form.value.counting) {
       form.value.counting = value
       form.value.quantity = value === 'LEVEL' ? 2 : 0
+      stocks.value.forEach((stock) => { stock.quantity = 0 })
     }
   }
 })
@@ -144,13 +210,53 @@ watch(open, (isOpen) => {
     if (form.value.kind === 'SPARE_PART' && !form.value.category) {
       form.value.category = 'AIRCRAFT'
     }
-    location.value = props.item?.location ?? ''
+    stocks.value = (props.item?.stocks ?? []).map(stock => stockRow(stock.location, stock.quantity))
     unit.value = props.item?.unit ?? ''
     comment.value = props.item?.comment ?? ''
     minQuantity.value = props.item?.minQuantity ?? null
+    master.value = {
+      supplier: props.item?.supplier ?? '',
+      supplierPhone: props.item?.supplierPhone ?? '',
+      supplierWebsite: props.item?.supplierWebsite ?? '',
+      articleNumber: props.item?.articleNumber ?? '',
+      price: props.item?.price ?? null
+    }
     createdTypes.value = []
   }
 }, { immediate: true })
+
+// the same rules as the server: digits and + ( ) / . - and spaces; a website with a host name (https:// is added when missing)
+const PHONE = /^[0-9+()/ .-]*$/
+const WEBSITE = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/i
+const phoneError = computed(() => PHONE.test(master.value.supplierPhone) ? undefined : t('maintenance.inventory.supplierPhoneInvalid'))
+const websiteError = computed(() => {
+  const website = master.value.supplierWebsite.trim()
+  return !website || WEBSITE.test(/^https?:\/\//i.test(website) ? website : `https://${website}`) ? undefined : t('maintenance.inventory.supplierWebsiteInvalid')
+})
+
+const stockTotal = computed(() => stocks.value.reduce((sum, stock) => sum + (stock.quantity ?? 0), 0))
+// every location needs a name, each name once (ignoring case), and together they stay within the highest stock
+const locationError = computed(() => {
+  const names = stocks.value.map(stock => stock.location.trim().toLocaleLowerCase())
+  if (names.some(name => !name)) {
+    return t('maintenance.inventory.locationMissing')
+  }
+  if (new Set(names).size !== names.length) {
+    return t('maintenance.inventory.locationTwice')
+  }
+  return form.value.counting === 'COUNT' && stockTotal.value > 1_000_000 ? t('maintenance.inventory.stockTooHigh') : undefined
+})
+
+// the first location takes over the stock kept without location, the last one gives it back
+const addLocation = () => {
+  stocks.value.push(stockRow('', stocks.value.length ? 0 : form.value.quantity ?? 0))
+}
+const removeLocation = (index: number) => {
+  const [removed] = stocks.value.splice(index, 1)
+  if (!stocks.value.length && form.value.counting === 'COUNT') {
+    form.value.quantity = removed?.quantity ?? 0
+  }
+}
 
 const addType = (type: string) => {
   const trimmed = type.trim()
@@ -161,18 +267,23 @@ const addType = (type: string) => {
 }
 
 const save = async () => {
-  if (!form.value.name.trim()) {
+  if (!form.value.name.trim() || phoneError.value || websiteError.value || locationError.value) {
     return
   }
   saving.value = true
   const count = form.value.counting === 'COUNT'
   const body = {
     ...form.value,
-    quantity: form.value.quantity ?? 0,
-    location: location.value.trim() || null,
+    quantity: count && stocks.value.length ? stockTotal.value : form.value.quantity ?? 0,
+    stocks: stocks.value.map(stock => ({ location: stock.location.trim(), quantity: count ? stock.quantity ?? 0 : 0 })),
     unit: count ? unit.value.trim() || null : null,
     minQuantity: count ? minQuantity.value : null,
     comment: comment.value.trim() || null,
+    supplier: master.value.supplier.trim() || null,
+    supplierPhone: master.value.supplierPhone.trim() || null,
+    supplierWebsite: master.value.supplierWebsite.trim() || null,
+    articleNumber: master.value.articleNumber.trim() || null,
+    price: master.value.price ?? null,
     category: form.value.category,
     aircraftTypes: form.value.category ? form.value.aircraftTypes : []
   }

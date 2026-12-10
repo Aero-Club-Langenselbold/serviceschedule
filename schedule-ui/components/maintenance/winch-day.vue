@@ -24,7 +24,11 @@
           <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
             <UIcon name="i-lucide-cable" class="size-5 text-primary" />
             {{ entry.rope.name }}
-            <UBadge v-if="!entry.rope.active" color="neutral" variant="subtle" size="sm" :label="$t('winch.inactive')" />
+            <UBadge
+              v-if="entry.retiredOn" color="neutral" variant="subtle" size="sm" icon="i-lucide-archive"
+              :label="$t('winch.retire.retiredOn', { date: formatDay(entry.retiredOn) })" data-retired
+            />
+            <UBadge v-else-if="!entry.rope.active" color="neutral" variant="subtle" size="sm" :label="$t('winch.inactive')" />
           </h2>
           <div v-if="countsOf(entry).length" class="flex flex-wrap gap-1" data-incident-counts>
             <UBadge v-for="count in countsOf(entry)" :key="count.name" color="warning" variant="subtle" :label="`${count.name} × ${count.count}`" />
@@ -55,9 +59,17 @@
             />
           </div>
           <p v-if="launchesChanged(entry) && parsedLaunches(entry) === null" class="mt-1 text-xs text-error" data-launches-invalid>{{ $t('winch.launches.invalid') }}</p>
-          <p class="mt-2 text-sm text-muted" data-launch-total>
-            {{ $t('winch.launches.total') }}: <span class="font-medium tabular-nums text-highlighted">{{ entry.launchTotal }}</span>
-          </p>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm text-muted" data-launch-total>
+              {{ $t('winch.launches.total') }}: <span class="font-medium tabular-nums text-highlighted">{{ entry.launchTotal }}</span>
+            </p>
+            <!-- winch book administrators take a worn out rope out of service today; a new one with its name takes its place -->
+            <UButton
+              v-if="canManageWinch && detail.today && !entry.retiredOn" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm"
+              :label="$t('winch.retire.action')" :aria-label="$t('winch.retire.titleOf', { name: entry.rope.name })" data-retire-rope
+              @click="retireOf = { id: entry.rope.id, name: entry.rope.name, launchTotal: entry.launchTotal }; retireOpen = true"
+            />
+          </div>
           <p v-if="entry.launches && entry.launchesUpdatedAt" class="mt-1 text-xs text-muted" data-launches-meta>
             {{ $t('winch.launches.countedBy', { name: entry.launchesUpdatedBy?.name ?? $t('winch.unknownUser'), when: formatWhen(entry.launchesUpdatedAt) }) }}
           </p>
@@ -175,6 +187,8 @@
     <!-- winch students at the side of the instructors -->
     <MaintenanceWinchTraining :detail="detail" @update="emit('update', $event)" @failed="failed" />
 
+    <MaintenanceWinchRopeRetire v-model:open="retireOpen" :rope="retireOf" @retired="emit('reload')" />
+
     <MaintenanceWinchIncidentForm
       v-model:open="incidentOpen" :rope="incidentRope" :type="incidentType" :winch="detail.winch"
       @recorded="emit('update', $event)" @failed="failed"
@@ -196,6 +210,10 @@ const emit = defineEmits<{ update: [detail: WinchDay], reload: [] }>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const { formatDay, formatWhen } = useMaintenance()
+const { canManageWinch } = storeToRefs(useUserStore())
+// the rope to retire
+const retireOf = ref<{ id: string, name: string, launchTotal: number } | null>(null)
+const retireOpen = ref(false)
 
 const busy = ref(false)
 const uploading = ref<string | null>(null)

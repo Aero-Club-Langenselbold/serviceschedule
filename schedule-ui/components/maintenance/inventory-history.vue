@@ -31,7 +31,7 @@ const { formatStock, formatChange, formatWhen } = useMaintenance()
 const entries = ref<InventoryHistoryEntry[]>([])
 const loading = ref(false)
 const icons: Record<InventoryHistoryAction, string> = {
-  CREATED: 'i-lucide-plus', UPDATED: 'i-lucide-pencil', COUNTED: 'i-lucide-hash', STOCKTAKEN: 'i-lucide-clipboard-check',
+  CREATED: 'i-lucide-plus', UPDATED: 'i-lucide-pencil', COUNTED: 'i-lucide-hash', STOCKTAKEN: 'i-lucide-clipboard-check', RECEIVED: 'i-lucide-truck',
   LOGBOOK_CONSUMED: 'i-lucide-package-minus', TASK_CONSUMED: 'i-lucide-package-minus', DEFECT_CONSUMED: 'i-lucide-package-minus', WINCH_CONSUMED: 'i-lucide-package-minus',
   LOGBOOK_RETURNED: 'i-lucide-package-plus', TASK_RETURNED: 'i-lucide-package-plus', DEFECT_RETURNED: 'i-lucide-package-plus', WINCH_RETURNED: 'i-lucide-package-plus'
 }
@@ -54,7 +54,7 @@ const amount = (entry: InventoryHistoryEntry) => {
     return ''
   }
   const stock = formatStock({ ...item, quantity: entry.quantity })
-  if ((entry.action === 'COUNTED' || entry.action === 'STOCKTAKEN') && entry.change !== null && item.counting === 'COUNT') {
+  if ((entry.action === 'COUNTED' || entry.action === 'STOCKTAKEN' || entry.action === 'RECEIVED') && entry.change !== null && item.counting === 'COUNT') {
     return t('maintenance.inventory.countedChange', { stock, change: entry.change > 0 ? `+${entry.change}` : entry.change < 0 ? `−${-entry.change}` : '±0' })
   }
   return stock

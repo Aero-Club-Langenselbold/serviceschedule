@@ -74,6 +74,11 @@
             v-if="totalChanged(option)" type="submit" icon="i-lucide-save" :label="$t('common.save')" size="sm" :loading="busy"
             :disabled="parsedTotal(option) === null" data-save-launch-total
           />
+          <!-- a worn out rope: archived with its totals, a new one with the same name takes its place -->
+          <UButton
+            icon="i-lucide-archive" color="neutral" variant="outline" size="sm" class="ml-auto" :label="$t('winch.retire.action')" :disabled="busy"
+            :aria-label="$t('winch.retire.titleOf', { name: option.name })" data-retire-rope @click="retireOf = option"
+          />
         </form>
       </li>
     </ul>
@@ -84,6 +89,10 @@
       <UButton type="submit" icon="i-lucide-plus" :label="$t('winch.settings.add')" :disabled="!newName.trim()" :loading="busy" />
     </form>
 
+    <MaintenanceWinchRopeRetire
+      v-if="kind === 'ropes'" :open="!!retireOf" :rope="retireOf" @update:open="retireOf = $event ? retireOf : null"
+      @retired="emit('update', $event)"
+    />
     <MaintenanceWinchQuestionEditor
       v-if="kind === 'incident-types'" :type="questionsOf" @close="questionsOf = null" @update="emit('update', $event)"
     />
@@ -98,7 +107,7 @@ import type { WinchOption, WinchOptionKind, WinchSettings } from '~/types/winch'
 
 /**
  * One list of the winch book settings (ropes or incident types): add, rename, reorder, remove or reactivate. Ropes also
- * show their total of launches, which is set or reset here; incident types their questions and their material, each
+ * show their total of launches, which is set or reset here, and are retired here (a new rope takes their place); incident types their questions and their material, each
  * edited in a dialog.
  */
 const props = defineProps<{ kind: WinchOptionKind, options: WinchOption[], title: string, hint: string, placeholder: string }>()
@@ -115,6 +124,8 @@ const totals = reactive<Record<string, string | number>>({})
 const questionsOf = ref<WinchOption | null>(null)
 /** The incident type whose material is edited. */
 const materialsOf = ref<WinchOption | null>(null)
+/** The rope to retire. */
+const retireOf = ref<WinchOption | null>(null)
 
 /** Largest total the backend accepts. */
 const MAX_TOTAL = 999999

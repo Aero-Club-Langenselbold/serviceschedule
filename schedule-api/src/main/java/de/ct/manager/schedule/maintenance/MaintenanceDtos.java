@@ -1,11 +1,15 @@
 package de.ct.manager.schedule.maintenance;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -275,7 +279,12 @@ public final class MaintenanceDtos {
     public record InventoryItemRequest(
             @NotBlank @Size(max = 255) String name,
             @NotNull InventoryKind kind,
-            @Size(max = 255) String location,
+            /**
+             * Storage locations in order, names unique ignoring case; null or empty = the stock has no location. For
+             * items counted in units their quantities add up to the stock ({@code quantity} is then ignored), fill
+             * levels only name them.
+             */
+            @Size(max = 50) List<@Valid @NotNull InventoryStockRequest> stocks,
             @NotNull InventoryCounting counting,
             @PositiveOrZero @Max(1_000_000) Integer quantity,
             @PositiveOrZero @Max(1_000_000) Integer minQuantity,
@@ -288,17 +297,35 @@ public final class MaintenanceDtos {
              * Compound material: the items this one works with; the link counts for both items, so it is set in one of
              * them. null keeps the links as they are (a new item has none).
              */
-            @Size(max = 200) Set<@NotBlank @Size(max = 36) String> compatibleItemIds) {
+            @Size(max = 200) Set<@NotBlank @Size(max = 36) String> compatibleItemIds,
+            // master data ("Artikelstamm"); the website gets https:// when it lacks a scheme
+            @Size(max = 255) String supplier,
+            @Size(max = 50) @Pattern(regexp = "[0-9+()/ .-]*", message = "Invalid phone number") String supplierPhone,
+            @Size(max = 480) String supplierWebsite,
+            @Size(max = 100) String articleNumber,
+            @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal price) {
     }
 
-    public record InventoryQuantityRequest(@NotNull @PositiveOrZero @Max(1_000_000) Integer quantity) {
+    /** One storage location of an item; the quantity counts only for items counted in units (null = 0). */
+    public record InventoryStockRequest(@NotBlank @Size(max = 255) String location, @PositiveOrZero @Max(1_000_000) Integer quantity) {
+    }
+
+    public record InventoryStockResponse(String location, int quantity) {
+    }
+
+    /**
+     * A goods receipt: the amount received (units) or the level after the receipt (fill levels). location: where it
+     * is put, for items with locations (null = the first one); fill levels ignore it.
+     */
+    public record InventoryReceiptRequest(@NotNull @Positive @Max(1_000_000) Integer quantity, @Size(max = 255) String location) {
     }
 
     public record InventoryItemResponse(
             String id,
             String name,
             InventoryKind kind,
-            String location,
+            /** Storage locations in order; for items counted in units their quantities add up to {@code quantity}. */
+            List<InventoryStockResponse> stocks,
             InventoryCounting counting,
             int quantity,
             Integer minQuantity,
@@ -308,7 +335,12 @@ public final class MaintenanceDtos {
             List<String> aircraftTypes,
             InventoryStockStatus status,
             /** Compound material: the items this one works with, wherever the link was set. */
-            List<String> compatibleItemIds) {
+            List<String> compatibleItemIds,
+            String supplier,
+            String supplierPhone,
+            String supplierWebsite,
+            String articleNumber,
+            BigDecimal price) {
     }
 
     /** quantity: the stock after the action; change: what the action changed (negative = taken out), null on creation. */
@@ -316,14 +348,19 @@ public final class MaintenanceDtos {
     }
 
     /** One counted item of a stocktaking: the stock really found. */
-    public record StocktakingCount(@NotBlank @Size(max = 36) String itemId, @NotNull @PositiveOrZero @Max(1_000_000) Integer quantity) {
+    /**
+     * One count of a stocktaking: the stock really found. Items counted in units with locations are counted per
+     * location (location required, every location of the item once at most); others without location.
+     */
+    public record StocktakingCount(@NotBlank @Size(max = 36) String itemId, @Size(max = 255) String location,
+            @NotNull @PositiveOrZero @Max(1_000_000) Integer quantity) {
     }
 
     /** The items counted in a stocktaking; items not listed stay as they are. */
     public record StocktakingRequest(@NotEmpty List<@Valid @NotNull StocktakingCount> counts) {
     }
 
-    /** counted: items in the request, corrected: of those, the ones whose stock was different. */
+    /** counted: items in the request, corrected: of those, the ones whose stock (in any location) was different. */
     public record StocktakingResponse(int counted, int corrected, List<InventoryItemResponse> items) {
     }
 }

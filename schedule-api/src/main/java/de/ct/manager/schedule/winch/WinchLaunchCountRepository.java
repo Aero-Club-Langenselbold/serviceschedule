@@ -36,6 +36,9 @@ public interface WinchLaunchCountRepository extends JpaRepository<WinchLaunchCou
     @Query("SELECT COALESCE(SUM(l.launches), 0) FROM WinchLaunchCount l WHERE l.rope = :rope")
     long sumOfRope(WinchRope rope);
 
+    @Query("SELECT DISTINCT l.day.date FROM WinchLaunchCount l WHERE l.rope = :rope")
+    List<java.time.LocalDate> findDatesOfRope(WinchRope rope);
+
     interface Total {
         String getId();
         long getTotal();

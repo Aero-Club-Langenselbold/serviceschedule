@@ -32,10 +32,24 @@ public final class StatisticsDtos {
 
     /** Incidents are broken down by incident type id, so the page filters by type without asking again. */
     public record WinchStatistics(LocalDate from, LocalDate to, long days, long launches, List<Ref> incidentTypes,
-            Map<String, Long> incidents, List<WinchRopeRow> ropes, List<WinchDriverRow> drivers, List<WinchMonthRow> months) {
+            Map<String, Long> incidents, List<WinchRopeRow> ropes, List<WinchDriverRow> drivers, List<WinchMonthRow> months,
+            List<RetiredRopeRow> retiredRopes) {
     }
 
-    public record WinchRopeRow(Ref rope, long days, long launches, Map<String, Long> incidents) {
+    /** retiredOn: the day the rope was retired ("ausgebucht"), null while in use. */
+    public record WinchRopeRow(Ref rope, long days, long launches, Map<String, Long> incidents, LocalDate retiredOn) {
+    }
+
+    /**
+     * A retired rope used in the period, with its totals over its whole life as kept at the retirement (not limited to
+     * the period). usedFrom null: unknown (never used and put into service before this was recorded).
+     */
+    public record RetiredRopeRow(String id, String name, LocalDate usedFrom, LocalDate usedTo, long days, long launches,
+            List<RetiredIncidents> incidents, String comment, Person retiredBy, Instant retiredAt) {
+    }
+
+    /** typeId null: the type was deleted meanwhile, its name is kept. */
+    public record RetiredIncidents(String typeId, String typeName, long incidents) {
     }
 
     /** A driver gets the launches of every day they drove the winch (the counter is per day and rope, not per driver). */

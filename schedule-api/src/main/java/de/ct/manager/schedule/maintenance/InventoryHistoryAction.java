@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.maintenance;
 
 public enum InventoryHistoryAction {
-    CREATED, UPDATED, COUNTED,
+    CREATED, UPDATED,
+    /** Counted in the list (no longer possible, kept for the history). */
+    COUNTED,
     /** Booked out of the stock by a logbook entry. */
     LOGBOOK_CONSUMED,
     /** Booked back into the stock because a logbook entry used less or was deleted. */
@@ -19,7 +21,9 @@ public enum InventoryHistoryAction {
     /** Booked back into the stock because an incident of the winch book was deleted. */
     WINCH_RETURNED,
     /** Counted by a maintenance administrator in a stocktaking (also when the stock was right). */
-    STOCKTAKEN;
+    STOCKTAKEN,
+    /** A goods receipt: the amount received (or the level raised). */
+    RECEIVED;
 
     /** Booked out of the stock by a logbook entry, a task, a defect or the winch book. */
     public boolean isBookedOut() {

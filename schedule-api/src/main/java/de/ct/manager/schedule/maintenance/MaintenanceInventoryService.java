@@ -1,12 +1,13 @@
 package de.ct.manager.schedule.maintenance;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,6 +22,8 @@ import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryStockRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryStockResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingCount;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingResponse;
 import de.ct.manager.schedule.user.User;
@@ -28,15 +31,15 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Workshop stock. Every signed in user counts the stock, maintenance administrators manage the items
+ * Workshop stock. Every signed in user books goods receipts, maintenance administrators manage the items
  * (enforced by {@link MaintenanceInventoryController}).
  */
 @Service
 @Slf4j
 public class MaintenanceInventoryService {
 
-    /** Counts of the same user within this time are merged into one history entry, so clicking a stepper does not flood the history. */
-    static final Duration COUNT_MERGE_WINDOW = Duration.ofMinutes(15);
+    /** The highest stock of an item counted in units (as the item form allows). */
+    static final int MAX_STOCK = 1_000_000;
 
     private final MaintenanceInventoryItemRepository itemRepository;
     private final MaintenanceInventoryHistoryRepository historyRepository;
@@ -138,7 +141,7 @@ public class MaintenanceInventoryService {
     }
 
     /**
-     * A new item with everything of the original (kind, location, counting, unit, minimum, comment, category, types and
+     * A new item with everything of the original (kind, locations, counting, unit, minimum, comment, master data, category, types and
      * the compound material it works with) except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
      */
     @Transactional
@@ -147,12 +150,18 @@ public class MaintenanceInventoryService {
         MaintenanceInventoryItem copy = new MaintenanceInventoryItem();
         copy.setName(name == null ? original.getName() : name);
         copy.setKind(original.getKind());
-        copy.setLocation(original.getLocation());
+        // the same locations, nothing in them yet
+        original.getStocks().forEach(stock -> copy.getStocks().add(new InventoryStock(stock.getLocation(), 0)));
         copy.setCounting(original.getCounting());
         copy.setQuantity(0);
         copy.setMinQuantity(original.getMinQuantity());
         copy.setUnit(original.getUnit());
         copy.setComment(original.getComment());
+        copy.setSupplier(original.getSupplier());
+        copy.setSupplierPhone(original.getSupplierPhone());
+        copy.setSupplierWebsite(original.getSupplierWebsite());
+        copy.setArticleNumber(original.getArticleNumber());
+        copy.setPrice(original.getPrice());
         copy.setCategory(original.getCategory());
         copy.getAircraftTypes().addAll(original.getAircraftTypes());
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(copy);
@@ -187,35 +196,40 @@ public class MaintenanceInventoryService {
         log.info("User {} deleted inventory item {}", currentUser.getUsername(), item.getName());
     }
 
-    /** Sets the counted stock. */
+    /**
+     * A goods receipt: for items counted in units the amount received, added to the stock; for fill levels the level
+     * after the receipt, which has to be higher than the one now. The stock is changed nowhere else in the list.
+     * Items with locations put it into the given one (null = the first; unknown {@code 400}).
+     */
     @Transactional
-    public InventoryItemResponse count(String id, int quantity, UserDetailsImpl currentUser) {
+    public InventoryItemResponse receive(String id, int quantity, String location, UserDetailsImpl currentUser) {
         MaintenanceInventoryItem item = find(id);
-        checkQuantity(item.getCounting(), quantity);
-        if (item.getQuantity() == quantity) {
-            return toResponse(item);
+        int before = item.getQuantity();
+        int after;
+        if (item.getCounting() == InventoryCounting.LEVEL) {
+            if (quantity <= before || quantity > InventoryCounting.LEVEL_FULL) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A receipt has to raise the level");
+            }
+            after = quantity;
+        } else {
+            if (quantity <= 0 || (long) before + quantity > MAX_STOCK) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid quantity");
+            }
+            after = before + quantity;
+            if (item.hasLocatedStock()) {
+                InventoryStock target = location == null || location.isBlank() ? item.getStocks().getFirst() : item.stockAt(location);
+                if (target == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown storage location");
+                }
+                setStock(item, item.getStocks().indexOf(target), target.getQuantity() + quantity);
+            } else if (location != null && !location.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown storage location");
+            }
         }
-        // a lower count (or level) reports that something was used
-        boolean used = quantity < item.getQuantity();
-        int change = quantity - item.getQuantity();
-        item.setQuantity(quantity);
+        item.setQuantity(after);
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(item);
-
-        User actor = access.currentUser(currentUser);
-        if (used) {
-            achievements.award(actor, Achievements.INVENTORY_USED);
-        }
-        Instant now = Instant.now();
-        historyRepository.findFirstByItemOrderByCreatedAtDesc(saved)
-                .filter(last -> last.getAction() == InventoryHistoryAction.COUNTED
-                        && last.getActor() != null && Objects.equals(last.getActor().getId(), actor.getId())
-                        && last.getCreatedAt().isAfter(now.minus(COUNT_MERGE_WINDOW)))
-                .ifPresentOrElse(last -> {
-                    last.setQuantity(quantity);
-                    last.setQuantityChange(last.getQuantityChange() == null ? null : last.getQuantityChange() + change);
-                    last.setCreatedAt(now);
-                    historyRepository.save(last);
-                }, () -> addHistory(saved, InventoryHistoryAction.COUNTED, change, actor));
+        addHistory(saved, InventoryHistoryAction.RECEIVED, after - before, access.currentUser(currentUser));
+        log.info("User {} received {} of inventory item {}", currentUser.getUsername(), after - before, saved.getName());
         return toResponse(saved);
     }
 
@@ -225,33 +239,66 @@ public class MaintenanceInventoryService {
      */
     @Transactional
     public StocktakingResponse stocktaking(List<StocktakingCount> counts, UserDetailsImpl currentUser) {
-        Set<String> ids = new HashSet<>();
-        counts.forEach(count -> {
-            if (!ids.add(count.itemId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An item can be counted only once");
-            }
-        });
-        Map<String, MaintenanceInventoryItem> items = itemRepository.findAllById(ids).stream()
+        Map<String, List<StocktakingCount>> byItem = new LinkedHashMap<>();
+        counts.forEach(count -> byItem.computeIfAbsent(count.itemId(), id -> new ArrayList<>()).add(count));
+        Map<String, MaintenanceInventoryItem> items = itemRepository.findAllById(byItem.keySet()).stream()
                 .collect(Collectors.toMap(MaintenanceInventoryItem::getId, Function.identity()));
-        if (items.size() != ids.size()) {
+        if (items.size() != byItem.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown inventory item");
         }
         User actor = access.currentUser(currentUser);
         int corrected = 0;
-        for (StocktakingCount count : counts) {
-            MaintenanceInventoryItem item = items.get(count.itemId());
-            checkQuantity(item.getCounting(), count.quantity());
-            int change = count.quantity() - item.getQuantity();
-            if (change != 0) {
+        for (Map.Entry<String, List<StocktakingCount>> entry : byItem.entrySet()) {
+            MaintenanceInventoryItem item = items.get(entry.getKey());
+            int before = item.getQuantity();
+            boolean changed = item.hasLocatedStock() ? countLocations(item, entry.getValue()) : countWhole(item, entry.getValue());
+            if (changed) {
                 corrected++;
-                item.setQuantity(count.quantity());
                 itemRepository.save(item);
             }
-            addHistory(item, InventoryHistoryAction.STOCKTAKEN, change, actor);
+            addHistory(item, InventoryHistoryAction.STOCKTAKEN, item.getQuantity() - before, actor);
         }
         itemRepository.flush();
-        log.info("User {} took stock of {} inventory items, {} corrected", currentUser.getUsername(), counts.size(), corrected);
-        return new StocktakingResponse(counts.size(), corrected, getItems());
+        log.info("User {} took stock of {} inventory items, {} corrected", currentUser.getUsername(), byItem.size(), corrected);
+        return new StocktakingResponse(byItem.size(), corrected, getItems());
+    }
+
+    /** One count for an item without locations (or a fill level); whether the stock changed. */
+    private static boolean countWhole(MaintenanceInventoryItem item, List<StocktakingCount> counts) {
+        if (counts.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An item can be counted only once");
+        }
+        StocktakingCount count = counts.getFirst();
+        if (count.location() != null && !count.location().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown storage location");
+        }
+        checkQuantity(item.getCounting(), count.quantity());
+        boolean changed = count.quantity() != item.getQuantity();
+        item.setQuantity(count.quantity());
+        return changed;
+    }
+
+    /** Counts per location of an item counted in units; locations not counted keep their stock. Whether any changed. */
+    private static boolean countLocations(MaintenanceInventoryItem item, List<StocktakingCount> counts) {
+        Set<Integer> counted = new HashSet<>();
+        boolean changed = false;
+        for (StocktakingCount count : counts) {
+            InventoryStock stock = item.stockAt(count.location());
+            if (stock == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown storage location");
+            }
+            int index = item.getStocks().indexOf(stock);
+            if (!counted.add(index)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A storage location can be counted only once");
+            }
+            checkQuantity(item.getCounting(), count.quantity());
+            if (count.quantity() != stock.getQuantity()) {
+                changed = true;
+                setStock(item, index, count.quantity());
+            }
+        }
+        item.sumUpStocks();
+        return changed;
     }
 
     /**
@@ -268,10 +315,31 @@ public class MaintenanceInventoryService {
             return;
         }
         int before = item.getQuantity();
-        item.setQuantity(Math.max(0, before - amount));
+        if (item.hasLocatedStock()) {
+            bookLocations(item, amount);
+        } else {
+            item.setQuantity(Math.max(0, before - amount));
+        }
         MaintenanceInventoryItem saved = itemRepository.save(item);
         // what really left the stock: the count may have been off, the stock never goes below zero
         addHistory(saved, amount > 0 ? consumed : returned, amount > 0 ? saved.getQuantity() - before : -amount, actor);
+    }
+
+    /** Takes out of the locations in their order (each never below zero), books back into the first one. */
+    private static void bookLocations(MaintenanceInventoryItem item, int amount) {
+        if (amount < 0) {
+            setStock(item, 0, item.getStocks().getFirst().getQuantity() - amount);
+        } else {
+            int missing = amount;
+            for (int index = 0; index < item.getStocks().size() && missing > 0; index++) {
+                int taken = Math.min(missing, item.getStocks().get(index).getQuantity());
+                if (taken > 0) {
+                    setStock(item, index, item.getStocks().get(index).getQuantity() - taken);
+                    missing -= taken;
+                }
+            }
+        }
+        item.sumUpStocks();
     }
 
     private MaintenanceInventoryItem find(String id) {
@@ -301,13 +369,18 @@ public class MaintenanceInventoryService {
 
         item.setName(request.name().strip());
         item.setKind(request.kind());
-        item.setLocation(blankToNull(request.location()));
         item.setCounting(request.counting());
         item.setQuantity(quantity);
+        setStocks(item, request.stocks());
         // a fill level has neither a unit nor a minimum
         item.setMinQuantity(level ? null : request.minQuantity());
         item.setUnit(level ? null : blankToNull(request.unit()));
         item.setComment(blankToNull(request.comment()));
+        item.setSupplier(blankToNull(request.supplier()));
+        item.setSupplierPhone(blankToNull(request.supplierPhone()));
+        item.setSupplierWebsite(website(request.supplierWebsite()));
+        item.setArticleNumber(blankToNull(request.articleNumber()));
+        item.setPrice(request.price() == null ? null : request.price().setScale(2, RoundingMode.HALF_UP));
 
         // spare parts fit a category (and types of it), consumables may (none = everything); types only within a category.
         // Replace the content, Hibernate tracks the collection instance
@@ -322,14 +395,60 @@ public class MaintenanceInventoryService {
         item.getAircraftTypes().addAll(types);
     }
 
+    /**
+     * Replaces the storage locations (names unique ignoring case, else {@code 400}). Items counted in units with
+     * locations take the sum of them as stock; fill levels keep only the names.
+     */
+    private static void setStocks(MaintenanceInventoryItem item, List<InventoryStockRequest> requested) {
+        boolean count = item.getCounting() == InventoryCounting.COUNT;
+        List<InventoryStock> stocks = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        for (InventoryStockRequest stock : requested == null ? List.<InventoryStockRequest>of() : requested) {
+            String location = stock.location().strip();
+            if (!names.add(location.toLowerCase(Locale.ROOT))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A storage location can be given only once");
+            }
+            stocks.add(new InventoryStock(location, count && stock.quantity() != null ? stock.quantity() : 0));
+        }
+        // replace the content, Hibernate tracks the collection instance
+        item.getStocks().clear();
+        item.getStocks().addAll(stocks);
+        item.sumUpStocks();
+        if (item.getQuantity() > MAX_STOCK) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid quantity");
+        }
+    }
+
+    /** Sets the stock of the location at that index, replacing the element so Hibernate sees the change. */
+    private static void setStock(MaintenanceInventoryItem item, int index, int quantity) {
+        item.getStocks().set(index, new InventoryStock(item.getStocks().get(index).getLocation(), quantity));
+    }
+
+    /** A website as http(s) URL ("www.example.com" gets https://), so it can be linked safely; anything else {@code 400}. */
+    static String website(String value) {
+        String website = blankToNull(value);
+        if (website == null) {
+            return null;
+        }
+        if (!website.matches("(?i)^https?://.*")) {
+            website = "https://" + website;
+        }
+        if (!website.matches("(?i)^https?://[^\\s/?#]+\\.[^\\s/?#]+(?:[/?#]\\S*)?$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid website");
+        }
+        return website;
+    }
+
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static InventoryItemResponse toResponse(MaintenanceInventoryItem item, Map<String, Set<String>> links) {
-        return new InventoryItemResponse(item.getId(), item.getName(), item.getKind(), item.getLocation(), item.getCounting(),
+        return new InventoryItemResponse(item.getId(), item.getName(), item.getKind(),
+                item.getStocks().stream().map(stock -> new InventoryStockResponse(stock.getLocation(), stock.getQuantity())).toList(), item.getCounting(),
                 item.getQuantity(), item.getMinQuantity(), item.getUnit(), item.getComment(),
                 item.getCategory(), item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus(),
-                links.getOrDefault(item.getId(), Set.of()).stream().sorted().toList());
+                links.getOrDefault(item.getId(), Set.of()).stream().sorted().toList(),
+                item.getSupplier(), item.getSupplierPhone(), item.getSupplierWebsite(), item.getArticleNumber(), item.getPrice());
     }
 }

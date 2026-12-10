@@ -25,6 +25,13 @@ public interface WinchIncidentRepository extends JpaRepository<WinchIncident, St
     @Query("SELECT DISTINCT i.type.id FROM WinchIncident i")
     List<String> findUsedTypeIds();
 
+    /** The incidents of a rope by type: rows of [type, count]. */
+    @Query("SELECT i.type, COUNT(i) FROM WinchIncident i WHERE i.rope = :rope GROUP BY i.type")
+    List<Object[]> countByTypeOfRope(WinchRope rope);
+
+    @Query("SELECT DISTINCT i.day.date FROM WinchIncident i WHERE i.rope = :rope")
+    List<java.time.LocalDate> findDatesOfRope(WinchRope rope);
+
     /** Incidents one driver recorded on a day (trophy for many in one day). */
     long countByDayAndDriver(WinchDay day, User driver);
 }

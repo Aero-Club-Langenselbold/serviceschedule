@@ -77,7 +77,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         for (String table : List.of("winch_book_setting", "user_notification", "maintenance_logbook_material", "maintenance_logbook_performer",
                 "maintenance_logbook_entry", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
                 "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident", "winch_rope_day",
-                "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope", "winch_incident_question", "winch_incident_type_material",
+                "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope_retirement_incident", "winch_rope_retirement", "winch_rope", "winch_incident_question", "winch_incident_type_material",
                 "winch_incident_type", "maintenance_inventory_compatibility", "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions",
                 "participant_service", "participant", "service")) {
             jdbcTemplate.update("DELETE FROM " + table);
@@ -1190,6 +1190,121 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         JsonNode removed = json(call(HttpMethod.DELETE, "maintenance/winch/settings/ropes/" + seil2, ADMIN, null));
         Assertions.assertThat(option(removed.get("ropes"), "Seil 2").get("active").asBoolean()).isFalse();
         Assertions.assertThat(option(removed.get("ropes"), "Seil 2").get("launchTotal").asLong()).isEqualTo(5);
+    }
+
+    // --- retiring a rope
+
+    @Test
+    void testWinchBookAdministratorsRetireARopeAndANewOneTakesItsPlace() throws Exception {
+        JsonNode settings = setUpWinch();
+        String seil1 = idOf(settings.get("ropes"), "Seil 1");
+        String riss = idOf(settings.get("incidentTypes"), "Seilriss");
+        String schlaufe = idOf(settings.get("incidentTypes"), "Schlaufe");
+        LocalDate first = today().minusDays(30);
+        earlierDay("d-first", first, seil1, riss);
+        launchesOn("d-first", seil1, 20);
+        earlierDay("d-mid", today().minusDays(10), seil1, schlaufe);
+        launchesOn("d-mid", seil1, 7);
+        countLaunch(createHeadersWithToken(USER), seil1);
+        String todaysIncident = rope(json(addIncident(createHeadersWithToken(USER), seil1, riss, null)), "Seil 1").at("/incidents/0/id").asText();
+        // the rope came with 72 launches from before the winch book
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", ADMIN, Map.of("launchTotal", 100)), HttpStatus.OK);
+
+        // only winch book administrators, not in the kiosk mode
+        String path = "maintenance/winch/settings/ropes/" + seil1 + "/retire";
+        expectStatus(call(HttpMethod.POST, path, USER, Map.of()), HttpStatus.FORBIDDEN);
+        expectStatus(call(HttpMethod.POST, path, kiosk("admin@test.de"), Map.of()), HttpStatus.FORBIDDEN);
+        expectStatus(call(HttpMethod.POST, path, ADMIN, Map.of("comment", "x".repeat(501))), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes/missing/retire", ADMIN, Map.of()), HttpStatus.NOT_FOUND);
+
+        ResponseEntity<String> retired = call(HttpMethod.POST, path, ADMIN, Map.of("comment", "Verschlissen, ersetzt"));
+        expectStatus(retired, HttpStatus.OK);
+        // a new rope with the same name and place, no launches
+        JsonNode ropes = json(retired).get("ropes");
+        Assertions.assertThat(names(ropes, "/name")).containsExactly("Seil 1", "Seil 2");
+        JsonNode successor = option(ropes, "Seil 1");
+        String seil1New = successor.get("id").asText();
+        Assertions.assertThat(seil1New).isNotEqualTo(seil1);
+        Assertions.assertThat(successor.get("launchTotal").asLong()).isZero();
+        Assertions.assertThat(successor.get("active").asBoolean()).isTrue();
+        Assertions.assertThat(successor.get("used").asBoolean()).isFalse();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT in_service_since FROM winch_rope WHERE id = ?", LocalDate.class, seil1New)).isEqualTo(today());
+        // the old one is retired once only and no option any more
+        expectStatus(call(HttpMethod.POST, path, ADMIN, Map.of()), HttpStatus.NOT_FOUND);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1, ADMIN, Map.of("name", "Altes Seil", "active", true)), HttpStatus.NOT_FOUND);
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/settings/ropes/" + seil1, ADMIN, null), HttpStatus.NOT_FOUND);
+        // the name is taken by the new rope only
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", ADMIN, Map.of("name", "seil 1")), HttpStatus.CONFLICT);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM winch_rope WHERE name = 'Seil 1'", Integer.class)).isEqualTo(2);
+
+        // today shows the old rope with its entries (retired) and the new one without
+        JsonNode today = json(call(HttpMethod.GET, "maintenance/winch/days/today", USER, null));
+        Assertions.assertThat(names(today.get("ropes"), "/rope/name")).containsExactly("Seil 1", "Seil 1", "Seil 2");
+        JsonNode old = today.get("ropes").get(0).at("/rope/id").asText().equals(seil1) ? today.get("ropes").get(0) : today.get("ropes").get(1);
+        JsonNode fresh = old == today.get("ropes").get(0) ? today.get("ropes").get(1) : today.get("ropes").get(0);
+        Assertions.assertThat(old.get("retiredOn").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(old.get("launches").asInt()).isEqualTo(1);
+        Assertions.assertThat(old.get("incidents")).hasSize(1);
+        Assertions.assertThat(fresh.at("/rope/id").asText()).isEqualTo(seil1New);
+        Assertions.assertThat(fresh.get("retiredOn").isNull()).isTrue();
+        Assertions.assertThat(fresh.get("launches").asInt()).isZero();
+        Assertions.assertThat(fresh.get("launchTotal").asLong()).isZero();
+        Assertions.assertThat(fresh.get("incidents")).isEmpty();
+        // earlier days keep the old rope
+        JsonNode earlier = json(call(HttpMethod.GET, "maintenance/winch/days/" + first, USER, null));
+        Assertions.assertThat(rope(earlier, "Seil 1").at("/rope/id").asText()).isEqualTo(seil1);
+        Assertions.assertThat(rope(earlier, "Seil 1").get("retiredOn").asText()).isEqualTo(today().toString());
+
+        // the launches and incidents of the old rope are closed, the new one is counted
+        expectStatus(countLaunch(createHeadersWithToken(USER), seil1), HttpStatus.BAD_REQUEST);
+        expectStatus(addIncident(createHeadersWithToken(USER), seil1, riss, null), HttpStatus.BAD_REQUEST);
+        expectStatus(setLaunches(createHeadersWithToken(USER), today(), seil1, 5), HttpStatus.CONFLICT);
+        expectStatus(setLaunches(createHeadersWithToken(ADMIN), first, seil1, 5), HttpStatus.CONFLICT);
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/" + todaysIncident, ADMIN, null), HttpStatus.CONFLICT);
+        expectStatus(call(HttpMethod.DELETE, "maintenance/winch/incidents/d-first-i", ADMIN, null), HttpStatus.CONFLICT);
+        expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", ADMIN, Map.of("launchTotal", 0)), HttpStatus.CONFLICT);
+        // remarks stay open
+        expectStatus(remark("maintenance/winch/days/" + today() + "/ropes/" + seil1 + "/remark", createHeadersWithToken(USER), "abgelegt", null), HttpStatus.OK);
+        JsonNode counted = json(countLaunch(createHeadersWithToken(USER), seil1New));
+        JsonNode countedNew = null;
+        for (JsonNode entry : counted.get("ropes")) {
+            countedNew = entry.at("/rope/id").asText().equals(seil1New) ? entry : countedNew;
+        }
+        Assertions.assertThat(countedNew.get("launchTotal").asLong()).isEqualTo(1);
+
+        // the totals of the old rope are kept for the statistics
+        JsonNode stats = json(call(HttpMethod.GET, "statistics/winch?from=" + today().minusDays(60) + "&to=" + today(), ADMIN, null));
+        Assertions.assertThat(stats.get("retiredRopes")).hasSize(1);
+        JsonNode summary = stats.get("retiredRopes").get(0);
+        Assertions.assertThat(summary.get("id").asText()).isEqualTo(seil1);
+        Assertions.assertThat(summary.get("name").asText()).isEqualTo("Seil 1");
+        // created in the settings today, but used since the first day in the book
+        Assertions.assertThat(summary.get("usedFrom").asText()).isEqualTo(first.toString());
+        Assertions.assertThat(summary.get("usedTo").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(summary.get("days").asLong()).isEqualTo(3);
+        Assertions.assertThat(summary.get("launches").asLong()).isEqualTo(100);
+        Assertions.assertThat(names(summary.get("incidents"), "/typeName")).containsExactly("Seilriss", "Schlaufe");
+        Assertions.assertThat(names(summary.get("incidents"), "/typeId")).containsExactly(riss, schlaufe);
+        Assertions.assertThat(names(summary.get("incidents"), "/incidents")).containsExactly("2", "1");
+        Assertions.assertThat(summary.get("comment").asText()).isEqualTo("Verschlissen, ersetzt");
+        Assertions.assertThat(summary.at("/retiredBy/id").asText()).isNotEmpty();
+        // the rows per rope tell the two apart
+        JsonNode rows = stats.get("ropes");
+        Assertions.assertThat(names(rows, "/rope/name")).containsExactly("Seil 1", "Seil 1", "Seil 2");
+        Assertions.assertThat(names(rows, "/retiredOn")).containsExactlyInAnyOrder(today().toString(), "", "");
+        // a period the rope was not used in does not list it
+        stats = json(call(HttpMethod.GET, "statistics/winch?from=" + today().minusDays(400) + "&to=" + today().minusDays(100), ADMIN, null));
+        Assertions.assertThat(stats.get("retiredRopes")).isEmpty();
+
+        // the new rope is retired the same way, used from the day it was put into service
+        expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes/" + seil1New + "/retire", ADMIN, null), HttpStatus.OK);
+        stats = json(call(HttpMethod.GET, "statistics/winch?from=" + today().minusDays(60) + "&to=" + today(), ADMIN, null));
+        Assertions.assertThat(stats.get("retiredRopes")).hasSize(2);
+        JsonNode second = stats.get("retiredRopes").get(0).get("id").asText().equals(seil1New) ? stats.get("retiredRopes").get(0) : stats.get("retiredRopes").get(1);
+        Assertions.assertThat(second.get("usedFrom").asText()).isEqualTo(today().toString());
+        Assertions.assertThat(second.get("launches").asLong()).isEqualTo(1);
+        Assertions.assertThat(second.get("incidents")).isEmpty();
+        Assertions.assertThat(second.get("comment").isNull()).isTrue();
     }
 
     @Test

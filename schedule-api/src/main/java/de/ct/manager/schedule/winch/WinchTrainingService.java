@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.winch;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,6 +25,7 @@ import de.ct.manager.schedule.winch.WinchTrainingDtos.MemberOption;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.RolesRequest;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.StudentEntry;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.StudentSummary;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TotalsRequest;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingOverview;
 import lombok.extern.slf4j.Slf4j;
 
@@ -73,21 +75,25 @@ public class WinchTrainingService {
                 .collect(Collectors.groupingBy(training -> training.getInstructor().getId()));
         Comparator<Person> byName = Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER);
 
+        MaintenanceAccess.Names names = access.names(granted.stream().map(ParticipantWinchRole::getTotalsSetBy).toList());
         List<StudentSummary> students = granted.stream().filter(role -> role.getRole() == WinchRole.WINCH_STUDENT).map(role -> {
             List<WinchTraining> own = byStudent.getOrDefault(role.getParticipant().getId(), List.of());
+            long launches = launches(own);
+            long days = days(own);
             List<StudentEntry> entries = own.stream()
                     .sorted(Comparator.comparing((WinchTraining training) -> training.getDay().getDate()).reversed()
                             .thenComparing(WinchTraining::getInstructorName))
                     .map(training -> new StudentEntry(training.getId(), training.getDay().getDate(), instructorName(training), training.getLaunches()))
                     .toList();
-            return new StudentSummary(person(role.getParticipant()), own.stream().mapToLong(WinchTraining::getLaunches).sum(), days(own),
-                    entries.isEmpty() ? null : entries.getFirst().date(), role.getGrantedAt(), entries);
+            return new StudentSummary(person(role.getParticipant()), role.getLaunchOffset() + launches, role.getDayOffset() + days,
+                    entries.isEmpty() ? null : entries.getFirst().date(), role.getGrantedAt(), entries, launches, days, role.getTotalsSetAt(),
+                    names.of(role.getTotalsSetBy()));
         }).sorted(Comparator.comparing(StudentSummary::member, byName)).toList();
 
         List<InstructorSummary> instructors = granted.stream().filter(role -> role.getRole() == WinchRole.WINCH_INSTRUCTOR).map(role -> {
             List<WinchTraining> own = byInstructor.getOrDefault(role.getParticipant().getId(), List.of());
             return new InstructorSummary(person(role.getParticipant()), WinchTrainingRoles.isWinchDriver(role.getParticipant(), driverService),
-                    own.stream().mapToLong(WinchTraining::getLaunches).sum(), days(own), role.getGrantedAt());
+                    launches(own), days(own), role.getGrantedAt());
         }).sorted(Comparator.comparing(InstructorSummary::member, byName)).toList();
 
         Set<String> instructorIds = granted.stream().filter(role -> role.getRole() == WinchRole.WINCH_INSTRUCTOR)
@@ -101,6 +107,10 @@ public class WinchTrainingService {
                 .toList();
         return new TrainingOverview(students, instructors, members,
                 driverService == null ? null : new ServiceRef(driverService.getId(), driverService.getServicename()));
+    }
+
+    private static long launches(List<WinchTraining> trainings) {
+        return trainings.stream().mapToLong(WinchTraining::getLaunches).sum();
     }
 
     private static long days(List<WinchTraining> trainings) {
@@ -153,5 +163,29 @@ public class WinchTrainingService {
             roleRepository.flush();
             log.info("User {} revoked {} of {}", currentUser.getUsername(), role, member.getId());
         }
+    }
+
+    /**
+     * Sets the totals of a student (taken over from an earlier system, or 0/0 after a long break): stores offset = total −
+     * what the winch book holds, so later entries count on from there and the entries themselves stay. {@code 404} for a
+     * member who is no student; more days than launches, or launches without a day, {@code 400}.
+     */
+    @Transactional
+    public TrainingOverview setTotals(String participantId, TotalsRequest request, UserDetailsImpl currentUser) {
+        requireManage(currentUser);
+        ParticipantWinchRole role = roleRepository.findByParticipantIdAndRole(participantId, WinchRole.WINCH_STUDENT)
+                .orElseThrow(() -> MaintenanceAccess.notFound("Winch student"));
+        if (request.days() > request.launches() || (request.launches() > 0 && request.days() == 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Every day needs at least one launch");
+        }
+        List<WinchTraining> own = trainingRepository.findAllByStudent(role.getParticipant());
+        role.setLaunchOffset(Math.toIntExact(request.launches() - launches(own)));
+        role.setDayOffset(Math.toIntExact(request.days() - days(own)));
+        role.setTotalsSetAt(Instant.now());
+        role.setTotalsSetBy(access.currentUser(currentUser));
+        roleRepository.saveAndFlush(role);
+        log.info("User {} set the winch training totals of {} to {} launches on {} days", currentUser.getUsername(), participantId,
+                request.launches(), request.days());
+        return overview(currentUser);
     }
 }

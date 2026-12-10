@@ -5,9 +5,9 @@
   >
     <div class="mb-4 space-y-3">
       <div class="flex items-center gap-3">
-        <UProgress :model-value="countedCount" :max="Math.max(items.length, 1)" class="flex-1" />
+        <UProgress :model-value="countedCount" :max="Math.max(entries.length, 1)" class="flex-1" />
         <span class="shrink-0 text-sm font-medium tabular-nums text-highlighted" data-progress>
-          {{ $t('maintenance.stocktaking.progress', { counted: countedCount, total: items.length }) }}
+          {{ $t('maintenance.stocktaking.progress', { counted: countedCount, total: entries.length }) }}
         </span>
       </div>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -24,51 +24,53 @@
     </p>
 
     <!-- by storage location, so the shelves can be walked one after another -->
-    <section v-for="group in groups" :key="group.location" class="mb-6" :data-location="group.location">
+    <section v-for="group in groups" :key="group.location || '-'" class="mb-6" :data-location="group.location">
       <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold text-muted">
         <UIcon name="i-lucide-map-pin" class="size-4" />{{ group.location || $t('maintenance.stocktaking.noLocation') }}
       </h2>
       <ul class="divide-y divide-default overflow-hidden rounded-xl border border-default bg-default">
         <li
-          v-for="item in group.items" :key="item.id" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
-          :class="{ 'bg-elevated/50': counts[item.id] !== undefined }" :data-item="item.id"
+          v-for="entry in group.entries" :key="entry.key" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
+          :class="{ 'bg-elevated/50': counts[entry.key] !== undefined }" :data-item="entry.item.id" :data-entry="entry.key"
         >
           <div class="min-w-0 flex-1">
-            <p class="font-medium text-highlighted">{{ item.name }}</p>
+            <p class="font-medium text-highlighted">{{ entry.item.name }}</p>
             <p class="text-sm text-muted">
-              {{ $t('maintenance.stocktaking.expected', { stock: formatStock(item) }) }}
-              <UBadge v-if="differs(item)" color="warning" variant="subtle" size="sm" class="ml-1" data-difference>
-                {{ item.counting === 'COUNT' ? formatChange(item, counts[item.id]! - item.quantity) : $t('maintenance.stocktaking.changed') }}
+              {{ $t('maintenance.stocktaking.expected', { stock: formatStock({ ...entry.item, quantity: entry.expected }) }) }}
+              <UBadge v-if="differs(entry)" color="warning" variant="subtle" size="sm" class="ml-1" data-difference>
+                {{ entry.item.counting === 'COUNT' ? formatChange(entry.item, counts[entry.key]! - entry.expected) : $t('maintenance.stocktaking.changed') }}
               </UBadge>
-              <UBadge v-else-if="counts[item.id] !== undefined" color="success" variant="subtle" size="sm" class="ml-1" data-matches>
+              <UBadge v-else-if="counts[entry.key] !== undefined" color="success" variant="subtle" size="sm" class="ml-1" data-matches>
                 {{ $t('maintenance.stocktaking.matches') }}
               </UBadge>
             </p>
+            <!-- the other locations of the item, so its whole stock is in view -->
+            <p v-if="entry.others" class="text-xs text-muted" data-other-locations>{{ $t('maintenance.stocktaking.alsoIn', { locations: entry.others }) }}</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <template v-if="item.counting === 'COUNT'">
+            <template v-if="entry.item.counting === 'COUNT'">
               <UInputNumber
-                :model-value="counts[item.id] ?? null" :min="0" :max="1000000" class="w-36" :placeholder="$t('maintenance.stocktaking.counted')"
-                :aria-label="$t('maintenance.stocktaking.countedOf', { name: item.name })" data-count-input
-                @update:model-value="(value: number | null) => setCount(item, value)"
+                :model-value="counts[entry.key] ?? null" :min="0" :max="1000000" class="w-36" :placeholder="$t('maintenance.stocktaking.counted')"
+                :aria-label="$t('maintenance.stocktaking.countedOf', { name: entryName(entry) })" data-count-input
+                @update:model-value="(value: number | null) => setCount(entry, value)"
               />
-              <span v-if="item.unit" class="max-w-16 truncate text-sm text-muted">{{ item.unit }}</span>
+              <span v-if="entry.item.unit" class="max-w-16 truncate text-sm text-muted">{{ entry.item.unit }}</span>
               <UButton
-                icon="i-lucide-check" color="neutral" :variant="counts[item.id] === item.quantity ? 'solid' : 'outline'"
-                :label="$t('maintenance.stocktaking.confirm')" data-confirm-stock @click="setCount(item, item.quantity)"
+                icon="i-lucide-check" color="neutral" :variant="counts[entry.key] === entry.expected ? 'solid' : 'outline'"
+                :label="$t('maintenance.stocktaking.confirm')" data-confirm-stock @click="setCount(entry, entry.expected)"
               />
             </template>
-            <UFieldGroup v-else :aria-label="$t('maintenance.stocktaking.countedOf', { name: item.name })">
+            <UFieldGroup v-else :aria-label="$t('maintenance.stocktaking.countedOf', { name: entryName(entry) })">
               <UButton
                 v-for="level in INVENTORY_LEVELS" :key="level" :label="levelName(level)"
-                :color="counts[item.id] === level ? 'primary' : 'neutral'" :variant="counts[item.id] === level ? 'solid' : 'outline'"
-                :aria-pressed="counts[item.id] === level" :data-level="level" @click="setCount(item, level)"
+                :color="counts[entry.key] === level ? 'primary' : 'neutral'" :variant="counts[entry.key] === level ? 'solid' : 'outline'"
+                :aria-pressed="counts[entry.key] === level" :data-level="level" @click="setCount(entry, level)"
               />
             </UFieldGroup>
             <UButton
-              v-if="counts[item.id] !== undefined" icon="i-lucide-undo-2" color="neutral" variant="ghost"
-              :aria-label="$t('maintenance.stocktaking.reset', { name: item.name })" data-reset-count @click="setCount(item, null)"
+              v-if="counts[entry.key] !== undefined" icon="i-lucide-undo-2" color="neutral" variant="ghost"
+              :aria-label="$t('maintenance.stocktaking.reset', { name: entryName(entry) })" data-reset-count @click="setCount(entry, null)"
             />
           </div>
         </li>
@@ -91,9 +93,11 @@
         <div class="space-y-4" data-confirm-dialog>
           <p class="text-sm text-default">{{ $t('maintenance.stocktaking.confirmText', { counted: countedCount, differences: differenceCount }) }}</p>
           <ul v-if="differenceCount" class="max-h-72 divide-y divide-default overflow-y-auto rounded-lg border border-default text-sm">
-            <li v-for="item in changedItems" :key="item.id" class="flex items-center justify-between gap-3 px-3 py-2">
-              <span class="min-w-0 truncate text-highlighted">{{ item.name }}</span>
-              <span class="shrink-0 tabular-nums text-muted">{{ formatStock(item) }} → {{ formatStock({ ...item, quantity: counts[item.id]! }) }}</span>
+            <li v-for="entry in changedEntries" :key="entry.key" class="flex items-center justify-between gap-3 px-3 py-2">
+              <span class="min-w-0 truncate text-highlighted">{{ entryName(entry) }}</span>
+              <span class="shrink-0 tabular-nums text-muted">
+                {{ formatStock({ ...entry.item, quantity: entry.expected }) }} → {{ formatStock({ ...entry.item, quantity: counts[entry.key]! }) }}
+              </span>
             </li>
           </ul>
           <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -134,22 +138,44 @@ const openOnly = ref(false)
 const saving = ref(false)
 const confirmOpen = ref(false)
 
-const differs = (item: InventoryItem) => counts[item.id] !== undefined && counts[item.id] !== item.quantity
-const countedCount = computed(() => items.value.filter(item => counts[item.id] !== undefined).length)
-const changedItems = computed(() => items.value.filter(differs))
-const differenceCount = computed(() => changedItems.value.length)
+/**
+ * One line to count: an item counted in units with locations once per location, every other item once (a fill
+ * level under its first location). key: "<itemId>|<location>", the location is empty when counted for the whole item.
+ */
+type Entry = { key: string, item: InventoryItem, location: string, countedAt: string | null, expected: number, others: string }
+
+const entries = computed<Entry[]>(() => items.value.flatMap((item) => {
+  if (item.counting === 'COUNT' && item.stocks.length) {
+    return item.stocks.map(stock => ({
+      key: `${item.id}|${stock.location}`, item, location: stock.location, countedAt: stock.location, expected: stock.quantity,
+      others: item.stocks.filter(other => other !== stock)
+        .map(other => t('maintenance.inventory.stockAtLocation', { location: other.location, stock: formatStock({ ...item, quantity: other.quantity }) }))
+        .join(' · ')
+    }))
+  }
+  return [{
+    key: `${item.id}|`, item, location: item.stocks[0]?.location ?? '', countedAt: null, expected: item.quantity,
+    others: item.stocks.slice(1).map(stock => stock.location).join(', ')
+  }]
+}))
+
+const entryName = (entry: Entry) => entry.countedAt ? `${entry.item.name} (${entry.countedAt})` : entry.item.name
+const differs = (entry: Entry) => counts[entry.key] !== undefined && counts[entry.key] !== entry.expected
+const countedCount = computed(() => entries.value.filter(entry => counts[entry.key] !== undefined).length)
+const changedEntries = computed(() => entries.value.filter(differs))
+const differenceCount = computed(() => changedEntries.value.length)
 
 const groups = computed(() => {
   const query = search.value.trim().toLocaleLowerCase(locale.value)
-  const visible = items.value
-    .filter(item => !query || item.name.toLocaleLowerCase(locale.value).includes(query) || item.location?.toLocaleLowerCase(locale.value).includes(query))
-    .filter(item => !openOnly.value || counts[item.id] === undefined)
-  const byLocation = new Map<string, InventoryItem[]>()
-  visible.forEach(item => byLocation.set(item.location ?? '', [...(byLocation.get(item.location ?? '') ?? []), item]))
+  const visible = entries.value
+    .filter(entry => !query || entry.item.name.toLocaleLowerCase(locale.value).includes(query) || entry.location.toLocaleLowerCase(locale.value).includes(query))
+    .filter(entry => !openOnly.value || counts[entry.key] === undefined)
+  const byLocation = new Map<string, Entry[]>()
+  visible.forEach(entry => byLocation.set(entry.location, [...(byLocation.get(entry.location) ?? []), entry]))
   // items without location last
   return [...byLocation.entries()]
     .sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, locale.value))
-    .map(([location, list]) => ({ location, items: list.sort((a, b) => a.name.localeCompare(b.name, locale.value)) }))
+    .map(([location, list]) => ({ location, entries: list.sort((a, b) => a.item.name.localeCompare(b.item.name, locale.value)) }))
 })
 
 const storeDraft = () => {
@@ -164,11 +190,11 @@ const storeDraft = () => {
   }
 }
 
-const setCount = (item: InventoryItem, value: number | null) => {
+const setCount = (entry: Entry, value: number | null) => {
   if (value === null || value === undefined) {
-    delete counts[item.id]
+    delete counts[entry.key]
   } else {
-    counts[item.id] = value
+    counts[entry.key] = value
   }
   storeDraft()
 }
@@ -182,7 +208,10 @@ const save = async () => {
   saving.value = true
   const { data, error } = await useAPI<{ counted: number, corrected: number }>('/maintenance/inventory/stocktaking', {
     method: 'POST',
-    body: { counts: items.value.filter(item => counts[item.id] !== undefined).map(item => ({ itemId: item.id, quantity: counts[item.id] })) }
+    body: {
+      counts: entries.value.filter(entry => counts[entry.key] !== undefined)
+        .map(entry => ({ itemId: entry.item.id, location: entry.countedAt, quantity: counts[entry.key] }))
+    }
   })
   saving.value = false
   if (error.value || !data.value) {
@@ -200,11 +229,11 @@ onMounted(async () => {
   errorMessage.value = error.value ? t('maintenance.loadError') : null
   items.value = data.value ?? []
   loaded.value = !error.value
-  // counts of an interrupted stocktaking, as long as their items still exist
+  // counts of an interrupted stocktaking, as long as their items and locations still exist
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Record<string, number>
-    Object.entries(draft).filter(([id, value]) => typeof value === 'number' && items.value.some(item => item.id === id))
-      .forEach(([id, value]) => { counts[id] = value })
+    Object.entries(draft).filter(([key, value]) => typeof value === 'number' && entries.value.some(entry => entry.key === key))
+      .forEach(([key, value]) => { counts[key] = value })
   } catch {
     // no usable draft
   }

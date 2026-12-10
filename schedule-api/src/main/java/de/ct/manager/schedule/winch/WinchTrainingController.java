@@ -11,8 +11,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.RolesRequest;
+import de.ct.manager.schedule.winch.WinchTrainingDtos.TotalsRequest;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingOverview;
 
 /**
@@ -40,5 +43,12 @@ public class WinchTrainingController {
     public ResponseEntity<TrainingOverview> setRoles(@PathVariable String participantId, @RequestBody RolesRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(service.setRoles(participantId, request, currentUser));
+    }
+
+    /** Sets the totals of a student (launches, days), e.g. taken over from an earlier system or 0 to start anew. */
+    @PutMapping("/students/{participantId}/totals")
+    public ResponseEntity<TrainingOverview> setTotals(@PathVariable String participantId, @Valid @RequestBody TotalsRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(service.setTotals(participantId, request, currentUser));
     }
 }

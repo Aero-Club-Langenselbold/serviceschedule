@@ -137,6 +137,8 @@ export type WinchRopeEntries = {
     launchTotal: number
     launchesUpdatedBy: Person | null
     launchesUpdatedAt: string | null
+    /** The day the rope was retired ("ausgebucht": launches and incidents closed), null while in use. */
+    retiredOn: string | null
 }
 
 /**
@@ -178,6 +180,10 @@ export type WinchTrainingSection = {
 
 export type WinchStudentEntry = { id: string, date: string, instructorName: string, launches: number }
 
+/**
+ * launches/days: the totals, set totals included; recordedLaunches/-Days: what the winch book holds; totalsSetAt/-By:
+ * when and by whom the totals were set last (taken over from an earlier system or reset), null: never.
+ */
 export type WinchStudentSummary = {
     member: Person
     launches: number
@@ -185,6 +191,10 @@ export type WinchStudentSummary = {
     lastDate: string | null
     since: string
     entries: WinchStudentEntry[]
+    recordedLaunches: number
+    recordedDays: number
+    totalsSetAt: string | null
+    totalsSetBy: Person | null
 }
 
 export type WinchInstructorSummary = { member: Person, winchDriver: boolean, launches: number, days: number, since: string }

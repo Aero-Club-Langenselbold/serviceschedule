@@ -7,6 +7,7 @@ import static de.ct.manager.schedule.statistics.StatisticsSupport.monthBuckets;
 import static de.ct.manager.schedule.statistics.StatisticsSupport.monthRows;
 import static de.ct.manager.schedule.statistics.StatisticsSupport.zeros;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -31,6 +32,8 @@ import de.ct.manager.schedule.statistics.StatisticsDtos.ChecklistPersonRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ChecklistStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.NotOkItemRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.Ref;
+import de.ct.manager.schedule.statistics.StatisticsDtos.RetiredIncidents;
+import de.ct.manager.schedule.statistics.StatisticsDtos.RetiredRopeRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.WinchDriverRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.WinchMonthRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.WinchRopeRow;
@@ -42,6 +45,8 @@ import de.ct.manager.schedule.winch.WinchIncidentTypeRepository;
 import de.ct.manager.schedule.winch.WinchLaunchCount;
 import de.ct.manager.schedule.winch.WinchRope;
 import de.ct.manager.schedule.winch.WinchRopeRepository;
+import de.ct.manager.schedule.winch.WinchRopeRetirement;
+import de.ct.manager.schedule.winch.WinchRopeRetirementRepository;
 import jakarta.persistence.EntityManager;
 
 /** Evaluations of the operations: winch book and operations checklists ("Betrieb"). */
@@ -55,13 +60,15 @@ public class OperationsStatisticsService {
     private final MaintenanceAccess access;
     private final WinchRopeRepository ropeRepository;
     private final WinchIncidentTypeRepository incidentTypeRepository;
+    private final WinchRopeRetirementRepository retirementRepository;
 
     public OperationsStatisticsService(EntityManager entityManager, MaintenanceAccess access, WinchRopeRepository ropeRepository,
-            WinchIncidentTypeRepository incidentTypeRepository) {
+            WinchIncidentTypeRepository incidentTypeRepository, WinchRopeRetirementRepository retirementRepository) {
         this.entityManager = entityManager;
         this.access = access;
         this.ropeRepository = ropeRepository;
         this.incidentTypeRepository = incidentTypeRepository;
+        this.retirementRepository = retirementRepository;
     }
 
     // --- winch book
@@ -112,12 +119,24 @@ public class OperationsStatisticsService {
             add(ropeIncidents.computeIfAbsent(incident.getRope().getId(), id -> zeros(typeIds)), incident.getType().getId(), 1);
         });
         List<WinchRopeRow> ropes = new ArrayList<>();
+        List<WinchRopeRetirement> retirements = retirementRepository.findUsedBetween(period.from(), period.to());
+        Map<String, LocalDate> retiredOn = new HashMap<>();
+        retirementRepository.findAll().forEach(retirement -> retiredOn.put(retirement.getRope().getId(), retirement.getUsedTo()));
         for (WinchRope rope : ropeRepository.findAllByOrderByPositionAscNameAsc()) {
             if (rope.isActive() || ropeDays.containsKey(rope.getId())) {
                 ropes.add(new WinchRopeRow(new Ref(rope.getId(), rope.getName(), rope.isActive()), ropeDays.getOrDefault(rope.getId(), Set.of()).size(),
-                        ropeLaunches.getOrDefault(rope.getId(), 0L), ropeIncidents.getOrDefault(rope.getId(), zeros(typeIds))));
+                        ropeLaunches.getOrDefault(rope.getId(), 0L), ropeIncidents.getOrDefault(rope.getId(), zeros(typeIds)), retiredOn.get(rope.getId())));
             }
         }
+        MaintenanceAccess.Names retiredBy = access.names(retirements.stream().map(WinchRopeRetirement::getRetiredBy).toList());
+        List<RetiredRopeRow> retiredRopes = retirements.stream()
+                .map(retirement -> new RetiredRopeRow(retirement.getRope().getId(), retirement.getRopeName(), retirement.getUsedFrom(), retirement.getUsedTo(),
+                        retirement.getDays(), retirement.getLaunches(),
+                        retirement.getIncidents().stream()
+                                .map(row -> new RetiredIncidents(row.getType() == null ? null : row.getType().getId(), row.getTypeName(), row.getIncidents()))
+                                .toList(),
+                        retirement.getComment(), retiredBy.of(retirement.getRetiredBy()), retirement.getRetiredAt()))
+                .toList();
 
         // per driver: the days they drove, the launches of those days and the incidents they recorded
         Map<String, User> drivers = new LinkedHashMap<>();
@@ -144,7 +163,7 @@ public class OperationsStatisticsService {
         Map<String, Long> incidentTotals = zeros(typeIds);
         incidents.forEach(incident -> add(incidentTotals, incident.getType().getId(), 1));
         return new WinchStatistics(period.from(), period.to(), days.size(), launches.stream().mapToLong(WinchLaunchCount::getLaunches).sum(),
-                types, incidentTotals, ropes, driverRows, months);
+                types, incidentTotals, ropes, driverRows, months, retiredRopes);
     }
 
     // --- operations checklists

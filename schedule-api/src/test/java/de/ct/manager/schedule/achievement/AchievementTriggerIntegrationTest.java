@@ -264,7 +264,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testLogbookEntryWithMaterialAndPhoto() {
         String itemId = inventoryService.create(new InventoryItemRequest("Politur", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                "Dosen", null, null, null, null), admin).id();
+                "Dosen", null, null, null, null, null, null, null, null, null), admin).id();
 
         String entryId = logbookService.create(new LogbookEntryRequest(aircraftId, today(), LogbookKind.REPAIR, "Haube poliert", null,
                 Set.of(MEMBER_ID), List.of(new MaterialRequest(null, itemId, 1)), Set.of(), false, null), member).id();
@@ -283,21 +283,12 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testALowerCountReportsTheUseOfInventory() {
-        String counted = inventoryService.create(new InventoryItemRequest("Klebeband", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
-                null, null, null, null, null), admin).id();
-        String level = inventoryService.create(new InventoryItemRequest("Fett", InventoryKind.CONSUMABLE, null, InventoryCounting.LEVEL,
-                InventoryCounting.LEVEL_FULL, null, null, null, null, null, null), admin).id();
+    void testAGoodsReceiptIsNoUseOfInventory() {
+        String received = inventoryService.create(new InventoryItemRequest("Klebeband", InventoryKind.CONSUMABLE, null, InventoryCounting.COUNT, 5, null,
+                null, null, null, null, null, null, null, null, null, null), admin).id();
 
-        // counting up (a delivery) is no use
-        inventoryService.count(counted, 8, member);
+        inventoryService.receive(received, 3, null, member);
         Assertions.assertThat(achievementsOf(MEMBER_ID)).isEmpty();
-
-        inventoryService.count(counted, 7, member);
-        Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.INVENTORY_USED);
-
-        inventoryService.count(level, InventoryCounting.LEVEL_LOW, other);
-        Assertions.assertThat(achievementsOf(OTHER_ID)).containsExactly(Achievements.INVENTORY_USED);
     }
 
     // --- operations checklists

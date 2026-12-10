@@ -41,6 +41,36 @@ test.describe('Windenausbildung', () => {
     expect(api.state.winchTraining.trainings).toHaveLength(0)
   })
 
+  test('Betriebs-Admins übernehmen den Stand eines Schülers aus dem alten System und setzen ihn zurück', async ({ page, api, loginAs }) => {
+    await loginAs('operations')
+    await page.goto('/winch-training')
+    const ben = page.locator('[data-student="p2"]')
+    await expect(ben.locator('[data-student-totals]')).toHaveText('5 Schlepps an 1 Tag')
+
+    // Ben made 40 launches on 12 days in the old system, the day in May included
+    await ben.getByRole('button', { name: 'Stand setzen oder zurücksetzen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Im Windenbuch eingetragen: 5 Schlepps an 1 Tag')
+    await dialog.getByLabel('Schlepps gesamt').fill('40')
+    await dialog.getByLabel('Tage gesamt').fill('12')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(toast(page, 'Stand gespeichert')).toBeVisible()
+    await expect(ben.locator('[data-student-totals]')).toHaveText('40 Schlepps an 12 Tagen')
+    await expect(ben.locator('[data-totals-set]')).toContainText('Stand gesetzt am')
+    expect(api.sent('PUT', '/winch-training/students/p2/totals')[0]!.body).toEqual({ launches: 40, days: 12 })
+    // the entries of the winch book stay
+    await ben.getByRole('button', { name: 'Einträge anzeigen' }).click()
+    await expect(ben.locator('[data-entry]')).toHaveCount(1)
+
+    // after a long break the totals start anew
+    await ben.getByRole('button', { name: 'Stand setzen oder zurücksetzen' }).click()
+    await expect(dialog.getByLabel('Schlepps gesamt')).toHaveValue('40')
+    await dialog.getByRole('button', { name: 'Auf 0 zurücksetzen' }).click()
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(ben.locator('[data-student-totals]')).toHaveText('keine Schlepps an keinem Tag')
+    expect(api.sent('PUT', '/winch-training/students/p2/totals')[1]!.body).toEqual({ launches: 0, days: 0 })
+  })
+
   test('ein Windenausbilder trägt seinen Schüler mit den Schlepps im Windenbuch ein', async ({ page, api, loginAs }) => {
     await loginAs('user')
     await page.goto('/maintenance/winch')
