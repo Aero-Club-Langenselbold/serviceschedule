@@ -363,6 +363,8 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testReportingARequestButNotEditingOne() throws Exception {
+        // the author of a request is the participant of the user; only the author edits it again
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES ('tp1', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01')");
         String body = "{\"headline\":\"Kalender hakt\",\"description\":\"Bitte prüfen\",\"type\":\"BUG\",\"status\":\"OPEN\"}";
         ResponseEntity<String> created = call(HttpMethod.POST, "request/save", createHeadersWithToken(UserRole.ROLE_USER), body);
         Assertions.assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -370,10 +372,11 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
         String id = objectMapper.readTree(created.getBody()).get("id").asText();
         int version = objectMapper.readTree(created.getBody()).get("version").asInt();
-        String update = "{\"id\":\"" + id + "\",\"version\":" + version + ",\"headline\":\"Kalender hakt\",\"description\":\"erledigt\",\"type\":\"BUG\",\"status\":\"CLOSED\"}";
-        Assertions.assertThat(call(HttpMethod.POST, "request/save", createHeadersWithToken(UserRole.ROLE_ADMIN), update).getStatusCode())
+        String update = "{\"id\":\"" + id + "\",\"version\":" + version + ",\"headline\":\"Kalender hakt\",\"description\":\"genauer\",\"type\":\"BUG\"}";
+        Assertions.assertThat(call(HttpMethod.POST, "request/save", createHeadersWithToken(UserRole.ROLE_USER), update).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(achievementsOf(ADMIN_ID)).isEmpty();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM request", Integer.class)).as("updated, not created").isEqualTo(1);
+        Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.REQUEST_REPORTED);
     }
 
     @Test

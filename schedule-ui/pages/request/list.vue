@@ -17,7 +17,8 @@
             <UFormField :label="$t('request.type.name')">
               <URadioGroup v-model="request.type" color="primary" variant="table" default-value="BUG" :items="typeItems" />
             </UFormField>
-            <UFormField :label="$t('request.status.name')">
+            <!-- only super administrators set the status of an existing entry (new ones are open) -->
+            <UFormField v-if="isSuperAdmin && request.id" :label="$t('request.status.name')">
               <USelect v-model="request.status" value-key="value" :items="statusItems" class="w-full" />
             </UFormField>
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -40,7 +41,7 @@
           <div class="[overflow-wrap:anywhere] max-md:w-[calc(100cqw-2.125rem)] md:sticky md:left-4 md:w-[calc(100cqw-2.5rem)]">
             <p class="whitespace-pre-line rounded-lg bg-muted p-3 text-sm text-default md:mx-2">{{ row.original.description }}</p>
             <RequestComments
-              :request-id="row.original.id" :status="row.original.status" :can-close="isAdmin"
+              :request-id="row.original.id" :status="row.original.status" :can-close="isSuperAdmin"
               @status-changed="fetchData"
             />
           </div>
@@ -61,12 +62,13 @@ import type { Request } from '~/types/request'
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const ConfirmationDialog = resolveComponent('ConfirmationDialog')
 
 const { t, locale } = useI18n()
 const userStore = useUserStore()
-const { user } = storeToRefs(userStore)
-// administrators see all entries and close or reject them with a comment
-const isAdmin = computed(() => userStore.hasRole('ROLE_ADMIN'))
+// Everybody sees, edits and deletes their own entries (editable comes from the backend); super administrators see all
+// entries of every club, set the status and close or reject with a comment. Administrators of the club are members here.
+const { isSuperAdmin } = storeToRefs(userStore)
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -79,16 +81,18 @@ const page = ref(1)
 const pageSize = ref(20)
 const listData = ref<Page<Request> | null>(null)
 
-const userData = ref<Participant | undefined | null>(undefined)
-const request = ref<Request> ({
+const emptyRequest = (): Request => ({
   id: '',
   headline: '',
   description: '',
   createdAt: new Date(),
   status: 'OPEN',
   type: 'BUG',
-  author: userData.value
+  author: null
 })
+const request = ref<Request>(emptyRequest())
+// the status when the dialog was opened, to send a change through its own endpoint
+const statusBefore = ref<Request['status']>('OPEN')
 
 const statusItems = ref([
   {
@@ -108,21 +112,19 @@ const statusItems = ref([
 
 const closeModal = () => {
   modalOpen.value = false
-  request.value = {
-    id: '',
-    headline: '',
-    description: '',
-    createdAt: new Date(),
-    status: 'OPEN',
-    type: 'BUG',
-    author: userData.value
-  }
+  request.value = emptyRequest()
+  statusBefore.value = 'OPEN'
 }
 
 const addRequest = async () => {
-  request.value.author = userData.value
-  const {data: requestData, error: requestError } = await useAPI<Participant>('/request/save', { method: 'POST', body: JSON.stringify(request.value) })
-  if (requestError.value) {
+  // the backend sets author and status itself (status only through PUT /request/{id}/status)
+  const { error: requestError } = await useAPI<Request>('/request/save', { method: 'POST', body: JSON.stringify(request.value) })
+  let statusError = false
+  if (!requestError.value && isSuperAdmin.value && request.value.id && request.value.status !== statusBefore.value) {
+    const { error } = await useAPI<Request>(`/request/${request.value.id}/status`, { method: 'PUT', body: { status: request.value.status } })
+    statusError = !!error.value
+  }
+  if (requestError.value || statusError) {
     toast.add({
       title: t('request.add.error'),
       icon: 'i-lucide-bomb',
@@ -227,12 +229,27 @@ const columns = computed<TableColumn<Request>[]>(() => [
           class: 'md:hidden mr-auto',
           onClick: () => row.toggleExpanded()
         }),
-        h(UButton, {
-          color: 'neutral',
-          variant: 'outline',
-          icon: 'i-lucide-pencil',
-          onClick: () => openEditModal(row.original)
-        }, () => t('request.edit'))
+        ...(row.original.editable ? [
+          h(UButton, {
+            color: 'neutral',
+            variant: 'outline',
+            icon: 'i-lucide-pencil',
+            onClick: () => openEditModal(row.original)
+          }, () => t('request.edit')),
+          h(ConfirmationDialog, {
+            variant: 'outline',
+            color: 'error',
+            icon: 'i-lucide-trash-2',
+            loading: false,
+            buttonLabel: t('request.delete.button'),
+            buttonClass: '',
+            tooltip: t('request.delete.button'),
+            modalTitle: t('request.delete.confirm', { headline: row.original.headline }),
+            confirmLabel: t('common.delete'),
+            abortLabel: t('common.cancel'),
+            onConfirm: () => deleteRequest(row.original)
+          })
+        ] : [])
       ])
   }
 ])
@@ -242,13 +259,11 @@ const fetchData = async () => {
   successMessage.value = null
 
   try {
-    const {data: participantData, error: participantError } = await useAPI<Participant>('/participant/fetchByMail/' + user.value?.username, { method: 'GET' })
     const { data: requestData, error: requestError } = await useAPI<Page<Request>>(`/request/page?page=${page.value - 1}&size=${pageSize.value}`, { method: 'GET' })
 
-    if (participantError.value || requestError.value) {
+    if (requestError.value) {
       errorMessage.value = "error while fetching data"
     } else {
-      userData.value = participantData.value
       listData.value = requestData.value
       expandLinked()
     }
@@ -274,7 +289,18 @@ watch(() => route.query.request, async () => {
 const openEditModal = (rowData: Request) => {
   // Populate the modal with the selected row's data
   request.value = { ...rowData }
+  statusBefore.value = rowData.status
   modalOpen.value = true
+}
+
+const deleteRequest = async (entry: Request) => {
+  const { error } = await useAPI(`/request/delete/${entry.id}`, { method: 'DELETE' })
+  if (error.value) {
+    toast.add({ title: t('request.delete.error'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  toast.add({ title: t('request.delete.success'), icon: 'i-lucide-circle-check', color: 'primary' })
+  await fetchData()
 }
 
 const onSubmit = async () => {

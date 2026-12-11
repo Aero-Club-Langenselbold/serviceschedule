@@ -42,6 +42,8 @@ const ROLES: Record<string, string[]> = {
   'delegate@example.org': ['ROLE_USER'],
   'operations@example.org': ['ROLE_USER'],
   'members@example.org': ['ROLE_USER'],
+  // platform role only: grants nothing in the club, runs the bug list of every club
+  'super@example.org': ['ROLE_USER', 'ROLE_SUPER_ADMIN'],
 }
 
 // Only administrators and users exist; whatever a member administers is a right.
@@ -53,7 +55,7 @@ const PERMISSIONS: Record<string, string[]> = {
   'members@example.org': ['PERMISSION_MEMBER_MANAGE'],
 }
 
-export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members'
+export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members' | 'super'
 
 export const sessionFor = (role: Role) => {
   const username = `${role}@example.org`
@@ -144,7 +146,7 @@ function createState() {
     },
     requests: [{
       id: 'r1', headline: 'Kalender hakt', description: 'Der Kalender reagiert nicht.', createdAt: time('2026-11-01', '10:00'),
-      status: 'OPEN', type: 'BUG', author: anna,
+      status: 'OPEN', type: 'BUG', author: user,
     }, {
       id: 'r2', headline: 'Dunkles Logo', description: 'Bitte neues Logo.', createdAt: time('2026-11-02', '10:00'),
       status: 'IN_PROGRESS', type: 'FEATURE', author: ben,
@@ -568,13 +570,33 @@ export class MockApi {
     if (key === 'POST /settings/selected-state') { s.selectedState = body; return body }
 
     // requests
-    if (key === 'GET /request/page') return page_(s.requests, query)
+    // the bug list: everybody their own entries (author = participant of the caller), super administrators all of them
+    const superAdmin = !!ROLES[this.caller]?.includes('ROLE_SUPER_ADMIN')
+    const accessible = (r: any) => superAdmin || r.author?.email?.toLowerCase() === this.caller
+    if (key === 'GET /request/page') return page_(s.requests.filter(accessible).map(r => ({ ...r, editable: true })), query)
     if (key === 'POST /request/save') {
-      const saved = { ...body, id: body.id || `r${Date.now()}`, createdAt: time('2026-11-05', '10:00') }
-      const index = s.requests.findIndex(r => r.id === saved.id)
-      if (index >= 0) s.requests[index] = saved
-      else s.requests.push(saved)
+      const existing = body.id ? s.requests.find(r => r.id === body.id) : undefined
+      if (body.id && (!existing || !accessible(existing))) return new HttpError(404)
+      // the server sets author and status of a new entry; an update changes headline, description and type only
+      const saved = existing
+        ? Object.assign(existing, { headline: body.headline, description: body.description, type: body.type })
+        : { ...body, id: `r${Date.now()}`, createdAt: time('2026-11-05', '10:00'), status: 'OPEN',
+            author: s.participants.find(p => p.email === this.caller) ?? null }
+      if (!existing) s.requests.push(saved)
       return saved
+    }
+    if ((m = path.match(/^\/request\/([^/]+)\/status$/)) && method === 'PUT') {
+      if (!superAdmin) return new HttpError(403)
+      const request = s.requests.find(r => r.id === m![1])
+      if (!request) return new HttpError(404)
+      request.status = body.status
+      return request
+    }
+    if ((m = path.match(/^\/request\/delete\/([^/]+)$/)) && method === 'DELETE') {
+      const index = s.requests.findIndex(r => r.id === m![1] && accessible(r))
+      if (index < 0) return new HttpError(404)
+      s.requests.splice(index, 1)
+      return null
     }
 
     if ((m = path.match(/^\/request\/([^/]+)\/comments$/))) {

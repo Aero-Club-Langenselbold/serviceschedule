@@ -15,9 +15,10 @@ import de.ct.manager.schedule.participant.Participant;
 
 public interface RequestRepository extends JpaRepository<Request, String> {
 
-    List<Request> findAllByAuthor(Sort sort, Participant author);
+    /** The requests of the member with this e-mail address (the owner, ignoring case). */
+    List<Request> findAllByAuthor_EmailIgnoreCase(String email, Sort sort);
 
-    Page<Request> findAllByAuthor(Pageable pageable, Participant author);
+    Page<Request> findAllByAuthor_EmailIgnoreCase(String email, Pageable pageable);
 
     /** Keeps the requests of a participant that is removed: their name is stored, the link dropped. */
     @Modifying(flushAutomatically = true)

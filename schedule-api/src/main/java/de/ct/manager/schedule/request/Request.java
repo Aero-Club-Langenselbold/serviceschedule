@@ -15,6 +15,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -49,4 +50,11 @@ public class Request extends AbstractPersistentEntity {
 
     @Column
     private Date createdAt = new Date();
+
+    /**
+     * Whether the caller may edit and delete the request: its author (owner) and super administrators. Set by
+     * {@link RequestService} on every answer, ignored when sent.
+     */
+    @Transient
+    private boolean editable;
 }

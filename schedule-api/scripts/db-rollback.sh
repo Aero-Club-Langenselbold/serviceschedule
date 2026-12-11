@@ -17,9 +17,14 @@ Commands:
   rollback --to <version>   Dump the database, then roll back every applied migration newer than <version>
   dump                      Only write a dump (backups/<db>-V<version>-<time>.sql.gz)
   pending                   Exit 0 if the code has migrations the database has not applied yet, else 1
+  version                   Print the newest migration applied to the database (nothing for an empty one)
+  create [--from <db>]      Create the database (--db) if it does not exist, e.g. one per branch (SCHEDULE_DB_NAME),
+                            with --from as a copy of another database (nobody may be connected to that one)
 
 Options:
   --compose-file <file>     Compose file with the database service (default: docker-compose-local-db.yml)
+  --container <name>        A database container instead of a compose service (podman exec)
+  --backup-dir <dir>        Where dumps go (default: backups)
   --service <name>          Database service (default: db)
   --db <name>               Database (default: schedule)
   --user <name>             Database user (default: schedule)
@@ -41,15 +46,21 @@ service="db"
 db="schedule"
 user="schedule"
 assume_yes=false
+from_db=""
+container=""
+backup_dir="backups"
 
 while (($# > 0)); do
     case "$1" in
-        rollback | dump | pending) command_name="$1" ;;
+        rollback | dump | pending | version | create) command_name="$1" ;;
         --to) target="${2:-}"; shift ;;
         --compose-file) compose_file="${2:-}"; shift ;;
         --service) service="${2:-}"; shift ;;
+        --container) container="${2:-}"; shift ;;
+        --backup-dir) backup_dir="${2:-}"; shift ;;
         --db) db="${2:-}"; shift ;;
         --user) user="${2:-}"; shift ;;
+        --from) from_db="${2:-}"; shift ;;
         --yes) assume_yes=true ;;
         -h | --help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -59,16 +70,25 @@ done
 [[ -n "$command_name" ]] || { usage >&2; exit 2; }
 
 cd "$repo_dir"
-[[ -f "$compose_file" ]] || die "compose file $compose_file not found"
+[[ -n "$container" || -f "$compose_file" ]] || die "compose file $compose_file not found"
+
+# runs a command in the database container
+in_db() {
+    if [[ -n "$container" ]]; then
+        podman exec -i "$container" "$@"
+    else
+        podman compose -f "$compose_file" exec -T "$service" "$@"
+    fi
+}
 
 psql_db() {
-    podman compose -f "$compose_file" exec -T "$service" psql -X -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" "$@"
+    in_db psql -X -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" "$@"
 }
 
 # applied versions, one per line, in the order of version
 applied_versions() {
-    if [[ "$(psql_db -At -c "SELECT to_regclass('public.flyway_schema_history') IS NOT NULL")" == "t" ]]; then
-        psql_db -At -c "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL" | sort -V
+    if [[ "$(psql_db -At -c "SELECT to_regclass('public.flyway_schema_history') IS NOT NULL" </dev/null)" == "t" ]]; then
+        psql_db -At -c "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL" </dev/null | sort -V
     fi
 }
 
@@ -84,10 +104,10 @@ latest_code_version() {
 dump() {
     local version file
     version="$(applied_versions | tail -n 1)"
-    mkdir -p backups
-    file="backups/${db}-V${version:-none}-$(date +%Y%m%d-%H%M%S).sql.gz"
+    mkdir -p "$backup_dir"
+    file="$backup_dir/${db}-V${version:-none}-$(date +%Y%m%d-%H%M%S).sql.gz"
     log "Dumping database $db (V${version:-none}) to $file"
-    podman compose -f "$compose_file" exec -T "$service" pg_dump -U "$user" --clean --create "$db" | gzip > "$file"
+    in_db pg_dump -U "$user" --clean --create "$db" </dev/null | gzip > "$file"
     [[ -s "$file" ]] || die "dump $file is empty"
     printf '%s\n' "$file"
 }
@@ -132,10 +152,28 @@ cmd_rollback() {
 
     version="$(applied_versions | tail -n 1)"
     [[ "$version" == "$target" ]] || die "database is at $version after the rollback, expected $target"
-    log "Database $db is at $target. Start the state of that version (e.g. git checkout pre-tenancy)."
+    log "Database $db is at $target. Start the code of that version (e.g. ./build-and-run.sh --tag pre-tenancy)."
+}
+
+cmd_create() {
+    [[ "$db" =~ ^[a-z_][a-z0-9_]*$ ]] || die "invalid database name $db"
+    if [[ "$(in_db psql -X -At -U "$user" -d postgres \
+            -c "SELECT 1 FROM pg_database WHERE datname = '$db'" </dev/null)" == "1" ]]; then
+        log "Database $db exists already"
+    else
+        local template=""
+        if [[ -n "$from_db" ]]; then
+            [[ "$from_db" =~ ^[a-z_][a-z0-9_]*$ ]] || die "invalid database name $from_db"
+            template=" TEMPLATE $from_db"
+        fi
+        in_db psql -X -q -v ON_ERROR_STOP=1 -U "$user" -d postgres -c "CREATE DATABASE $db$template" </dev/null
+        log "Created database $db${from_db:+ as a copy of $from_db}"
+    fi
 }
 
 case "$command_name" in
+    version) applied_versions | tail -n 1 ;;
+    create) cmd_create ;;
     dump) dump ;;
     pending) cmd_pending ;;
     rollback) cmd_rollback ;;

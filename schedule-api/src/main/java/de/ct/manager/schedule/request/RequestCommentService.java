@@ -15,7 +15,6 @@ import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
-import de.ct.manager.schedule.user.UserRole;
 
 @org.springframework.stereotype.Service
 public class RequestCommentService {
@@ -52,7 +51,7 @@ public class RequestCommentService {
     }
 
     /**
-     * Adds a comment; with {@code newStatus} CLOSED or REJECTED an administrator closes or rejects the request in the same step.
+     * Adds a comment; with {@code newStatus} CLOSED or REJECTED a super administrator closes or rejects the request in the same step.
      */
     @Transactional
     public RequestCommentResponse addComment(String requestId, String content, RequestStatus newStatus, UserDetailsImpl currentUser) {
@@ -64,8 +63,8 @@ public class RequestCommentService {
             if (newStatus != RequestStatus.CLOSED && newStatus != RequestStatus.REJECTED) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A comment can only close or reject a request");
             }
-            if (!isAdmin(currentUser)) {
-                throw new AccessDeniedException("Only administrators close or reject requests");
+            if (!RequestService.isSuperAdmin(currentUser)) {
+                throw new AccessDeniedException("Only super administrators close or reject requests");
             }
         }
         User author = userRepository.findByUsername(currentUser.getUsername())
@@ -87,21 +86,12 @@ public class RequestCommentService {
         return toResponse(saved, fullname == null ? Map.of() : Map.of(author.getUsername(), fullname));
     }
 
-    // Same visibility as the request list: administrators see everything, everybody else only their own requests.
+    // Same visibility as the request list: super administrators see everything, everybody else only their own
+    // requests; others are 404 like unknown ones.
     private Request findAccessibleRequest(String requestId, UserDetailsImpl currentUser) {
-        Request request = requestRepository.findById(requestId)
+        return requestRepository.findById(requestId)
+                .filter(request -> RequestService.mayAccess(request, currentUser))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found"));
-
-        boolean isAuthor = request.getAuthor() != null && currentUser.getUsername().equals(request.getAuthor().getEmail());
-        if (!isAdmin(currentUser) && !isAuthor) {
-            throw new AccessDeniedException("Request belongs to another user");
-        }
-        return request;
-    }
-
-    private boolean isAdmin(UserDetailsImpl currentUser) {
-        return currentUser.getAuthorities().stream()
-                .anyMatch(authority -> UserRole.ROLE_ADMIN.name().equals(authority.getAuthority()));
     }
 
     private RequestCommentResponse toResponse(RequestComment comment, Map<String, String> fullnames) {

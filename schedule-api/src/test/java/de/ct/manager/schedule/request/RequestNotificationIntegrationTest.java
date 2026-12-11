@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
-/** Administrators hear of new bug reports and feature requests, authors of a changed status. */
+/** Super administrators hear of new bug reports and feature requests, authors of a changed status. */
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
@@ -50,9 +50,9 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-    void testAdministratorsHearOfANewRequest() throws Exception {
+    void testSuperAdministratorsHearOfANewRequest() throws Exception {
         Map<String, Object> request = new HashMap<>();
         request.put("headline", "Knopf fehlt");
         request.put("description", "Der Knopf zum Speichern fehlt.");
@@ -88,7 +88,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAnAdministratorCreatingARequestIsNotToldOfIt() throws Exception {
         Map<String, Object> request = Map.of("headline", "Neu", "description", "Text", "type", "BUG");
@@ -98,7 +98,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testTheAuthorHearsOfAClosedOrRejectedRequest() throws Exception {
         authoredByTheUser();
@@ -124,14 +124,13 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testTheAuthorHearsOfEveryStatusAsItWasSet() throws Exception {
         authoredByTheUser();
-        JsonNode stored = fetch(OPEN_BUG);
-        ((tools.jackson.databind.node.ObjectNode) stored).put("status", "IN_PROGRESS");
-        Assertions.assertThat(save(stored).getStatusCode()).isEqualTo(HttpStatus.OK);
-        // saving again with the same status is no change
+        Assertions.assertThat(call(HttpMethod.PUT, "request/" + OPEN_BUG + "/status", ADMIN, Map.of("status", "IN_PROGRESS")).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // setting the same status again and saving are no change
+        Assertions.assertThat(call(HttpMethod.PUT, "request/" + OPEN_BUG + "/status", ADMIN, Map.of("status", "IN_PROGRESS")).getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(save(fetch(OPEN_BUG)).getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(call(HttpMethod.POST, "request/" + OPEN_BUG + "/comments", ADMIN, Map.of("content", "Abgelehnt", "status", "REJECTED"))
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -145,12 +144,23 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testRequestsWithoutAuthorTellNobody() throws Exception {
         Assertions.assertThat(call(HttpMethod.POST, "request/" + OPEN_BUG + "/comments", ADMIN, Map.of("content", "Erledigt", "status", "CLOSED"))
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(notifications(USER).get("items")).isEmpty();
+        Assertions.assertThat(notifications(ADMIN).get("items")).isEmpty();
+    }
+
+    @Test
+    @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testAdministratorsOfTheClubWithoutThePlatformRoleHearNothing() throws Exception {
+        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE role_id = ?", "00000000-0000-0000-0000-000000000006");
+
+        Assertions.assertThat(call(HttpMethod.POST, "request/save", USER, Map.of("headline", "Neu", "description", "Text", "type", "BUG")).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
         Assertions.assertThat(notifications(ADMIN).get("items")).isEmpty();
     }
 

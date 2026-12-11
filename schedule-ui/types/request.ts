@@ -10,6 +10,8 @@ type Request = {
     author: Participant | undefined | null
     /** Name of the author once their participant was removed (author is null then). */
     authorName?: string | null
+    /** The caller may edit and delete it: its author and super administrators (set by the backend). */
+    editable?: boolean
 }
 
 export type { Request }

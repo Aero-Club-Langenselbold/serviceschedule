@@ -1,8 +1,10 @@
 package de.ct.manager.schedule.request;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,20 +13,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.user.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT) // stubs shared between tests, as before under SpringExtension
+@MockitoSettings(strictness = Strictness.LENIENT)
 class RequestServiceUnitTest {
 
     @Mock
@@ -37,112 +43,120 @@ class RequestServiceUnitTest {
     NotificationService notificationService;
 
     @Mock
-    de.ct.manager.schedule.user.UserRepository userRepository;
+    UserRepository userRepository;
 
     @InjectMocks
     RequestService requestService;
 
-    @Test
-    void testLoadRequestList() {
-        when(requestRepository.findAll(Sort.by("createdAt").descending())).thenReturn(generateListResponse());
-
-        List<Request> result = requestService.getAllRequests();
-
-        Assertions.assertThat(result).isNotNull().hasSize(10);
+    private static UserDetailsImpl user(String username, String... authorities) {
+        return new UserDetailsImpl("id-" + username, username, "x",
+                java.util.Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
     }
 
-    @Test
-    void testLoadRequestPage() {
-        when(requestRepository.findAll(PageRequest.of(0, 10))).thenReturn(new PageImpl<>(generateListResponse()));
+    private static final UserDetailsImpl OWNER = user("Anna@Club.de", "ROLE_USER");
+    private static final UserDetailsImpl OTHER = user("ben@club.de", "ROLE_USER");
+    private static final UserDetailsImpl CLUB_ADMIN = user("admin@club.de", "ROLE_ADMIN");
+    private static final UserDetailsImpl SUPER_ADMIN = user("super@club.de", "ROLE_USER", "ROLE_SUPER_ADMIN");
 
-        Page<Request> result = requestService.getRequestsByPage(PageRequest.of(0, 10));
-
-        Assertions.assertThat(result).isNotNull();
-        Assertions.assertThat(result.getContent()).hasSize(10);
-    }
-
-    @Test
-    void testGetRequest() {
+    private static Request requestOfAnna(RequestStatus status) {
+        Participant anna = new Participant();
+        anna.setEmail("anna@club.de");
         Request request = new Request();
-        request.setHeadline("Anger Management" );
-        request.setDescription("What the world could look like if we all just got along.");
+        request.setId("r1");
+        request.setHeadline("Bug");
+        request.setDescription("broken");
+        request.setStatus(status);
+        request.setAuthor(anna);
+        return request;
+    }
 
-        when(requestRepository.findById("1")).thenReturn(Optional.of(request));
-        when(requestRepository.findById("0")).thenReturn(Optional.empty());
-
-        Assertions.assertThat(requestService.getRequestById("1")).isNotNull();
-        Assertions.assertThat(requestService.getRequestById("0")).isNull();
+    private static void assertNotFound(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        Assertions.assertThatThrownBy(call).isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> Assertions.assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
-    void testCreateOrUpdateRequest() {
-        Request request = new Request();
-        request.setHeadline("Anger Management" );
-        request.setDescription("What the world could look like if we all just got along.");
+    void testOwnersAndSuperAdminsReadARequestEverybodyElseGets404() {
+        when(requestRepository.findById("r1")).thenReturn(Optional.of(requestOfAnna(RequestStatus.OPEN)));
 
-        when(requestRepository.save(request)).thenReturn(request);
-
-        Assertions.assertThat(requestService.createOrUpdateRequest(request, null)).isNotNull();
-        // a new request is announced to the administrators
-        org.mockito.Mockito.verify(notificationService).requestCreated(request, null);
+        Assertions.assertThat(requestService.getRequest("r1", OWNER).isEditable()).isTrue();
+        Assertions.assertThat(requestService.getRequest("r1", SUPER_ADMIN).isEditable()).isTrue();
+        assertNotFound(() -> requestService.getRequest("r1", OTHER));
+        assertNotFound(() -> requestService.getRequest("r1", CLUB_ADMIN));
+        assertNotFound(() -> requestService.getRequest("unknown", SUPER_ADMIN));
     }
 
     @Test
-    void testDeletePlan() {
-        Request request = new Request();
-        request.setHeadline("Anger Management" );
-        request.setDescription("What the world could look like if we all just got along.");
+    void testListsShowSuperAdminsEverythingAndOthersTheirOwn() {
+        Sort newestFirst = Sort.by("createdAt").descending();
+        when(requestRepository.findAll(newestFirst)).thenReturn(List.of(requestOfAnna(RequestStatus.OPEN), new Request()));
+        when(requestRepository.findAllByAuthor_EmailIgnoreCase("admin@club.de", newestFirst)).thenReturn(List.of());
+        when(requestRepository.findAllByAuthor_EmailIgnoreCase("Anna@Club.de", PageRequest.of(0, 10)))
+                .thenReturn(new PageImpl<>(List.of(requestOfAnna(RequestStatus.OPEN))));
 
-        when(requestRepository.findById("1")).thenReturn(Optional.of(request));
-        when(requestRepository.findById("0")).thenReturn(Optional.empty());
-
-        requestService.deleteRequest("1");
-        requestService.deleteRequest("0");
-
-        Assertions.assertThatNoException();
+        Assertions.assertThat(requestService.getRequests(SUPER_ADMIN)).hasSize(2).allMatch(Request::isEditable);
+        Assertions.assertThat(requestService.getRequests(CLUB_ADMIN)).isEmpty();
+        Assertions.assertThat(requestService.getRequestsByPage(PageRequest.of(0, 10), OWNER).getContent()).hasSize(1);
     }
 
     @Test
-    void testGetUserRequests() {
-        Request request = new Request();
-        request.setHeadline("Anger Management" );
-        request.setDescription("What the world could look like if we all just got along.");
+    void testANewRequestIsOpenBelongsToTheCallerAndTellsTheSuperAdmins() {
+        Participant anna = new Participant();
+        anna.setEmail("anna@club.de");
+        when(participantRepository.findFirstByEmailIgnoreCase("Anna@Club.de")).thenReturn(Optional.of(anna));
+        when(requestRepository.save(any(Request.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Request sent = new Request();
+        sent.setHeadline("New");
+        sent.setStatus(RequestStatus.CLOSED);
+        sent.setAuthor(new Participant());
 
-        Participant participant = new Participant();
-        when(participantRepository.findByEmail("McFart")).thenReturn(Optional.of(participant));
-        when(requestRepository.findAllByAuthor(Sort.by("createdAt").descending(), participant)).thenReturn(generateListResponse());
+        Request saved = requestService.createRequest(sent, OWNER);
 
-        List<Request> result = requestService.getUserRequests("McFart");
-
-        Assertions.assertThat(result).isNotNull().hasSize(10);
+        Assertions.assertThat(saved.getStatus()).isEqualTo(RequestStatus.OPEN);
+        Assertions.assertThat(saved.getAuthor()).isSameAs(anna);
+        Assertions.assertThat(saved.isEditable()).isTrue();
+        verify(notificationService).requestCreated(saved, null);
     }
 
     @Test
-    void testGetUserRequestsByPage() {
-        Request request = new Request();
-        request.setHeadline("Anger Management" );
-        request.setDescription("What the world could look like if we all just got along.");
+    void testSavingNeverChangesTheStatusNorRequestsOfOthers() {
+        Request stored = requestOfAnna(RequestStatus.IN_PROGRESS);
+        when(requestRepository.findById("r1")).thenReturn(Optional.of(stored));
+        when(requestRepository.save(any(Request.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Request sent = requestOfAnna(RequestStatus.CLOSED);
+        sent.setHeadline("Changed");
 
-        Participant participant = new Participant();
-        when(participantRepository.findByEmail("McFart")).thenReturn(Optional.of(participant));
-        when(requestRepository.findAllByAuthor(PageRequest.of(0, 10), participant)).thenReturn(new PageImpl<>(generateListResponse()));
+        Request saved = requestService.updateRequest(sent, OWNER);
 
-        Page<Request> result = requestService.getUserRequestsByPage("McFart", PageRequest.of(0, 10));
-
-        Assertions.assertThat(result).isNotNull();
-        Assertions.assertThat(result.getContent()).hasSize(10);
+        Assertions.assertThat(saved.getHeadline()).isEqualTo("Changed");
+        Assertions.assertThat(saved.getStatus()).isEqualTo(RequestStatus.IN_PROGRESS);
+        verify(notificationService, never()).requestStatusChanged(any(), any(), any());
+        assertNotFound(() -> requestService.updateRequest(sent, OTHER));
+        assertNotFound(() -> requestService.updateRequest(sent, CLUB_ADMIN));
     }
 
-    private List<Request> generateListResponse() {
-        List<Request> requests = new ArrayList<>();
+    @Test
+    void testStatusChangesTellTheAuthorOnlyWhenTheStatusChanges() {
+        Request stored = requestOfAnna(RequestStatus.OPEN);
+        when(requestRepository.findById("r1")).thenReturn(Optional.of(stored));
 
-        for (int i = 0; i < 10; i++) {
-            Request request = new Request();
-            request.setHeadline("Anger Management " + i);
-            request.setDescription("What the world could look like if we all just got along.");
-            requests.add(request);
-        }
+        requestService.changeStatus("r1", RequestStatus.OPEN, SUPER_ADMIN);
+        verify(notificationService, never()).requestStatusChanged(any(), any(), any());
 
-        return requests;
+        Assertions.assertThat(requestService.changeStatus("r1", RequestStatus.REJECTED, SUPER_ADMIN).getStatus()).isEqualTo(RequestStatus.REJECTED);
+        verify(notificationService).requestStatusChanged(stored, RequestStatus.REJECTED, null);
+    }
+
+    @Test
+    void testOwnersAndSuperAdminsDelete() {
+        Request stored = requestOfAnna(RequestStatus.OPEN);
+        when(requestRepository.findById("r1")).thenReturn(Optional.of(stored));
+
+        assertNotFound(() -> requestService.deleteRequest("r1", CLUB_ADMIN));
+        verify(requestRepository, never()).delete(any(Request.class));
+
+        requestService.deleteRequest("r1", OWNER);
+        requestService.deleteRequest("r1", SUPER_ADMIN);
+        verify(requestRepository, org.mockito.Mockito.times(2)).delete(stored);
     }
 }

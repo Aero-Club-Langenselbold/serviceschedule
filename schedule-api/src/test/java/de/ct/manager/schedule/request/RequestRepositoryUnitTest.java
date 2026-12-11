@@ -54,9 +54,9 @@ class RequestRepositoryUnitTest {
     }
 
     @Test
-    void findAllByAuthor() {
-        Assertions.assertThat(requestRepository.findAllByAuthor(Sort.by("id").descending(), null)).isEmpty();
-        Assertions.assertThat(requestRepository.findAllByAuthor(Sort.by("id").descending(), participantRepository.findByEmail("mail@superhero.com").get())).isNotEmpty();
+    void findAllByAuthorEmailIgnoringCase() {
+        Assertions.assertThat(requestRepository.findAllByAuthor_EmailIgnoreCase("nobody@superhero.com", Sort.by("id").descending())).isEmpty();
+        Assertions.assertThat(requestRepository.findAllByAuthor_EmailIgnoreCase("Mail@SuperHero.com", Sort.by("id").descending())).hasSize(1);
     }
 
     @AfterEach

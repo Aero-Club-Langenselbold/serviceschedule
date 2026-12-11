@@ -5,15 +5,25 @@ const row = (page: Page, text: string) => page.locator('tr', { hasText: text })
 
 test.describe('Bug- und Feature-Liste', () => {
   test('listet Einträge mit Status, Typ und Autor', async ({ page, loginAs }) => {
-    await loginAs('user')
+    await loginAs('super')
     await page.goto('/request/list')
 
     await expect(row(page, 'Kalender hakt')).toContainText('Offen')
     await expect(row(page, 'Kalender hakt')).toContainText('Bug')
-    await expect(row(page, 'Kalender hakt')).toContainText('Anna Albers')
+    await expect(row(page, 'Kalender hakt')).toContainText('Uta User')
     await expect(row(page, 'Kalender hakt')).toContainText('01.11.2026')
     await expect(row(page, 'Dunkles Logo')).toContainText('In Bearbeitung')
     await expect(row(page, 'Dunkles Logo')).toContainText('Feature')
+    await expect(row(page, 'Dunkles Logo')).toContainText('Ben Becker')
+  })
+
+  test('zeigt Mitgliedern und Administratoren des Vereins nur ihre eigenen Einträge', async ({ page, loginAs }) => {
+    await loginAs('user')
+    await page.goto('/request/list')
+    await expect(row(page, 'Kalender hakt')).toBeVisible()
+    await expect(row(page, 'Dunkles Logo')).toHaveCount(0)
+    await expect(row(page, 'Kalender hakt').getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+    await expect(row(page, 'Kalender hakt').getByRole('button', { name: 'Löschen' })).toBeVisible()
   })
 
   test('klappt die Beschreibung auf', async ({ page, loginAs }) => {
@@ -77,8 +87,8 @@ test.describe('Bug- und Feature-Liste', () => {
     await expect(page.getByRole('textbox', { name: 'Neuer Kommentar' })).toHaveCount(0)
   })
 
-  test('lässt Administratoren mit einem Kommentar schließen', async ({ page, api, loginAs }) => {
-    await loginAs('admin')
+  test('lässt Super-Administratoren mit einem Kommentar schließen', async ({ page, api, loginAs }) => {
+    await loginAs('super')
     await page.goto('/request/list')
 
     await row(page, 'Kalender hakt').getByRole('button', { name: 'Details ein-/ausblenden' }).locator('visible=true').click()
@@ -94,7 +104,7 @@ test.describe('Bug- und Feature-Liste', () => {
     await expect(page.getByText('Nur offene Einträge können kommentiert werden.')).toBeVisible()
   })
 
-  test('bietet Benutzern kein Schließen an', async ({ page, loginAs }) => {
+  test('bietet Benutzern kein Schließen an, auch nicht ihrem Autor', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.goto('/request/list')
 
@@ -132,25 +142,54 @@ test.describe('Bug- und Feature-Liste', () => {
     await save.click()
 
     await expect(toast(page, 'Bug/Feature erfolgreich erstellt')).toBeVisible()
-    await expect(row(page, 'Neuer Fehler')).toBeVisible()
-    expect(api.sent('POST', '/request/save')[0]!.body).toMatchObject({
-      headline: 'Neuer Fehler', description: 'Geht nicht.', type: 'FEATURE', status: 'OPEN', author: { id: 'p3' },
-    })
+    // the server sets author and status
+    await expect(row(page, 'Neuer Fehler')).toContainText('Uta User')
+    await expect(row(page, 'Neuer Fehler')).toContainText('Offen')
+    expect(api.sent('POST', '/request/save')[0]!.body).toMatchObject({ headline: 'Neuer Fehler', description: 'Geht nicht.', type: 'FEATURE' })
   })
 
-  test('bearbeitet einen Eintrag', async ({ page, api, loginAs }) => {
+  test('lässt den Autor bearbeiten, aber nicht den Status ändern', async ({ page, api, loginAs }) => {
     await loginAs('user')
     await page.goto('/request/list')
 
     await row(page, 'Kalender hakt').getByRole('button', { name: 'Bearbeiten' }).click()
     const dialog = page.getByRole('dialog')
     await expect(field(page, 'Thema')).toHaveValue('Kalender hakt')
+    await expect(dialog.getByRole('combobox')).toHaveCount(0)
+    await field(page, 'Thema').fill('Kalender hakt manchmal')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+    await expect(row(page, 'Kalender hakt manchmal')).toContainText('Offen')
+    expect(api.sent('POST', '/request/save')[0]!.body).toMatchObject({ id: 'r1', headline: 'Kalender hakt manchmal' })
+    expect(api.sent('PUT', /^\/request\/r1\/status$/)).toHaveLength(0)
+  })
+
+  test('lässt Super-Administratoren den Status ändern', async ({ page, api, loginAs }) => {
+    await loginAs('super')
+    await page.goto('/request/list')
+
+    await row(page, 'Dunkles Logo').getByRole('button', { name: 'Bearbeiten' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(field(page, 'Thema')).toHaveValue('Dunkles Logo')
     await dialog.getByRole('combobox').click()
     await page.getByRole('option', { name: 'Geschlossen' }).click()
     await dialog.getByRole('button', { name: 'Speichern' }).click()
 
-    await expect(row(page, 'Kalender hakt')).toContainText('Geschlossen')
-    expect(api.sent('POST', '/request/save')[0]!.body).toMatchObject({ id: 'r1', status: 'CLOSED' })
+    await expect(row(page, 'Dunkles Logo')).toContainText('Geschlossen')
+    expect(api.sent('PUT', '/request/r2/status')[0]!.body).toEqual({ status: 'CLOSED' })
+  })
+
+  test('löscht einen eigenen Eintrag nach Rückfrage', async ({ page, api, loginAs }) => {
+    await loginAs('user')
+    await page.goto('/request/list')
+
+    await row(page, 'Kalender hakt').getByRole('button', { name: 'Löschen' }).click()
+    await expect(page.getByText('„Kalender hakt“ wirklich löschen?')).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
+
+    await expect(toast(page, 'Eintrag gelöscht')).toBeVisible()
+    await expect(row(page, 'Kalender hakt')).toHaveCount(0)
+    expect(api.sent('DELETE', '/request/delete/r1')).toHaveLength(1)
   })
 
   test('verwirft Eingaben beim Abbrechen', async ({ page, api, loginAs }) => {

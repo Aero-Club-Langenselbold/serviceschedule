@@ -42,20 +42,54 @@ pnpm dev
 
 The UI runs at http://localhost:3000 and talks to the API configured as `API_URL` in `schedule-ui/.env` (default: `http://localhost:8080/api/v1/`).
 
-**First user:** Only people set up as participants with a registration key can sign up. Roles are assigned in the database, e.g. for an administrator:
+## Signing in and the first users
 
-```sql
-INSERT INTO auth_user_roles (user_id, role_id)
-SELECT u.id, r.id FROM auth_user u, auth_role r
-WHERE u.username = 'admin@example.org' AND r.name = 'ROLE_ADMIN';
-```
+How members sign in depends on whether a Vereinsflieger API key is stored (**Settings › Administration**):
 
-Administrators then grant further rights (manage schedules, alarm system, maintenance) in the app under **Users**.
+- **Without a key (local sign in):** members register once under **Register** on the login page with their e-mail address, a strong password (checked on the page) and the registration key of their participant (column in the member list, created for every participant), then sign in with e-mail and password. Only people set up as participants can register.
+- **With a key (Vereinsflieger sign in):** members sign in with their Vereinsflieger credentials, the answer to the club's security question and, if enabled for their Vereinsflieger account, the 2FA code. There is no registration: the account is created at the first sign in, but only for members with a participant of the same e-mail address (import them under **Mitglieder › Import**, from Vereinsflieger or CSV). Administrators and super administrators get in without a participant.
+
+**Empty installation:** there is nobody yet who could create participants or grant rights, so the first administrator is prepared in the database:
+
+1. Create a participant with a registration key, e.g.
+   ```sql
+   INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, registration_key)
+   VALUES (gen_random_uuid()::text, 0, 'Ada', 'Admin', 'admin@example.org', '1980-01-01', 'first-key');
+   ```
+2. Register under **Register** on the login page with this e-mail address and the key `first-key`.
+3. Make the user an administrator:
+   ```sql
+   INSERT INTO auth_user_roles (user_id, role_id)
+   SELECT u.id, r.id FROM auth_user u, auth_role r
+   WHERE u.username = 'admin@example.org' AND r.name = 'ROLE_ADMIN';
+   ```
+   For the platform role set `app.bootstrapSuperAdmin=admin@example.org` as well (see below).
+
+Administrators then grant further rights (schedules, members, alarm system, maintenance, operations) in the app under **Users** and assign `ROLE_ADMIN` there.
+
+**Switching to the Vereinsflieger sign in** (administrators, **Settings › Administration**): set `app.settingsEncryptionKey` in `application-docker.properties` first (`openssl rand -base64 32`, keep it with the database backups), then set the security question and answer, then store the API key. The key is only stored after a test sign in at Vereinsflieger with your own account, whose e-mail must be your username here, so a wrong key cannot lock everybody out. From then on the login page asks for the Vereinsflieger credentials.
+
+**Kiosk:** members who set a 6-digit PIN under their profile sign in on a shared tablet with e-mail and PIN (tab **Kiosk** on the login page); kiosk sessions only reach maintenance and operations.
+
+**Super administrators** run the platform (today: the bug list, later the clubs). Every administrator became one with migration `V3.44`. On an empty installation, set `app.bootstrapSuperAdmin=<e-mail>` (e.g. in `application-docker.properties`): the user with this e-mail gets the role at start as long as nobody holds it. Super administrators grant or revoke the role of others via `PUT`/`DELETE /api/v1/platform/super-admins/{userId}` (the last one keeps it). The role is never shown or assignable on the **Users** page and grants nothing within the club.
+
+## Using the bug list
+
+Under **Bugs & Wünsche** every member reports bugs and feature requests:
+
+- Members see only their own entries and may edit (subject, description, type) or delete them. They comment on open entries.
+- Super administrators see the entries of everybody, change the status in the edit dialog and close or reject an entry together with a comment ("Kommentieren und schließen/abweisen"). They are notified about every new entry; the author is notified when the status changes.
+- Administrators of the club have no special rights here.
+
+The author is the participant whose e-mail matches the signed in user. Without a participant an entry has no author and only super administrators see it again.
 
 ## Tests
 
 ```bash
 cd schedule-api && ./mvnw test      # backend: unit and integration tests against H2, no database needed
+# tests against a real PostgreSQL (Testcontainers, e.g. the rollback test); with Podman:
+DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
+bash schedule-api/scripts/rollback-check.sh   # migrate up and roll back, then start the old version against it (Podman)
 cd schedule-ui && pnpm test         # frontend: Vitest, API mocked
 cd schedule-ui && pnpm test:e2e     # E2E: Playwright against a production build, API mocked
                                     # (once: pnpm exec playwright install chromium webkit)
@@ -78,8 +112,14 @@ cd schedule-ui && pnpm exec nuxt generate --dotenv .env.production   # against t
 ./build-and-run.sh --tests      # run the backend tests during the build
 ./build-and-run.sh --prod       # build the UI against the API URL from schedule-ui/.env.production
 ./build-and-run.sh --no-build   # start the last build
+./build-and-run.sh --tag pre-tenancy   # build (first time, from a git worktree) and start another git tag or commit
+./build-and-run.sh builds       # list the kept builds
 ./build-and-run.sh stop | logs | status
 ```
+
+Every build is kept: images `localhost/schedule-api:<commit>` / `localhost/schedule-ui:<commit>` (suffix `-dirty` for uncommitted changes, plus `:latest`) and the static UI in `builds/<commit>/`. Remove old images with `podman rmi` when no longer needed.
+
+Before a start the script compares the database with the code: a database migrated further than the code is refused (with the command to roll it back), and when the code brings new migrations the database is dumped to `backups/` first.
 
 This needs two files that are not in the repository:
 
@@ -89,3 +129,16 @@ This needs two files that are not in the repository:
 With Docker instead of Podman: build backend and UI as above, then run `docker compose up -d --build`.
 
 The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2__maintenance.sql` for the maintenance module) run automatically the next time the API starts.
+
+## Going back to the version before multi-club support (temporary)
+
+While multi-club support is being built (branch `tenancy_phase0` and following), the database can be returned to the state of the git tag `pre-tenancy` (migration `V3.43`), including data created since, as far as the old schema can hold it:
+
+```bash
+./build-and-run.sh rollback --tag pre-tenancy    # container stack: stop the API, dump, roll back, start the old version
+bash schedule-api/scripts/db-rollback.sh pending           # local database: which migrations a rollback would undo
+bash schedule-api/scripts/db-rollback.sh rollback --to 3.43   # dumps to backups/ first, then git checkout pre-tenancy
+bash schedule-api/scripts/db-rollback.sh dump | version
+```
+
+To try something on a copy of the local database: `bash schedule-api/scripts/db-rollback.sh create --from schedule --db schedule_copy`, then start the backend with `SCHEDULE_DB_NAME=schedule_copy ./mvnw spring-boot:run`.

@@ -691,6 +691,12 @@ export default defineI18nLocale(async locale => {
           error: 'Error creating',
           success: 'Bug/Feature created successfully',
         },
+        delete: {
+          button: 'Delete',
+          confirm: 'Really delete “{headline}”? Its comments are deleted too.',
+          success: 'Entry deleted',
+          error: 'Entry could not be deleted'
+        },
         edit: 'Edit',
         comments: {
           title: 'Comments',

@@ -660,8 +660,9 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/request/page')) {
             const entry = { description: 'Text', createdAt: '2026-10-20T10:00:00Z', author: null, authorName: null, version: 0 }
             return { data: { value: { totalElements: 2, content: [
-                { ...entry, id: 'rq2', headline: 'Dunkles Design', type: 'FEATURE', status: 'OPEN', description: 'Bitte ein dunkles Design' },
-                { ...entry, id: 'rq1', headline: 'Login hängt', type: 'BUG', status: 'CLOSED', description: 'Die Anmeldung hängt' }
+                // editable: the caller's own entry (or every entry for super administrators)
+                { ...entry, id: 'rq2', headline: 'Dunkles Design', type: 'FEATURE', status: 'OPEN', description: 'Bitte ein dunkles Design', editable: true },
+                { ...entry, id: 'rq1', headline: 'Login hängt', type: 'BUG', status: 'CLOSED', description: 'Die Anmeldung hängt', editable: false }
             ] } }, error: {} }
         } else if (url.startsWith('/participant/fetchByMail/')) {
             const username = url.split('/').pop()

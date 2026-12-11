@@ -105,10 +105,13 @@ public class NotificationService {
         return List.copyOf(recipients.values());
     }
 
-    /** Tells the administrators that a bug report or feature request was created; not the one who created it. */
+    /**
+     * Tells the super administrators (who manage the bug list of all clubs) that a bug report or feature request was
+     * created; not the one who created it.
+     */
     @Transactional
     public void requestCreated(Request request, User actor) {
-        userRepository.findAllWithRole(UserRole.ROLE_ADMIN).stream()
+        userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .forEach(user -> {
                     UserNotification notification = new UserNotification();

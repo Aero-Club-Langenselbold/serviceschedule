@@ -288,8 +288,15 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(csv.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(csv.getBody()).contains("Muster, Max");
         Assertions.assertThat(asAdmin(HttpMethod.GET, "plan/download/pdf/7100", null).getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode request = json(asAdmin(HttpMethod.GET, "request/fetch/7300", null));
-        Assertions.assertThat(request.get("authorName").asText()).isEqualTo("Muster, Max");
+        // the bug list is the platform's: only super administrators read entries of others (and those without author)
+        Assertions.assertThat(asAdmin(HttpMethod.GET, "request/fetch/7300", null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES ('5678', '00000000-0000-0000-0000-000000000006')");
+        try {
+            JsonNode request = json(asAdmin(HttpMethod.GET, "request/fetch/7300", null));
+            Assertions.assertThat(request.get("authorName").asText()).isEqualTo("Muster, Max");
+        } finally {
+            jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = '5678' AND role_id = '00000000-0000-0000-0000-000000000006'");
+        }
 
         // editing the cell keeps the entry of the removed participant with its name
         Map<String, Object> kept = new HashMap<>();
