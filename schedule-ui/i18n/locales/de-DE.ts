@@ -1103,7 +1103,7 @@ export default defineI18nLocale(async locale => {
           unit: 'Einheit',
           unitPlaceholder: 'z. B. Dosen',
           minQuantity: 'Mindestbestand',
-          minQuantityHint: 'Ab diesem Bestand wird der Artikel als knapp markiert.',
+          minQuantityHint: 'Liegt der Bestand darunter, wird der Artikel als knapp markiert.',
           minimum: 'Min. {stock}',
           comment: 'Kommentar',
           commentHint: 'z. B. worauf zu achten ist. Lieferant',

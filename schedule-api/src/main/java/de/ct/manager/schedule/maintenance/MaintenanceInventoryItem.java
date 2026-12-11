@@ -132,6 +132,6 @@ public class MaintenanceInventoryItem extends AbstractPersistentEntity {
         if (counting == InventoryCounting.LEVEL) {
             return quantity == InventoryCounting.LEVEL_LOW ? InventoryStockStatus.LOW : InventoryStockStatus.OK;
         }
-        return minQuantity != null && quantity <= minQuantity ? InventoryStockStatus.LOW : InventoryStockStatus.OK;
+        return minQuantity != null && quantity < minQuantity ? InventoryStockStatus.LOW : InventoryStockStatus.OK;
     }
 }

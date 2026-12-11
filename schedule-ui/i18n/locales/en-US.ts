@@ -1103,7 +1103,7 @@ export default defineI18nLocale(async locale => {
           unit: 'Unit',
           unitPlaceholder: 'e.g. cans',
           minQuantity: 'Minimum stock',
-          minQuantityHint: 'At or below it the item is marked as running low.',
+          minQuantityHint: 'Below it the item is marked as running low.',
           minimum: 'Min. {stock}',
           comment: 'Comment',
           commentHint: 'e.g. what to watch out for.',
