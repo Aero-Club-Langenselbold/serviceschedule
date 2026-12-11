@@ -491,7 +491,8 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: Object.entries(comments).map(([date, comment]) => ({ date, comment })) }, error: {} }
         } else if (/^\/plan\/[^/]+\/day-comments$/.test(url)) {
             // the plan p-paged has a comment on its second day
-            const comments = url === '/plan/p-paged/day-comments' ? { '2030-05-02': 'Vereinsfest am Platz', ...(globalThis as any).__dayComments } : {}
+            const comments = url === '/plan/p-paged/day-comments' ? { '2030-05-02': 'Vereinsfest am Platz', ...(globalThis as any).__dayComments }
+                : url === '/plan/p-details/day-comments' ? { ...(globalThis as any).__dayComments } : {}
             return { data: { value: Object.entries(comments).map(([date, comment]) => ({ date, comment })) }, error: {} }
         } else if (url === '/plan/fetch/p-paged') {
             // eight days with one entry each: two pages of the table (five rows per page)
@@ -510,6 +511,14 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/plan/updatePlanEntry/p-paged') {
             const sent = JSON.parse(options.body)
             return { data: { value: sent.map((entry: any, index: number) => ({ ...entry, id: `saved${index}` })) }, error: {} }
+        } else if (url === '/plan/fetch/p-details') {
+            // an open plan with service dates on two Saturdays
+            const service = { id: 'svc1', servicename: 'Flugleiter' }
+            return { data: { value: { id: 'p-details', name: 'Maiplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, entries: [],
+                serviceDates: ['2030-05-04', '2030-05-11'].map((day, index) => ({ id: `sd${index}`, date: `${day}T00:00:00.000Z`, service, mandatoryAssignees: 2, startTime: '09:00', endTime: '17:00' }))
+            } }, error: {} }
+        } else if (url === '/plan/serviceDates/save/p-details') {
+            return { data: { value: null }, error: {} }
         } else if (url === '/plan/fetch/p-removed') {
             // one entry of a participant that was removed (name kept) and one of a still existing participant
             const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }

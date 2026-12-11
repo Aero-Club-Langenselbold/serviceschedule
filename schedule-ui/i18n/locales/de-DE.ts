@@ -479,6 +479,7 @@ export default defineI18nLocale(async locale => {
             save: 'Kommentar speichern',
             placeholder: 'z. B. Vereinsfest – Flugbetrieb erst ab 14 Uhr',
             hint: 'Erscheint im PDF unter dem Datum, die Zeile wird farblich hervorgehoben. Leer speichern entfernt den Kommentar.',
+            detailsHint: 'Erscheint im PDF unter dem Datum, die Zeile wird farblich hervorgehoben. Wird mit dem Plan gespeichert.',
             saved: 'Kommentar gespeichert.',
             removed: 'Kommentar entfernt.',
             error: 'Der Kommentar konnte nicht gespeichert werden.'

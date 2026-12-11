@@ -1,5 +1,5 @@
 <template>
-  <AppPage :title="$t('plan.details')" :description="plan?.name" back="/plan/list" :back-label="$t('plan.backToList')" :error-message="errorMessage" :success-message="successMessage">
+  <AppPage :title="$t('plan.details')" :description="plan?.name" :error-message="errorMessage" :success-message="successMessage">
     <template #actions>
       <UPopover>
         <UButton color="neutral" variant="outline" icon="i-lucide-calendar-plus">
@@ -18,7 +18,12 @@
     </p>
 
     <ul v-else class="space-y-4 pb-20">
-      <li v-for="(date, dateIndex) in dates" :key="date.originalDate.getTime()" class="rounded-xl border border-default bg-default p-4">
+      <li
+        v-for="(date, dateIndex) in dates"
+        :key="date.originalDate.getTime()"
+        class="rounded-xl border p-4"
+        :class="comments[dayKey(date.originalDate)]?.trim() ? 'border-warning/40 bg-warning/10' : 'border-default bg-default'"
+      >
         <div class="mb-3 flex items-center justify-between gap-3">
           <h2 class="font-semibold text-highlighted">{{ date.localeString }}</h2>
           <UButton color="error" variant="ghost" icon="i-lucide-trash" :aria-label="$t('common.delete')" @click="removeDate(dateIndex)" />
@@ -39,10 +44,32 @@
             </div>
           </fieldset>
         </div>
+        <UFormField :label="$t('plan.dayComment.label')" :help="$t('plan.dayComment.detailsHint')" class="mt-3">
+          <UTextarea
+            v-model="comments[dayKey(date.originalDate)]"
+            :rows="1"
+            autoresize
+            :maxlength="DAY_COMMENT_MAX_LENGTH"
+            :placeholder="$t('plan.dayComment.placeholder')"
+            class="w-full"
+            :data-day-comment-input="dayKey(date.originalDate)"
+          />
+        </UFormField>
       </li>
     </ul>
 
-    <!-- Moves with the page, so saving never needs scrolling back up. -->
+    <!-- Move with the page, so going back or saving never needs scrolling back up. -->
+    <UButton
+      to="/plan/list"
+      icon="i-lucide-arrow-left"
+      color="neutral"
+      variant="outline"
+      size="xl"
+      :aria-label="$t('plan.backToList')"
+      class="fixed bottom-4 left-4 z-40 bg-default shadow-lg sm:bottom-6 sm:left-6"
+    >
+      <span class="hidden sm:inline">{{ $t('plan.backToList') }}</span>
+    </UButton>
     <UButton
       icon="i-lucide-save"
       size="xl"
@@ -60,7 +87,7 @@
 import type { DateValue } from '@internationalized/date'
 import { CalendarDate, DateFormatter, getLocalTimeZone } from '@internationalized/date'
 import type { Holiday } from '~/types/holiday'
-import type { Plan } from '~/types/plan'
+import type { DayComment, Plan } from '~/types/plan'
 import type { Service } from '~/types/service'
 import type { ServiceDate } from '~/types/serviceDate'
 
@@ -88,6 +115,19 @@ const dates = ref<DateEntry[]>([])
 const values = ref<{ id: string, mandatoryAssignees: number, startTime: string, endTime: string }[][]>([])
 const plan = ref<any>({})
 
+// Comments of schedule administrators on single days (GET/PUT /plan/{id}/day-comments), by ISO day: edited per date,
+// saved with the dates. The PDF prints them below the date and highlights the row.
+const DAY_COMMENT_MAX_LENGTH = 500
+const comments = ref<Record<string, string>>({})
+const savedComments = ref<Record<string, string>>({})
+// The dates of the editor are UTC midnight.
+const dayKey = (date: Date) => date.toISOString().slice(0, 10)
+
+const applyComments = (list: DayComment[] | null | undefined) => {
+  savedComments.value = Object.fromEntries((list ?? []).map(comment => [comment.date, comment.comment]))
+  comments.value = { ...savedComments.value }
+}
+
 const isDateUnavailable = (date: DateValue) => {
   return dates.value.some(d =>  {
     const originalDate = new Date(d.originalDate)
@@ -112,6 +152,9 @@ const fetchData = async () => {
       errorMessage.value = 'An error occurred while fetching the data.'
       return
     }
+
+    const { data: commentData } = await useAPI<DayComment[]>(`/plan/${id}/day-comments`, { method: 'GET' })
+    applyComments(commentData.value)
 
     // if database entries exist load those
     if (planData.value && planData.value.serviceDates.length > 0) {
@@ -286,12 +329,42 @@ const saveDetails = async () => {
       toast.add({ title: t('plan.saveError'), icon: 'i-lucide-circle-alert', color: 'error' })
       return
     }
+    if (!await saveComments()) {
+      toast.add({ title: t('plan.dayComment.error'), icon: 'i-lucide-circle-alert', color: 'error' })
+      return
+    }
     toast.add({ title: t('plan.saveSuccess'), icon: 'i-lucide-circle-check', color: 'success' })
   } catch (err) {
     toast.add({ title: t('plan.saveException'), icon: 'i-lucide-circle-alert', color: 'error' })
   } finally {
     isSaving.value = false
   }
+}
+
+// Sends the comments that changed; a removed date loses its comment. False when one could not be saved.
+const saveComments = async () => {
+  const days = new Set(dates.value.map(date => dayKey(date.originalDate)))
+  const changes = new Map<string, string>()
+  days.forEach(day => {
+    const text = (comments.value[day] ?? '').trim()
+    if (text !== (savedComments.value[day] ?? '')) {
+      changes.set(day, text)
+    }
+  })
+  Object.keys(savedComments.value).filter(day => !days.has(day)).forEach(day => changes.set(day, ''))
+
+  let ok = true
+  for (const [day, text] of changes) {
+    const { data: saved, error } = await useAPI<DayComment[]>(`/plan/${id}/day-comments/${day}`, { method: 'PUT', body: { comment: text } })
+    if (error.value) {
+      ok = false
+      continue
+    }
+    savedComments.value = Object.fromEntries((saved.value ?? []).map(comment => [comment.date, comment.comment]))
+    // keeps what is still being typed elsewhere, shows the stored text of this day
+    comments.value = { ...comments.value, [day]: savedComments.value[day] ?? '' }
+  }
+  return ok
 }
 
 onMounted(() => {
