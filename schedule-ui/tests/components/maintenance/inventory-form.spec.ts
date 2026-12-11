@@ -135,6 +135,9 @@ it ('Saves the master data and checks phone and website', async () => {
   expect(document.body.textContent).toContain('Not a valid website address.')
   expect(save().disabled).toBe(true)
   await type('inventory-website', 'www.meier.de')
+  // no browser URL check, it would refuse an address without http(s):// before the form is sent
+  expect(input('inventory-website').type).toBe('text')
+  expect(input('inventory-website').checkValidity()).toBe(true)
   await type('inventory-phone', 'call me')
   expect(document.body.textContent).toContain('Only digits')
   expect(save().disabled).toBe(true)

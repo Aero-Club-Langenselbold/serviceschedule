@@ -96,7 +96,7 @@
             </UFormField>
             <UFormField :label="$t('maintenance.inventory.supplierWebsite')" :error="websiteError">
               <UInput
-                v-model="master.supplierWebsite" type="url" inputmode="url" icon="i-lucide-globe" maxlength="480" class="w-full"
+                v-model="master.supplierWebsite" type="text" inputmode="url" autocomplete="url" icon="i-lucide-globe" maxlength="480" class="w-full"
                 :placeholder="$t('maintenance.inventory.supplierWebsitePlaceholder')" data-testid="inventory-website"
               />
             </UFormField>
