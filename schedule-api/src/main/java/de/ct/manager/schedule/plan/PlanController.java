@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.plan;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.http.MediaType;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,11 +37,17 @@ public class PlanController {
     private final PlanService planService;
     private final SettingsService settingsService;
     private final AchievementService achievements;
+    private final PlanDayCommentService dayComments;
 
-    public PlanController(PlanService planService, SettingsService settingsService, AchievementService achievements) {
+    /** Body of {@code PUT /plan/{planId}/day-comments/{date}}: blank removes the comment. */
+    public record DayCommentRequest(String comment) {
+    }
+
+    public PlanController(PlanService planService, SettingsService settingsService, AchievementService achievements, PlanDayCommentService dayComments) {
         this.planService = planService;
         this.settingsService = settingsService;
         this.achievements = achievements;
+        this.dayComments = dayComments;
     }
 
     @GetMapping("/list")
@@ -84,7 +92,20 @@ public class PlanController {
         return ResponseEntity.ok()
             .header("Content-Disposition", "attachment; filename=plan_" + id + ".pdf")
             .contentType(MediaType.APPLICATION_PDF)
-            .body(planService.generatePlanPDF(id));
+            .body(planService.generatePlanPDF(id, dayComments.byDate(id)));
+    }
+
+    @GetMapping("/{planId}/day-comments")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<List<PlanDayCommentService.DayComment>> listDayComments(@PathVariable String planId) {
+        return ResponseEntity.ok(dayComments.list(planId));
+    }
+
+    @PutMapping("/{planId}/day-comments/{date}")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<List<PlanDayCommentService.DayComment>> setDayComment(@PathVariable String planId, @PathVariable LocalDate date,
+            @RequestBody DayCommentRequest request) {
+        return ResponseEntity.ok(dayComments.set(planId, date, request.comment()));
     }
 
     @GetMapping("/download/csv/{planId}/{serviceId}")

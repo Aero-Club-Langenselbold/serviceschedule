@@ -24,6 +24,11 @@ import org.springframework.data.util.Pair;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.itextpdf.kernel.colors.Color;
+import com.itextpdf.kernel.colors.DeviceRgb;
+import com.itextpdf.io.font.constants.StandardFonts;
+import com.itextpdf.kernel.font.PdfFont;
+import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
@@ -252,7 +257,18 @@ public class PlanService {
         return serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
     }
 
+    /** Light yellow background of the rows of days with a comment. */
+    private static final Color COMMENTED_DAY_BACKGROUND = new DeviceRgb(255, 241, 194);
+
     public byte[] generatePlanPDF(String id) {
+        return generatePlanPDF(id, Map.of());
+    }
+
+    /**
+     * The plan as PDF table, a row per day. Days with a comment ({@code dayComments}, see {@link PlanDayCommentService})
+     * show it below the date and the whole row is highlighted.
+     */
+    public byte[] generatePlanPDF(String id, Map<LocalDate, String> dayComments) {
         Plan plan = planRepository.findById(id).orElse(null);
 
         if (plan == null) {
@@ -283,10 +299,17 @@ public class PlanService {
 
             // add date rows and contents
             SimpleDateFormat df = new SimpleDateFormat("EE,\r\n dd.MM.yyyy", Locale.GERMAN);
+            PdfFont commentFont = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
             for (Date date : plan.getAllDates()) {
+                String dayComment = dayComments.get(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate());
+                Color rowBackground = dayComment != null ? COMMENTED_DAY_BACKGROUND : null;
                 Cell cell = new Cell();
                 cell.setKeepTogether(true);
-                table.addCell(cell.add(new Paragraph(df.format(date))));
+                cell.add(new Paragraph(df.format(date)));
+                if (dayComment != null) {
+                    cell.add(new Paragraph(dayComment).setFont(commentFont).setFontSize(9).setMarginTop(4));
+                }
+                table.addCell(withBackground(cell, rowBackground));
                 for (Service service : services) {
                     // Find the PlanEntry with the matching service and start date
                     List<PlanEntry> matchingEntries = plan.getEntries().stream()
@@ -305,11 +328,11 @@ public class PlanService {
                         }
                         Cell c = new Cell();
                         c.setKeepTogether(true);
-                        table.addCell(c.add(new Paragraph(participantNames.toString())));
+                        table.addCell(withBackground(c.add(new Paragraph(participantNames.toString())), rowBackground));
                     } else {
                         Cell c = new Cell();
                         c.setKeepTogether(true);
-                        table.addCell(c.add(new Paragraph("-")));
+                        table.addCell(withBackground(c.add(new Paragraph("-")), rowBackground));
                     }
                 }
             }
@@ -322,6 +345,10 @@ public class PlanService {
             log.error("Error creating PDF: {}", e.getMessage());
             throw new RuntimeException("Error generating PDF", e);
         }
+    }
+
+    private static Cell withBackground(Cell cell, Color background) {
+        return background != null ? cell.setBackgroundColor(background) : cell;
     }
 
     public byte[] generatePlanCSV(String planId, String serviceId) {

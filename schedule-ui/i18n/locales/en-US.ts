@@ -490,6 +490,17 @@ export default defineI18nLocale(async locale => {
         availabilityInfo: 'View/edit availabilities',
         pdfInfo: 'Download as PDF',
         csvInfo: 'Download as CSV',
+        dayComment: {
+            label: 'Comment on the day',
+            add: 'Add a comment on the day',
+            edit: 'Edit the comment on the day',
+            save: 'Save comment',
+            placeholder: 'e.g. club party – flying only from 2 pm',
+            hint: 'Shown below the date in the PDF, the row is highlighted. Saving it empty removes the comment.',
+            saved: 'Comment saved.',
+            removed: 'Comment removed.',
+            error: 'The comment could not be saved.'
+        },
         generatedDetailsInfo: 'Details of the final service plan',
         statisticsInfo: 'View statistics of this plan',
         editDetails: 'Details',

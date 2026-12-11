@@ -37,3 +37,11 @@ type UnfilledServiceDate = {
 }
 
 export type { UnfilledServiceDate }
+
+/** Comment of a schedule administrator on one day of a plan (GET/PUT /plan/{id}/day-comments), date as ISO day. */
+type DayComment = {
+    date: string
+    comment: string
+}
+
+export type { DayComment }

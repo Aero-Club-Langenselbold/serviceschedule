@@ -472,6 +472,17 @@ export default defineI18nLocale(async locale => {
         availabilityInfo: 'Verfügbarkeiten einsehen/editieren',
         pdfInfo: 'Download als PDF',
         csvInfo: 'Download als CSV',
+        dayComment: {
+            label: 'Kommentar zum Tag',
+            add: 'Kommentar zum Tag hinzufügen',
+            edit: 'Kommentar zum Tag bearbeiten',
+            save: 'Kommentar speichern',
+            placeholder: 'z. B. Vereinsfest – Flugbetrieb erst ab 14 Uhr',
+            hint: 'Erscheint im PDF unter dem Datum, die Zeile wird farblich hervorgehoben. Leer speichern entfernt den Kommentar.',
+            saved: 'Kommentar gespeichert.',
+            removed: 'Kommentar entfernt.',
+            error: 'Der Kommentar konnte nicht gespeichert werden.'
+        },
         generatedDetailsInfo: 'Details des finalen Dienstplans',
         statisticsInfo: 'Statistik dieses Plans einsehen',
         generateInfo: 'Dienstplan final generieren',

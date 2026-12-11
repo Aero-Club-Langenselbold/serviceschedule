@@ -11,6 +11,7 @@
         loading-color="primary"
         loading-animation="carousel"
         :pagination-options="{ getPaginationRowModel: getPaginationRowModel(), autoResetPageIndex: false }"
+        :meta="tableMeta"
       />
 
       <div class="flex justify-center">
@@ -30,7 +31,7 @@
 import type { TableColumn } from '@nuxt/ui'
 import { getPaginationRowModel } from '@tanstack/vue-table'
 import type { ParticipantAvailability } from '~/types/participantAvailability'
-import type { Plan } from '~/types/plan'
+import type { DayComment, Plan } from '~/types/plan'
 import type { PlanEntry } from '~/types/planEntry'
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -39,8 +40,10 @@ const userStore = useUserStore()
 const { user } = storeToRefs(userStore)
 
 const UButton = resolveComponent('UButton')
+const UIcon = resolveComponent('UIcon')
 const UInput = resolveComponent('UInput')
 const USelect = resolveComponent('USelect')
+const UTextarea = resolveComponent('UTextarea')
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -53,6 +56,43 @@ const editingState = reactive<{ [key: string]: any }>({})
 const availabilityData = ref<ParticipantAvailability[]>([])
 
 const table = useTemplateRef('table')
+
+// Comments of schedule administrators on single days (GET/PUT /plan/{id}/day-comments), by ISO day. The PDF prints
+// them below the date and highlights the row; the table does the same.
+const DAY_COMMENT_MAX_LENGTH = 500
+const dayComments = ref<Record<string, string>>({})
+const commentEditing = reactive<Record<string, { text: string, saving: boolean }>>({})
+const dayKey = (date: Date | string) => new Date(date).toISOString().slice(0, 10)
+
+const tableMeta = {
+  class: {
+    tr: (row: { original: PlanTableEntryRow }) => dayComments.value[dayKey(row.original.date)] ? 'bg-warning/10' : ''
+  }
+}
+
+const applyDayComments = (comments: DayComment[] | null | undefined) => {
+  dayComments.value = Object.fromEntries((comments ?? []).map(comment => [comment.date, comment.comment]))
+}
+
+const saveDayComment = async (key: string) => {
+  const editing = commentEditing[key]
+  if (!editing) {
+    return
+  }
+  editing.saving = true
+  errorMessage.value = null
+  successMessage.value = null
+  const text = editing.text.trim()
+  const { data: saved, error } = await useAPI<DayComment[]>(`/plan/${id}/day-comments/${key}`, { method: 'PUT', body: { comment: text } })
+  editing.saving = false
+  if (error.value) {
+    errorMessage.value = t('plan.dayComment.error')
+    return
+  }
+  applyDayComments(saved.value)
+  successMessage.value = t(text ? 'plan.dayComment.saved' : 'plan.dayComment.removed')
+  delete commentEditing[key]
+}
 
 type PlanTableEntryRow = {
   date: Date,
@@ -98,12 +138,73 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
     header: t('plan.date'),
     meta: { cardTitle: true, class: { td: 'font-medium text-highlighted whitespace-nowrap align-top' } },
     cell: ({ row }: { row: { getValue: (key: string) => any } }) => {
-      return new Date(row.getValue('date')).toLocaleString(locale.value, {
+      const date = new Date(row.getValue('date')).toLocaleString(locale.value, {
         weekday: 'short',
         day: '2-digit',
         month: '2-digit',
         year: 'numeric'
       })
+      const key = dayKey(row.getValue('date'))
+      const comment = dayComments.value[key]
+      const editing = commentEditing[key]
+
+      if (editing) {
+        return h('div', { class: 'flex min-w-56 flex-col gap-2 whitespace-normal' }, [
+          h('span', date),
+          h(UTextarea, {
+            modelValue: editing.text,
+            'onUpdate:modelValue': (value: string) => { editing.text = value },
+            rows: 2,
+            autoresize: true,
+            maxlength: DAY_COMMENT_MAX_LENGTH,
+            autofocus: true,
+            class: 'w-full font-normal',
+            placeholder: t('plan.dayComment.placeholder'),
+            'aria-label': t('plan.dayComment.label')
+          }),
+          h('p', { class: 'text-xs font-normal text-muted' }, t('plan.dayComment.hint')),
+          h('div', { class: 'flex justify-end gap-2' }, [
+            h(UButton, {
+              'aria-label': t('common.cancel'),
+              color: 'neutral',
+              variant: 'outline',
+              icon: 'i-lucide-x',
+              size: 'sm',
+              onClick: () => { delete commentEditing[key] }
+            }),
+            h(UButton, {
+              'aria-label': t('plan.dayComment.save'),
+              icon: 'i-lucide-save',
+              size: 'sm',
+              loading: editing.saving,
+              onClick: () => saveDayComment(key)
+            })
+          ])
+        ])
+      }
+
+      return h('div', { class: 'flex items-start justify-between gap-2' }, [
+        h('div', { class: 'min-w-0' }, [
+          h('span', date),
+          comment
+            ? h('p', { class: 'mt-1 flex max-w-64 items-start gap-1 whitespace-pre-line text-sm font-normal text-default', 'data-day-comment': key }, [
+                h(UIcon, { name: 'i-lucide-message-square-text', class: 'mt-0.5 size-4 shrink-0 text-warning' }),
+                h('span', comment)
+              ])
+            : null
+        ]),
+        userStore.canManageSchedule
+          ? h(UButton, {
+              color: 'neutral',
+              variant: 'ghost',
+              icon: comment ? 'i-lucide-message-square-text' : 'i-lucide-message-square-plus',
+              'aria-label': t(comment ? 'plan.dayComment.edit' : 'plan.dayComment.add'),
+              title: t(comment ? 'plan.dayComment.edit' : 'plan.dayComment.add'),
+              size: 'sm',
+              onClick: () => { commentEditing[key] = { text: comment ?? '', saving: false } }
+            })
+          : null
+      ])
     }
   },
   ...(data.value?.[0]?.service ?? []).map((service, index) => ({
@@ -342,6 +443,9 @@ const fetchData = async () => {
       errorMessage.value = 'An error occurred while fetching the data.'
       return
     }
+
+    const { data: commentData } = await useAPI<DayComment[]>(`/plan/${id}/day-comments`, { method: 'GET' })
+    applyDayComments(commentData.value)
 
     if (planData.value?.entries) {
       // Extract unique dates

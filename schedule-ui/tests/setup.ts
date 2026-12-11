@@ -481,6 +481,18 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: null }, error: {} }
         } else if (url.startsWith('/plan/unfilled/')) {
             return { data: { value: [] }, error: {} }
+        } else if (/^\/plan\/[^/]+\/day-comments\/[^/]+$/.test(url) && options.method === 'PUT') {
+            // sets the comment of a day: blank removes it, answers every comment of the plan
+            const date = url.split('/').pop()!
+            const comment = (typeof options.body === 'string' ? JSON.parse(options.body) : options.body).comment.trim()
+            const comments = { ...(globalThis as any).__dayComments, [date]: comment }
+            if (!comment) delete comments[date]
+            ;(globalThis as any).__dayComments = comments
+            return { data: { value: Object.entries(comments).map(([date, comment]) => ({ date, comment })) }, error: {} }
+        } else if (/^\/plan\/[^/]+\/day-comments$/.test(url)) {
+            // the plan p-paged has a comment on its second day
+            const comments = url === '/plan/p-paged/day-comments' ? { '2030-05-02': 'Vereinsfest am Platz', ...(globalThis as any).__dayComments } : {}
+            return { data: { value: Object.entries(comments).map(([date, comment]) => ({ date, comment })) }, error: {} }
         } else if (url === '/plan/fetch/p-paged') {
             // eight days with one entry each: two pages of the table (five rows per page)
             const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }

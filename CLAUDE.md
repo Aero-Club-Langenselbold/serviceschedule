@@ -73,6 +73,10 @@ Package `service`, pages `pages/service/` (`list`, `add`, `edit/[id]`), componen
 - After `POST /plan/generate/{id}` the plan list fetches `GET /plan/unfilled/{id}` (services of the plan with fewer people than `mandatoryAssignees`, by day) and shows them in `components/plan-unfilled-dialog.vue`.
 - `POST /request/{id}/comments` takes an optional `status` (`CLOSED`/`REJECTED`): administrators close or reject an entry with the comment (split button in `components/request-comments.vue`), anybody else gets `403`.
 
+## Day comments
+
+Schedule administrators comment single days of a plan (`plan_day_comment`, `V3.43__plan_day_comment.sql`, one per plan and day, ≤ 500 characters, `ON DELETE CASCADE` with the plan; `PlanDayCommentService`). `GET /plan/{planId}/day-comments` (every member, `404` for unknown plans) → `[{ date, comment }]`; `PUT /plan/{planId}/day-comments/{date}` `{ comment }` (`PERMISSION_SCHEDULE_MANAGE`; blank removes, too long or a day outside the plan `400`) answers the list. Set in the date column of `pages/plan/generated/[id].vue` (`canManageSchedule`), the row is highlighted (`bg-warning/10`). The PDF (`PlanService#generatePlanPDF(id, dayComments)`) prints the comment bold below the date and highlights the whole row (light yellow); days only exist in the PDF when they have entries.
+
 ## My services
 
 `GET /plan/mine` (`?past=true` includes past services) and `/plan/mine/ics` list the plan entries of the signed in user: user ↔ participant by e-mail, only published plans, with the colleagues of the same service and time. Page `pages/plan/mine.vue`. Plan times are local wall clock times (`LocalDateTime`); the ICS export converts them to UTC with `schedule.calendar.timezone` (default `Europe/Berlin`).
