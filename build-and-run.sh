@@ -17,6 +17,10 @@ Commands:
   stop     Stop the containers, the database content is kept
   logs     Follow the container logs
   status   Show the container status
+  rollback --to <version>
+           Stop the API, dump the database and roll it back to <version> (tenancy work, see
+           schedule-api/scripts/db-rollback.sh); then start the matching state, e.g.
+           git checkout pre-tenancy && ./build-and-run.sh
 
 Options for up:
   --no-build   Start the stack from the last build
@@ -84,6 +88,36 @@ wait_for() {
     printf ' ok\n'
 }
 
+db_tool() {
+    schedule-api/scripts/db-rollback.sh "$@" --compose-file docker-compose.yml
+}
+
+# Until the tenancy work is finished every migration has to be reversible: dump the database before new code
+# migrates it (the rollback scripts are the normal way back, the dump the second one).
+backup_before_migration() {
+    log "Starting the database"
+    compose up -d db
+    local deadline=$((SECONDS + START_TIMEOUT_SECONDS))
+    until compose exec -T db pg_isready -h 127.0.0.1 -U schedule -d schedule >/dev/null 2>&1; do
+        ((SECONDS < deadline)) || die "the database did not become ready within ${START_TIMEOUT_SECONDS}s."
+        sleep 2
+    done
+    if db_tool pending; then
+        log "The new build migrates the database, dumping it first"
+        db_tool dump >/dev/null
+    fi
+}
+
+cmd_rollback() {
+    [[ -n "$rollback_target" ]] || die "rollback needs --to <version>"
+    require_command podman
+    ensure_podman_socket
+    log "Stopping the API"
+    compose stop schedule-api || true
+    compose up -d db
+    db_tool rollback --to "$rollback_target"
+}
+
 cmd_up() {
     require_command podman
     require_command curl
@@ -98,6 +132,8 @@ cmd_up() {
         log "Building container images"
         compose build
     fi
+
+    backup_before_migration
 
     log "Starting containers"
     compose up -d
@@ -115,10 +151,12 @@ command_name="up"
 build=true
 run_tests=false
 ui_env_file=".env"
+rollback_target=""
 
 while (($# > 0)); do
     case "$1" in
-        up | stop | logs | status) command_name="$1" ;;
+        up | stop | logs | status | rollback) command_name="$1" ;;
+        --to) rollback_target="${2:-}"; shift ;;
         --no-build) build=false ;;
         --tests) run_tests=true ;;
         --prod) ui_env_file=".env.production" ;;
@@ -133,4 +171,5 @@ case "$command_name" in
     stop) compose stop ;;
     logs) compose logs -f ;;
     status) compose ps -a ;;
+    rollback) cmd_rollback ;;
 esac

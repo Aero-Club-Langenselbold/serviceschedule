@@ -30,3 +30,6 @@ replay_pid*
 
 # local deploy script
 /deploy.sh
+
+# database dumps of scripts/db-rollback.sh and build-and-run.sh
+/backups

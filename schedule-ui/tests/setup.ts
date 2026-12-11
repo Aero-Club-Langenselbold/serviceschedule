@@ -406,8 +406,12 @@ mockNuxtImport('useAPI', () => {
                     value: {
                         id: '1',
                         username: options.body.username,
-                        // only two roles exist; everything a member may administer is a right
-                        roles: options.body.username === 'testadmin' ? ['ROLE_ADMIN'] : ['ROLE_USER'],
+                        // administrators and members; everything a member may administer is a right. The platform
+                        // role ROLE_SUPER_ADMIN comes on top and grants nothing in the club.
+                        roles: options.body.username === 'testadmin' ? ['ROLE_ADMIN']
+                            : options.body.username === 'testsuperadmin' ? ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']
+                            : options.body.username === 'testplatformadmin' ? ['ROLE_USER', 'ROLE_SUPER_ADMIN']
+                            : ['ROLE_USER'],
                         permissions: options.body.username === 'testdelegate'
                             ? ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE']
                             : options.body.username === 'testscheduleadmin'

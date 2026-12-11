@@ -20,6 +20,8 @@ cd schedule-api
 ./mvnw spring-boot:run          # http://localhost:8080/api/v1, Swagger UI under /api/v1/swagger-ui/index.html
 ./mvnw test                     # H2 in memory, ~400 tests (unit + @SpringBootTest integration)
 ./mvnw -Dtest=MaintenanceIntegrationTest test
+# tests tagged "postgres" (Testcontainers, e.g. the rollback test), with Podman:
+DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
 
 cd schedule-ui
 pnpm install
@@ -31,7 +33,14 @@ pnpm exec nuxt generate         # static build to .output/public
 ./build-and-run.sh              # whole stack in Podman (see --help); UI http://localhost:8081, API http://localhost:8080
 ```
 
-Run the backend tests when `schedule-api` changed and `pnpm test` when `schedule-ui` changed. The first vitest run after a cold start is occasionally flaky (workers time out, `localStorage` undefined) – rerun before investigating.
+Run the backend tests when `schedule-api` changed (and `-Ppostgres` when a migration or rollback script changed) and `pnpm test` when `schedule-ui` changed. The first vitest run after a cold start is occasionally flaky (workers time out, `localStorage` undefined) – rerun before investigating.
+
+## Tenancy work: rollback (temporary)
+
+The multi-club work (`docs/mandantenfaehigkeit-plan.md`, branch `tenancy_phase0` …) must stay reversible until it is explicitly declared finished (then this section goes away):
+
+- **Every migration after `V3.43` (git tag `pre-tenancy`) needs a rollback script** `schedule-api/src/main/resources/db/rollback/U<version>__<same name>.sql` (not a Flyway location, never run by Flyway): restores the schema of the previous version, carries data created since back where possible and ends with `DELETE FROM flyway_schema_history WHERE version = '<version>';`. `RollbackScriptsUnitTest` checks both; `MigrationRollbackPostgresTest` (`-Ppostgres`) migrates from the reference with `scripts/rollback/reference-data.sql` up and back and compares schema (`pg_dump`) and every row with the reference; add a test per migration for the data the new state creates (see `testU3_44_…`). Columns and tables are only added, never dropped, until the end.
+- Tool: `schedule-api/scripts/db-rollback.sh rollback --to <version>` (local DB of `docker-compose-local-db.yml`; dumps to `backups/` first, runs the scripts newest first, each in one transaction), `… dump`, `… pending`. `./build-and-run.sh rollback --to <version>` does the same for the stack (stops the API), and `./build-and-run.sh` dumps the database before a build with new migrations starts. Afterwards start the matching code (`git checkout pre-tenancy`).
 
 ## Backend conventions
 
@@ -46,7 +55,8 @@ Run the backend tests when `schedule-api` changed and `pnpm test` when `schedule
 
 ## Roles and rights
 
-- Only two roles (`UserRole`, table `auth_role`, check constraint): `ROLE_USER` and `ROLE_ADMIN`. Everything a member may administer is a right. `V3.7__roles_admin_and_user_only.sql` turned the former module roles (`ROLE_SCHEDULE_ADMIN`, `ROLE_ALARM_ADMIN`, `ROLE_MAINTENANCE_ADMIN`) into the matching rights. Administrators assign `ROLE_ADMIN` on the users page (`GET /user/roles` = `UserRole.assignable()`, `PUT /user/{id}/roles`); `ROLE_USER` stays as it is (a user left without roles gets it); administrators cannot revoke their own `ROLE_ADMIN` (`400`); unknown role names are `400`. Authorities are read from the database on every request, so changes apply at once.
+- Roles (`UserRole`, table `auth_role`, check constraint): `ROLE_USER` and `ROLE_ADMIN`, plus the platform role `ROLE_SUPER_ADMIN` (below). Everything a member may administer is a right. `V3.7__roles_admin_and_user_only.sql` turned the former module roles (`ROLE_SCHEDULE_ADMIN`, `ROLE_ALARM_ADMIN`, `ROLE_MAINTENANCE_ADMIN`) into the matching rights. Administrators assign `ROLE_ADMIN` on the users page (`GET /user/roles` = `UserRole.assignable()`, `PUT /user/{id}/roles`); `ROLE_USER` stays as it is (a user left without roles gets it); administrators cannot revoke their own `ROLE_ADMIN` (`400`); unknown role names are `400`. Authorities are read from the database on every request, so changes apply at once.
+- **Super administrators** (`ROLE_SUPER_ADMIN`, `V3.44__super_admin.sql`: every administrator became one; preparation of the multi-club work): a platform role of the account, **not** above `ROLE_ADMIN` in the hierarchy and granting nothing in the club. Never assignable on the users page (`UserRole.assignable()` = `ROLE_ADMIN` only), not listed in `UserOverview.roles`, kept when an administrator saves the roles. Super administrators grant/revoke it via `GET /platform/super-admins`, `PUT`/`DELETE /platform/super-admins/{userId}` (`UserService#grantSuperAdmin`/`#revokeSuperAdmin`; the last one keeps it, `400`; unknown/deleted `404`); the page follows with the platform pages. `app.bootstrapSuperAdmin=<e-mail>` grants it at start while nobody holds it (empty installations). Super administrators cannot be deleted, impersonated or removed by the cleanup job; impersonation and kiosk sessions never carry the role (`AuthTokenFilter`, `UserDetailsImpl#withoutSuperAdmin`). The VF sign in lets them in without participant like administrators. UI: `stores/user.ts` `isSuperAdmin`.
 - Rights (`UserPermission`, table `auth_user_permissions`, check constraint) are granted by administrators at runtime on the users page: `PERMISSION_SCHEDULE_MANAGE`, `PERMISSION_ALARM_MANAGE`, `PERMISSION_MAINTENANCE_MANAGE`, `PERMISSION_OPERATIONS_MANAGE` ("Betriebsadmin"), `PERMISSION_MEMBER_MANAGE` ("Mitglieder-Admin": member list, adding and importing members; `V3.26__member_status.sql`).
 - `WebSecurityConfig#roleHierarchy`: `ROLE_ADMIN > PERMISSION_*`. Controllers check rights, e.g. `@PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")` admits administrators and holders of the right; pages for every member use `hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')`. Checks inside services use the hierarchy too (`MaintenanceAccess#canManage`, `#canManageOperations`, `#holds`), never compare role names directly. The alarm passphrase filter grants `PERMISSION_ALARM_MANAGE`.
 - Frontend mirrors this in `stores/user.ts` (`isAdmin`, `canManageSchedule`, `canManageAlarm`, `canManageMaintenance`, `canManageOperations`, `canManageChecklists`, `canManageMembers` = schedule or member admins) and in route middlewares (`middleware/*-admin.ts`). A new right also needs: i18n names under `users.permissionNames`.

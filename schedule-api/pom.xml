@@ -34,6 +34,10 @@
 		<jsonwebtoken.version>0.13.0</jsonwebtoken.version>
 		<itext.version>9.8.1</itext.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
+
+		<!-- surefire: tests tagged "postgres" need a container runtime, see the profile postgres -->
+		<tests.groups></tests.groups>
+		<tests.excludedGroups>postgres</tests.excludedGroups>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -173,6 +177,17 @@
 			<artifactId>h2</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- PostgreSQL in a container for the tests tagged "postgres" (profile postgres), e.g. the rollback test -->
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -192,6 +207,15 @@
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- tests that need a container runtime only run with -Ppostgres -->
+					<groups>${tests.groups}</groups>
+					<excludedGroups>${tests.excludedGroups}</excludedGroups>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
 					<annotationProcessorPaths>
@@ -207,6 +231,15 @@
 	</build>
 
 	<profiles>
+		<!-- Tests against PostgreSQL in a container (Testcontainers), e.g. migration and rollback. With Podman:
+		     DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres -->
+		<profile>
+			<id>postgres</id>
+			<properties>
+				<tests.groups>postgres</tests.groups>
+				<tests.excludedGroups></tests.excludedGroups>
+			</properties>
+		</profile>
 		<!-- The IDE's background compiler (m2e, used by the VS Code Java extension) must not share
 		     output with Maven: both writing to target/classes corrupts the build. -->
 		<profile>

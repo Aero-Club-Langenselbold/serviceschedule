@@ -51,6 +51,8 @@ export const useUserStore = defineStore('user', () => {
 
     // Users are administrators or members; administrators hold every right, members the ones granted to them.
     const isAdmin = computed(() => hasRole('ROLE_ADMIN'))
+    // platform wide role (bug list, later clubs and modules); not above the administrators, it grants no rights in the club
+    const isSuperAdmin = computed(() => !isKiosk.value && hasRole('ROLE_SUPER_ADMIN'))
     const canManageSchedule = computed(() => isAdmin.value || hasPermission('PERMISSION_SCHEDULE_MANAGE'))
     const canManageAlarm = computed(() => isAdmin.value || hasPermission('PERMISSION_ALARM_MANAGE'))
     const canManageMaintenance = computed(() => isAdmin.value || hasPermission('PERMISSION_MAINTENANCE_MANAGE'))
@@ -176,5 +178,5 @@ export const useUserStore = defineStore('user', () => {
         winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
 })

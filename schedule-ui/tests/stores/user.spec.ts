@@ -66,6 +66,21 @@ describe('User Store', () => {
         expect(userStore.canManageChecklists).toBe(true)
     })
 
+    it('super administrators are recognised, the platform role alone grants nothing in the club', async () => {
+        await userStore.login({ username: 'testadmin', password: 'password' })
+        expect(userStore.isSuperAdmin).toBe(false)
+
+        await userStore.login({ username: 'testsuperadmin', password: 'password' })
+        expect(userStore.isSuperAdmin).toBe(true)
+        expect(userStore.isAdmin).toBe(true)
+
+        await userStore.login({ username: 'testplatformadmin', password: 'password' })
+        expect(userStore.isSuperAdmin).toBe(true)
+        expect(userStore.isAdmin).toBe(false)
+        expect(userStore.canManageSchedule).toBe(false)
+        expect(userStore.canSeeSettings).toBe(false)
+    })
+
     it('operations admins approve checklists, maintenance admins only maintain them', async () => {
         await userStore.login({ username: 'testoperationsadmin', password: 'password' })
         expect(userStore.canManageOperations).toBe(true)

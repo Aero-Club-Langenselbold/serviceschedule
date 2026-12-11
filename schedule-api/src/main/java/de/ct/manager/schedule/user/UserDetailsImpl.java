@@ -54,6 +54,13 @@ public class UserDetailsImpl implements UserDetails {
                 List.of(new SimpleGrantedAuthority(UserRole.ROLE_USER.name()), new SimpleGrantedAuthority(KIOSK)));
     }
 
+    /** The same session without {@link UserRole#ROLE_SUPER_ADMIN} (impersonation). */
+    public static UserDetailsImpl withoutSuperAdmin(UserDetailsImpl user) {
+        return new UserDetailsImpl(user.getId(), user.getUsername(), user.getPassword(), user.getAuthorities().stream()
+                .filter(authority -> !UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()))
+                .toList());
+    }
+
     public boolean isKiosk() {
         return authorities.stream().anyMatch(authority -> KIOSK.equals(authority.getAuthority()));
     }

@@ -187,7 +187,8 @@ public class VFConnector {
             // save user to db and return user authentication
             Optional<User> user = userRepository.findByUsername(userResponse.getEmail());
             Optional<Participant> participant = participantRepository.findFirstByEmailIgnoreCase(userResponse.getEmail());
-            boolean admin = user.map(existing -> existing.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN)).orElse(false);
+            boolean admin = user.map(existing -> existing.getRoles().stream()
+                    .anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN || role.getName() == UserRole.ROLE_SUPER_ADMIN)).orElse(false);
             // Only members with a participant may use the app; administrators are let in anyway so nobody locks them out.
             if (participant.isEmpty() && !admin) {
                 log.warn("VF signin refused for user {}: no participant linked", userResponse.getEmail());

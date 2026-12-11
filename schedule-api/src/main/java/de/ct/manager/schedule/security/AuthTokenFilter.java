@@ -39,6 +39,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 if (jwtUtils.isKioskToken(jwt) && userDetails instanceof UserDetailsImpl user) {
                     // kiosk sessions keep only the rights of a plain member, whatever the user holds
                     userDetails = UserDetailsImpl.kiosk(user);
+                } else if (jwtUtils.getImpersonatorFromJwtToken(jwt) != null && userDetails instanceof UserDetailsImpl user) {
+                    // working as another user never carries the platform role, even if the user got it meanwhile
+                    userDetails = UserDetailsImpl.withoutSuperAdmin(user);
                 }
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities());

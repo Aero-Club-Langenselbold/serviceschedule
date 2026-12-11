@@ -148,10 +148,10 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testThereAreNoRolesBesidesAdministratorAndUser() throws Exception {
+    void testThereAreNoRolesBesidesAdministratorUserAndSuperAdmin() throws Exception {
         HttpHeaders admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
 
-        Assertions.assertThat(UserRole.values()).containsExactly(UserRole.ROLE_USER, UserRole.ROLE_ADMIN);
+        Assertions.assertThat(UserRole.values()).containsExactly(UserRole.ROLE_USER, UserRole.ROLE_ADMIN, UserRole.ROLE_SUPER_ADMIN);
         // the former module roles are no roles anymore, the rights replace them
         Assertions.assertThat(call(HttpMethod.PUT, "user/" + TEST_USER_ID + "/roles", admin, "[\"ROLE_MAINTENANCE_ADMIN\"]").getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);

@@ -115,6 +115,7 @@ public class UserService {
     /**
      * Sets the assignable roles of a user (see {@link UserRole#assignable()}); ROLE_USER stays as it is, and a user left
      * without any role gets ROLE_USER. Administrators cannot take away their own administrator role, so there is always one left.
+     * ROLE_SUPER_ADMIN is not assignable here and stays as it is (see {@link #grantSuperAdmin}).
      */
     @Transactional
     public UserOverview updateRoles(String id, Set<UserRole> roles, String changedBy) {
@@ -125,6 +126,9 @@ public class UserService {
         Set<UserRole> wanted = roles.stream().filter(UserRole.assignable()::contains).collect(Collectors.toCollection(HashSet::new));
         if (user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_USER) || wanted.isEmpty()) {
             wanted.add(UserRole.ROLE_USER);
+        }
+        if (isSuperAdmin(user)) {
+            wanted.add(UserRole.ROLE_SUPER_ADMIN);
         }
         user.setRoles(wanted.stream().map(this::findOrCreateRole).collect(Collectors.toCollection(HashSet::new)));
         User saved = userRepository.save(user);
@@ -147,7 +151,7 @@ public class UserService {
         if (target.getUsername().equals(impersonator)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot impersonate yourself");
         }
-        if (isAdmin(target)) {
+        if (isAdmin(target) || isSuperAdmin(target)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot impersonate an administrator");
         }
         log.info("User {} started impersonating {}", impersonator, target.getUsername());
@@ -183,7 +187,7 @@ public class UserService {
         if (user.getUsername().equals(deletedBy)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete yourself");
         }
-        if (isAdmin(user)) {
+        if (isAdmin(user) || isSuperAdmin(user)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete an administrator");
         }
         String username = user.getUsername();
@@ -193,7 +197,7 @@ public class UserService {
 
     /**
      * Removes the users whose participant no longer exists (participants with status INACTIVE still count).
-     * Administrators are kept, so the app cannot lose its last administrator. Users that keep their participant get
+     * Administrators and super administrators are kept, so the app cannot lose its last one. Users that keep their participant get
      * the current participant name as display name, which their records show once they are gone.
      *
      * @return the number of deleted users
@@ -208,7 +212,7 @@ public class UserService {
                     user.setDisplayName(participant.get().getFullname());
                     userRepository.save(user);
                 }
-            } else if (!isAdmin(user)) {
+            } else if (!isAdmin(user) && !isSuperAdmin(user)) {
                 String username = user.getUsername();
                 anonymize(user);
                 deleted++;
@@ -251,12 +255,86 @@ public class UserService {
         return user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN);
     }
 
+    public static boolean isSuperAdmin(User user) {
+        return user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_SUPER_ADMIN);
+    }
+
+    /** The super administrators, ordered by username. */
+    public List<SuperAdmin> getSuperAdmins() {
+        List<User> users = userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN);
+        Map<String, Participant> participants = participantRepository.findAllByEmailIn(users.stream().map(User::getUsername).toList()).stream()
+                .collect(Collectors.toMap(Participant::getEmail, Function.identity(), (first, second) -> first));
+        return users.stream()
+                .map(user -> new SuperAdmin(user.getId(), user.getUsername(),
+                        participants.containsKey(user.getUsername()) ? participants.get(user.getUsername()).getFullname() : user.fallbackName()))
+                .sorted(java.util.Comparator.comparing(SuperAdmin::username))
+                .toList();
+    }
+
+    /** Makes an account a super administrator (idempotent); deleted or unknown accounts are {@code 404}. */
+    @Transactional
+    public List<SuperAdmin> grantSuperAdmin(String id, String grantedBy) {
+        User user = findUser(id);
+        if (!isSuperAdmin(user)) {
+            user.getRoles().add(findOrCreateRole(UserRole.ROLE_SUPER_ADMIN));
+            userRepository.save(user);
+            log.info("User {} made {} a super administrator", grantedBy, user.getUsername());
+        }
+        return getSuperAdmins();
+    }
+
+    /**
+     * Takes the role away (idempotent). The last super administrator keeps it ({@code 400}), so the platform cannot be
+     * left without one; only super administrators call this, so that is always the caller themselves.
+     */
+    @Transactional
+    public List<SuperAdmin> revokeSuperAdmin(String id, String revokedBy) {
+        User user = findUser(id);
+        if (isSuperAdmin(user)) {
+            if (userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).size() <= 1) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot revoke the last super administrator");
+            }
+            user.getRoles().removeIf(role -> role.getName() == UserRole.ROLE_SUPER_ADMIN);
+            if (user.getRoles().isEmpty()) {
+                user.getRoles().add(findOrCreateRole(UserRole.ROLE_USER));
+            }
+            userRepository.save(user);
+            log.info("User {} revoked the super administrator role of {}", revokedBy, user.getUsername());
+        }
+        return getSuperAdmins();
+    }
+
+    /**
+     * Gives the role to the account of the e-mail address while nobody holds it (empty installations, see
+     * {@code app.bootstrapSuperAdmin}); without effect as soon as there is a super administrator.
+     */
+    @Transactional
+    public boolean bootstrapSuperAdmin(String username) {
+        if (username == null || username.isBlank() || !userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).isEmpty()) {
+            return false;
+        }
+        Optional<User> user = userRepository.findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(username.trim());
+        if (user.isEmpty()) {
+            log.warn("app.bootstrapSuperAdmin: no account {} yet, no super administrator granted", username);
+            return false;
+        }
+        user.get().getRoles().add(findOrCreateRole(UserRole.ROLE_SUPER_ADMIN));
+        userRepository.save(user.get());
+        log.warn("app.bootstrapSuperAdmin: {} is the first super administrator", user.get().getUsername());
+        return true;
+    }
+
+    /** A super administrator as listed on the platform: no further data of the account. */
+    public record SuperAdmin(String id, String username, String name) {
+    }
+
     private UserOverview toOverview(User user, Participant participant) {
         return new UserOverview(
                 user.getId(),
                 user.getUsername(),
                 participant != null ? participant.getFullname() : null,
-                user.getRoles().stream().map(role -> role.getName().name()).sorted().toList(),
+                // the platform role is not shown to the administrators of the club (they cannot change it either)
+                user.getRoles().stream().map(Role::getName).filter(role -> role != UserRole.ROLE_SUPER_ADMIN).map(UserRole::name).sorted().toList(),
                 user.getPermissions().stream().map(UserPermission::name).sorted().toList());
     }
 }
