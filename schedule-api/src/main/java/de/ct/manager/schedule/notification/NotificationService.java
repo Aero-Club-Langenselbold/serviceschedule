@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.data.domain.PageRequest;
@@ -63,12 +65,12 @@ public class NotificationService {
     }
 
     /**
-     * Tells the operations administrators that a checklist waits for their approval. Only users granted the right are
-     * notified, not every administrator; nobody is notified about their own action.
+     * Tells the operations administrators that a checklist waits for their approval: the users granted the right and
+     * the administrators (who hold every right), each once; nobody is notified about their own action.
      */
     @Transactional
     public void checklistSubmitted(OperationsChecklist checklist, User actor) {
-        userRepository.findAllWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE).stream()
+        withAdministrators(userRepository.findAllWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE)).stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .forEach(user -> {
                     UserNotification notification = new UserNotification();
@@ -90,6 +92,17 @@ public class NotificationService {
     @Transactional
     public void checklistReopened(OperationsChecklist checklist) {
         notificationRepository.deleteUnreadByChecklist(checklist);
+    }
+
+    /**
+     * The holders of a right together with the administrators, each once and not deleted: administrators get every
+     * notification the administrators of an area get.
+     */
+    private List<User> withAdministrators(List<User> holders) {
+        Map<String, User> recipients = new LinkedHashMap<>();
+        holders.stream().filter(user -> user.getDeletedAt() == null).forEach(user -> recipients.putIfAbsent(user.getId(), user));
+        userRepository.findAllWithRole(UserRole.ROLE_ADMIN).forEach(user -> recipients.putIfAbsent(user.getId(), user));
+        return List.copyOf(recipients.values());
     }
 
     /** Tells the administrators that a bug report or feature request was created; not the one who created it. */

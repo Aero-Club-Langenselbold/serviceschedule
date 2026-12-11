@@ -343,14 +343,17 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         // locked once submitted
         Assertions.assertThat(check(id, items.get(0), other(), null, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
-        // only the holder of the right is notified, not the administrator nor the submitter
+        // the holder of the right and the administrator are notified, not the submitter
         JsonNode notifications = json(call(HttpMethod.GET, "notifications", USER, null));
         Assertions.assertThat(notifications.get("unreadCount").asLong()).isEqualTo(1);
         Assertions.assertThat(notifications.at("/items/0/type").asText()).isEqualTo("CHECKLIST_SUBMITTED");
         Assertions.assertThat(notifications.at("/items/0/checklist/id").asText()).isEqualTo(id);
         Assertions.assertThat(notifications.at("/items/0/checklist/registration").asText()).isEqualTo("D-1234");
         Assertions.assertThat(notifications.at("/items/0/actor/id").asText()).isEqualTo(OTHER_ID);
-        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", ADMIN, null)).get("unreadCount").asLong()).isZero();
+        JsonNode adminNotifications = json(call(HttpMethod.GET, "notifications", ADMIN, null));
+        Assertions.assertThat(adminNotifications.get("unreadCount").asLong()).isEqualTo(1);
+        Assertions.assertThat(adminNotifications.at("/items/0/type").asText()).isEqualTo("CHECKLIST_SUBMITTED");
+        Assertions.assertThat(adminNotifications.at("/items/0/checklist/id").asText()).isEqualTo(id);
         Assertions.assertThat(json(call(HttpMethod.GET, "notifications", other(), null)).get("unreadCount").asLong()).isZero();
 
         // members do not approve, operations administrators (and administrators) do
@@ -360,8 +363,32 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(json(approved).at("/checklist/status").asText()).isEqualTo("APPROVED");
         Assertions.assertThat(json(approved).at("/checklist/approvedBy/id").asText()).isEqualTo("5678");
         Assertions.assertThat(call(HttpMethod.POST, "operations/checklists/" + id + "/approve", USER, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        // approved by someone else, so the notification is not news anymore
+        // approved, so the notification is not news anymore for anybody
         Assertions.assertThat(json(call(HttpMethod.GET, "notifications", USER, null)).get("unreadCount").asLong()).isZero();
+        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", ADMIN, null)).get("unreadCount").asLong()).isZero();
+    }
+
+    @Test
+    void testAnAdministratorIsNotifiedOnceAndNotAboutTheirOwnSubmission() throws Exception {
+        grant("5678", "PERMISSION_OPERATIONS_MANAGE");
+        String aircraft = aircraftWithStartChecklist();
+        String id = startToday(aircraft, "START", other());
+        for (String item : itemIds(json(call(HttpMethod.GET, "operations/checklists/" + id, other(), null)))) {
+            check(id, item, other(), "OK", null);
+        }
+        call(HttpMethod.POST, "operations/checklists/" + id + "/submit", other(), null);
+        // holds the right and the role: still one notification
+        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", ADMIN, null)).get("unreadCount").asLong()).isEqualTo(1);
+        // no right granted: members are not notified
+        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", USER, null)).get("unreadCount").asLong()).isZero();
+
+        saveTemplate(aircraft, "END", ADMIN, List.of("Halle schließen"));
+        String own = startToday(aircraft, "END", createHeadersWithToken(ADMIN));
+        for (String item : itemIds(json(call(HttpMethod.GET, "operations/checklists/" + own, ADMIN, null)))) {
+            check(own, item, createHeadersWithToken(ADMIN), "OK", null);
+        }
+        call(HttpMethod.POST, "operations/checklists/" + own + "/submit", ADMIN, null);
+        Assertions.assertThat(json(call(HttpMethod.GET, "notifications", ADMIN, null)).get("unreadCount").asLong()).isEqualTo(1);
     }
 
     @Test
