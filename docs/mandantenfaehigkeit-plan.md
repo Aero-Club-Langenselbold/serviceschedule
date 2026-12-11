@@ -26,6 +26,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 | Branding je Verein | Logo, Name und Kurzname, Primärfarbe (feste Palette), Favicon |
 | Bestand | alle vorhandenen Daten gehören dem Aero-Club Langenselbold, alle Benutzer werden dessen Mitglieder mit ihren bisherigen Rollen und Rechten; heutige `ROLE_ADMIN` werden Vereins-Admins von Langenselbold **und** Super-Admins |
 | Lebenszyklus | Vereine können (mit Karenzzeit) gelöscht werden; Datenexport je Verein |
+| Rollback | Bis zum ausdrücklichen Abschluss lässt sich das ganze System (Datenbank mit Daten, API, UI) auf den Stand vor der Mandantenfähigkeit zurücksetzen: Rückbauskript zu jeder Migration, Dump vor jedem Deploy, nichts wird gelöscht. So bleibt der alte Stand auch für die Arbeit in anderen Branches nutzbar. Siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung) |
 | Hilfe | Die PDF-Anleitung für den Dienstplan wird gelöscht und durch eine HTML-Hilfe für die **ganze Anwendung** ersetzt, auf Deutsch und Englisch, Teil der App, jederzeit über „?“ erreichbar, Sprache umschaltbar. Sie wird mit jeder Änderung im selben PR angepasst und durch Tests aktuell gehalten. Siehe [Hilfe](#hilfe-anleitung-in-der-app) |
 
 ### Aufgelöste Widersprüche
@@ -276,6 +277,38 @@ Künftig:
   - `user_achievement (user_id, achievement_key)`
   - Alle übrigen Eindeutigkeiten hängen an einer Elternzeile und sind damit schon vereinsgebunden.
 
+## Rollback während der Umsetzung
+
+Solange die Mandantenfähigkeit nicht abgeschlossen ist, muss sich das **gesamte System** jederzeit auf den Stand vor der Mandantenfähigkeit zurücksetzen lassen: Datenbank, Backend und Frontend. So bleibt der alte Stand nutzbar, lokal (Arbeit in einem anderen Branch, z. B. `main` oder ein Bugfix-Branch, gegen dieselbe Datenbank) und in Produktion (ein Deploy geht schief oder ein Fehler zeigt sich erst im Betrieb). Abgeschlossen ist die Mandantenfähigkeit erst mit einer ausdrücklichen Entscheidung (Eintrag in [Vorarbeiten und Änderungen am Plan](#vorarbeiten-und-änderungen-am-plan)); erst danach dürfen Schritte folgen, die nicht mehr zurückgehen.
+
+**Bezugspunkt:** der letzte Stand vor der ersten Migration der Mandantenfähigkeit (heute `V3.40`), als Git-Tag (`pre-tenancy`) und als Image-Tag von API und UI. Phase 0 ist im Ein-Verein-Betrieb nützlich und kann einzeln zurückgenommen werden; jeder ihrer PRs bekommt dafür einen eigenen Bezugspunkt (Tag vor dem PR).
+
+### Datenbank
+
+Flyway kennt in der freien Version kein `undo`. Deshalb:
+
+1. **Rückbauskript je Migration:** Zu jeder Migration ab dem Bezugspunkt gehört ein Skript `src/main/resources/db/rollback/U<version>__<name>.sql` (außerhalb von `spring.flyway.locations`, damit Flyway es nie ausführt). Es stellt das Schema des Vorgängers wieder her und **überführt die Daten zurück**, auch die, die erst nach der Migration entstanden sind (z. B. Rollen, Rechte und PIN aus `tenant_membership*` zurück nach `auth_user_roles`/`auth_user_permissions`/`auth_user.kiosk_pin`, `timestamptz` → `timestamp`, `date` → `timestamp`, `tenant_id`-Spalten, RLS-Policies, neue Tabellen und Eindeutigkeiten zurück). Am Ende löscht es seine Zeile aus `flyway_schema_history`. Die Skripte werden in umgekehrter Reihenfolge ausgeführt, jedes in einer Transaktion.
+2. **Zurück nur, solange es eindeutig geht:** Hat ein zweiter Verein Daten, lässt sich nichts verlustfrei zurückführen. Das Rückbauskript von `V4` bricht dann mit einer klaren Meldung ab (Prüfung `SELECT count(*) FROM tenant > 1` am Anfang). Weitere Vereine werden in Produktion deshalb erst nach dem Abschluss angelegt.
+3. **Nicht umkehrbare Schritte** werden vermieden oder ausdrücklich begründet. Beispiel: Die zufälligen BCrypt-Hashes aus Phase 0 (Punkt 4) lassen sich nicht zurückverwandeln; das ist harmlos, weil der alte Code das Passwortfeld von VF-Konten nie prüft – das steht dann im Rückbauskript als Kommentar. Das Umschlüsseln der Settings auf AAD `tenantId:key` (Format `v2:`) braucht einen Rückweg auf das alte Format (Java-Rückbau oder alte Werte bis zum Abschluss aufbewahren). Spalten und Tabellen werden bis zum Abschluss **nicht gelöscht**, nur ergänzt; was entfällt (z. B. `request.participant_id`, `auth_user_roles`), wird erst nach dem Abschluss in einer eigenen Migration entfernt.
+4. **Werkzeug:** `./build-and-run.sh rollback --to <version>` (und ein Gegenstück für die lokale DB, z. B. `schedule-api/scripts/db-rollback.sh --to <version>`) zieht zuerst einen `pg_dump`, führt die Rückbauskripte bis zur Zielversion aus, prüft danach `flyway_schema_history` und startet API und UI aus dem passenden Tag. Der Dump bleibt liegen, so dass sich auch der Rückbau selbst zurücknehmen lässt (Wiederherstellen statt erneut migrieren).
+5. **Dump vor jeder Migration:** Vor jedem Deploy einer Migration der Mandantenfähigkeit zieht `build-and-run.sh` automatisch einen `pg_dump` (mit Version und Datum im Namen). Das ist die zweite Sicherung, falls ein Rückbauskript fehlschlägt; die Daten seit dem Dump gehen dabei allerdings verloren, deshalb ist das Rückbauskript der Normalweg.
+6. **Lokal mit mehreren Branches:** Neben dem Rückbau darf jeder Branch eine eigene lokale Datenbank nutzen (Datenbankname per Umgebungsvariable in `application.properties`, z. B. `schedule_tenancy`), damit der Wechsel zwischen Branches keinen Rückbau braucht. Achtung: Flyway ignoriert auf `main` die unbekannten neueren Migrationen (`ignoreMigrationPatterns` = `*:future`), startet also ohne Fehler und scheitert erst zur Laufzeit an `NOT NULL`-Spalten oder RLS. Wer den Branch wechselt, muss deshalb bewusst zurückbauen oder die andere Datenbank wählen; der Stand der Mandantenfähigkeit prüft beim Start, ob `flyway_schema_history` zu ihm passt, der alte Stand kann das nicht.
+
+### Anwendung
+
+- API und UI eines Stands gehören zusammen: Images werden mit Git-Tag bzw. Commit getaggt, `build-and-run.sh` kann einen Tag starten (`--tag`), statt neu zu bauen.
+- Gespeicherte Zustände im Browser, die der neue Stand einführt (letzter Verein im `localStorage`, JWT mit Claim `tenant`), dürfen den alten Stand nicht stören: Der alte Code ignoriert unbekannte Claims und Schlüssel; nach einem Rückbau melden sich alle neu an (der neue Stand hat einen eigenen Signaturschlüssel oder der Rückbau tauscht ihn).
+
+### Nachweis
+
+- **CI-Test je Migration (Testcontainers-Postgres, siehe Phase 7):** Bestand vom Bezugspunkt laden (Testdaten wie in Produktion: Admins, Mitglieder, Pläne, Wartung, Windenbuch), hochmigrieren, Daten über den neuen Stand ändern, zurückbauen und prüfen: Schema gleich dem des Bezugspunkts (Vergleich `pg_dump --schema-only`), alle Zeilen da, Rollen/Rechte/PIN wie vorher, neue Daten richtig zurückgeführt. Danach laufen die Integrationstests des Bezugspunkts gegen die zurückgebaute Datenbank.
+- Vor jedem Produktions-Deploy einer Migration: Hoch- und Rückbau an einer Kopie der Produktionsdaten, dann mit dem alten Image starten und anmelden.
+- Jeder PR mit Migration enthält das Rückbauskript; ohne Skript kein Merge (Prüfung im Test: zu jeder Migration nach dem Bezugspunkt gibt es ein `U`-Skript).
+
+### Nach dem Abschluss
+
+Mit der Entscheidung „abgeschlossen“ werden Rückbauskripte, Werkzeug und Test entfernt, die nicht mehr gebrauchten Spalten und Tabellen gelöscht (eigene Migration) und erst dann weitere Vereine angelegt. `CLAUDE.md` bekommt den Rückbau nur für die Dauer der Umsetzung (Abschnitt mit Befehl und der Regel „jede Migration mit `U`-Skript“), danach fliegt er wieder heraus.
+
 ## Phase 0 – Vorarbeiten im Ein-Verein-Betrieb (`V3.x`, vor `V4`)
 
 Diese Änderungen sind ohne Mandantenfähigkeit nützlich und nehmen den späteren Phasen Risiko ab. Jede ist ein eigener PR.
@@ -345,6 +378,7 @@ Schritte (eigene PRs, in dieser Reihenfolge):
    - Alle Module aktivieren, `ALARM` nur hier.
    - `common_settings` mit `vf_api_key`, Sicherheitsfrage und Antwort wandern zu Langenselbold. Vorher prüfen, dass Frage und Antwort in Produktion gesetzt sind, sonst ist der VF-Login nach dem Deploy geschlossen.
    - Die verschlüsselten Werte sind heute nur an den Setting-Key gebunden (AAD). Sobald sie auch an den Verein gebunden werden (AAD `tenantId:key`, Format `v2:`), müssen sie neu verschlüsselt werden. SQL kann das nicht; dafür braucht es eine Java-Migration oder ein Umschlüsseln beim ersten Lesen (`v1` lesen, `v2` schreiben). Dasselbe gilt für TOTP-Secrets aus Phase 0, falls sie an den Verein gebunden werden (Vorschlag: nicht, sie gehören zum Konto).
+   - Zu jedem Schritt gehört das Rückbauskript (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)); alte Spalten und Tabellen (`auth_user_roles`, `auth_user_permissions`, `auth_user.kiosk_pin`, `request.participant_id`) bleiben bis zum Abschluss stehen.
    - Ablauf je Tabelle: Spalte nullable anlegen → befüllen → NOT NULL. Die Migration muss auf Postgres und H2 laufen, die Entity-Mappings müssen passen (die Tests erzeugen das Schema per Hibernate).
 7. **RLS nur für Postgres:** herstellerspezifischer Ordner (`spring.flyway.locations=classpath:db/migration,classpath:db/vendor/{vendor}`).
    - `ENABLE` und `FORCE ROW LEVEL SECURITY`, Policy `tenant_id = current_setting('app.tenant_id')`.
@@ -438,10 +472,12 @@ Schritte (eigene PRs, in dieser Reihenfolge):
    - Admin-Login: Einladungs-Link (einmalig, Ablauf, setzt vorhandenen Zugang nicht zurück), TOTP, Sperre, Ablehnung ohne Admin-Rolle, verfügbar trotz fehlendem oder unlesbarem Key
 5. Tests für Vereinswechsel, VF je Verein, Kiosk mit Vereinswahl, Impersonation mit Protokoll, Export und Vereinslöschung.
 6. ArchUnit-Test: Jede Vereins-Entity ist mandantenfähig.
-7. Hilfe: `tests/help/help.spec.ts` und die e2e-Prüfungen aus [Hilfe](#hilfe-anleitung-in-der-app) bleiben grün; neue Seiten haben ein Thema.
+7. **Rollback:** Hoch- und Rückbau jeder Migration mit Daten auf Testcontainers-Postgres, Schemavergleich mit dem Bezugspunkt und Integrationstests des Bezugspunkts gegen die zurückgebaute Datenbank; jede Migration hat ein `U`-Skript (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)). Testcontainers kommt dafür schon mit dem ersten PR mit Migration, nicht erst mit RLS.
+8. Hilfe: `tests/help/help.spec.ts` und die e2e-Prüfungen aus [Hilfe](#hilfe-anleitung-in-der-app) bleiben grün; neue Seiten haben ein Thema.
 
 ## Phase 8 – Umsetzungsreihenfolge (einzelne PRs)
 
+0. Rollback-Grundlage vor dem ersten PR mit Migration: Tag `pre-tenancy`, getaggte Images, Ordner `db/rollback`, Rückbauwerkzeug, Dump vor dem Deploy und der Rückbau-Test (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)). Jeder folgende PR mit Migration bringt sein Rückbauskript mit.
 1. Phase 0: Super-Admin (alle heutigen Admins), Bugliste mit Owner-Regeln (Lücken schließen), Admin-Login, zufällige Passwort-Hashes, Hilfe, Bereinigung der Zeitbehandlung – im Ein-Verein-Betrieb. Die Zeitbereinigung muss vor Phase 1 fertig sein (die `V4`-Migration fasst dieselben Tabellen an). Die Bugliste zuerst, sie schließt bestehende Lücken; die Hilfe am Ende von Phase 0, damit sie die neuen Rollen und den Admin-Login schon beschreibt.
 2. Datenmodell, Migration und `@TenantId`-Grundlagen, Bestand an Langenselbold. Danach muss alles unverändert funktionieren – mit genau einem Verein.
 3. Mitgliedschaften, JWT mit Verein, Vereinswechsel, Benutzerseite.
@@ -458,7 +494,9 @@ Schritte (eigene PRs, in dieser Reihenfolge):
 
     `app.settingsEncryptionKey` ist Pflicht, da die Keys nur noch in den Einstellungen liegen.
 
-Vor der Migration in Produktion: Backup ziehen und die Migration vorher an einer Kopie der Produktionsdaten testen.
+11. Abschluss: ausdrücklich entscheiden und eintragen, dann Rückbauskripte, Werkzeug und Test entfernen, überholte Spalten und Tabellen in einer eigenen Migration löschen, erst danach weitere Vereine in Produktion anlegen.
+
+Vor der Migration in Produktion: Backup ziehen und Migration **und Rückbau** vorher an einer Kopie der Produktionsdaten testen.
 
 ## Vorarbeiten und Änderungen am Plan
 
@@ -476,3 +514,4 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 | 2026-12-10 | **Hilfe:** `Anleitung-Dienstplan.pdf` und `docs/anleitung-dienstplan/` werden gelöscht und durch eine HTML-Hilfe für die ganze Anwendung (Deutsch und Englisch) in der App ersetzt: über „?“ mit dem Thema der aktuellen Seite, Sprache umschaltbar, Markdown im Repository mit Verweisen auf i18n-Schlüssel, automatisch erzeugte Screenshots, Tests für Vollständigkeit beider Sprachen. In `CLAUDE.md` erst mit dem Hilfe-PR in Phase 0. | 0 (neuer Punkt 5), 6, 7, 8 (Doku) |
 | 2026-12-10 | **Rückfragen zur Hilfe beantwortet:** ohne Anmeldung nur die Anmelde-Themen, Admin-Themen für alle Angemeldeten sichtbar, Drucken aus dem Browser statt PDF, Claude schreibt Englisch mit, größere Dialoge bekommen ein eigenes „?“ mit Sprung zum Abschnitt. | 0 (Punkt 5), 7 |
 | 2026-12-10 | **Bereinigung der Zeitbehandlung** als Vorarbeit (Phase 0, Punkt 6): JVM-Zone festschreiben, `Instant` nur in `timestamptz` (vier Spalten), Kalendertage als `LocalDate` statt `java.util.Date` (`plan.date_from`/`date_until` → `date`), `ZoneId.systemDefault()`/`SimpleDateFormat` entfernen, eine Uhr `ClubClock` für „heute“, Plangenerierung nur mit Typänderungen und Nachweis, Tests in fremden JVM-Zonen und ArchUnit-Regeln. | 0, offener Punkt Zeitzone, 1 (vor `V4`) |
+| 2026-12-11 | **Rollback während der Umsetzung:** Bis zum ausdrücklichen Abschluss muss sich das ganze System (insbesondere die Datenbank samt neuer Daten) auf den Stand vor der Mandantenfähigkeit zurücksetzen lassen, damit der alte Stand auch in anderen Branches nutzbar bleibt. Rückbauskript `U<version>` zu jeder Migration (außerhalb von Flyway), Werkzeug mit Dump, keine Löschungen bis zum Abschluss, Rückbau nur mit einem Verein, CI-Test auf Testcontainers-Postgres. | Entscheidungen, neuer Abschnitt, 1 (Bestandsmigration), 7, 8 (neuer Punkt 0 und 11) |
