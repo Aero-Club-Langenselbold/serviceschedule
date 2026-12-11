@@ -57,12 +57,13 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
 
         ResponseEntity<String> schedule = exchange(HttpMethod.GET, "schedule", UserRole.ROLE_USER, null);
         Assertions.assertThat(schedule.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(schedule.getBody()).findValuesAsString("settingKey")).containsExactly("min_participation_count");
+        Assertions.assertThat(objectMapper.readTree(schedule.getBody()).findValuesAsString("settingKey"))
+                .containsExactly("min_participation_count", "default_min_assignments", "default_max_assignments");
 
         ResponseEntity<String> saved = exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
                 List.of(Map.of("settingKey", "min_participation_count", "settingValue", " 6 ")));
         Assertions.assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(objectMapper.readTree(saved.getBody()).findValuesAsString("settingValue")).containsExactly("6");
+        Assertions.assertThat(objectMapper.readTree(saved.getBody()).findValuesAsString("settingValue")).containsExactly("6", "2", "5");
         Assertions.assertThat(settingValue("min_participation_count")).isEqualTo("6");
 
         // no other setting through this endpoint, not even with the id of the setting; only numbers
@@ -76,6 +77,37 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
             Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER,
                     List.of(Map.of("settingKey", "min_participation_count", "settingValue", invalid))).getStatusCode()).as(invalid).isEqualTo(HttpStatus.BAD_REQUEST);
         }
+    }
+
+    @Test
+    @Sql(statements = { "DELETE FROM common_settings", "DELETE FROM auth_user_permissions" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testTheDefaultRangeOfServicesIsASettingOfTheServicePlans() throws Exception {
+        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
+        // not saved yet: 2 to 5, as the former fixed values
+        Assertions.assertThat(objectMapper.readTree(exchange(HttpMethod.GET, "schedule", UserRole.ROLE_USER, null).getBody()).findValuesAsString("settingValue"))
+            .containsExactly("2", "5");
+        Assertions.assertThat(objectMapper.readTree(restTemplate.exchange(createURLWithPort("participant/service-range/defaults"), HttpMethod.GET,
+            new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_USER)), String.class).getBody()).toString())
+            .isEqualTo("{\"minAssignments\":2,\"maxAssignments\":5}");
+
+        Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER, List.of(
+            Map.of("settingKey", "default_min_assignments", "settingValue", " 3 "),
+            Map.of("settingKey", "default_max_assignments", "settingValue", ""))).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(objectMapper.readTree(restTemplate.exchange(createURLWithPort("participant/service-range/defaults"), HttpMethod.GET,
+            new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_USER)), String.class).getBody()).toString())
+            .isEqualTo("{\"minAssignments\":3,\"maxAssignments\":null}");
+
+        // the minimum never above the maximum, also against the stored value; only numbers up to 99
+        Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER, List.of(
+            Map.of("settingKey", "default_max_assignments", "settingValue", "2"))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        for (String invalid : List.of("", "x", "-1", "100")) {
+            Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER, List.of(
+                Map.of("settingKey", "default_min_assignments", "settingValue", invalid))).getStatusCode()).as(invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        Assertions.assertThat(exchange(HttpMethod.PUT, "schedule", UserRole.ROLE_USER, List.of(
+            Map.of("settingKey", "default_max_assignments", "settingValue", "100"))).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(settingValue("default_min_assignments")).isEqualTo("3");
+        Assertions.assertThat(settingValue("default_max_assignments")).isEmpty();
     }
 
     @Test

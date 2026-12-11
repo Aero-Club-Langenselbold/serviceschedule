@@ -63,7 +63,8 @@ class VFMemberImportServiceUnitTest {
         MemberStatusService memberStatusService = new MemberStatusService(memberStatusRepository);
         ParticipantService participantService = new ParticipantService(participantRepository, serviceRepository,
                 org.mockito.Mockito.mock(PlanEntryRepository.class), org.mockito.Mockito.mock(RequestRepository.class),
-                org.mockito.Mockito.mock(UserRepository.class), memberStatusService);
+                org.mockito.Mockito.mock(UserRepository.class), memberStatusService,
+                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
         importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,
                 memberStatusService, "Europe/Berlin");
         // as the schedule administrators configured them: "Fördernd" is not on the plans, "Ehrenmitglied" is unknown
@@ -104,8 +105,11 @@ class VFMemberImportServiceUnitTest {
         Assertions.assertThat(max.getLastname()).isEqualTo("Powers");
         Assertions.assertThat(max.getEmail()).isEqualTo("max@test.de");
         Assertions.assertThat(max.getMemberSince()).isEqualTo(LocalDate.of(2015, 3, 1));
-        Assertions.assertThat(max.getMinAssignments()).isEqualTo(2);
-        Assertions.assertThat(max.getMaxAssignments()).isEqualTo(5);
+        // every service with the default range of 2 to 5 per plan
+        Assertions.assertThat(max.getParticipantServices()).allSatisfy(ps -> {
+            Assertions.assertThat(ps.getMinAssignments()).isEqualTo(2);
+            Assertions.assertThat(ps.getMaxAssignments()).isEqualTo(5);
+        });
         Assertions.assertThat(max.getMemberStatus()).isEqualTo("Aktiv");
         // function matched ignoring case and spaces, plus the services added at every import
         Assertions.assertThat(max.getServices()).containsExactly(winch, kitchen);

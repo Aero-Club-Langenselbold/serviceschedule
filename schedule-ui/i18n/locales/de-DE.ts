@@ -300,8 +300,36 @@ export default defineI18nLocale(async locale => {
         unavailable: 'Ich kann nicht',
         overridden: 'überschrieben',
         statusDefault: 'Standard des Status ({value})',
-        maxAssignments: 'Maximale Dienste/Dienstplan',
-        minAssignments: 'Minimale Dienste/Dienstplan',
+        range: {
+          hint: 'Je Dienst: wie viele Dienste dieser Art das Mitglied pro Dienstplan bekommt. Ein leeres Maximum heißt unbegrenzt.',
+          perPlan: 'Pro Dienstplan',
+          to: 'bis',
+          min: 'Mindestens',
+          max: 'Höchstens',
+          onlyOnRequest: 'Nur auf Wunsch',
+          onlyOnRequestHint: 'Wird nicht automatisch eingeteilt, nur an Terminen, an denen das Mitglied diesen Dienst wünscht.',
+          between: '{min}–{max}',
+          exactly: 'genau {count}',
+          atLeast: 'mind. {min}',
+          unlimited: 'unbegrenzt',
+          invalid: 'Bitte prüfe die Anzahl der Dienste pro Dienstplan.',
+          errors: {
+            invalidNumber: 'Bitte ganze Zahlen ab 0 eingeben (Maximum leer = unbegrenzt).',
+            tooHigh: 'Höchstens {limit} Dienste pro Dienstplan.',
+            minAboveMax: 'Das Minimum darf nicht über dem Maximum liegen.'
+          },
+          bulk: {
+            open: 'Dienstanzahl für alle setzen',
+            title: 'Dienstanzahl für alle Mitglieder setzen',
+            description: 'Setzt die Anzahl der Dienste pro Dienstplan für jedes Mitglied, das diesen Dienst hat.',
+            service: 'Dienst',
+            servicePlaceholder: 'Dienst wählen',
+            warning: 'Einzeln eingestellte Werte dieses Dienstes werden bei allen Mitgliedern überschrieben.',
+            apply: 'Für alle übernehmen',
+            error: 'Die Dienstanzahl konnte nicht gesetzt werden.',
+            success: 'Bei keinem Mitglied geändert. | Bei einem Mitglied geändert. | Bei {count} Mitgliedern geändert.'
+          }
+        },
         registrationKey: 'Registrierungsschlüssel',
         services: 'Zugeordnete Dienste',
         save: 'Speichern',
@@ -309,7 +337,6 @@ export default defineI18nLocale(async locale => {
         error: 'Fehler beim Speichern des Mitglieds',
         exists: 'Mitglied existiert bereits',
         list: 'Mitgliederliste',
-        autoAssign: 'Automatisch zuordnen',
         scheduleInfo: 'Mit mindestens einem Dienst steht das Mitglied im Dienstplan. Für Termine, die es nicht beantwortet, gilt die Standardantwort seines Mitgliedsstatus, außer du überschreibst sie hier.',
         updateFailure: 'Fehler beim Aktualisieren des Mitglieds',
         updateSuccess: 'Mitglied erfolgreich aktualisiert',
@@ -450,6 +477,13 @@ export default defineI18nLocale(async locale => {
         generateInfo: 'Dienstplan final generieren',
         deleteInfo: 'Dienstplan löschen',
         generateSuccess: 'Dienstplan wurde generiert.',
+        generateConfirm: {
+          title: 'Dienstplan generieren?',
+          description: 'Dienstplan „{name}“',
+          text: 'Alle Einträge des Plans werden aus den Verfügbarkeiten neu berechnet und der Plan wird veröffentlicht. Von Hand eingetragene oder geänderte Einträge gehen dabei verloren.',
+          published: 'Dieser Plan ist bereits veröffentlicht. Die Mitglieder sehen danach eine neue Einteilung.',
+          confirm: 'Jetzt generieren'
+        },
         unfilled: {
           title: 'Nicht besetzte Dienste',
           description: 'Dienstplan „{name}“',
@@ -534,6 +568,9 @@ export default defineI18nLocale(async locale => {
         loadError: 'Die Einstellungen konnten nicht geladen werden.',
         invalidValue: 'Bitte gib als minimale Anzahl an verfügbaren Tagen eine Zahl von 0 bis 999 ein.',
         minParticipationHint: 'Mindestens so viele Tage muss jeder Teilnehmer als verfügbar eintragen.',
+        defaultMinAssignmentsHint: 'Mit dieser Spanne startet ein Dienst, der einem Mitglied neu gegeben wird (im Formular und beim Import). Bestehende Mitglieder bleiben unverändert.',
+        defaultMaxAssignmentsHint: 'Leer = unbegrenzt. Höchstens 99, nicht unter dem Minimum.',
+        invalidServiceRange: 'Bitte gib bei den Diensten pro Dienstplan ganze Zahlen von 0 bis 99 ein, das Minimum nicht über dem Maximum (Maximum leer = unbegrenzt).',
         memberStatuses: {
           title: 'Mitgliedsstatus und Dienstplan',
           hint: 'Mitglieder mit einem Status, der in den Dienstplan aufgenommen wird, erhalten beim Import ihre Dienste (Funktionen aus Vereinsflieger und Dienste, die bei jedem Import hinzugefügt werden). Die Standardantwort gilt für Termine, die ein Mitglied nicht beantwortet; in der Mitgliederliste lässt sie sich pro Mitglied überschreiben. Status ohne Einstellung werden nicht aufgenommen und können nicht.',
@@ -591,6 +628,8 @@ export default defineI18nLocale(async locale => {
         value: 'Wert',
         keys: {
           min_participation_count: 'Minimale Anzahl an verfügbaren Tagen',
+          default_min_assignments: 'Standard: mindestens Dienste pro Dienstplan',
+          default_max_assignments: 'Standard: höchstens Dienste pro Dienstplan',
           alarm_password: 'Passwort der Alarmanlage'
         },
         states: {

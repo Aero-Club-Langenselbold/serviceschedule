@@ -111,7 +111,7 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
     @Sql(scripts = "classpath:scripts/delete-test-plans.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAllImportedParticipantsAreTakenOverAtOnce() {
         List<Map<String, Object>> participants = List.of(
-                // changed: name, entry date and services; keeps id, limits and the auto assign flag of kept services
+                // changed: name, entry date and services; keeps id and the range of kept services
                 Map.of("firstname", "Donald", "lastname", "Duck-Neu", "email", "donald@angermanagementissues.com",
                         "dateOfBirth", "1934-06-09T00:00:00.000Z", "memberSince", "1950-01-01", "serviceIds", List.of("5111", "5112")),
                 Map.of("firstname", "Daisy", "lastname", "Duck", "email", "daisy@test.de",
@@ -122,12 +122,14 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(response.getBody()).isEqualTo("{\"created\":1,\"updated\":1}");
-        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT lastname, member_since, min_assignments FROM participant WHERE id = '4711'"))
-                .containsEntry("LASTNAME", "Duck-Neu").containsEntry("MIN_ASSIGNMENTS", 0)
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT lastname, member_since FROM participant WHERE id = '4711'"))
+                .containsEntry("LASTNAME", "Duck-Neu")
                 .containsEntry("MEMBER_SINCE", java.sql.Date.valueOf("1950-01-01"));
-        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = '4711' AND auto_assign = true", String.class))
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = '4711' AND max_assignments IS NULL", String.class))
+                .as("kept services keep their range").contains("5111");
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = '4711'", String.class))
                 .containsExactlyInAnyOrder("5111", "5112");
-        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT p.min_assignments, p.max_assignments, ps.service_id FROM participant p "
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT ps.min_assignments, ps.max_assignments, ps.service_id FROM participant p "
                 + "JOIN participant_service ps ON ps.participant_id = p.id WHERE p.email = 'daisy@test.de'"))
                 .containsEntry("MIN_ASSIGNMENTS", 2).containsEntry("MAX_ASSIGNMENTS", 5).containsEntry("SERVICE_ID", "5113");
     }

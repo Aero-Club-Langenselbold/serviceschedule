@@ -36,22 +36,9 @@
             <USelect v-model="override" :items="overrideItems" class="w-full" data-availability-override />
           </UFormField>
         </div>
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField :label="$t('participants.minAssignments')">
-            <UInput v-model="participant.minAssignments" type="number" min="0" class="w-full" />
-          </UFormField>
-          <UFormField :label="$t('participants.maxAssignments')">
-            <UInput v-model="participant.maxAssignments" type="number" min="0" class="w-full" />
-          </UFormField>
-        </div>
-        <fieldset v-if="serviceItems.length">
+        <fieldset v-if="services.length">
           <legend class="mb-2 text-sm font-medium text-default">{{ $t('participants.services') }}</legend>
-          <ul class="divide-y divide-default rounded-lg border border-default">
-            <li v-for="item in serviceItems" :key="item.service.id" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
-              <UCheckbox :model-value="serviceValue.includes(item.service.id)" :label="item.service.servicename" @update:model-value="toggleService(item.service.id)" />
-              <UCheckbox v-model="item.autoAssign" :label="$t('participants.autoAssign')" :disabled="!serviceValue.includes(item.service.id)" :ui="{ label: 'font-normal text-muted' }" />
-            </li>
-          </ul>
+          <MemberServiceRanges v-model="participantServices" :services="services" />
         </fieldset>
         <UButton block size="lg" :label="$t('participants.save')" type="submit" />
       </form>
@@ -81,8 +68,6 @@ const participant = ref<Participant> ({
   dateOfBirth: new Date(),
   memberStatus: null,
   availabilityOverride: null,
-  minAssignments: 2,
-  maxAssignments: 5,
   registrationKey: '',
   participantServices: [],
   services: undefined
@@ -107,8 +92,8 @@ const overrideItems = computed(() => [
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
-const serviceItems = ref<ParticipantService[]>([])
-const serviceValue = ref<string[]>([])
+const services = ref<Service[]>([])
+const participantServices = ref<ParticipantService[]>([])
 
 const onSubmit = async () => {
   errorMessage.value = null
@@ -117,7 +102,11 @@ const onSubmit = async () => {
   participant.value.dateOfBirth = dateOfBirth.value ? dateOfBirth.value.toDate(getLocalTimeZone()) : undefined
   participant.value.memberStatus = memberStatus.value.trim() || null
   participant.value.availabilityOverride = override.value === STATUS_DEFAULT ? null : override.value as DefaultAvailability
-  participant.value.participantServices = serviceItems.value.filter((item) => serviceValue.value.includes(item.service.id))
+  if (!participantServicesValid(participantServices.value)) {
+    errorMessage.value = t('participants.range.invalid')
+    return
+  }
+  participant.value.participantServices = participantServices.value
 
   await useAPI('/participant/save', { method: 'POST', body: JSON.stringify(participant.value) })
   .then(async (response) => {
@@ -142,14 +131,6 @@ const onSubmit = async () => {
   })
 }
 
-const toggleService = (id: string) => {
-  if (serviceValue.value.includes(id)) {
-    serviceValue.value = serviceValue.value.filter(serviceId => serviceId !== id)
-  } else {
-    serviceValue.value.push(id)
-  }
-}
-
 try {
   const [{ data, error }, statuses] = await Promise.all([
     useAPI<Service[]>(`/service/list`, { method: 'GET' }),
@@ -159,11 +140,7 @@ try {
   if (error.value) {
     errorMessage.value = error.value.message
   } else {
-    serviceItems.value = (data.value ?? []).map(service => ({
-      participant: null,
-      service: service,
-      autoAssign: true
-    }))
+    services.value = data.value ?? []
   }
 } catch (err) {
   errorMessage.value = 'An error occurred while fetching the data.'

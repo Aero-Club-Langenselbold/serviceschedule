@@ -70,9 +70,20 @@ public class SettingsService {
     /** The common settings of the service plans, in the order of {@link SettingConstants#SCHEDULE_KEYS}. */
     public List<CommonSettings> getScheduleSettings() {
         return SettingConstants.SCHEDULE_KEYS.stream()
-                .map(commonSettingsRepository::findSettingByKey)
+                .map(key -> commonSettingsRepository.findSettingByKey(key).or(() -> defaultSetting(key)))
                 .flatMap(Optional::stream)
                 .toList();
+    }
+
+    /** The default range is listed also before it was saved once, with the values that apply. */
+    private Optional<CommonSettings> defaultSetting(String key) {
+        if (SettingConstants.DEFAULT_MIN_ASSIGNMENTS.equals(key)) {
+            return Optional.of(new CommonSettings(key, String.valueOf(ServiceRangeDefaults.FALLBACK.minAssignments())));
+        }
+        if (SettingConstants.DEFAULT_MAX_ASSIGNMENTS.equals(key)) {
+            return Optional.of(new CommonSettings(key, String.valueOf(ServiceRangeDefaults.FALLBACK.maxAssignments())));
+        }
+        return Optional.empty();
     }
 
     /**
@@ -90,11 +101,56 @@ public class SettingsService {
             if (SettingConstants.MIN_PARTICIPATION_COUNT.equals(key) && !value.matches("\\d{1,3}")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The minimum number of days must be a number from 0 to 999");
             }
+            if (SettingConstants.DEFAULT_MIN_ASSIGNMENTS.equals(key) && !value.matches("\\d{1,2}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The default minimum must be a number from 0 to 99");
+            }
+            if (SettingConstants.DEFAULT_MAX_ASSIGNMENTS.equals(key) && !value.matches("(\\d{1,2})?")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The default maximum must be empty or a number from 0 to 99");
+            }
+        }
+        // the default range: the minimum never above the maximum, with the values sent or else the stored ones
+        String min = valueOf(settings, SettingConstants.DEFAULT_MIN_ASSIGNMENTS);
+        String max = valueOf(settings, SettingConstants.DEFAULT_MAX_ASSIGNMENTS);
+        if (min != null && max != null && !min.isEmpty() && !max.isEmpty() && Integer.parseInt(min) > Integer.parseInt(max)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The default minimum must not be above the maximum");
+        }
+        for (CommonSettings setting : settings) {
+            String key = setting.getSettingKey();
+            String value = setting.getSettingValue() == null ? "" : setting.getSettingValue().trim();
             CommonSettings stored = commonSettingsRepository.findSettingByKey(key).orElseGet(() -> new CommonSettings(key, null));
             stored.setSettingValue(value);
             commonSettingsRepository.save(stored);
         }
         return getScheduleSettings();
+    }
+
+    /** The value of a schedule setting as sent, else as stored (trimmed); {@code null} if neither. */
+    private String valueOf(List<CommonSettings> sent, String key) {
+        return sent.stream()
+                .filter(setting -> key.equals(setting.getSettingKey()))
+                .map(setting -> setting.getSettingValue() == null ? "" : setting.getSettingValue().trim())
+                .findFirst()
+                .orElseGet(() -> commonSettingsRepository.findSettingByKey(key).map(stored -> stored.getSettingValue() == null ? "" : stored.getSettingValue().trim()).orElse(null));
+    }
+
+    /**
+     * The range of services per plan for a newly given service (settings {@code default_min_assignments} /
+     * {@code default_max_assignments}, empty maximum = no limit); {@link ServiceRangeDefaults#FALLBACK} where a value is
+     * missing or invalid.
+     */
+    public ServiceRangeDefaults serviceRangeDefaults() {
+        String min = commonSettingsRepository.findSettingByKey(SettingConstants.DEFAULT_MIN_ASSIGNMENTS)
+                .map(CommonSettings::getSettingValue).map(String::trim).orElse(null);
+        String max = commonSettingsRepository.findSettingByKey(SettingConstants.DEFAULT_MAX_ASSIGNMENTS)
+                .map(CommonSettings::getSettingValue).map(String::trim).orElse(null);
+        int minimum = min != null && min.matches("\\d{1,2}") ? Integer.parseInt(min) : ServiceRangeDefaults.FALLBACK.minAssignments();
+        Integer maximum;
+        if (max == null || !max.matches("(\\d{1,2})?")) {
+            maximum = ServiceRangeDefaults.FALLBACK.maxAssignments();
+        } else {
+            maximum = max.isEmpty() ? null : Integer.valueOf(max);
+        }
+        return maximum != null && maximum < minimum ? ServiceRangeDefaults.FALLBACK : new ServiceRangeDefaults(minimum, maximum);
     }
 
     public List<CommonSettings> saveCommonSettings(List<CommonSettings> commonSettings) {

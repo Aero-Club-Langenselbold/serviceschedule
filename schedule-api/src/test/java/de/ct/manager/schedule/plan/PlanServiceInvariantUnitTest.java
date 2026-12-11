@@ -85,11 +85,18 @@ class PlanServiceInvariantUnitTest {
             participant.setLastname("Seed" + seed);
             participant.setEmail("p" + i + "@test.de");
             participant.setDateOfBirth(toDate(START.minusYears(12 + random.nextInt(50)).minusDays(random.nextInt(365))));
-            participant.setMaxAssignments(random.nextInt(4) == 0 ? 1 + random.nextInt(4) : 0);
-            participant.setMinAssignments(random.nextInt(3));
+            int max = random.nextInt(4) == 0 ? 1 + random.nextInt(4) : 0;
+            int min = random.nextInt(3);
             List<Service> own = new ArrayList<>(services);
             Collections.shuffle(own, random);
-            own.subList(0, 1 + random.nextInt(own.size())).forEach(participant::addService);
+            // the former limits of the member, now per kind of service (no maximum = no limit, never below the minimum)
+            own.subList(0, 1 + random.nextInt(own.size()))
+                .forEach(service -> participant.addService(service, min, max == 0 ? null : Math.max(min, max)));
+            if (i % 7 == 6) {
+                // some members only on request (0/0) for their first service; no random draw, the clubs stay the same
+                participant.getParticipantServices().get(0).setMinAssignments(0);
+                participant.getParticipantServices().get(0).setMaxAssignments(0);
+            }
 
             List<Service> participantServices = participant.getServices();
             for (LocalDate day : days) {
@@ -138,6 +145,20 @@ class PlanServiceInvariantUnitTest {
         // balanced: no member has two services more than somebody who could take one of them over
         Assertions.assertThat(PlanBalancer.nextMove(new ArrayList<>(result.getEntries()), serviceDates, availabilities))
             .as("seed %d: balancing left a move", seed).isEmpty();
+
+        // the range per kind of service: never above the maximum (also not by requests), 0/0 only on request
+        Map<Pair<String, String>, Long> perKind = result.getEntries().stream().collect(Collectors.groupingBy(
+            entry -> Pair.of(entry.getParticipant().getId(), entry.getService().getId()), Collectors.counting()));
+        Assertions.assertThat(result.getEntries()).as("seed %d: range of services", seed).allSatisfy(entry -> {
+            var setting = entry.getParticipant().serviceSetting(entry.getService()).orElseThrow();
+            long count = perKind.get(Pair.of(entry.getParticipant().getId(), entry.getService().getId()));
+            if (setting.isAutoAssign() && setting.getMaxAssignments() != null) {
+                Assertions.assertThat(count).isLessThanOrEqualTo(setting.getMaxAssignments());
+            }
+            if (!setting.isAutoAssign()) {
+                Assertions.assertThat(requests).contains(entry.getParticipant().getId() + "|" + entry.getStartTime().toLocalDate() + "|" + entry.getService().getId());
+            }
+        });
 
         Map<Pair<LocalDate, String>, Long> perDay = result.getEntries().stream().collect(Collectors.groupingBy(
             entry -> Pair.of(entry.getStartTime().toLocalDate(), entry.getParticipant().getId()), Collectors.counting()));

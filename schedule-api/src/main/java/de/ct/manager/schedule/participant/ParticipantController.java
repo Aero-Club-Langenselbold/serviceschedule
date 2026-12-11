@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import de.ct.manager.schedule.plugins.vf.VFMemberImportRequest;
 import de.ct.manager.schedule.plugins.vf.VFMemberImportService;
+import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import jakarta.validation.Valid;
 import java.security.Principal;
 
@@ -65,6 +67,19 @@ public class ParticipantController {
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Participant> getParticipantByEmail(@PathVariable String email) {
         return ResponseEntity.ok(participantService.getParticipantByEmail(email));
+    }
+
+    /** The range a newly given service gets (schedule settings), for the member forms. */
+    @GetMapping("/service-range/defaults")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
+    public ResponseEntity<ServiceRangeDefaults> getServiceRangeDefaults() {
+        return ResponseEntity.ok(participantService.serviceRangeDefaults());
+    }
+
+    @PutMapping("/service-range")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
+    public ResponseEntity<ServiceRangeResult> setServiceRange(@Valid @RequestBody ServiceRangeRequest request) {
+        return ResponseEntity.ok(participantService.setServiceRange(request));
     }
 
     @PostMapping("/save")

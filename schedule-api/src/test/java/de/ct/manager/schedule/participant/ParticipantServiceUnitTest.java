@@ -59,7 +59,8 @@ class ParticipantServiceUnitTest {
     @BeforeEach
     void setUp() {
         participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository, requestRepository,
-                userRepository, new MemberStatusService(memberStatusRepository));
+                userRepository, new MemberStatusService(memberStatusRepository),
+                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
     }
 
     @Test

@@ -12,7 +12,7 @@ test.describe('Mitgliederliste', () => {
     await expect(row(page, 'Albers')).toContainText('15.03.1990')
     await expect(row(page, 'Albers')).toContainText('Aktiv')
     await expect(row(page, 'Albers')).toContainText('Ich kann')
-    await expect(row(page, 'Albers')).toContainText('Frühdienst, Spätdienst')
+    await expect(row(page, 'Albers').locator('[data-service-badge]')).toHaveText(['Frühdienst · 2–5', 'Spätdienst · 2–5'])
     await expect(row(page, 'Becker')).toContainText('Passiv')
     await expect(row(page, 'Becker')).toContainText('Ich kann nicht')
     // members without services are in the list, but not on the plans
@@ -69,32 +69,54 @@ test.describe('Mitgliederliste', () => {
     await expect(row(page, 'Albers')).toContainText('überschrieben')
   })
 
-  test('wählt Dienste und automatische Zuordnung ab', async ({ page, api, loginAs }) => {
+  test('stellt die Anzahl der Dienste je Dienst ein und wählt Dienste ab', async ({ page, api, loginAs }) => {
     await loginAs('schedule')
     await page.goto('/members/list')
+    await expect(row(page, 'Albers').locator('[data-service-badge="s1"]')).toHaveText('Frühdienst · 2–5')
 
     await row(page, 'Albers').getByRole('button', { name: 'Bearbeiten' }).click()
     const editing = page.locator('tr').filter({ has: page.getByRole('button', { name: 'Speichern' }) })
     const service = editing.getByRole('checkbox', { name: 'Frühdienst', exact: true })
-    const autoAssign = editing.getByRole('checkbox', { name: 'Spätdienst: Automatisch zuordnen' })
 
     await expect(service).toBeChecked()
     await service.click()
     await expect(service).not.toBeChecked()
-    await expect(editing.getByRole('checkbox', { name: 'Frühdienst: Automatisch zuordnen' })).toBeDisabled()
-
-    await expect(autoAssign).toBeChecked()
-    await autoAssign.click()
-    await expect(autoAssign).not.toBeChecked()
-
+    await expect(editing.getByRole('textbox', { name: 'Frühdienst: Mindestens' })).toHaveCount(0)
+    // ticked again: the default range of the settings
     await service.click()
-    await expect(service).toBeChecked()
-    await expect(editing.getByRole('checkbox', { name: 'Frühdienst: Automatisch zuordnen' })).toBeChecked()
+    await expect(editing.getByRole('textbox', { name: 'Frühdienst: Mindestens' })).toHaveValue('2')
+    await expect(editing.getByRole('textbox', { name: 'Frühdienst: Höchstens' })).toHaveValue('5')
+
+    // Spätdienst: 3 to no limit, minimum above maximum is refused at the field
+    await editing.getByRole('textbox', { name: 'Spätdienst: Mindestens' }).fill('3')
+    await editing.getByRole('textbox', { name: 'Spätdienst: Höchstens' }).fill('2')
+    await expect(editing.getByText('Das Minimum darf nicht über dem Maximum liegen.')).toBeVisible()
+    await editing.getByRole('textbox', { name: 'Spätdienst: Höchstens' }).fill('')
+    // Frühdienst only on request
+    await editing.getByRole('switch', { name: 'Frühdienst: Nur auf Wunsch' }).click()
 
     await editing.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByText('Mitglied erfolgreich aktualisiert')).toBeVisible()
     const saved = api.sent('POST', '/participant/save')[0]!.body.participantServices
-    expect(saved.map((ps: any) => [ps.service.id, ps.autoAssign])).toEqual([['s2', false], ['s1', true]])
+    expect(saved.map((ps: any) => [ps.service.id, ps.minAssignments, ps.maxAssignments])).toEqual([['s2', 3, null], ['s1', 0, 0]])
+    await expect(row(page, 'Albers').locator('[data-service-badge="s1"]')).toHaveText('Frühdienst · Nur auf Wunsch')
+    await expect(row(page, 'Albers').locator('[data-service-badge="s2"]')).toHaveText('Spätdienst · mind. 3')
+  })
+
+  test('setzt die Anzahl eines Dienstes für alle Mitglieder', async ({ page, api, loginAs }) => {
+    await loginAs('schedule')
+    await page.goto('/members/list')
+
+    await page.getByRole('button', { name: 'Dienstanzahl für alle setzen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: 'Spätdienst' }).click()
+    await dialog.getByRole('textbox', { name: 'Mindestens' }).fill('1')
+    await dialog.getByRole('textbox', { name: 'Höchstens' }).fill('3')
+    await dialog.getByRole('button', { name: 'Für alle übernehmen' }).click()
+
+    await expect(page.getByText(/Bei \d+ Mitgliedern geändert\.|Bei einem Mitglied geändert\./)).toBeVisible()
+    expect(api.sent('PUT', '/participant/service-range')[0]!.body).toEqual({ serviceId: 's2', minAssignments: 1, maxAssignments: 3 })
   })
 
   test('bricht die Bearbeitung ohne Speichern ab', async ({ page, api, loginAs }) => {

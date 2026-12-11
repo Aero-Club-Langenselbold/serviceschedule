@@ -8,12 +8,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ParticipantRepository extends JpaRepository<Participant, String> {
 
     Optional<Participant> findByEmail(String email);
+
+    /** Sets the range of services per plan of every member with the service; returns how many. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ParticipantServiceEntity ps SET ps.minAssignments = :min, ps.maxAssignments = :max WHERE ps.service.id = :serviceId")
+    int updateServiceRange(@Param("serviceId") String serviceId, @Param("min") int min, @Param("max") Integer max);
 
     List<Participant> findAllByEmailIn(Collection<String> emails);
 

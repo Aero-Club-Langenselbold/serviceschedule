@@ -378,9 +378,9 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testSavingOwnAvailabilitiesButNotThoseOfOthers() {
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) "
-                + "VALUES ('tp1', 0, 'Tina', 'Test', 'TEST@test.com', 'AVAILABLE', '1990-01-01', 0, 0), "
-                + "('tp2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01', 0, 0)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth) "
+                + "VALUES ('tp1', 0, 'Tina', 'Test', 'TEST@test.com', 'AVAILABLE', '1990-01-01'), "
+                + "('tp2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01')");
         jdbcTemplate.update("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('tplan', 0, 'Saison', '2099-03-01 00:00:00', '2099-10-31 00:00:00', false)");
         jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('tset', 0, 'min_participation_count', '0')");
 

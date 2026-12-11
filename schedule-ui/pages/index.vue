@@ -31,7 +31,6 @@ const userData = ref<Participant | null>({
   dateOfBirth: new Date(),
   memberStatus: null,
   availabilityOverride: null,
-  maxAssignments: 0,
   registrationKey: '',
   participantServices: []
 })

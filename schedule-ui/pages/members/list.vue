@@ -5,6 +5,10 @@
         v-if="canManageWinchTraining" to="/winch-training" icon="i-lucide-graduation-cap" color="neutral" variant="outline"
         :label="$t('nav.members.training')" data-winch-training-link
       />
+      <UButton
+        icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" :label="$t('participants.range.bulk.open')"
+        data-open-service-range-bulk @click="bulkOpen = true"
+      />
       <UButton to="/members/import" icon="i-lucide-upload" color="neutral" variant="outline" :label="$t('participants.import')" />
       <UButton to="/members/add" icon="i-lucide-user-plus" :label="$t('nav.members.add')" />
     </template>
@@ -24,6 +28,7 @@
     <div class="mt-4 flex justify-center">
       <UPagination v-model:page="page" :sibling-count="1" :items-per-page="pageSize" :total="listData?.totalElements" @update:page="fetchData" />
     </div>
+    <MemberServiceRangeBulk v-model:open="bulkOpen" :services="services" @saved="onBulkSaved" />
   </AppPage>
 </template>
 
@@ -45,16 +50,23 @@ await loginOptionsStore.fetchLoginOptions()
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
+// dialog "Spanne für alle Mitglieder mit einem Dienst setzen"
+const bulkOpen = ref(false)
+const onBulkSaved = (updated: number) => {
+  errorMessage.value = null
+  successMessage.value = t('participants.range.bulk.success', { count: updated }, updated)
+  fetchData()
+}
 
 const page = ref(1)
 const pageSize = ref(20)
 const listData = ref<Page<Participant> | null>(null)
-const serviceItems = ref<ParticipantService[] | null>([])
+const services = ref<Service[]>([])
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UInput = resolveComponent('UInput')
-const UCheckbox = resolveComponent('UCheckbox')
+const MemberServiceRanges = resolveComponent('MemberServiceRanges')
 const USelect = resolveComponent('USelect')
 
 // USelect needs non-empty values: the default of the status
@@ -120,14 +132,6 @@ const toDateInputValue = (value: Date | string | undefined) => {
   if (!value) return ''
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
   return new Date(value).toLocaleDateString('en-CA')
-}
-
-const toggleService = (rowId: string, item: ParticipantService, checked: boolean) => {
-  const edited = editedRows[rowId]
-  if (!edited) return
-  const others = (edited.participantServices ?? []).filter((ps) => ps.service.id !== item.service.id)
-  // A new object per row, so the auto assign flag of one participant never changes another one.
-  edited.participantServices = checked ? [...others, { participant: null, service: item.service, autoAssign: true }] : others
 }
 
 const fetchDataDebounced = debounce(() => {
@@ -315,50 +319,6 @@ const columns = computed<TableColumn<Participant>[]>(() => {
         ])
       }
     }, {
-      accessorKey: 'minAssignments',
-      meta: { label: t('participants.minAssignments') },
-      header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t('participants.minAssignments'), 'minAssignments'),
-      cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
-        const rowId = row.original.id
-        const isEditing = ref(editingState[rowId] || false)
-
-        return isEditing.value ?
-          h(UInput, {
-            modelValue: editedRows[rowId]?.minAssignments,
-            type: 'number',
-            class: 'w-20',
-            'onUpdate:modelValue': (value: number) => {
-              if (!editedRows[rowId]) {
-                editedRows[rowId] = { ...row.original }
-              }
-              editedRows[rowId].minAssignments = value
-            }
-          }) :
-          row.getValue('minAssignments')
-      }
-    }, {
-      accessorKey: 'maxAssignments',
-      meta: { label: t('participants.maxAssignments') },
-      header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t('participants.maxAssignments'), 'maxAssignments'),
-      cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
-        const rowId = row.original.id
-        const isEditing = ref(editingState[rowId] || false)
-
-        return isEditing.value ?
-          h(UInput, {
-            modelValue: editedRows[rowId]?.maxAssignments,
-            type: 'number',
-            class: 'w-20',
-            'onUpdate:modelValue': (value: number) => {
-              if (!editedRows[rowId]) {
-                editedRows[rowId] = { ...row.original }
-              }
-              editedRows[rowId].maxAssignments = value
-            }
-          }) :
-          row.getValue('maxAssignments')
-      }
-    }, {
       accessorKey: 'services',
       header: t('participants.services'),
       // On the mobile cards the editor takes the whole width, it has its own headings.
@@ -367,38 +327,21 @@ const columns = computed<TableColumn<Participant>[]>(() => {
         const rowId = row.original.id
         const isEditing = ref(editingState[rowId] || false)
 
-        return isEditing.value ?
-          h('div', { class: 'service-editor md:min-w-56' }, [
-            h('div', { class: 'flex items-center gap-4 mb-2 w-full' }, [
-              h('span', { class: 'text-sm font-bold mr-auto' }, t('participants.services')),
-              h('span', { class: 'text-sm font-bold ml-auto' }, t('participants.autoAssign'))
-            ]),
-            h('div', {}, serviceItems.value?.map((item) => {
-              const assigned = editedRows[rowId]?.participantServices?.find((ps) => ps.service.id === item.service.id)
-
-              return h('div', { key: item.service.id, class: 'flex items-center gap-2 mb-2 w-full' }, [
-                h(UCheckbox, {
-                  modelValue: !!assigned,
-                  'aria-label': item.service.servicename,
-                  'onUpdate:modelValue': (value: boolean | 'indeterminate') => toggleService(rowId, item, value === true),
-                  class: 'mr-2'
-                }),
-                h('span', { class: 'mr-4' }, item.service.servicename),
-                h(UCheckbox, {
-                  'aria-label': `${item.service.servicename}: ${t('participants.autoAssign')}`,
-                  modelValue: assigned?.autoAssign ?? false,
-                  disabled: !assigned,
-                  'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
-                    if (assigned) {
-                      assigned.autoAssign = value === true
-                    }
-                  },
-                  class: 'ml-auto'
-                })
-              ])
-            }))
-          ]):
-          row.original.participantServices?.map((ps: ParticipantService) => ps.service.servicename).join(', ')
+        if (isEditing.value && editedRows[rowId]) {
+          return h('div', { class: 'md:min-w-80' }, [
+            h(MemberServiceRanges, {
+              services: services.value,
+              modelValue: editedRows[rowId].participantServices ?? [],
+              'onUpdate:modelValue': (value: ParticipantService[]) => {
+                editedRows[rowId]!.participantServices = value
+              }
+            })
+          ])
+        }
+        // every service with its range per plan
+        return h('div', { class: 'flex flex-wrap gap-1.5', 'data-service-badges': '' }, (row.original.participantServices ?? []).map((ps: ParticipantService) =>
+          h(UBadge, { key: ps.service.id, variant: 'subtle', color: isOnlyOnRequest(ps) ? 'neutral' : 'primary', 'data-service-badge': ps.service.id }, () =>
+            `${ps.service.servicename} · ${formatServiceRange(ps, t)}`)))
       }
     }
   ]
@@ -454,6 +397,11 @@ const columns = computed<TableColumn<Participant>[]>(() => {
         }
 
         const saveEdit = async () => {
+          // the ranges are checked at the fields; nothing is sent while one is invalid
+          if (!participantServicesValid(editedRows[rowId]?.participantServices)) {
+            errorMessage.value = t('participants.range.invalid')
+            return
+          }
           try {
             const { error } = await useAPI(`/participant/save`, {
               method: 'POST',
@@ -541,11 +489,7 @@ const fetchData = async () => {
     } else {
       listData.value = participantData.value
     }
-    serviceItems.value = (serviceData.value ?? []).map(service => ({
-      participant: null,
-      service: service,
-      autoAssign: true
-    }))
+    services.value = serviceData.value ?? []
   } catch (err) {
     errorMessage.value = 'An error occurred while fetching the data.'
   }

@@ -79,8 +79,8 @@ function createState() {
   const person = (id: string, firstname: string, lastname: string, memberStatus: string | null, services: any[]) => ({
     id, firstname, lastname, fullname: `${firstname} ${lastname}`,
     email: `${firstname.toLowerCase()}@example.org`, dateOfBirth: day('1990-03-15'), memberStatus, availabilityOverride: null as string | null,
-    minAssignments: 2, maxAssignments: 5, registrationKey: `KEY-${id}`,
-    participantServices: services.map(service => ({ service, autoAssign: true })),
+    registrationKey: `KEY-${id}`,
+    participantServices: services.map(service => ({ service, minAssignments: 2, maxAssignments: 5 as number | null })),
     services,
   })
 
@@ -156,6 +156,8 @@ function createState() {
     ],
     commonSettings: [
       { settingKey: 'min_participation_count', settingValue: '3' },
+      { settingKey: 'default_min_assignments', settingValue: '2' },
+      { settingKey: 'default_max_assignments', settingValue: '5' },
       { settingKey: 'alarm_password', settingValue: 'geheim' },
     ],
     selectedState: { country: { id: 'de' }, state: { id: 'be' } },
@@ -431,6 +433,23 @@ export class MockApi {
       s.participants = s.participants.filter(p => p.id !== m![1])
       return null
     }
+    if (key === 'GET /participant/service-range/defaults') {
+      const value = (settingKey: string) => s.commonSettings.find((setting: any) => setting.settingKey === settingKey)?.settingValue
+      return { minAssignments: Number(value('default_min_assignments') ?? 2), maxAssignments: value('default_max_assignments') ? Number(value('default_max_assignments')) : null }
+    }
+    if (key === 'PUT /participant/service-range') {
+      // the range of one service for every member with it, like the backend
+      let updated = 0
+      for (const participant of s.participants) {
+        for (const ps of participant.participantServices) {
+          if (ps.service.id === body.serviceId) {
+            Object.assign(ps, { minAssignments: body.minAssignments, maxAssignments: body.maxAssignments })
+            updated++
+          }
+        }
+      }
+      return { updated }
+    }
     if (key === 'POST /participant/import') return s.importDiff
     if (key === 'POST /participant/import/accept') {
       let created = 0
@@ -439,14 +458,14 @@ export class MockApi {
         const services = s.services.filter(service => entry.serviceIds.includes(service.id))
         const existing = s.participants.find(p => p.email === entry.email)
         const fields = { firstname: entry.firstname, lastname: entry.lastname, dateOfBirth: entry.dateOfBirth,
-          participantServices: services.map(service => ({ service, autoAssign: true })), services,
+          participantServices: services.map(service => ({ service, minAssignments: 2, maxAssignments: 5 as number | null })), services,
           ...(entry.memberStatus ? { memberStatus: entry.memberStatus } : {}) }
         if (existing) {
           Object.assign(existing, fields)
           updated++
         } else {
           s.participants.push({ id: `p${Date.now()}-${created}`, fullname: `${entry.firstname} ${entry.lastname}`, email: entry.email,
-            memberStatus: entry.memberStatus ?? null, availabilityOverride: null, minAssignments: 2, maxAssignments: 5, registrationKey: 'KEY', ...fields })
+            memberStatus: entry.memberStatus ?? null, availabilityOverride: null, registrationKey: 'KEY', ...fields })
           created++
         }
       }
@@ -529,7 +548,8 @@ export class MockApi {
     // settings
     if (path.startsWith('/settings/holidays/')) return ['2027-01-06T00:00:00.000+00:00']
     // like the backend: the settings of the service plans have their own endpoint (schedule administrators)
-    const scheduleKeys = ['min_participation_count']
+    const scheduleKeys = ['min_participation_count', 'default_min_assignments', 'default_max_assignments']
+    const scheduleFormats: Record<string, RegExp> = { min_participation_count: /^\d{1,3}$/, default_min_assignments: /^\d{1,2}$/, default_max_assignments: /^\d{0,2}$/ }
     if (key === 'GET /settings/common-settings') return s.commonSettings.filter((setting: any) => !scheduleKeys.includes(setting.settingKey))
     if (key === 'POST /settings/common-settings') {
       if (body.some((setting: any) => scheduleKeys.includes(setting.settingKey))) return new HttpError(400)
@@ -538,7 +558,7 @@ export class MockApi {
     }
     if (key === 'GET /settings/schedule') return s.commonSettings.filter((setting: any) => scheduleKeys.includes(setting.settingKey))
     if (key === 'PUT /settings/schedule') {
-      if (body.some((setting: any) => !scheduleKeys.includes(setting.settingKey) || !/^\d{1,3}$/.test(setting.settingValue))) return new HttpError(400)
+      if (body.some((setting: any) => !scheduleFormats[setting.settingKey]?.test(setting.settingValue))) return new HttpError(400)
       for (const setting of body) s.commonSettings.find((stored: any) => stored.settingKey === setting.settingKey).settingValue = setting.settingValue
       return s.commonSettings.filter((setting: any) => scheduleKeys.includes(setting.settingKey))
     }

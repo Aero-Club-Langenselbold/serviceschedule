@@ -3,7 +3,9 @@ package de.ct.manager.schedule.participant;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
@@ -28,6 +30,13 @@ public class ParticipantAssignment {
     private List<Date> datesWithinAssignmentThreshold = new ArrayList<>();
     private List<Service> availableServices;
     private int nextServiceIndex = 0;
+    /** Services assigned so far per kind of service (by service id); the range of a member applies per kind. */
+    private Map<String, Integer> assignedPerService = new HashMap<>();
+    /**
+     * Services per plan the member did on average in earlier plans (see {@code PlanHistory}); lower = chosen earlier
+     * among otherwise equal candidates.
+     */
+    private double historyAverage;
 
     public ParticipantAssignment(Participant participant, List<Date> datesAvailable) {
         this(participant, datesAvailable, null);
@@ -47,7 +56,7 @@ public class ParticipantAssignment {
             .collect(Collectors.toCollection(CopyOnWriteArrayList::new));
     }
 
-    public boolean assignDate(Date date) {
+    public boolean assignDate(Date date, Service service) {
         String dateFormat = "yyyy-MM-dd";
         String isoDate = new SimpleDateFormat(dateFormat).format(date);
         boolean isDateAvailable = datesAvailable.stream()
@@ -65,6 +74,7 @@ public class ParticipantAssignment {
         }
 
         datesAssigned.add(date);
+        assignedPerService.merge(service.getId(), 1, Integer::sum);
         datesRequested.remove(datesRequested.stream()
             .filter(d -> d.getFirst().equals(date))
             .findFirst()
@@ -74,18 +84,50 @@ public class ParticipantAssignment {
         moveDatesWithinThreshold(date);
         determineNextService();
 
-        // if the participant has reached maxAssignments, remove all other availabilities
-        if (participant.getMaxAssignments() > 0 && datesAssigned.size() >= participant.getMaxAssignments()) {
-            datesAvailable.clear();
-            datesWithinAssignmentThreshold.clear();
-        }
-
         return true;
+    }
+
+    /** Services of this kind assigned so far. */
+    public int assigned(Service service) {
+        return assignedPerService.getOrDefault(service.getId(), 0);
+    }
+
+    /** The minimum of services of this kind per plan, 0 without the service. */
+    public int minimum(Service service) {
+        return participant.serviceSetting(service).map(ParticipantServiceEntity::getMinAssignments).orElse(0);
+    }
+
+    /** Whether the member asked for this service on this date. */
+    public boolean isRequested(Date date, Service service) {
+        return datesRequested.stream().anyMatch(pair -> pair.getFirst().equals(date) && pair.getSecond().equals(service));
+    }
+
+    /**
+     * Whether the service may still be given to the member at all, whatever the spacing of the dates: the member has
+     * it, the maximum of this kind is not reached (also not by requests) and it is assigned automatically or the
+     * member asked for it on this date.
+     */
+    public boolean mayTake(ServiceDate serviceDate) {
+        Service service = serviceDate.getService();
+        ParticipantServiceEntity setting = participant.serviceSetting(service).orElse(null);
+        if (setting == null || setting.isFull(assigned(service))) {
+            return false;
+        }
+        return setting.isAutoAssign() || isRequested(serviceDate.getDate(), service);
+    }
+
+    /** Whether the maximum of services of this kind is reached (only on request = never). */
+    public boolean isFull(Service service) {
+        return participant.serviceSetting(service).map(setting -> setting.isFull(assigned(service))).orElse(false);
     }
 
     public boolean canAssignService(ServiceDate serviceDate) {
         Service service = serviceDate.getService();
         Date date = serviceDate.getDate();
+        // the maximum of this kind of service is never exceeded, also not by requests (only on request = no limit)
+        if (isFull(service)) {
+            return false;
+        }
         if (availableServices.contains(service)) {
             // Find the corresponding ParticipantServiceEntity
             ParticipantServiceEntity participantServiceEntity = participant.getParticipantServices().stream()
@@ -93,7 +135,7 @@ public class ParticipantAssignment {
                 .findFirst()
                 .orElse(null);
 
-            // If autoAssign is false, check if the service was specifically requested
+            // only on request (range 0/0): just the dates the member asked for this service
             if (participantServiceEntity != null) {
                 if (datesRequested.stream().anyMatch(pair -> pair.getFirst().equals(date) && pair.getSecond().equals(service))) {
                     return true;
@@ -103,8 +145,8 @@ public class ParticipantAssignment {
             }
         }
 
-        if (availableServices.isEmpty() || (participant.getMaxAssignments() > 0 && datesAssigned.size() >= participant.getMaxAssignments())) {
-            return false; // only return true if the participant has not reached their max assignments (0 max assignments means unlimited)
+        if (availableServices.isEmpty()) {
+            return false;
         }
         else if (availableServices.contains(service) && datesAssigned.isEmpty()) {
             return true;

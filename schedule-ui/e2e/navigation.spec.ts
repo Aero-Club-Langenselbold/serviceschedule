@@ -155,7 +155,7 @@ test.describe('Hauptmenü', () => {
     await expectPath(page, '/settings')
   })
 
-  test('Dienstplan-Admins pflegen Land, Bundesland und minimale Tage in ihrem Tab', async ({ page, api, loginAs }) => {
+  test('Dienstplan-Admins pflegen Land, Bundesland, minimale Tage und die Standard-Dienstanzahl in ihrem Tab', async ({ page, api, loginAs }) => {
     await loginAs('schedule')
     await page.goto('/settings')
     await expect(page.getByRole('tab')).toHaveText(['Dienstplan-Administration'])
@@ -163,9 +163,14 @@ test.describe('Hauptmenü', () => {
     const minDays = page.locator('[data-setting="min_participation_count"]')
     await expect(minDays).toHaveValue('3')
     await minDays.fill('5')
+    // the range a service newly given to a member starts with; an empty maximum is no limit
+    await expect(page.locator('[data-setting="default_min_assignments"]')).toHaveValue('2')
+    await page.locator('[data-setting="default_min_assignments"]').fill('3')
+    await page.locator('[data-setting="default_max_assignments"]').fill('')
     await page.getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(page.getByText('Einstellungen erfolgreich gespeichert')).toBeVisible()
-    expect(api.sent('PUT', '/settings/schedule')[0]!.body).toEqual([{ settingKey: 'min_participation_count', settingValue: '5' }])
+    expect(api.sent('PUT', '/settings/schedule')[0]!.body).toEqual([{ settingKey: 'min_participation_count', settingValue: '5' },
+      { settingKey: 'default_min_assignments', settingValue: '3' }, { settingKey: 'default_max_assignments', settingValue: '' }])
     expect(api.sent('POST', '/settings/selected-state')).toHaveLength(1)
   })
 

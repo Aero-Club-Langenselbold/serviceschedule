@@ -52,6 +52,9 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
     private ServiceRepository serviceRepository;
 
     @MockitoBean
+    private de.ct.manager.schedule.settings.SettingsService settingsService;
+
+    @MockitoBean
     private PlanEntryRepository planEntryRepository;
 
     @MockitoBean

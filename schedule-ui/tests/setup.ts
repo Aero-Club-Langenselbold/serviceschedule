@@ -470,6 +470,34 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: url === '/service/list' ? [season, empty] : url.endsWith('/svc1') ? season : empty }, error: {} }
         } else if (url === '/service/save') {
             return { data: { value: options.body }, error: {} }
+        } else if (url === '/plan/list') {
+            // an open plan with service dates and a published one
+            const date = { id: 'sd1', date: '2030-05-01', service: { id: 'svc1', servicename: 'Flugleiter' } }
+            return { data: { value: [
+                { id: 'p-open', name: 'Winterplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, serviceDates: [date], entries: [] },
+                { id: 'p-published', name: 'Herbstplan', description: '', dateFrom: '2030-09-01', dateUntil: '2030-09-30', published: true, serviceDates: [date], entries: [] }
+            ] }, error: {} }
+        } else if (url.startsWith('/plan/generate/')) {
+            return { data: { value: null }, error: {} }
+        } else if (url.startsWith('/plan/unfilled/')) {
+            return { data: { value: [] }, error: {} }
+        } else if (url === '/plan/fetch/p-paged') {
+            // eight days with one entry each: two pages of the table (five rows per page)
+            const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }
+            return { data: { value: { id: 'p-paged', name: 'Saison', description: '', dateFrom: null, dateUntil: null, published: true, serviceDates: [],
+                entries: [1, 2, 3, 4, 5, 6, 7, 8].map(day => ({
+                    id: `pe${day}`, date: `2030-05-0${day}`, startTime: `2030-05-0${day}T09:00:00`, endTime: `2030-05-0${day}T17:00:00`, service,
+                    participant: { id: `pp${day}`, firstname: `P${day}`, lastname: 'Member', fullname: `Member, P${day}` }
+                })) } }, error: {} }
+        } else if (url === '/plan/participantAvailability/fetch/p-paged') {
+            // every member of the plan may do the service, so the cell editor offers them
+            const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }
+            return { data: { value: [1, 2, 3, 4, 5, 6, 7, 8].map(day => ({ id: `pa${day}`, date: `2030-05-0${day}`, requestedService: null,
+                participant: { id: `pp${day}`, firstname: `P${day}`, lastname: 'Member', fullname: `Member, P${day}`,
+                    participantServices: [{ participant: null, service, minAssignments: 2, maxAssignments: 5 }] } })) }, error: {} }
+        } else if (url === '/plan/updatePlanEntry/p-paged') {
+            const sent = JSON.parse(options.body)
+            return { data: { value: sent.map((entry: any, index: number) => ({ ...entry, id: `saved${index}` })) }, error: {} }
         } else if (url === '/plan/fetch/p-removed') {
             // one entry of a participant that was removed (name kept) and one of a still existing participant
             const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }
@@ -528,10 +556,13 @@ mockNuxtImport('useAPI', () => {
             return options.method === 'POST'
                 ? { data: { value: { id: 'c2', content: options.body.content, createdAt: '2026-11-02T10:00:00Z', author: 'Albers, Anna' } }, error: {} }
                 : { data: { value: [{ id: 'c1', content: 'Tritt bei mir auch auf', createdAt: '2026-11-01T10:00:00Z', author: 'Becker, Ben' }] }, error: {} }
+        } else if (url === '/participant/service-range') {
+            // the range of one service for every member with it
+            return { data: { value: { updated: 2 } }, error: {} }
         } else if (url.startsWith('/participant/page')) {
             // Donald is on the plans with the default of his status, Daisy overrides it, Gerd has no service
-            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }
-            const member = { dateOfBirth: '1934-06-09', memberSince: null, minAssignments: 2, maxAssignments: 5, registrationKey: 'key' }
+            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, minAssignments: 2, maxAssignments: 5 }
+            const member = { dateOfBirth: '1934-06-09', memberSince: null, registrationKey: 'key' }
             const content = [
                 { ...member, id: 'p1', firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', memberStatus: 'Aktiv', availabilityOverride: null,
                     defaultAvailability: 'AVAILABLE', participantServices: [flugleiter] },
@@ -585,9 +616,9 @@ mockNuxtImport('useAPI', () => {
             if (!options.body.username && (globalThis as any).__vfSessionExpired) return { data: { value: null }, error: { value: { statusCode: 428 } } }
             if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
             if (options.body.username === 'noright@test.de') return { data: { value: null }, error: { value: { statusCode: 403 } } }
-            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }
+            const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, minAssignments: 2, maxAssignments: 5 }
             const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01',
-                memberStatus: 'Aktiv', availabilityOverride: null, minAssignments: 2, maxAssignments: 5, participantServices: [flugleiter] }
+                memberStatus: 'Aktiv', availabilityOverride: null, participantServices: [flugleiter] }
             // Donald: status changed in the member list (Passiv, no service), Vereinsflieger says Aktiv; Mickey unchanged; Goofy left
             const donald = { ...daisy, id: 'p1', firstname: 'Donald', email: 'donald@test.de', memberSince: '1950-01-01' }
             const mickey = { ...daisy, id: 'p2', firstname: 'Mickey', lastname: 'Mouse', email: 'mickey@test.de' }
@@ -620,7 +651,7 @@ mockNuxtImport('useAPI', () => {
                         defaultAvailability: 'AVAILABLE',
                         // a member without service is not on the plans
                         participantServices: (globalThis as any).__participantWithoutServices
-                            ? [] : [{ participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, autoAssign: true }]
+                            ? [] : [{ participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, minAssignments: 2, maxAssignments: 5 }]
                     }
                 },
                 error: {}
@@ -636,10 +667,15 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/settings/schedule') {
             // the settings of the service plans; like the backend, the minimum number of days has to be a number
             if (options.method === 'PUT') {
-                const invalid = options.body.some((setting: any) => !/^\d{1,3}$/.test(setting.settingValue))
+                const formats: Record<string, RegExp> = { min_participation_count: /^\d{1,3}$/, default_min_assignments: /^\d{1,2}$/, default_max_assignments: /^\d{0,2}$/ }
+                const invalid = options.body.some((setting: any) => !formats[setting.settingKey]?.test(setting.settingValue))
                 return invalid ? { data: { value: null }, error: { value: { statusCode: 400 } } } : { data: { value: options.body }, error: {} }
             }
-            return { data: { value: [{ id: 'cs1', settingKey: 'min_participation_count', settingValue: '4' }] }, error: {} }
+            return { data: { value: [{ id: 'cs1', settingKey: 'min_participation_count', settingValue: '4' },
+                { id: 'cs2', settingKey: 'default_min_assignments', settingValue: '2' }, { id: 'cs3', settingKey: 'default_max_assignments', settingValue: '5' }] }, error: {} }
+        } else if (url === '/participant/service-range/defaults') {
+            // the range a service newly given to a member starts with (settings of the service plans)
+            return { data: { value: (globalThis as any).__serviceRangeDefaults ?? { minAssignments: 2, maxAssignments: 5 } }, error: {} }
         } else if (url === '/auth/login-options') {
             // Vereinsflieger sign in as soon as an API key is set, then with the security question; tests switch it with globalThis.__vfLogin
             const vfLogin = (globalThis as any).__vfLogin === true

@@ -348,15 +348,19 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(plan.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(plan.getBody()).isNotNull();
 
-        // bug report: on April 22th, 2025 one person has way too many assignments
+        // bug report: on April 22th, 2025 one person has way too many assignments. The services are evened out per
+        // kind of service (a member with three kinds has more in total): within each kind at most one apart.
         Plan p = plan.getBody();
-        Map<String, Long> participantEntryCounts = p.getEntries().stream()
-            .collect(Collectors.groupingBy(entry -> entry.getParticipant().getEmail(), Collectors.counting()));
+        Map<String, Map<String, Long>> countsPerKind = p.getEntries().stream()
+            .collect(Collectors.groupingBy(entry -> entry.getService().getServicename(),
+                Collectors.groupingBy(entry -> entry.getParticipant().getEmail(), Collectors.counting())));
 
-        long maxEntries = participantEntryCounts.values().stream().max(Long::compare).orElse(0L);
-        long minEntries = participantEntryCounts.values().stream().min(Long::compare).orElse(0L);
-
-        Assertions.assertThat(maxEntries - minEntries).isLessThanOrEqualTo(4);
+        Assertions.assertThat(countsPerKind).hasSize(5);
+        countsPerKind.forEach((kind, counts) -> {
+            long maxEntries = counts.values().stream().max(Long::compare).orElse(0L);
+            long minEntries = counts.values().stream().min(Long::compare).orElse(0L);
+            Assertions.assertThat(maxEntries - minEntries).as("services of %s", kind).isLessThanOrEqualTo(1);
+        });
     }
 
     @Test

@@ -63,14 +63,14 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
                 + "('wt-fl', 0, 'Flugleiter', false)");
         // the service of the winch drivers is a setting, its name does not matter
         jdbcTemplate.update("INSERT INTO winch_book_setting (id, version, winch_driver_service_id) VALUES ('winch-book', 0, 'wt-winch')");
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, max_assignments, min_assignments) VALUES "
-                + "('wt-tina', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01', 0, 0), "
-                + "('wt-otto', 0, 'Otto', 'Other', 'other@test.com', '1990-01-01', 0, 0), "
-                + "('wt-sven', 0, 'Sven', 'Schüler', 'sven@example.org', '2005-01-01', 0, 0), "
-                + "('wt-sara', 0, 'Sara', 'Anfang', 'sara@example.org', '2006-01-01', 0, 0), "
-                + "('wt-ivo', 0, 'Ivo', 'Instruktor', 'ivo@example.org', '1970-01-01', 0, 0)");
-        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES "
-                + "('wt-tina', 'wt-winch', true), ('wt-ivo', 'wt-winch', true), ('wt-otto', 'wt-fl', true)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES "
+                + "('wt-tina', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01'), "
+                + "('wt-otto', 0, 'Otto', 'Other', 'other@test.com', '1990-01-01'), "
+                + "('wt-sven', 0, 'Sven', 'Schüler', 'sven@example.org', '2005-01-01'), "
+                + "('wt-sara', 0, 'Sara', 'Anfang', 'sara@example.org', '2006-01-01'), "
+                + "('wt-ivo', 0, 'Ivo', 'Instruktor', 'ivo@example.org', '1970-01-01')");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES "
+                + "('wt-tina', 'wt-winch'), ('wt-ivo', 'wt-winch'), ('wt-otto', 'wt-fl')");
     }
 
     @AfterEach
@@ -290,7 +290,7 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(ids(section.get("students"))).containsExactly(SARA, SVEN);
         Assertions.assertThat(section.get("trainings")).isEmpty();
         // winch drivers who do not instruct see the students, but add none
-        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES ('wt-otto', 'wt-winch', true)");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES ('wt-otto', 'wt-winch')");
         section = json(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null)).get("training");
         Assertions.assertThat(section.get("addable").asBoolean()).isFalse();
         Assertions.assertThat(section.get("students")).isEmpty();

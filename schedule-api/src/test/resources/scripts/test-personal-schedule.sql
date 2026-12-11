@@ -2,9 +2,9 @@ INSERT INTO service (id, version, servicename, add_at_import) VALUES
     ('ps-s1', 0, 'Flugleiter', false),
     ('ps-s2', 0, 'Windenfahrer', false);
 
-INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) VALUES
-    ('ps-p1', 0, 'Tina', 'Test', 'test@test.com', 'AVAILABLE', '1990-01-01', 0, 0),
-    ('ps-p2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01', 0, 0);
+INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth) VALUES
+    ('ps-p1', 0, 'Tina', 'Test', 'test@test.com', 'AVAILABLE', '1990-01-01'),
+    ('ps-p2', 0, 'Kurt', 'Kollege', 'kurt@example.org', 'AVAILABLE', '1980-01-01');
 
 INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES
     ('ps-old', 0, 'Saison 2020', NULL, '2020-03-01 00:00:00', '2020-10-31 00:00:00', true),

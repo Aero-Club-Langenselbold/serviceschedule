@@ -218,35 +218,23 @@ class PlanServiceUnitTest {
     void testThresholdViolations() {
         Plan plan = generatePlan();
 
-        // verify that every participant has at least 3 weeks between assignments if there are enough participants
-        int thresholdViolations = 0;
-        List<Participant> checkedParticipants = new ArrayList<>();
-
+        // An even distribution per kind of service comes before the spacing: members available only for a short time
+        // (e.g. participant 10 for the last 10 dates, participant 11 for the first 20 with both services) get their
+        // share in that time, also closer than 8 days. Members available on every date keep the 8 days.
+        Set<String> alwaysAvailable = Set.of("John.0", "John.5", "John.6", "John.15", "John.23", "John.30", "John.33", "John.34");
+        Map<String, List<LocalDate>> assignedDates = new HashMap<>();
         for (PlanEntry planEntry : plan.getEntries()) {
-            if (checkedParticipants.contains(planEntry.getParticipant())) {
-                continue;
-            }
-            List<LocalDate> assignedDates = new ArrayList<>();
-            assignedDates.add(planEntry.getStartTime().toLocalDate());
-            for (PlanEntry checkEntry : plan.getEntries()) {
-                if (!planEntry.equals(checkEntry) && planEntry.getParticipant().equals(checkEntry.getParticipant())) {
-                    assignedDates.add(checkEntry.getStartTime().toLocalDate());
-                }
-            }
-            assignedDates.sort(Comparator.naturalOrder());
-            for (int i = 0; i < assignedDates.size() - 1; i++) {
-                LocalDate current = assignedDates.get(i);
-                LocalDate next = assignedDates.get(i + 1);
-                if (ChronoUnit.DAYS.between(current, next) < 8) {
-                    thresholdViolations++;
-                }
-            }
-
-            checkedParticipants.add(planEntry.getParticipant());
+            assignedDates.computeIfAbsent(planEntry.getParticipant().getFirstname(), name -> new ArrayList<>()).add(planEntry.getStartTime().toLocalDate());
         }
-        if (thresholdViolations > 5) {
-            Assertions.fail("There are too many violations of the 2 week threshold between assignments (" + thresholdViolations + ")");
-        }
+        Assertions.assertThat(assignedDates.keySet()).containsAll(alwaysAvailable);
+        alwaysAvailable.forEach(name -> {
+            List<LocalDate> dates = assignedDates.get(name);
+            dates.sort(Comparator.naturalOrder());
+            for (int i = 0; i < dates.size() - 1; i++) {
+                Assertions.assertThat(ChronoUnit.DAYS.between(dates.get(i), dates.get(i + 1)))
+                    .as("days between the services of %s", name).isGreaterThanOrEqualTo(8);
+            }
+        });
     }
 
     @Test
@@ -426,15 +414,14 @@ class PlanServiceUnitTest {
         // more than the maximum below (the exact number depends on the balancing afterwards)
         Assertions.assertThat(assignments).isGreaterThan(2);
 
-        // set maximum assignments to 2 and regnerate the plan
+        // set maximum assignments to 2 (per kind of service; participant 5 has both) and regnerate the plan
         plan = generatePlan(false, 2);
 
-        // get the number of assignments for participant 5
-        assignments = plan.getEntries().stream()
+        // get the number of assignments for participant 5, per kind of service
+        Map<String, Long> perService = plan.getEntries().stream()
             .filter(entry -> entry.getParticipant().getFirstname().endsWith(".5"))
-            .toList()
-            .size();
-        Assertions.assertThat(assignments).isEqualTo(2);
+            .collect(Collectors.groupingBy(entry -> entry.getService().getServicename(), Collectors.counting()));
+        Assertions.assertThat(perService.values()).hasSize(2).allSatisfy(count -> Assertions.assertThat(count).isEqualTo(2L));
     }
 
     @Test
@@ -509,6 +496,8 @@ class PlanServiceUnitTest {
         private List<Service> services;
         private List<Date> assignableDates;
         private List<ParticipantAssignment> participantAvailability;
+
+        private int limitedMaximum;
 
         public PlanDummyData(boolean withSpecialRequestDates, int maxAssignments) {
             generateDummyData(withSpecialRequestDates, maxAssignments);
@@ -592,11 +581,9 @@ class PlanServiceUnitTest {
                 // create 5 minors (under the age of 18): Birthyear starting 13 years before 2020 increasing by 1 year each loop
                 participant.setDateOfBirth(Date.from(LocalDate.of(2020, Month.APRIL, 1).minusYears(13 + i).atStartOfDay(ZoneId.systemDefault()).toInstant()));
 
-                if (i == 5) { // only participant 5 will have a maximum assignment count
-                    participant.setMaxAssignments(maxAssignments);
-                }
                 participants.add(participant);
             }
+            this.limitedMaximum = maxAssignments;
 
             return participants;
         }
@@ -622,6 +609,10 @@ class PlanServiceUnitTest {
             for (int i = 24;i < 35;i++) {
                 // some adults are assigned to the second service only
                 participants.get(i).addService(services.get(1));
+            }
+            // only participant 5 has a maximum, per kind of service
+            if (limitedMaximum > 0) {
+                participants.get(5).getParticipantServices().forEach(ps -> ps.setMaxAssignments(limitedMaximum));
             }
 
             // every sunday

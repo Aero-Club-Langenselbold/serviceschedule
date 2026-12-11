@@ -64,10 +64,10 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void member(String id, String firstname, String email, String status, String override, String... serviceIds) {
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, member_status, availability_override, "
-                + "max_assignments, min_assignments) VALUES (?, 0, ?, 'Muster', ?, '1980-01-01', ?, ?, 5, 2)", id, firstname, email, status, override);
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, member_status, availability_override) "
+                + "VALUES (?, 0, ?, 'Muster', ?, '1980-01-01', ?, ?)", id, firstname, email, status, override);
         for (String serviceId : serviceIds) {
-            jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES (?, ?, true)", id, serviceId);
+            jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES (?, ?, 2, 5)", id, serviceId);
         }
     }
 
@@ -191,6 +191,165 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(saved.get("defaultAvailability").asText()).isEqualTo("UNAVAILABLE");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void testTheRangeOfServicesIsSavedPerKindOfService() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1", "m-sv2");
+        Map<String, Object> anna = objectMapper.convertValue(json(call(HttpMethod.GET, "participant/fetch/m-1", UserRole.ROLE_ADMIN, null)), Map.class);
+        anna.remove("services");
+        List<Map<String, Object>> services = (List<Map<String, Object>>) anna.get("participantServices");
+        Assertions.assertThat(services).allSatisfy(ps -> {
+            Assertions.assertThat(ps).containsEntry("minAssignments", 2).containsEntry("maxAssignments", 5).doesNotContainKey("autoAssign");
+        });
+        // the former limits of the member are gone
+        Assertions.assertThat(anna).doesNotContainKeys("minAssignments", "maxAssignments");
+
+        // winch 3 to 5, kitchen only on request (0/0)
+        services.forEach(ps -> {
+            boolean winch = ((Map<String, Object>) ps.get("service")).get("id").equals("m-sv1");
+            ps.put("minAssignments", winch ? 3 : 0);
+            ps.put("maxAssignments", winch ? 5 : 0);
+        });
+        JsonNode saved = json(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, anna));
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id, min_assignments, max_assignments FROM participant_service WHERE participant_id = 'm-1' ORDER BY service_id"))
+            .extracting(row -> row.get("SERVICE_ID") + ":" + row.get("MIN_ASSIGNMENTS") + "-" + row.get("MAX_ASSIGNMENTS"))
+            .containsExactly("m-sv1:3-5", "m-sv2:0-0");
+
+        // no maximum = no limit (saved again with the version of the answer)
+        anna = objectMapper.convertValue(saved, Map.class);
+        anna.remove("services");
+        ((List<Map<String, Object>>) anna.get("participantServices")).forEach(ps -> ps.put("maxAssignments", null));
+        Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, anna).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT max_assignments FROM participant_service WHERE participant_id = 'm-1'", Integer.class))
+            .containsOnlyNulls();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testSavingAnOutdatedMemberKeepsTheServices() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1", "m-sv2");
+        Map<String, Object> stale = objectMapper.convertValue(json(call(HttpMethod.GET, "participant/fetch/m-1", UserRole.ROLE_ADMIN, null)), Map.class);
+        stale.remove("services");
+        // somebody else saves the member in between
+        Map<String, Object> other = objectMapper.convertValue(json(call(HttpMethod.GET, "participant/fetch/m-1", UserRole.ROLE_ADMIN, null)), Map.class);
+        other.remove("services");
+        other.put("firstname", "Anne");
+        Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, other).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        stale.put("participantServices", List.of(((List<Object>) stale.get("participantServices")).get(0)));
+        Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, stale).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        // nothing of the outdated save arrived, the services are all still there
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = 'm-1' ORDER BY service_id", String.class))
+            .containsExactly("m-sv1", "m-sv2");
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT firstname FROM participant WHERE id = 'm-1'", String.class)).isEqualTo("Anne");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testAnUnknownServiceKeepsTheServices() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1");
+        Map<String, Object> anna = objectMapper.convertValue(json(call(HttpMethod.GET, "participant/fetch/m-1", UserRole.ROLE_ADMIN, null)), Map.class);
+        anna.remove("services");
+        anna.put("participantServices", List.of(Map.of("service", Map.of("id", "unknown"), "minAssignments", 1, "maxAssignments", 2)));
+        Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, anna).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = 'm-1'", String.class))
+            .containsExactly("m-sv1");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testAnInvalidRangeIsRefused() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1");
+        Map<String, Object> anna = objectMapper.convertValue(json(call(HttpMethod.GET, "participant/fetch/m-1", UserRole.ROLE_ADMIN, null)), Map.class);
+        anna.remove("services");
+        Map<String, Object> winch = ((List<Map<String, Object>>) anna.get("participantServices")).get(0);
+
+        for (Object[] range : new Object[][] {{4, 3}, {-1, 3}, {0, 100}, {100, null}}) {
+            winch.put("minAssignments", range[0]);
+            winch.put("maxAssignments", range[1]);
+            Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, anna).getStatusCode())
+                .as("range %s-%s", range[0], range[1]).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        // nothing changed
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT min_assignments, max_assignments FROM participant_service WHERE participant_id = 'm-1'"))
+            .containsEntry("MIN_ASSIGNMENTS", 2).containsEntry("MAX_ASSIGNMENTS", 5);
+
+        winch.put("minAssignments", 99);
+        winch.put("maxAssignments", 99);
+        Assertions.assertThat(call(HttpMethod.POST, "participant/save", UserRole.ROLE_ADMIN, anna).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void testTheRangeIsSetForEveryMemberWithTheService() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1", "m-sv2");
+        member("m-2", "Bert", "bert@test.de", "Aktiv", null, "m-sv1");
+        member("m-3", "Carl", "carl@test.de", "Aktiv", null, "m-sv2");
+
+        ResponseEntity<String> response = call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_USER,
+            Map.of("serviceId", "m-sv1", "minAssignments", 3, "maxAssignments", 4));
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, 'PERMISSION_MEMBER_MANAGE')", USER_ID);
+        response = call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_USER,
+            Map.of("serviceId", "m-sv1", "minAssignments", 3, "maxAssignments", 4));
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(json(response).get("updated").asInt()).isEqualTo(2);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT participant_id, service_id, min_assignments, max_assignments FROM participant_service ORDER BY participant_id, service_id"))
+            .extracting(row -> row.get("PARTICIPANT_ID") + "|" + row.get("SERVICE_ID") + ":" + row.get("MIN_ASSIGNMENTS") + "-" + row.get("MAX_ASSIGNMENTS"))
+            .containsExactly("m-1|m-sv1:3-4", "m-1|m-sv2:2-5", "m-2|m-sv1:3-4", "m-3|m-sv2:2-5");
+
+        // no limit and only on request
+        java.util.HashMap<String, Object> unlimited = new java.util.HashMap<>(Map.of("serviceId", "m-sv2", "minAssignments", 1));
+        unlimited.put("maxAssignments", null);
+        Assertions.assertThat(call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_ADMIN, unlimited).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT max_assignments FROM participant_service WHERE service_id = 'm-sv2'", Integer.class)).containsOnlyNulls();
+
+        // unknown service, invalid ranges
+        Assertions.assertThat(call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_ADMIN,
+            Map.of("serviceId", "nope", "minAssignments", 1, "maxAssignments", 2)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_ADMIN,
+            Map.of("serviceId", "m-sv1", "minAssignments", 5, "maxAssignments", 4)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_ADMIN,
+            Map.of("serviceId", "m-sv1", "maxAssignments", 4)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT min_assignments FROM participant_service WHERE service_id = 'm-sv1'", Integer.class)).containsOnly(3);
+    }
+
+    @Test
+    void testImportedServicesGetTheDefaultRangeOfTheSettings() {
+        jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES "
+            + "('m-dmin', 0, 'default_min_assignments', '1'), ('m-dmax', 0, 'default_max_assignments', '3')");
+        try {
+            JsonNode created = importCsv("\"1\";\"Aktiv, Anna\";\"01.01.1990\";\"anna@test.de\";\"aktiv\";\"Windenfahrer\"").get("newParticipants");
+            Assertions.assertThat(byEmail(created, "anna@test.de").get("participantServices").findValuesAsString("minAssignments")).containsOnly("1");
+            Assertions.assertThat(byEmail(created, "anna@test.de").get("participantServices").findValuesAsString("maxAssignments")).containsOnly("3");
+
+            call(HttpMethod.POST, "participant/import/accept", UserRole.ROLE_ADMIN, Map.of("participants", List.of(Map.of("firstname", "Bert",
+                "lastname", "Neu", "email", "bert@test.de", "dateOfBirth", "1990-01-01T00:00:00.000Z", "serviceIds", List.of("m-sv1")))));
+            Assertions.assertThat(jdbcTemplate.queryForMap("SELECT min_assignments, max_assignments FROM participant_service"))
+                .containsEntry("MIN_ASSIGNMENTS", 1).containsEntry("MAX_ASSIGNMENTS", 3);
+        } finally {
+            jdbcTemplate.update("DELETE FROM common_settings WHERE id IN ('m-dmin', 'm-dmax')");
+        }
+    }
+
+    @Test
+    void testAcceptingAnImportKeepsTheRangeOfKeptServicesAndGivesNewOnesTheDefault() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1");
+        jdbcTemplate.update("UPDATE participant_service SET min_assignments = 1, max_assignments = 1 WHERE participant_id = 'm-1'");
+
+        Map<String, Object> anna = Map.of("firstname", "Anna", "lastname", "Muster", "email", "anna@test.de",
+            "dateOfBirth", "1980-01-01T00:00:00.000Z", "serviceIds", List.of("m-sv1", "m-sv2"));
+        Map<String, Object> bert = Map.of("firstname", "Bert", "lastname", "Neu", "email", "bert@test.de",
+            "dateOfBirth", "1990-01-01T00:00:00.000Z", "serviceIds", List.of("m-sv1"));
+        Assertions.assertThat(call(HttpMethod.POST, "participant/import/accept", UserRole.ROLE_ADMIN, Map.of("participants", List.of(anna, bert)))
+            .getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT p.email, ps.service_id, ps.min_assignments, ps.max_assignments FROM participant_service ps "
+                + "JOIN participant p ON p.id = ps.participant_id ORDER BY p.email, ps.service_id"))
+            .extracting(row -> row.get("EMAIL") + "|" + row.get("SERVICE_ID") + ":" + row.get("MIN_ASSIGNMENTS") + "-" + row.get("MAX_ASSIGNMENTS"))
+            .containsExactly("anna@test.de|m-sv1:1-1", "anna@test.de|m-sv2:2-5", "bert@test.de|m-sv1:2-5");
+    }
+
     // --- import
 
     private JsonNode importCsv(String... rows) {
@@ -224,6 +383,9 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder("Windenfahrer", "Kuechendienst");
         Assertions.assertThat(byEmail(created, "gerd@test.de").get("services")).isEmpty();
         Assertions.assertThat(byEmail(created, "emil@test.de").get("services")).isEmpty();
+        // every service with the default range of 2 to 5 per plan
+        Assertions.assertThat(byEmail(created, "anna@test.de").get("participantServices").findValuesAsString("minAssignments")).containsOnly("2");
+        Assertions.assertThat(byEmail(created, "anna@test.de").get("participantServices").findValuesAsString("maxAssignments")).containsOnly("5");
         // nothing is saved by the import
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM participant", Long.class)).isZero();
     }

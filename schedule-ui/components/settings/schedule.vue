@@ -16,11 +16,11 @@
         <USeparator />
         <UFormField
           v-for="setting in settings" :key="setting.settingKey" :label="$t('settings.keys.' + setting.settingKey)"
-          :hint="setting.settingKey === MIN_PARTICIPATION_COUNT ? $t('settings.minParticipationHint') : undefined"
+          :help="HINTS[setting.settingKey] ? $t(HINTS[setting.settingKey]!) : undefined"
         >
           <UInput
             v-model="setting.settingValue" class="w-full" :data-setting="setting.settingKey"
-            v-bind="setting.settingKey === MIN_PARTICIPATION_COUNT ? { type: 'number', min: 0, max: 999, inputmode: 'numeric' } : {}"
+            v-bind="INPUTS[setting.settingKey] ?? {}"
           />
         </UFormField>
       </template>
@@ -32,7 +32,8 @@
 <script lang="ts" setup>
 /**
  * Settings of the service plans for schedule administrators: country/state for the public holidays and the common
- * settings of the plans (minimum number of available days).
+ * settings of the plans (minimum number of available days, the range of services per plan a service newly given to a
+ * member starts with; an empty maximum = no limit).
  */
 import type { Country } from '~/types/country'
 import type { SelectedState } from '~/types/selectedState'
@@ -41,7 +42,17 @@ import type { State } from '~/types/state'
 type Option = { id: string, label: string }
 type CommonSetting = { settingKey: string, settingValue: string | number | null }
 
-const MIN_PARTICIPATION_COUNT = 'min_participation_count'
+const HINTS: Record<string, string> = {
+  min_participation_count: 'settings.minParticipationHint',
+  default_min_assignments: 'settings.defaultMinAssignmentsHint',
+  default_max_assignments: 'settings.defaultMaxAssignmentsHint'
+}
+const RANGE_INPUT = { type: 'number', min: 0, max: 99, inputmode: 'numeric' }
+const INPUTS: Record<string, Record<string, unknown>> = {
+  min_participation_count: { type: 'number', min: 0, max: 999, inputmode: 'numeric' },
+  default_min_assignments: RANGE_INPUT,
+  default_max_assignments: { ...RANGE_INPUT, placeholder: '∞' }
+}
 
 const { t } = useI18n()
 const errorMessage = ref<string | null>(null)
@@ -94,9 +105,23 @@ const fetchData = async () => {
   settings.value = scheduleSettings.data.value ?? []
 }
 
+const settingValue = (key: string) => settings.value.find(setting => setting.settingKey === key)?.settingValue
+
+/** The default range of services per plan like the backend checks it: 0–99, no maximum = no limit, min ≤ max. */
+const serviceRangeValid = () => {
+  if (!settings.value.some(setting => setting.settingKey === 'default_min_assignments')) {
+    return true
+  }
+  return serviceRangeError(parseRangeInput(settingValue('default_min_assignments')), parseRangeInput(settingValue('default_max_assignments'))) === null
+}
+
 const onSubmit = async () => {
   errorMessage.value = null
   successMessage.value = null
+  if (!serviceRangeValid()) {
+    errorMessage.value = t('settings.invalidServiceRange')
+    return
+  }
   loading.value = true
   try {
     if (settings.value.length) {

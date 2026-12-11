@@ -70,12 +70,6 @@ public class Participant extends AbstractPersistentEntity {
     @EqualsAndHashCode.Exclude
     private DefaultAvailability defaultAvailability;
 
-    @Column
-    private int minAssignments = 0;
-
-    @Column
-    private int maxAssignments = 0;
-
     @Column(length = 36)
     private String registrationKey;
 
@@ -113,6 +107,19 @@ public class Participant extends AbstractPersistentEntity {
     public void addService(Service service) {
         ParticipantServiceEntity participantServiceEntity = new ParticipantServiceEntity(this, service);
         this.participantServices.add(participantServiceEntity);
+    }
+
+    /** Adds a service with the range of services per plan. */
+    public void addService(Service service, int minAssignments, Integer maxAssignments) {
+        this.participantServices.add(new ParticipantServiceEntity(this, service, minAssignments, maxAssignments));
+    }
+
+    /** The assignment of the service (with its range), if the member has it. */
+    @JsonIgnore
+    public java.util.Optional<ParticipantServiceEntity> serviceSetting(Service service) {
+        return participantServices.stream()
+            .filter(ps -> ps.getService().equals(service))
+            .findFirst();
     }
 
     public void setServices(List<Service> services) {

@@ -54,6 +54,27 @@
       </li>
     </ul>
 
+    <UModal v-model:open="confirmOpen" :title="$t('plan.generateConfirm.title')" :description="confirmPlan ? $t('plan.generateConfirm.description', { name: confirmPlan.name }) : undefined">
+      <template #body>
+        <div class="flex flex-col gap-3 text-sm text-default" data-generate-confirm>
+          <p>{{ $t('plan.generateConfirm.text') }}</p>
+          <UAlert
+            v-if="confirmPlan?.published"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :description="$t('plan.generateConfirm.published')"
+          />
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <UButton :label="$t('plan.cancel')" color="neutral" variant="outline" @click="confirmOpen = false" />
+          <UButton :label="$t('plan.generateConfirm.confirm')" icon="i-lucide-sparkles" data-generate-confirm-button @click="confirmGenerate" />
+        </div>
+      </template>
+    </UModal>
+
     <PlanUnfilledDialog v-if="unfilledPlan" v-model:open="unfilledOpen" :plan-id="unfilledPlan.id" :plan-name="unfilledPlan.name" :items="unfilled" />
   </AppPage>
 </template>
@@ -137,7 +158,7 @@ const actionsFor = (plan: Plan) => {
     disabled: !hasServiceDates,
     primary: hasServiceDates && !plan.published,
     loading: generating.value === plan.id,
-    onClick: () => generatePlan(plan.id)
+    onClick: () => askGenerate(plan)
   }, finalPlan, {
     label: t('plan.actionLabels.statistics'),
     tooltip: t('plan.statisticsInfo'),
@@ -174,6 +195,20 @@ const generating = ref<string | null>(null)
 const unfilled = ref<UnfilledServiceDate[]>([])
 const unfilledPlan = ref<Plan | null>(null)
 const unfilledOpen = ref(false)
+
+// generating replaces every entry and publishes the plan: ask first
+const confirmPlan = ref<Plan | null>(null)
+const confirmOpen = ref(false)
+const askGenerate = (plan: Plan) => {
+  confirmPlan.value = plan
+  confirmOpen.value = true
+}
+const confirmGenerate = () => {
+  confirmOpen.value = false
+  if (confirmPlan.value) {
+    generatePlan(confirmPlan.value.id)
+  }
+}
 
 const deleting = ref<string | null>(null)
 const generatePlan = async (id: string) => {

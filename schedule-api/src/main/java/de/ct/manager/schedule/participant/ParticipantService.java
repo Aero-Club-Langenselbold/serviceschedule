@@ -28,6 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.plan.PlanEntryRepository;
 import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
+import de.ct.manager.schedule.settings.ServiceRangeDefaults;
+import de.ct.manager.schedule.settings.SettingsService;
 import de.ct.manager.schedule.user.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -41,10 +43,12 @@ public class ParticipantService {
     private final RequestRepository requestRepository;
     private final UserRepository userRepository;
     private final MemberStatusService memberStatusService;
+    private final SettingsService settingsService;
 
     public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             PlanEntryRepository planEntryRepository, RequestRepository requestRepository, UserRepository userRepository,
-            MemberStatusService memberStatusService) {
+            MemberStatusService memberStatusService, SettingsService settingsService) {
+        this.settingsService = settingsService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
         this.planEntryRepository = planEntryRepository;
@@ -87,9 +91,14 @@ public class ParticipantService {
 
     /**
      * Creates or updates a member. A member left without services leaves the plans: their override of the default
-     * answer is dropped, so a service added later starts with the default of their status.
+     * answer is dropped, so a service added later starts with the default of their status. One transaction, and the
+     * request is checked before the old services are removed: an outdated version ({@code 409}), an invalid range or
+     * an unknown service ({@code 400}) change nothing.
      */
+    @Transactional
     public Participant createOrUpdateParticipant(Participant participant) {
+        // before anything is changed: the services of the member are replaced below
+        validateServices(participant);
         if (participant.getMemberStatus() != null) {
             String status = participant.getMemberStatus().trim();
             participant.setMemberStatus(status.isEmpty() ? null : status);
@@ -99,13 +108,18 @@ public class ParticipantService {
         }
         // clear old participant services list
         Participant oldParticipant = participantRepository.findById(participant.getId()).orElse(null);
+        // saved by somebody else since loading: refuse before the services are removed
+        if (oldParticipant != null && !java.util.Objects.equals(oldParticipant.getVersion(), participant.getVersion())) {
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Participant.class, participant.getId());
+        }
         if (oldParticipant != null) {
             participant.setAvailabilities(oldParticipant.getAvailabilities());
             participant.setPlanEntries(oldParticipant.getPlanEntries());
         }
         if (oldParticipant != null && oldParticipant.getParticipantServices() != null) {
             oldParticipant.getParticipantServices().clear();
-            participantRepository.save(oldParticipant);
+            // removed before the new ones are added (same ids)
+            participantRepository.saveAndFlush(oldParticipant);
         }
         if (participant.getParticipantServices() != null) {
             participant.setParticipantServices(participant.getParticipantServices().stream().map(ps -> {
@@ -125,6 +139,46 @@ public class ParticipantService {
             participant.setAvailabilityOverride(null);
         }
         return memberStatusService.withDefaultAvailability(participantRepository.save(participant));
+    }
+
+    /** Ranges valid and every service known ({@code 400} otherwise). */
+    private void validateServices(Participant participant) {
+        if (participant.getParticipantServices() != null) {
+            for (ParticipantServiceEntity ps : participant.getParticipantServices()) {
+                if (!ps.isValidRange()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Invalid range of services: 0 <= minimum <= maximum <= " + ParticipantServiceEntity.LIMIT);
+                }
+                if (ps.getService() == null || ps.getService().getId() == null || !serviceRepository.existsById(ps.getService().getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service");
+                }
+            }
+        }
+    }
+
+    /** The range a newly given service gets (schedule settings, see {@link SettingsService#serviceRangeDefaults}). */
+    public ServiceRangeDefaults serviceRangeDefaults() {
+        return settingsService.serviceRangeDefaults();
+    }
+
+    /**
+     * Gives every member with the service the same range of services per plan (member list, "Spanne für alle setzen").
+     * Unknown service or an invalid range {@code 400}.
+     */
+    @Transactional
+    public ServiceRangeResult setServiceRange(ServiceRangeRequest request) {
+        de.ct.manager.schedule.service.Service service = serviceRepository.findById(request.serviceId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service " + request.serviceId()));
+        ParticipantServiceEntity range = new ParticipantServiceEntity();
+        range.setMinAssignments(request.minAssignments());
+        range.setMaxAssignments(request.maxAssignments());
+        if (!range.isValidRange()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Invalid range of services: 0 <= minimum <= maximum <= " + ParticipantServiceEntity.LIMIT);
+        }
+        int updated = participantRepository.updateServiceRange(service.getId(), request.minAssignments(), request.maxAssignments());
+        log.info("Range {}-{} set for {} members with the service {}", request.minAssignments(), request.maxAssignments(), updated, service.getServicename());
+        return new ServiceRangeResult(updated);
     }
 
     /**
@@ -158,6 +212,7 @@ public class ParticipantService {
         List<Participant> imported = new ArrayList<>();
         List<de.ct.manager.schedule.service.Service> allServices = serviceRepository.findAll();
         MemberStatusService.Rules rules = memberStatusService.rules();
+        ServiceRangeDefaults range = settingsService.serviceRangeDefaults();
         try (var reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.ISO_8859_1))) {
             reader.lines().skip(1).forEach(line -> {
                 String[] columns = line.replace("\"", "").split(";");
@@ -184,9 +239,7 @@ public class ParticipantService {
                 participant.setEmail(email);
                 participant.setMemberStatus(status);
                 participant.setRegistrationKey(UUID.randomUUID().toString());
-                participant.setServices(serviceList);
-                participant.setMinAssignments(2);
-                participant.setMaxAssignments(5);
+                serviceList.forEach(service -> participant.addService(service, range.minAssignments(), range.maxAssignments()));
 
                 imported.add(participant);
             });
@@ -232,15 +285,15 @@ public class ParticipantService {
 
     /**
      * Takes over new and changed participants of an import (one row or all at once): existing participants (same
-     * e-mail) keep id, override of the default answer, limits, availabilities and the auto assign flag of services
-     * they keep; their services are replaced by the ones of the import. New ones get the defaults of the import (2–5
-     * assignments). A member status or entry date the import does not know ({@code null}) stays. Members left without
+     * e-mail) keep id, override of the default answer, availabilities and the range of services they keep; their services are replaced by the ones of the import. New services get the default range of the schedule
+     * settings (2–5 per plan unless changed). A member status or entry date the import does not know ({@code null}) stays. Members left without
      * services lose their override (see {@link #createOrUpdateParticipant}). Unknown service ids are {@code 400}.
      */
     @Transactional
     public ImportAcceptResult acceptImport(List<ImportedParticipant> imported) {
         int created = 0;
         int updated = 0;
+        ServiceRangeDefaults range = settingsService.serviceRangeDefaults();
         for (ImportedParticipant entry : imported) {
             List<de.ct.manager.schedule.service.Service> services = (entry.serviceIds() == null ? List.<String>of() : entry.serviceIds()).stream()
                 .distinct()
@@ -252,16 +305,16 @@ public class ParticipantService {
                 participant = new Participant();
                 participant.setEmail(entry.email().trim());
                 participant.setRegistrationKey(UUID.randomUUID().toString());
-                participant.setMinAssignments(2);
-                participant.setMaxAssignments(5);
-                participant.setServices(services);
+                for (de.ct.manager.schedule.service.Service service : services) {
+                    participant.addService(service, range.minAssignments(), range.maxAssignments());
+                }
                 created++;
             } else {
-                // keep the assignments (and their auto assign flag) of services that stay
+                // keep the assignments (and their range) of services that stay, new ones get the default range
                 participant.getParticipantServices().removeIf(ps -> !services.contains(ps.getService()));
                 for (de.ct.manager.schedule.service.Service service : services) {
                     if (!participant.getServices().contains(service)) {
-                        participant.addService(service);
+                        participant.addService(service, range.minAssignments(), range.maxAssignments());
                     }
                 }
                 updated++;

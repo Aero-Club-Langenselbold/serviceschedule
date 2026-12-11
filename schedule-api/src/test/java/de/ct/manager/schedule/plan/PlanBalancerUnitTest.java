@@ -112,7 +112,7 @@ class PlanBalancerUnitTest {
     void testAServiceWithoutAutomaticAssignmentIsOnlyTakenWhenAskedFor() {
         Participant many = member("many", 40, service);
         Participant manual = member("manual", 40, service);
-        manual.getParticipantServices().forEach(ps -> ps.setAutoAssign(false));
+        manual.getParticipantServices().forEach(ps -> ps.setMaxAssignments(0)); // 0/0: only on request
         for (int i = 0; i < 4; i++) {
             entry(day(i), service, 1, many);
             available(many, day(i));
@@ -129,7 +129,7 @@ class PlanBalancerUnitTest {
     void testTheMaximumOfServicesIsKept() {
         Participant many = member("many", 40, service);
         Participant limited = member("limited", 40, service);
-        limited.setMaxAssignments(1);
+        limited.getParticipantServices().forEach(ps -> ps.setMaxAssignments(1));
         for (int i = 0; i < 4; i++) {
             entry(day(i), service, 1, many);
             available(many, day(i));
@@ -151,8 +151,10 @@ class PlanBalancerUnitTest {
             available(none, D0.plusWeeks(i));
         }
 
+        // the spacing decides which entries move: both keep two weeks between their services
         Assertions.assertThat(balance()).isEqualTo(2);
-        Assertions.assertThat(daysOf(none)).containsExactly(D0, D0.plusWeeks(2));
+        Assertions.assertThat(daysOf(none)).containsExactly(D0.plusWeeks(1), D0.plusWeeks(3));
+        Assertions.assertThat(daysOf(many)).containsExactly(D0, D0.plusWeeks(2));
     }
 
     @Test

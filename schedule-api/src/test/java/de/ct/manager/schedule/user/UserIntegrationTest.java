@@ -67,7 +67,7 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = "INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) VALUES ('4711', 0, 'Donald', 'Duck', 'test@test.com', 'AVAILABLE', '1934-06-09', 0, 0)", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = "INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth) VALUES ('4711', 0, 'Donald', 'Duck', 'test@test.com', 'AVAILABLE', '1934-06-09')", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(statements = "DELETE FROM participant", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testUserPageSearchesUsernameAndParticipantName() throws Exception {
         ResponseEntity<String> byName = call(HttpMethod.GET, "user/page?search=duck", createHeadersWithToken(UserRole.ROLE_ADMIN), null);

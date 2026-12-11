@@ -300,8 +300,36 @@ export default defineI18nLocale(async locale => {
         unavailable: 'I cannot',
         overridden: 'overridden',
         statusDefault: 'Default of the status ({value})',
-        maxAssignments: 'Max. Assignments/Service Plan',
-        minAssignments: 'Min. Assignments/Service Plan',
+        range: {
+          hint: 'Per service: how many services of this kind the member gets per service plan. An empty maximum means no limit.',
+          perPlan: 'Per service plan',
+          to: 'to',
+          min: 'At least',
+          max: 'At most',
+          onlyOnRequest: 'Only on request',
+          onlyOnRequestHint: 'Not assigned automatically, only on dates the member asks for this service.',
+          between: '{min}–{max}',
+          exactly: 'exactly {count}',
+          atLeast: 'at least {min}',
+          unlimited: 'no limit',
+          invalid: 'Please check the number of services per service plan.',
+          errors: {
+            invalidNumber: 'Please enter whole numbers from 0 (empty maximum = no limit).',
+            tooHigh: 'At most {limit} services per service plan.',
+            minAboveMax: 'The minimum must not be above the maximum.'
+          },
+          bulk: {
+            open: 'Set number for everybody',
+            title: 'Set the number of services for all members',
+            description: 'Sets the number of services per service plan for every member who has this service.',
+            service: 'Service',
+            servicePlaceholder: 'Choose a service',
+            warning: 'Values set for single members are overwritten for this service.',
+            apply: 'Apply to everybody',
+            error: 'The number of services could not be set.',
+            success: 'No member changed. | Changed for one member. | Changed for {count} members.'
+          }
+        },
         registrationKey: 'Registration Key',
         services: 'Assigned Services',
         save: 'Save',
@@ -309,7 +337,6 @@ export default defineI18nLocale(async locale => {
         error: 'Error saving member',
         exists: 'Member already exists',
         list: 'Member list',
-        autoAssign: 'Auto-assign',
         scheduleInfo: 'With at least one service the member is on the service plans. For dates they do not answer the default answer of their member status applies, unless you override it here.',
         updateFailure: 'Error updating member',
         updateSuccess: 'Member updated successfully',
@@ -445,6 +472,13 @@ export default defineI18nLocale(async locale => {
         generateInfo: 'Generate final service plan',
         deleteInfo: 'Delete service plan',
         generateSuccess: 'Service plan generated.',
+        generateConfirm: {
+          title: 'Generate the service plan?',
+          description: 'Service plan "{name}"',
+          text: 'Every entry of the plan is calculated anew from the availabilities and the plan is published. Entries added or changed by hand are lost.',
+          published: 'This plan is already published. The members will then see a new assignment.',
+          confirm: 'Generate now'
+        },
         unfilled: {
           title: 'Unfilled services',
           description: 'Service plan "{name}"',
@@ -534,6 +568,9 @@ export default defineI18nLocale(async locale => {
         loadError: 'The settings could not be loaded.',
         invalidValue: 'Please enter a number from 0 to 999 as the minimum number of available days.',
         minParticipationHint: 'Every participant has to enter at least this many days as available.',
+        defaultMinAssignmentsHint: 'A service newly given to a member starts with this range (in the form and at import). Existing members stay as they are.',
+        defaultMaxAssignmentsHint: 'Empty = no limit. At most 99, not below the minimum.',
+        invalidServiceRange: 'Please enter whole numbers from 0 to 99 for the services per service plan, the minimum not above the maximum (empty maximum = no limit).',
         memberStatuses: {
           title: 'Member status and service plans',
           hint: 'Members with a status added to the service plans get their services at the import (functions of Vereinsflieger and the services added at every import). The default answer applies to dates a member does not answer; it can be overridden per member in the member list. Statuses without setting are not added and cannot.',
@@ -588,6 +625,8 @@ export default defineI18nLocale(async locale => {
         value: 'Value',
         keys: {
           min_participation_count: 'Minimum number of available days',
+          default_min_assignments: 'Default: at least services per service plan',
+          default_max_assignments: 'Default: at most services per service plan',
           alarm_password: 'Alarm system password'
         },
         countries: {

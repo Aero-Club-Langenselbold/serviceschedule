@@ -77,6 +77,17 @@ test.describe('Dienstplanliste', () => {
     await page.goto('/plan/list')
     await action(page, 'Winterplan', GENERATE).click()
 
+    // generating replaces every entry: nothing happens before it is confirmed
+    const confirm = page.getByRole('dialog', { name: 'Dienstplan generieren?' })
+    await expect(confirm).toContainText('Dienstplan „Winterplan“')
+    await expect(confirm).toContainText('Von Hand eingetragene oder geänderte Einträge gehen dabei verloren.')
+    await confirm.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(confirm).toHaveCount(0)
+    expect(api.sent('POST', '/plan/generate/plan-open')).toHaveLength(0)
+
+    await action(page, 'Winterplan', GENERATE).click()
+    await confirm.getByRole('button', { name: 'Jetzt generieren' }).click()
+
     await expect(page.getByText('Dienstplan wurde generiert.')).toBeVisible()
     expect(api.sent('POST', '/plan/generate/plan-open')).toHaveLength(1)
 
@@ -112,6 +123,7 @@ test.describe('Dienstplanliste', () => {
     api.fail('POST', /^\/plan\/generate\//, 500)
     await page.goto('/plan/list')
     await action(page, 'Winterplan', GENERATE).click()
+    await page.getByRole('dialog', { name: 'Dienstplan generieren?' }).getByRole('button', { name: 'Jetzt generieren' }).click()
     await expect(page.getByRole('alert').or(page.getByText(/500/)).first()).toBeVisible()
   })
 

@@ -84,8 +84,8 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void insertParticipant(String id, String firstname, String lastname, String email, String status) {
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, max_assignments, min_assignments) "
-                + "VALUES (?, 0, ?, ?, ?, ?, '1980-01-01', 0, 0)", id, firstname, lastname, email, status);
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth) "
+                + "VALUES (?, 0, ?, ?, ?, ?, '1980-01-01')", id, firstname, lastname, email, status);
     }
 
     private HttpHeaders tokenOf(String id, String username, String... authorities) {

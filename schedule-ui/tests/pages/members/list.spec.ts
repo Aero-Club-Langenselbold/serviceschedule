@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import List from '~/pages/members/list.vue'
 
@@ -95,4 +96,63 @@ it ('Links the winch training for member administrators, not for schedule admini
   expect(page.find('[data-winch-training-link]').attributes('href')).toBe('/winch-training')
   const scheduleAdmin = await mountList('testscheduleadmin')
   expect(scheduleAdmin.find('[data-winch-training-link]').exists()).toBe(false)
+})
+
+it ('Shows the range of every service and edits it in the row', async () => {
+  const page = await mountList()
+  expect(rowOf(page, 'donald@test.de').find('[data-service-badge="svc1"]').text()).toBe('Flugleiter · 2–5')
+
+  await rowOf(page, 'donald@test.de').find('button[aria-label="Edit"]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-service-ranges]').exists()).toBe(true))
+  const max = page.find('[data-service-range="svc1"] [data-range-max] input, [data-service-range="svc1"] input[data-range-max]')
+  await max.setValue('2')
+  const min = page.find('[data-service-range="svc1"] [data-range-min] input, [data-service-range="svc1"] input[data-range-min]')
+  await min.setValue('3')
+
+  // an invalid range is not saved
+  await page.find('tbody button[aria-label="Save"]').trigger('click')
+  await vi.waitFor(() => expect(page.text()).toContain('Please check the number of services per service plan.'))
+  expect(calls().some(call => call.url === '/participant/save')).toBe(false)
+
+  await max.setValue('')
+  await page.find('tbody button[aria-label="Save"]').trigger('click')
+  await vi.waitFor(() => expect(calls().some(call => call.url === '/participant/save')).toBe(true))
+  const saved = calls().find(call => call.url === '/participant/save')!.options.body
+  expect(saved.participantServices).toEqual([expect.objectContaining({ service: expect.objectContaining({ id: 'svc1' }), minAssignments: 3, maxAssignments: null })])
+})
+
+it ('Sets the range of a service for every member with it', async () => {
+  const page = await mountList()
+  await page.find('[data-open-service-range-bulk]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-service-range-bulk]')).not.toBeNull())
+  await flushPromises()
+  const bulk = () => document.body.querySelector('[data-service-range-bulk]')!
+  const input = (field: string) => bulk().querySelector(`input[data-bulk-${field}], [data-bulk-${field}] input`) as HTMLInputElement
+  const apply = () => document.body.querySelector('button[data-bulk-apply]') as HTMLButtonElement
+
+  // preset with the default range, nothing to apply without a service
+  await vi.waitFor(() => expect(input('min').value).toBe('2'))
+  expect(input('max').value).toBe('5')
+  expect(document.body.textContent).toContain('Values set for single members are overwritten')
+  expect(apply().disabled).toBe(true)
+
+  page.findComponent({ name: 'MemberServiceRangeBulk' }).findComponent({ name: 'USelect' }).vm.$emit('update:modelValue', 'svc1')
+  input('min').value = '4'
+  input('min').dispatchEvent(new Event('input'))
+  input('max').value = '3'
+  input('max').dispatchEvent(new Event('input'))
+  await flushPromises()
+  expect(bulk().querySelector('[data-bulk-range-error]')!.textContent).toContain('The minimum must not be above the maximum.')
+  expect(apply().disabled).toBe(true)
+
+  input('max').value = ''
+  input('max').dispatchEvent(new Event('input'))
+  await flushPromises()
+  expect(apply().disabled).toBe(false)
+  apply().click()
+  await vi.waitFor(() => expect(calls().some(call => call.url === '/participant/service-range')).toBe(true))
+  expect(calls().find(call => call.url === '/participant/service-range')!.options).toMatchObject({
+    method: 'PUT', body: { serviceId: 'svc1', minAssignments: 4, maxAssignments: null }
+  })
+  await vi.waitFor(() => expect(page.text()).toContain('Changed for 2 members.'))
 })

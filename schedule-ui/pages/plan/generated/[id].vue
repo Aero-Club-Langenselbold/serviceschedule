@@ -10,16 +10,16 @@
         :columns="columns"
         loading-color="primary"
         loading-animation="carousel"
-        :pagination-options="{ getPaginationRowModel: getPaginationRowModel() }"
+        :pagination-options="{ getPaginationRowModel: getPaginationRowModel(), autoResetPageIndex: false }"
       />
 
       <div class="flex justify-center">
+        <!-- bound to the state: saving an entry changes the data, the page stays (TanStack would reset it otherwise) -->
         <UPagination
-          :default-page="(table?.tableApi?.getState().pagination.pageIndex || 0) + 1"
+          v-model:page="currentPage"
           :sibling-count="1"
-          :items-per-page="table?.tableApi?.getState().pagination.pageSize"
-          :total="table?.tableApi?.getFilteredRowModel().rows.length"
-          @update:page="(p) => { table?.tableApi?.setPageIndex(p - 1) }"
+          :items-per-page="pagination.pageSize"
+          :total="data?.length ?? 0"
         />
       </div>
     </div>
@@ -241,7 +241,6 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               dateOfBirth: new Date(),
               memberStatus: null,
               availabilityOverride: null,
-              maxAssignments: 0,
               registrationKey: '',
               participantServices: [],
               services: undefined
@@ -393,6 +392,12 @@ const fetchData = async () => {
 const pagination = ref({
   pageIndex: 0,
   pageSize: 5
+})
+const currentPage = computed({
+  get: () => pagination.value.pageIndex + 1,
+  set: (page: number) => {
+    pagination.value = { ...pagination.value, pageIndex: page - 1 }
+  }
 })
 
 onMounted(() => {

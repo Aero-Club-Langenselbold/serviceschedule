@@ -17,8 +17,6 @@ type Participant = {
     availabilityOverride: DefaultAvailability | null
     // the default answer the member has (override, else status), only in responses
     defaultAvailability?: DefaultAvailability
-    minAssignments: number
-    maxAssignments: number
     registrationKey: string
     // entry date (ISO date), read from Vereinsflieger at the import
     memberSince?: string | null

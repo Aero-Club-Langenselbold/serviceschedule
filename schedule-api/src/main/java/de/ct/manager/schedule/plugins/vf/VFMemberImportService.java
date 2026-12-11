@@ -28,6 +28,7 @@ import de.ct.manager.schedule.participant.ParticipantDiff.SkipReason;
 import de.ct.manager.schedule.participant.ParticipantDiff.SkippedMember;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.participant.ParticipantService;
+import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.service.ServiceRepository;
 import lombok.extern.slf4j.Slf4j;
 
@@ -182,9 +183,9 @@ public class VFMemberImportService {
         participant.setMemberSince(member.memberBegin());
         participant.setMemberStatus(status);
         participant.setRegistrationKey(UUID.randomUUID().toString());
-        participant.setServices(services.stream().filter(memberServices::contains).toList());
-        participant.setMinAssignments(2);
-        participant.setMaxAssignments(5);
+        ServiceRangeDefaults range = participantService.serviceRangeDefaults();
+        services.stream().filter(memberServices::contains)
+            .forEach(service -> participant.addService(service, range.minAssignments(), range.maxAssignments()));
         return participant;
     }
 

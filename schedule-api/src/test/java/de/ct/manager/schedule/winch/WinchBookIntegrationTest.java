@@ -57,12 +57,12 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         // members are spelled differently from the usernames (drivers are found ignoring case), so the names in the
         // responses stay the usernames (names are resolved by the exact e-mail address).
         jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('wb-winch', 0, 'Winde fahren', false)");
-        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, max_assignments, min_assignments) VALUES "
-                + "('wb-test', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01', 0, 0), "
-                + "('wb-other', 0, 'Otto', 'Other', 'OTHER@test.com', '1990-01-01', 0, 0), "
-                + "('wb-admin', 0, 'Anna', 'Admin', 'ADMIN@test.de', '1990-01-01', 0, 0)");
-        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, auto_assign) VALUES "
-                + "('wb-test', 'wb-winch', true), ('wb-other', 'wb-winch', true), ('wb-admin', 'wb-winch', true)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES "
+                + "('wb-test', 0, 'Tina', 'Test', 'TEST@test.com', '1990-01-01'), "
+                + "('wb-other', 0, 'Otto', 'Other', 'OTHER@test.com', '1990-01-01'), "
+                + "('wb-admin', 0, 'Anna', 'Admin', 'ADMIN@test.de', '1990-01-01')");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES "
+                + "('wb-test', 'wb-winch'), ('wb-other', 'wb-winch'), ('wb-admin', 'wb-winch')");
         driverService("wb-winch");
     }
 

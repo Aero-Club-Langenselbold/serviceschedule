@@ -26,7 +26,7 @@ const SAME_IN_BOTH = new Set([
   'general.april', 'general.august', 'general.september', 'general.november',
   'login.modes.kiosk', 'kiosk.title', 'kiosk.badge', 'nav.about', 'settings.tabs.admin', 'winch.settings.logbookTexts.optional', 'winch.retire.optional', 'maintenance.inventory.supplierWebsite',
   // only placeholders: the stock found and the difference
-  'maintenance.inventory.countedChange', 'maintenance.inventory.stockAtLocation',
+  'maintenance.inventory.countedChange', 'maintenance.inventory.stockAtLocation', 'participants.range.between',
   // the rarity scale is English in both languages, as requested
   'achievements.rarity.COMMON', 'achievements.rarity.UNCOMMON', 'achievements.rarity.RARE',
   'alarm.detailMessage', 'alarm.sabotage', 'alarm.alarm',
