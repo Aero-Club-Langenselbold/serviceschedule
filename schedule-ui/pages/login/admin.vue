@@ -25,6 +25,10 @@
 <script lang="ts" setup>
 import { AdminLoginError } from '~/stores/user'
 
+definePageMeta({
+  help: 'login/admin'
+})
+
 /**
  * Sign in for administrators with e-mail, local password and the code of an authenticator app: never asks Vereinsflieger,
  * so it works without, with a wrong and with an unreadable API key.

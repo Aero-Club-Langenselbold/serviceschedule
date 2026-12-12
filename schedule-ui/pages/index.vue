@@ -36,6 +36,7 @@ const userData = ref<Participant | null>({
 })
 
 definePageMeta({
+    help: 'start/home',
     middleware: ['authenticated']
 })
 

@@ -7,10 +7,12 @@
     </main>
     <Footer />
     <AchievementToaster />
+    <HelpPanel />
   </div>
 </template>
 
 <script lang="ts" setup>
+// HelpPanel: the help next to the page, opened by every "?" (HelpButton).
 // AchievementToaster: the big toast for new trophies, also in kiosk sessions (does nothing while the feature is off).
 // The kiosk mode (shared tablet) has its own header and larger touch targets, see assets/css/main.css.
 const userStore = useUserStore()

@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="task?.title ?? ''" :description="task?.aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="maintenance/board#work" dialog />
+    </template>
     <template #body>
       <div v-if="!task" class="flex justify-center py-8">
         <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted" />

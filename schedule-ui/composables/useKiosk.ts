@@ -15,6 +15,7 @@ const KIOSK_PATHS: RegExp[] = [
   /^\/permission-denied$/,
   // the own trophies (the toast links there)
   /^\/achievements$/,
+  /^\/help(\/.+)?$/,
   /^\/maintenance$/,
   /^\/maintenance\/(defects|logbook|schedule|inventory)$/,
   /^\/maintenance\/winch(\/history|\/days\/[^/]+)?$/,
@@ -27,7 +28,7 @@ const KIOSK_PATHS: RegExp[] = [
 const KIOSK_EXCLUDED = /^\/maintenance\/templates$/
 
 // pages every kiosk session opens whatever operation was chosen
-const KIOSK_ALWAYS = /^\/(kiosk|login|permission-denied|achievements)$/
+const KIOSK_ALWAYS = /^\/(kiosk|login|permission-denied|achievements|help(\/.+)?)$/
 
 const normalize = (path: string) => path.length > 1 ? path.replace(/\/+$/, '') : path
 

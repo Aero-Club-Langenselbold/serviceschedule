@@ -92,6 +92,7 @@ import type { Aircraft, WorkshopSlot } from '~/types/maintenance'
 import { EQUIPMENT_CATEGORIES, NO_SELECTION, categoryIcon } from '~/composables/useMaintenance'
 
 definePageMeta({
+  help: 'maintenance/overview',
   middleware: ['authenticated']
 })
 

@@ -94,6 +94,7 @@ const onSubmit = async () => {
 }
 
 definePageMeta({
+  help: 'schedules/create',
   middleware: ['authenticated', 'schedule-admin']
 })
 </script>

@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="item?.text">
+    <template #actions>
+      <HelpButton topic="operations/checklists#defect" dialog />
+    </template>
     <template #body>
       <form id="checklist-defect-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('maintenance.defect.title')" required>

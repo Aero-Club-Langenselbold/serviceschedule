@@ -113,6 +113,7 @@
 import type { Aircraft, AircraftTypeOption, InventoryItem, InventoryKind } from '~/types/maintenance'
 
 definePageMeta({
+  help: 'maintenance/inventory',
   middleware: ['authenticated']
 })
 

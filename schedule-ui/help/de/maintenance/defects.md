@@ -1,0 +1,43 @@
+---
+title: Mängelbuch
+summary: Schäden melden, zuweisen, beheben und abnehmen.
+section: maintenance
+order: 3
+audience: member
+---
+![Das Mängelbuch](defects.png)
+
+## Mangel melden {#report}
+
+1. Tippe auf {{t:maintenance.defect.add}}.
+2. Wähle das Flugzeug oder Gerät. Auch die Winde und Fahrzeuge gehören dazu.
+3. Beschreibe kurz, was ist und wo genau. Wähle die {{t:maintenance.priority.name}}.
+4. Speichere.
+
+> Der Eintrag ersetzt nicht das Gespräch: Ist ein Flugzeug nicht mehr flugklar, sag sofort der zuständigen Person Bescheid.
+
+Melden kannst du auch aus einer [Checkliste](help:operations/checklists#defect) heraus und im Windenbuch.
+
+## Mängel finden {#filter}
+
+Filtere nach Flugzeug oder Gerät und nach Stand. {{t:maintenance.defects.filter.CLOSED}} zeigt erledigte und abgewiesene Mängel, die noch niemand abgenommen hat. {{t:maintenance.defects.onlyMine}} zeigt, was dir zugewiesen ist.
+
+## Mangel bearbeiten {#work}
+
+Jeder darf jeden Mangel bearbeiten:
+
+- {{t:maintenance.defect.start}}: Du kümmerst dich darum.
+- {{t:maintenance.defect.markDone}}: Der Mangel ist behoben.
+- {{t:maintenance.defect.reopen}}: Er besteht doch noch.
+
+Schreibe Fragen und Erkenntnisse als Kommentar dazu und trage verbrauchtes Material ein. {{t:maintenance.logbook.document}} legt gleich einen Eintrag im [Logbuch](help:maintenance/logbook) an, der mit dem Mangel verknüpft ist.
+
+## Zuweisen, abweisen, abnehmen {#admin}
+
+Wartungs-Admins weisen Mängel zu, die Zugewiesenen werden [benachrichtigt](help:start/notifications). Mit {{t:maintenance.defect.reject}} schließen sie einen Mangel ohne Reparatur, dafür ist eine Begründung nötig. {{t:maintenance.defect.sign}} schließt einen erledigten oder abgewiesenen Mangel endgültig ab. Er ist dann gesperrt, bis die Abnahme zurückgenommen wird.
+
+{{t:maintenance.defect.createTask}} macht aus dem Mangel eine Aufgabe auf dem [Board](help:maintenance/board).
+
+## Ändern und löschen {#delete}
+
+Wer den Mangel gemeldet hat, wem er zugewiesen ist und Wartungs-Admins können den Text ändern. Löschen können ihn der Melder bis zur Abnahme und Wartungs-Admins.

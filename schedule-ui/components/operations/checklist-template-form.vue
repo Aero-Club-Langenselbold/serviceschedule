@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="title" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="operations/checklist-admin#template" dialog />
+    </template>
     <template #body>
       <form id="checklist-template-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('operations.template.items')" :help="$t('operations.template.itemsHint')" required>

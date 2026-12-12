@@ -64,6 +64,7 @@ import type { Aircraft, LogbookEntry, LogbookKind } from '~/types/maintenance'
 import type { Page } from '~/types/page'
 
 definePageMeta({
+  help: 'maintenance/logbook',
   middleware: ['authenticated']
 })
 

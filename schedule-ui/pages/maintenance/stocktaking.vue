@@ -119,6 +119,7 @@ import type { InventoryItem } from '~/types/maintenance'
  * can be interrupted.
  */
 definePageMeta({
+  help: 'maintenance/stocktaking',
   middleware: ['authenticated', 'maintenance-admin']
 })
 

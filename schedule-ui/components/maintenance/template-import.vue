@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="$t('maintenance.board.importTemplates')" :description="boardLabel" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="maintenance/board#templates" dialog />
+    </template>
     <template #body>
       <div v-if="loading" class="flex justify-center py-6"><UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted" /></div>
       <p v-else-if="!templates.length" class="rounded-xl border border-dashed border-default p-6 text-center text-muted">{{ $t('maintenance.import.empty') }}</p>

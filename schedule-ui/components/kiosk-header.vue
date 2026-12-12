@@ -1,5 +1,5 @@
 <template>
-  <header class="sticky top-0 z-50 border-b border-default bg-default/95 backdrop-blur" data-kiosk-header>
+  <header class="sticky top-0 z-50 border-b border-default bg-default/95 backdrop-blur print:hidden" data-kiosk-header>
     <!-- wraps on phones instead of letting the controls overlap -->
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 pt-3 sm:px-6" :class="{ 'pb-3': !areaMenu }">
       <NuxtLink :to="homePath" class="shrink-0" :aria-label="$t('kiosk.home')" data-kiosk-home>
@@ -24,6 +24,7 @@
           :color="route.path === '/achievements' ? 'primary' : 'neutral'" :variant="route.path === '/achievements' ? 'solid' : 'ghost'"
           :aria-label="$t('nav.achievements')" :title="$t('nav.achievements')" data-kiosk-achievements
         />
+        <HelpButton size="xl" />
         <UDropdownMenu :items="languages">
           <UButton color="neutral" variant="ghost" size="xl" :aria-label="$t('nav.language')" :icon="locale === 'en' ? 'circle-flags:us' : 'circle-flags:de'" />
         </UDropdownMenu>

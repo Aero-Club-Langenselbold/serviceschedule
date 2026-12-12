@@ -2,7 +2,10 @@
   <UCard :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-vf-api-key>
     <div class="space-y-5">
       <div class="space-y-1">
-        <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.vf.title') }}</h2>
+        <div class="flex items-center gap-1">
+          <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.vf.title') }}</h2>
+          <HelpButton topic="settings/administration#vereinsflieger" />
+        </div>
         <p class="text-sm text-muted">{{ $t('settings.vf.description') }}</p>
       </div>
       <Messages :error-message="errorMessage" :success-message="successMessage" />

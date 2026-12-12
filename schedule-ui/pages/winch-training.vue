@@ -132,6 +132,7 @@ import type { WinchStudentSummary, WinchTrainingMember, WinchTrainingOverview } 
  * The totals of a student can be set (taken over from an earlier system) or reset to 0 after a long break.
  */
 definePageMeta({
+  help: 'operations/winch-training',
   middleware: ['authenticated', 'winch-training']
 })
 

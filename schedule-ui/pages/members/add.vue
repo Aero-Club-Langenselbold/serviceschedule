@@ -147,6 +147,7 @@ try {
 }
 
 definePageMeta({
+  help: 'members/list#add',
   middleware: ['authenticated', 'member-admin']
 })
 </script>

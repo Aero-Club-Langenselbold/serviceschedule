@@ -140,6 +140,7 @@ const load = async () => {
 onMounted(() => Promise.all([load(), loadWinch()]))
 
 definePageMeta({
+  help: 'operations/winch',
   middleware: ['authenticated', 'winch-book']
 })
 </script>

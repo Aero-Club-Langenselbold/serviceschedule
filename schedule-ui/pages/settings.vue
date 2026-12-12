@@ -48,7 +48,11 @@ const tab = ref<SettingsTab | undefined>(tabs.value.includes(route.query.tab as 
 
 watch(tab, value => router.replace({ query: { ...route.query, tab: value } }))
 
+// the help of the tab shown
+useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')
+
 definePageMeta({
+  help: 'settings/administration',
   middleware: ['authenticated', 'settings']
 })
 </script>

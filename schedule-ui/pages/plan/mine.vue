@@ -54,6 +54,7 @@ import type { PersonalService } from '~/types/plan'
 const { t, locale } = useI18n()
 
 definePageMeta({
+  help: 'schedules/my-services',
   middleware: ['authenticated']
 })
 

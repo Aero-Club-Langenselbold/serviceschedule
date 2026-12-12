@@ -232,6 +232,7 @@ onMounted(() => {
 })
 
 definePageMeta({
+    help: 'members/users',
     middleware: ['authenticated', 'admin']
 })
 </script>

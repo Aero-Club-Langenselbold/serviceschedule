@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="title">
+    <template #actions>
+      <HelpButton topic="operations/winch#incident" dialog />
+    </template>
     <template #body>
       <form class="space-y-4" data-incident-form @submit.prevent="submit">
         <p class="text-sm text-muted">{{ $t('winch.incidentHint') }}</p>

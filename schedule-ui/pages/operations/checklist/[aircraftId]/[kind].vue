@@ -76,6 +76,7 @@ watch(() => route.fullPath, load)
 onMounted(load)
 
 definePageMeta({
+  help: 'operations/checklists',
   middleware: ['authenticated']
 })
 </script>

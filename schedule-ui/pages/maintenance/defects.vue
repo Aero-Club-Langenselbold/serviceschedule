@@ -63,6 +63,7 @@
 import type { Aircraft, Defect, DefectDetail, DefectPriority } from '~/types/maintenance'
 
 definePageMeta({
+  help: 'maintenance/defects',
   middleware: ['authenticated']
 })
 

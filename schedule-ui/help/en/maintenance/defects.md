@@ -1,0 +1,43 @@
+---
+title: Defect book
+summary: Report, assign, fix and accept defects.
+section: maintenance
+order: 3
+audience: member
+---
+![The defect book](defects.png)
+
+## Reporting a defect {#report}
+
+1. Tap {{t:maintenance.defect.add}}.
+2. Choose the aircraft or equipment. The winch and vehicles are included.
+3. Describe briefly what is wrong and where exactly. Choose the {{t:maintenance.priority.name}}.
+4. Save.
+
+> The entry does not replace talking to each other: if an aircraft is no longer airworthy, tell the person in charge at once.
+
+You can also report defects from a [checklist](help:operations/checklists#defect) and in the winch book.
+
+## Finding defects {#filter}
+
+Filter by aircraft or equipment and by state. {{t:maintenance.defects.filter.CLOSED}} shows finished and rejected defects nobody has accepted yet. {{t:maintenance.defects.onlyMine}} shows what is assigned to you.
+
+## Working on a defect {#work}
+
+Everybody may work on every defect:
+
+- {{t:maintenance.defect.start}}: You take care of it.
+- {{t:maintenance.defect.markDone}}: The defect is fixed.
+- {{t:maintenance.defect.reopen}}: It is still there after all.
+
+Add questions and findings as comments and enter the material used. {{t:maintenance.logbook.document}} starts an entry in the [logbook](help:maintenance/logbook) that is linked to the defect.
+
+## Assigning, rejecting, accepting {#admin}
+
+Maintenance administrators assign defects, and those assigned are [notified](help:start/notifications). With {{t:maintenance.defect.reject}} they close a defect without a repair, which needs a reason. {{t:maintenance.defect.sign}} closes a finished or rejected defect for good. It is then locked until this is withdrawn.
+
+{{t:maintenance.defect.createTask}} turns the defect into a task on the [board](help:maintenance/board).
+
+## Editing and deleting {#delete}
+
+The text can be changed by whoever reported the defect, those it is assigned to and maintenance administrators. It can be deleted by the reporter until it is accepted, and by maintenance administrators.

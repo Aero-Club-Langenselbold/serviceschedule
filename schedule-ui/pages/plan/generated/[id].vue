@@ -509,6 +509,7 @@ onMounted(() => {
 })
 
 definePageMeta({
+  help: 'schedules/plans#published',
   middleware: ['authenticated']
 })
 </script>

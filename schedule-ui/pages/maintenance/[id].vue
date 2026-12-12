@@ -121,6 +121,7 @@ import type { Aircraft, Defect, SkillLevel, TaskDetail, TaskStatus, TaskSummary,
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
 definePageMeta({
+  help: 'maintenance/board',
   middleware: ['authenticated']
 })
 

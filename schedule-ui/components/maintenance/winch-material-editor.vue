@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="type ? $t('winch.typeMaterials.title', { type: type.name }) : ''" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="operations/winch-settings#materials" dialog />
+    </template>
     <template #body>
       <form class="space-y-4" data-material-editor @submit.prevent="save">
         <p class="text-sm text-muted">{{ $t('winch.typeMaterials.hint') }}</p>

@@ -1,0 +1,19 @@
+---
+title: Notifications
+summary: The bell at the top right tells you what concerns you.
+section: start
+order: 3
+audience: member
+---
+## What you are told {#kinds}
+
+- A [defect](help:maintenance/defects) was assigned to you.
+- The status of your entry under {{t:nav.requests}} has changed.
+- For operations administrators and administrators: a [checklist](help:operations/checklist-admin#approve) is waiting for approval.
+- For super administrators: there is a new entry in the bug list.
+
+## Reading them {#read}
+
+The number on the bell shows how many notifications are unread. Tapping one opens the entry and marks it as read. {{t:notifications.markAllRead}} clears the list. The latest 30 notifications are shown.
+
+The member area does not send e-mails. There is no bell on the kiosk tablet.

@@ -2,6 +2,9 @@
   <AppPage :title="$t('request.title')">
     <template #actions>
       <UModal :title="$t('request.add.title')" :dismissible="false" v-model:open="modalOpen">
+        <template #actions>
+          <HelpButton topic="start/requests#create" dialog />
+        </template>
         <UButton icon="i-lucide-plus">
           {{ $t('request.add.open') }}
         </UButton>
@@ -313,6 +316,7 @@ onMounted(() => {
 })
 
 definePageMeta({
+    help: 'start/requests',
     middleware: ['authenticated']
 })
 </script>

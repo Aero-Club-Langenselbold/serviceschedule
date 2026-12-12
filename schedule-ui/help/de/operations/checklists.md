@@ -1,0 +1,30 @@
+---
+title: Checklisten
+summary: Betriebsbeginn und Betriebsende je Flugzeug und Gerät gemeinsam abhaken.
+section: operations
+order: 1
+audience: member
+---
+![Eine Checkliste von heute](checklist.png)
+
+## Checkliste öffnen {#open}
+
+Öffne {{t:nav.operations.checklists}} und tippe beim Flugzeug oder Gerät auf {{t:operations.overview.open}}. Schneller geht es mit dem QR-Code am Gerät: Er führt immer zur Checkliste des heutigen Tages.
+
+## Ausfüllen {#fill}
+
+1. Tippe auf {{t:operations.today.start}}, falls es noch niemand getan hat.
+2. Beantworte jeden Punkt mit {{t:operations.result.OK}} oder {{t:operations.result.NOT_OK}}. Wenn nötig, schreibe eine Bemerkung dazu.
+3. Sind alle Punkte geprüft, tippe auf {{t:operations.checklist.submit}}.
+
+Mehrere können gleichzeitig mithelfen. Bei jedem Punkt steht, wer ihn geprüft hat. Je nach Checkliste gibt danach noch ein Betriebsadmin frei.
+
+Nur die Checkliste von heute lässt sich ausfüllen. Für jeden Tag gibt es je Gerät eine für {{t:operations.kind.START}} und eine für {{t:operations.kind.END}}, sofern sie angelegt wurde.
+
+## Mangel beim Prüfen {#defect}
+
+Stimmt etwas nicht, tippe beim Punkt auf {{t:operations.defect.report}}. Der Mangel landet im [Mängelbuch](help:maintenance/defects), und der Punkt gilt als nicht in Ordnung.
+
+## Verklickt? {#reopen}
+
+Eine bestätigte Checkliste von heute kann ein Betriebsadmin wieder öffnen.

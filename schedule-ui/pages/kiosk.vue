@@ -32,6 +32,7 @@
 // the winch book only for winch drivers). Sessions land here when no operation was chosen or the winch book of the
 // winch operation is closed to them.
 definePageMeta({
+  help: 'login/kiosk',
   middleware: ['authenticated']
 })
 

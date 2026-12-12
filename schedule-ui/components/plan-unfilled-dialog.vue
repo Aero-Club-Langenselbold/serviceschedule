@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="$t('plan.unfilled.title')" :description="$t('plan.unfilled.description', { name: planName })" :ui="{ content: 'sm:max-w-xl' }">
+    <template #actions>
+      <HelpButton topic="schedules/generate#unfilled" dialog />
+    </template>
     <template #body>
       <p class="mb-4 flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-sm text-default">
         <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />

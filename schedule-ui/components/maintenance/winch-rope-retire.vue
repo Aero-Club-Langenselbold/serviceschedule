@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="rope ? $t('winch.retire.titleOf', { name: rope.name }) : $t('winch.retire.title')">
+    <template #actions>
+      <HelpButton topic="operations/winch-settings#retire" dialog />
+    </template>
     <template #body>
       <form v-if="rope" id="winch-rope-retire" class="space-y-4" @submit.prevent="retire">
         <p class="text-sm text-default">{{ $t('winch.retire.hint', { name: rope.name }) }}</p>

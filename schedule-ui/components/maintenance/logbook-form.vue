@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="entry ? $t('maintenance.logbook.edit') : $t('maintenance.logbook.add')" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="maintenance/logbook#create" dialog />
+    </template>
     <template #body>
       <form id="logbook-form" class="space-y-5" data-logbook-form @submit.prevent="save">
         <div class="grid gap-4 sm:grid-cols-2">

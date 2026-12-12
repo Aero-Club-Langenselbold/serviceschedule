@@ -1,0 +1,18 @@
+---
+title: My services
+summary: Your dates from all published plans, also for your calendar.
+section: schedules
+order: 3
+audience: member
+---
+![Your next services](my-services.png)
+
+## Overview {#list}
+
+{{t:nav.plan.mine}} in the menu {{t:nav.schedules}} shows your next services with their times and the members on duty with you. {{t:myServices.showPast}} also shows earlier ones, as long as their plan still exists.
+
+## Into your own calendar {#calendar}
+
+{{t:myServices.download}} downloads a file with your services. Open it, and your phone or computer offers to add the dates.
+
+> The file only holds the current state. If the plan changes, download it again.

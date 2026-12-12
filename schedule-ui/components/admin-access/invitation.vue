@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="$t('adminAccess.invitation.title', { name: userLabel })" :description="$t('adminAccess.invitation.description')" @after:leave="clear">
+    <template #actions>
+      <HelpButton topic="login/admin#invitation" dialog />
+    </template>
     <UButton color="neutral" variant="outline" icon="i-lucide-key-round" :label="$t('adminAccess.invitation.button')" :data-admin-invitation="userId" />
     <template #body>
       <div class="space-y-4">

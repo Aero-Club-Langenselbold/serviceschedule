@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="student ? $t('winchTraining.totals.titleOf', { name: student.member.name }) : $t('winchTraining.totals.title')">
+    <template #actions>
+      <HelpButton topic="operations/winch-training#totals" dialog />
+    </template>
     <template #body>
       <form v-if="student" id="winch-training-totals" class="space-y-4" @submit.prevent="save">
         <p class="text-sm text-muted">{{ $t('winchTraining.totals.hint') }}</p>

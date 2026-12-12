@@ -1,6 +1,9 @@
 <template>
   <section class="min-w-0 rounded-xl border border-default bg-default p-4 lg:col-span-2" data-logbook-texts>
-    <h2 class="text-lg font-semibold text-highlighted">{{ $t('winch.settings.logbookTexts.title') }}</h2>
+    <div class="flex items-center gap-1">
+      <h2 class="text-lg font-semibold text-highlighted">{{ $t('winch.settings.logbookTexts.title') }}</h2>
+      <HelpButton topic="operations/winch-settings#texts" />
+    </div>
     <p class="mt-1 text-sm text-muted">{{ $t('winch.settings.logbookTexts.hint') }}</p>
     <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-default" data-logbook-syntax>
       <li><code class="font-mono">{name}</code> – {{ $t('winch.settings.logbookTexts.syntax.value') }}</li>

@@ -501,6 +501,7 @@ watchEffect(() => {
 
 
 definePageMeta({
+    help: 'members/list',
     middleware: ['authenticated', 'member-admin']
 })
 </script>

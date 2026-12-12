@@ -42,6 +42,46 @@ export default defineI18nLocale(async locale => {
         description: 'You do not have permission to access this page.',
         back: 'Back to home'
       },
+      help: {
+        title: 'Help',
+        description: 'How the member area works, sorted by area.',
+        open: 'Open help',
+        openTopic: 'Open help on this',
+        openPage: 'Open in a new tab',
+        overview: 'All topics',
+        contents: 'Help contents',
+        search: 'Search the help',
+        noResults: 'There is no topic about this. Try another word.',
+        signInForMore: 'Once you are logged in, you find the help on every area here.',
+        forYou: 'For you',
+        forOthers: 'More topics',
+        notFound: 'This topic does not exist.',
+        print: 'Print',
+        sections: {
+          login: 'Logging in',
+          start: 'First steps',
+          schedules: 'Service plans',
+          members: 'Members and users',
+          maintenance: 'Maintenance',
+          operations: 'Operations',
+          alarm: 'Alarm system',
+          statistics: 'Statistics',
+          settings: 'Settings'
+        },
+        audiences: {
+          winch: 'for winch drivers',
+          schedule: 'for schedule administrators',
+          members: 'for member and schedule administrators',
+          maintenance: 'for maintenance administrators',
+          checklists: 'for maintenance and operations administrators',
+          winchBook: 'for maintenance and operations administrators',
+          training: 'for operations and member administrators',
+          alarm: 'for alarm system administrators',
+          statistics: 'for administrators of an area',
+          admin: 'for administrators',
+          super: 'for super administrators'
+        }
+      },
       login: {
         title: 'Login',
         username: 'Username',

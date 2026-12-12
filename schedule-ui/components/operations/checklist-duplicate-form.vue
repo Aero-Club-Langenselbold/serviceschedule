@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="title" :ui="{ content: 'sm:max-w-lg' }">
+    <template #actions>
+      <HelpButton topic="operations/checklist-admin#duplicate" dialog />
+    </template>
     <template #body>
       <form id="checklist-duplicate-form" class="space-y-3" @submit.prevent="save">
         <p v-if="!targets.length" class="text-sm text-muted" data-no-target>{{ $t('operations.template.duplicateNoTarget') }}</p>

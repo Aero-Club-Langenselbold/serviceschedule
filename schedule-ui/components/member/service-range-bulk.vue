@@ -3,6 +3,9 @@
     v-model:open="open" :title="$t('participants.range.bulk.title')" :description="$t('participants.range.bulk.description')"
     :ui="{ content: 'sm:max-w-lg' }"
   >
+    <template #actions>
+      <HelpButton topic="members/list#ranges" dialog />
+    </template>
     <template #body>
       <form id="service-range-bulk" class="space-y-4" data-service-range-bulk @submit.prevent="onSubmit">
         <UFormField :label="$t('participants.range.bulk.service')" required>

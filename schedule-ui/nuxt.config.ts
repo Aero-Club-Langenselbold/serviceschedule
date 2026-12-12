@@ -32,7 +32,8 @@ export default defineNuxtConfig({
   // Ship the icons with the client, the static nginx deployment has no icon endpoint.
   icon: {
     clientBundle: {
-      scan: true,
+      // the default leaves out .ts files, the areas of the kiosk name their icons there (composables/useKiosk.ts)
+      scan: { globInclude: ['**/*.{vue,ts,tsx,jsx,md}'] },
       // named only in the backend (trophy catalog), the scan cannot find them
       icons: ACHIEVEMENT_ICONS.map(icon => icon.replace('i-fluent-emoji-flat-', 'fluent-emoji-flat:')),
       sizeLimitKb: 1024

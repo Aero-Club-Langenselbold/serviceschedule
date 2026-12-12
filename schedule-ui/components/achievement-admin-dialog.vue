@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="$t('achievements.admin.title', { user: userLabel })" :description="$t('achievements.admin.description')">
+    <template #actions>
+      <HelpButton topic="members/users#achievements" dialog />
+    </template>
     <UButton color="neutral" variant="outline" icon="i-lucide-trophy" :label="$t('achievements.admin.button')" :data-achievements-user="userId" />
 
     <template #body>

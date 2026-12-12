@@ -2,7 +2,10 @@
   <UCard :ui="{ root: 'rounded-xl' }" class="max-w-3xl" data-member-statuses>
     <template #header>
       <div class="space-y-1">
-        <h2 class="font-semibold text-highlighted">{{ $t('settings.memberStatuses.title') }}</h2>
+        <div class="flex items-center gap-1">
+          <h2 class="font-semibold text-highlighted">{{ $t('settings.memberStatuses.title') }}</h2>
+          <HelpButton topic="settings/schedule#statuses" />
+        </div>
         <p class="text-sm text-muted">{{ $t('settings.memberStatuses.hint') }}</p>
       </div>
     </template>

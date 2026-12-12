@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="item ? $t('maintenance.inventory.historyOf', { name: item.name }) : $t('maintenance.task.history')">
+    <template #actions>
+      <HelpButton topic="maintenance/inventory#history" dialog />
+    </template>
     <template #body>
       <p v-if="loading" class="text-sm text-muted">{{ $t('maintenance.inventory.loadingHistory') }}</p>
       <p v-else-if="!entries.length" class="text-sm text-muted">{{ $t('maintenance.inventory.noHistory') }}</p>

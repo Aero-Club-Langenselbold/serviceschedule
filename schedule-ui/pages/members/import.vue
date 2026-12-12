@@ -100,6 +100,9 @@
       <div v-if="pendingCount > 0" class="mb-4 flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center sm:justify-between" data-accept-all-box>
         <p class="text-sm">{{ $t('participants.acceptAll.summary', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
         <UModal v-model:open="acceptAllOpen" :title="$t('participants.acceptAll.title')">
+          <template #actions>
+            <HelpButton topic="members/import#accept" dialog />
+          </template>
           <UButton icon="i-lucide-check-check" :loading="acceptingAll" data-accept-all>
             {{ $t('participants.acceptAll.button', { count: pendingCount }) }}
           </UButton>
@@ -465,6 +468,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
 ])
 
 definePageMeta({
+    help: 'members/import',
     middleware: ['authenticated', 'member-admin']
 })
 </script>

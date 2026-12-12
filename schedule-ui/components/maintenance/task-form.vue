@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="task ? $t('maintenance.task.edit') : $t('maintenance.task.add')" :description="aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="maintenance/board#create" dialog />
+    </template>
     <template #body>
       <form id="task-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('maintenance.task.title')" required>

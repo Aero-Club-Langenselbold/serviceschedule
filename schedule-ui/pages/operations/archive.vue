@@ -125,6 +125,7 @@ onMounted(async () => {
 })
 
 definePageMeta({
+  help: 'operations/checklist-admin#archive',
   middleware: ['authenticated', 'operations-admin']
 })
 </script>

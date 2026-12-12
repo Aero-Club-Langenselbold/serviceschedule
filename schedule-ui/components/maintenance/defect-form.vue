@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="defect ? $t('maintenance.defect.edit') : $t('maintenance.defect.add')">
+    <template #actions>
+      <HelpButton topic="maintenance/defects#report" dialog />
+    </template>
     <template #body>
       <form id="defect-form" class="space-y-5" @submit.prevent="save">
         <!-- the defect book reports for any aircraft or equipment, the board page for its own -->

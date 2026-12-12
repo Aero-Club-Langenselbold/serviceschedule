@@ -2,7 +2,10 @@
   <section v-if="status?.eligible" class="rounded-xl border border-default bg-default p-4" data-admin-access>
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h2 class="font-semibold text-highlighted">{{ $t('adminAccess.title') }}</h2>
+        <div class="flex items-center gap-1">
+          <h2 class="font-semibold text-highlighted">{{ $t('adminAccess.title') }}</h2>
+          <HelpButton topic="login/admin#own" />
+        </div>
         <p class="mt-1 text-sm text-muted">{{ $t('adminAccess.description') }}</p>
       </div>
       <UBadge

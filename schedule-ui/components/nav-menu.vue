@@ -1,5 +1,5 @@
 <template>
-  <UHeader to="/" mode="slideover" :ui="{ root: 'bg-default/95', center: 'lg:hidden xl:flex', toggle: 'lg:inline-flex xl:hidden', content: 'lg:flex xl:hidden', overlay: 'lg:block xl:hidden' }">
+  <UHeader to="/" mode="slideover" class="print:hidden" :ui="{ root: 'bg-default/95', center: 'lg:hidden xl:flex', toggle: 'lg:inline-flex xl:hidden', content: 'lg:flex xl:hidden', overlay: 'lg:block xl:hidden' }">
     <template #title>
       <!-- club logo, leads home -->
       <img :src="logo" :alt="$t('app.logoAlt')" class="h-10 w-auto sm:h-12" data-club-logo>
@@ -16,6 +16,7 @@
         <UButton color="neutral" variant="ghost" :aria-label="$t('nav.language')" :icon="locale === 'en' ? 'circle-flags:us' : 'circle-flags:de'" />
       </UDropdownMenu>
 
+      <HelpButton />
       <NotificationBell v-if="isLoggedIn" />
       <UDropdownMenu v-if="isLoggedIn" :items="account" :content="{ align: 'end' }">
         <UButton color="neutral" variant="ghost" icon="i-lucide-circle-user" :aria-label="$t('nav.account')">

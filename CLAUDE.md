@@ -29,6 +29,7 @@ pnpm dev                        # http://localhost:3000, API from API_URL in .en
 pnpm test                       # vitest (unit/component tests, API mocked in tests/setup.ts)
 pnpm test:e2e                   # playwright against a production build, API mocked in e2e/support/mock-api.ts (every run rebuilds .output: never run two at once, the second one breaks the server of the first)
 pnpm exec nuxt generate         # static build to .output/public
+pnpm help:screenshots           # pictures of the help (public/help/), see Help
 
 ./build-and-run.sh              # whole stack in Podman (see --help); UI http://localhost:8081, API http://localhost:8080
 ./build-and-run.sh --tag pre-tenancy   # build/start another git ref (worktree); builds   # list the kept builds
@@ -291,15 +292,25 @@ Members sign in on a shared tablet with e-mail address and PIN (`POST /auth/kios
 - Photos are picked with `components/photo-picker.vue`: on touch devices (`pointer: coarse`) the main button opens the camera (`capture="environment"`), the gallery is the second option; elsewhere only the file dialog.
 - Footer (`components/footer.vue`): copyright year and build number come from `nuxt.config.ts`, stamped at build time (`runtimeConfig.public.buildYear`, `buildNumber` = `<local ISO date>-<git short hash>`, a hash of the build time without git). Never hard-code the year.
 - The club logo (`assets/logo.png`) replaces the app name at the top left of the header (`components/nav-menu.vue`).
+- Icons are shipped with the client bundle (no icon endpoint in production): the scan (`nuxt.config.ts`) reads `.vue`, `.ts` and `.md` files for literal `i-…` names; names from the backend have to be listed.
 - Light theme only; colors via Nuxt UI semantic colors (`primary` teal, `neutral` stone …, see `app.config.ts`) and tokens (`text-muted`, `bg-elevated` …), no hex values. Touch-friendly sizes below `lg` come from `app.config.ts`.
 - API calls through `useAPI` (returns `{ data, error }`, never throws; `error.value.statusCode` for status specific handling). The plugin `plugins/api.ts` adds the JWT and redirects to `/login` on 401.
 - All user facing text through i18n in **both** `i18n/locales/de-DE.ts` and `en-US.ts`. Tests run in English. `tests/i18n/locales.spec.ts` checks that both files have the same keys and that no German text is left in the English file (texts identical on purpose are listed in `SAME_IN_BOTH`).
 - `USelect` items need non-empty values: use sentinels (`NO_SELECTION`, duration `0`) and map to `null` in the form.
 - Component tests: `mountSuspended`; API answers are mocked in `tests/setup.ts` (add new endpoints and test users there). Components that render `UTooltip` (e.g. `ConfirmationDialog`) need `global.stubs` in page tests, the test mount has no `UApp` tooltip provider.
 
-## Member guide
+## Help
 
-`Anleitung-Dienstplan.pdf` (root) is a step-by-step guide for members (log in via Vereinsflieger with security question and 2FA code, enter availabilities, published plan, my services, mobile). It assumes the production setup: Vereinsflieger API key set (hence security question and no registration); the security answer is deliberately not shown. Sources in `docs/anleitung-dienstplan/`: `anleitung.html` (text) and `generate.cjs` (screenshots with invented sample data against the static UI build, then Chromium prints the PDF). Regenerate after UI changes to those pages: `(cd schedule-ui && pnpm exec nuxt generate) && NODE_PATH=schedule-ui/node_modules node docs/anleitung-dienstplan/generate.cjs`.
+The help for the whole application is part of the UI (German and English, no CMS, no database, no PDF any more): "?" in the header (`nav-menu.vue`, `kiosk-header.vue`, also on the login page), in the larger dialogs and next to some card headings; pages `/help` (overview with search) and `/help/<topic>` (layout `help` with the table of contents, printed from the browser). It is built and delivered with the app, so it always fits the running version.
+
+**Rule: every visible change adapts the help in both languages in the same PR** (`help/de/…` and `help/en/…`) and takes the pictures of the changed pages anew. New pages get a topic (`help: '<topic>'` in `definePageMeta`, the test fails otherwise), new larger dialogs a "?" with their section; `ConfirmationDialog`s get none.
+
+- Texts: one Markdown file per topic and language, `schedule-ui/help/<de|en>/<section>/<topic>.md`, frontmatter `title`, `summary`, `section` (`HELP_SECTIONS` in `types/help.ts`), `order`, `audience` (`HelpAudience`, who can use it; only for the order and the badge "für …-Admins", everybody signed in reads everything), `public: true` = readable without signing in (topics about signing in only). Address the reader as "du", describe what to do, name no club and no secrets (the texts are in the public bundle). There is no fallback to the other language.
+- Syntax (`help/markdown.ts`, own small parser, rendered as elements by `components/help/content.vue`, never raw HTML): headings with a fixed, language independent anchor `## Titel {#anchor}` (the same in both files), paragraphs, lists, `> ` notes, `**bold**`, `` `code` ``, pictures `![alt](name.png)` (from `public/help/<language>/`), links to topics `[Text](help:maintenance/defects#report)` and to pages `[Text](/plan/list)`. Names of buttons and fields are never written out but referenced: `{{t:maintenance.defect.add}}` is replaced by the i18n text (only texts without values).
+- "?": `<HelpButton />` opens the topic of the page, `<HelpButton topic="maintenance/defects#report" dialog />` in the `#actions` slot of a `UModal` a section. It opens a panel (`components/help/panel.vue`, once in `layouts/default.vue`) instead of a new tab, so typed input stays and a kiosk tablet keeps a single tab (a second one would stay signed in). Pages with tabs name the topic of the tab with `useHelpTopic(() => …)` (`pages/settings.vue`, `pages/login/index.vue`). The texts are loaded with the first "?" only: use `useHelpTopics`/`help/topics.ts` only in `pages/help`, `middleware/help.ts` and what `LazyHelpPanelBody` loads.
+- Access: middleware `help` sends visitors who are not signed in to `/login` for every topic that is not `public`; `/help/**` is a kiosk path for every operation. Only a limit of the UI.
+- Pictures: `pnpm help:screenshots` (one: `-g plan-details`) builds the UI and takes `public/help/<de|en>/*.png` with invented data (`help/screenshots/help.shots.ts` = list of pictures with path, role, size and outlined elements `marks`; `sample-data.ts` fills the mock of the e2e tests and translates its data for English; `playwright.help.config.ts`, port 3101). Look at the pictures afterwards and commit only the changed ones.
+- Tests: `tests/help/help.spec.ts` (every page and every "?" has an existing topic and section, both languages have the same topics, attributes and anchors, links, i18n keys and pictures exist, no unused pictures, no German in the English topics, no club name), `tests/help/markdown.spec.ts`, `tests/help/components.spec.ts`, `tests/middleware/help.spec.ts`, `e2e/help.spec.ts`.
 
 ## Configuration
 

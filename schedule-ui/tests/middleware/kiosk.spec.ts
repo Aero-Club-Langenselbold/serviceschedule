@@ -38,7 +38,7 @@ describe('kiosk middleware', () => {
 
     it('keeps kiosk sessions without operation on maintenance and operations pages', async () => {
         await useUserStore().loginKiosk({ username: 'anna@example.org', pin: '123456' })
-        await expectOpen(['/maintenance', '/maintenance/a1', '/maintenance/defects', '/operations', '/operations/checklist/a1/start', '/kiosk'])
+        await expectOpen(['/maintenance', '/maintenance/a1', '/maintenance/defects', '/operations', '/operations/checklist/a1/start', '/kiosk', '/help', '/help/login/kiosk'])
     })
 
     it('sends kiosk sessions without operation from every other page to the kiosk start page', async () => {
@@ -50,7 +50,7 @@ describe('kiosk middleware', () => {
         useKioskOperation().value = 'winch'
         await useUserStore().loginKiosk({ username: 'anna@example.org', pin: '123456' })
         await expectOpen(['/maintenance/winch', '/maintenance/winch/days/2026-11-20', '/operations', '/operations/checklist/w1/start',
-            '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory', '/kiosk', '/achievements'])
+            '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory', '/kiosk', '/achievements', '/help', '/help/operations/winch'])
         await expectRedirect(['/maintenance', '/maintenance/a1', '/maintenance/schedule', '/request/list'], '/maintenance/winch')
     })
 

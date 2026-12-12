@@ -100,6 +100,7 @@ const remove = async () => {
 onMounted(load)
 
 definePageMeta({
+  help: 'start/profile',
   middleware: ['authenticated']
 })
 </script>

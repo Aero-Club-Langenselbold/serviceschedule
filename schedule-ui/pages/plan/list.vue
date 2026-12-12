@@ -55,6 +55,9 @@
     </ul>
 
     <UModal v-model:open="confirmOpen" :title="$t('plan.generateConfirm.title')" :description="confirmPlan ? $t('plan.generateConfirm.description', { name: confirmPlan.name }) : undefined">
+      <template #actions>
+        <HelpButton topic="schedules/generate#generate" dialog />
+      </template>
       <template #body>
         <div class="flex flex-col gap-3 text-sm text-default" data-generate-confirm>
           <p>{{ $t('plan.generateConfirm.text') }}</p>
@@ -315,6 +318,7 @@ watchEffect(() => {
 
 
 definePageMeta({
+  help: 'schedules/plans',
   middleware: ['authenticated']
 })
 </script>

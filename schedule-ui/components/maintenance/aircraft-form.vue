@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')">
+    <template #actions>
+      <HelpButton topic="maintenance/overview#create" dialog />
+    </template>
     <template #body>
       <form id="aircraft-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('maintenance.aircraft.category')" required>

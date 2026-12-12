@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="item ? $t('maintenance.inventory.receiptOf', { name: item.name }) : $t('maintenance.inventory.receipt')">
+    <template #actions>
+      <HelpButton topic="maintenance/inventory#receipt" dialog />
+    </template>
     <template #body>
       <form v-if="item" id="inventory-receipt" class="space-y-4" @submit.prevent="save">
         <p class="text-sm text-muted" data-stock-now>{{ $t('maintenance.inventory.stockNow', { stock: formatStock(item) }) }}</p>

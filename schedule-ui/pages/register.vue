@@ -42,6 +42,10 @@
 </template>
 
 <script lang="ts" setup>
+definePageMeta({
+  help: 'login/register'
+})
+
 const { t } = useI18n()
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)

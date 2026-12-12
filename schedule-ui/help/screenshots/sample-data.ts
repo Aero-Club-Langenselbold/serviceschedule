@@ -1,0 +1,151 @@
+import type { Page } from '@playwright/test'
+import { MockApi } from '../../e2e/support/mock-api'
+import type { HelpLanguage } from '../../types/help'
+
+// Invented data for the pictures of the help: the mock of the e2e tests, filled a bit more, plus the pages it does not
+// know. No real names, the sample data of the English pictures is translated.
+
+const ENGLISH: [string, string][] = [
+  ['Winterplan', 'Winter plan'], ['Herbstplan', 'Autumn plan'], ['Neujahrsplan', 'New Year plan'],
+  ['Dezember 2026', 'December 2026'], ['Oktober 2026', 'October 2026'], ['Januar 2027', 'January 2027'],
+  ['Frühdienst', 'Early service'], ['Spätdienst', 'Late service'], ['Windenfahrer', 'Winch driver'],
+  ['Vereinsfest – Flugbetrieb erst ab 14 Uhr', 'Club event – flying only from 2 p.m.'],
+  ['Wie heißt dein Haustier?', 'What is the name of your pet?'],
+  ['Riss in der Haube', 'Crack in the canopy'], ['Seil ausgefranst', 'Rope frayed'], ['Reifen platt', 'Flat tyre'],
+  ['Motoröl', 'Engine oil'], ['Mehrzweckfett', 'All-purpose grease'], ['Seilfett', 'Rope grease'], ['Haubenpolitur', 'Canopy polish'],
+  ['"Dosen"', '"cans"'], ['Regal', 'Shelf'], ['Keller', 'Basement'],
+  ['Haube reinigen', 'Clean the canopy'], ['Reifendruck prüfen', 'Check the tyre pressure'], ['Ruder auf freien Lauf prüfen', 'Check the controls for free movement'],
+  ['Linker Reifen nachgefüllt', 'Left tyre topped up'],
+  ['Sollbruchstellenriss', 'Weak link break'], ['Vorseilriss', 'Strop break'], ['Seilriss', 'Rope break'], ['Schlaufe', 'Loop'], ['Sonstiges', 'Other'],
+  ['Seil 1', 'Rope 1'], ['Seil 2', 'Rope 2'], ['Winde 1', 'Winch 1'], ['"Winde"', '"Winch"'], ['· Winde', '· Winch'],
+  ['Am Seilende gespleißt', 'Spliced at the end of the rope'], ['Böiger Westwind', 'Gusty west wind'], ['Wurde der Rope break behoben?', 'Was the rope break fixed?'],
+  ['Jahresnachprüfung', 'Annual inspection'], ['Lackierung', 'Painting'],
+  ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Bremsbeläge wechseln', 'Replace the brake pads'],
+  ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
+  ['Fördernd', 'Supporting'], ['Passiv', 'Passive'], ['Aktiv', 'Active'],
+]
+
+const translate = <T>(value: T, language: HelpLanguage): T => language === 'de'
+  ? value
+  : JSON.parse(ENGLISH.reduce((text, [german, english]) => text.split(german).join(english), JSON.stringify(value)))
+
+const isoDay = (offset: number) => {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+const ANNA = { id: 'u-anna', name: 'Albers, Anna' }
+const BEN = { id: 'u-ben', name: 'Becker, Ben' }
+const MARIA = { id: 'u-user', name: 'Muster, Maria' }
+
+/** The members besides the ones of the mock, so that tables look like those of a club. */
+const MEMBERS = [['Clara', 'Claasen', 'Aktiv'], ['David', 'Dorn', 'Aktiv'], ['Emil', 'Ebert', 'Passiv'], ['Greta', 'Graf', 'Aktiv'], ['Hugo', 'Hahn', 'Aktiv']]
+
+function fill(state: MockApi['state']) {
+  const [anna, ben, maria] = state.participants as any[]
+  Object.assign(maria, { firstname: 'Maria', lastname: 'Muster', fullname: 'Maria Muster' })
+  state.participants.splice(3, 0, ...MEMBERS.map(([firstname, lastname, memberStatus], index) => ({
+    ...structuredClone(index % 2 ? ben : anna), id: `m${index}`, firstname: firstname!, lastname: lastname!, fullname: `${firstname} ${lastname}`,
+    email: `${firstname!.toLowerCase()}@example.org`, memberStatus: memberStatus!
+  })))
+  const dates = [...new Set((state.plans[0].serviceDates as any[]).map(entry => entry.date))]
+  state.availabilities = [
+    { participant: anna, date: dates[0], requestedService: null }, { participant: anna, date: dates[1], requestedService: state.services[0] },
+    { participant: state.participants[4], date: dates[1], requestedService: null }, { participant: maria, date: dates[0], requestedService: state.services[0] }
+  ]
+  const entries = state.plans[1].entries as any[]
+  entries.push({ ...entries[0], id: 'e4', participant: maria }, { ...entries[2], id: 'e5', participant: anna })
+
+  Object.assign(state.users.find(user => user.id === 'u-user'), { fullname: 'Muster, Maria' })
+  state.aircraft[0].workshop = visits()[1]
+  state.defects.forEach((defect: any) => {
+    defect.assignees = defect.assignees.map(() => MARIA)
+  })
+  Object.assign(state.inventory[0], { stocks: [{ location: 'Regal A', quantity: 6 }, { location: 'Keller', quantity: 4 }], minQuantity: 5 })
+  Object.assign(state.inventory[3], { stocks: [{ location: 'Regal B', quantity: 3 }], minQuantity: 4, status: 'LOW' })
+  state.checklistTemplates[0].items = ['Haube reinigen', 'Reifendruck prüfen', 'Ruder auf freien Lauf prüfen']
+  state.checklists.push({
+    id: 'cl1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: isoDay(0), status: 'IN_PROGRESS', approvalRequired: true,
+    createdBy: ANNA, createdAt: `${isoDay(0)}T07:00:00Z`, submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
+    items: state.checklistTemplates[0].items.map((text: string, position: number) => ({
+      id: `item${position}`, position, text, result: position < 2 ? 'OK' : null, comment: position === 1 ? 'Linker Reifen nachgefüllt' : null,
+      checkedBy: position < 2 ? ANNA : null, checkedAt: position < 2 ? `${isoDay(0)}T07:10:00Z` : null, defect: null
+    }))
+  })
+  state.winch.defectAircraft = { id: 'w1', label: 'Winde 1 · Winde' }
+  state.winch.days[isoDay(0)] = {
+    remark: '', remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [MARIA], photos: [],
+    launches: { r1: { count: 14, by: MARIA } },
+    incidents: [{ id: 'wi1', ropeId: 'r1', typeId: 't2', driver: MARIA, createdAt: `${isoDay(0)}T11:20:00Z`, comment: 'Am Seilende gespleißt' }]
+  }
+}
+
+const visits = () => [
+  { id: 'v1', aircraftId: 'w1', startDate: isoDay(12), endDate: isoDay(26), note: 'Lackierung', taskCount: 0, doneCount: 0, signedCount: 0, stepCount: 0, stepDoneCount: 0 },
+  { id: 'v2', aircraftId: 'a1', startDate: isoDay(-5), endDate: isoDay(16), note: 'Jahresnachprüfung', taskCount: 3, doneCount: 1, signedCount: 1, stepCount: 8, stepDoneCount: 5 }
+]
+
+const task = (values: Record<string, unknown>) => ({
+  aircraftId: 'a1', workshopId: 'v2', templateId: null, description: null, level: 'BEGINNER', status: 'OPEN', durationMinutes: 60, deadline: null, fromTemplate: true,
+  defect: null, checklistTotal: 3, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, ...values
+})
+
+const logbookEntry = (values: Record<string, unknown>) => ({
+  version: 0, details: null, materials: [], defects: [], photos: [], createdBy: ANNA, createdAt: `${isoDay(-2)}T16:00:00Z`, updatedBy: null, updatedAt: null,
+  editable: true, deletable: true, winchBook: false, winchDay: null, incompatibleMaterial: false, ...values
+})
+
+/** Answers of the pages the mock of the e2e tests does not know. */
+const answers = (): [RegExp, unknown][] => [
+  [/\/maintenance\/workshop(\?|$)/, visits()],
+  [/\/maintenance\/aircraft\/a1\/tasks/, [
+    task({ id: 't1', title: 'Haube polieren', checklistTotal: 2 }),
+    task({ id: 't2', title: 'Bremsbeläge wechseln', level: 'EXPERIENCED', status: 'IN_PROGRESS', durationMinutes: 180, checklistTotal: 4, checklistDone: 3, noteCount: 1 }),
+    task({ id: 't3', title: 'Höhenruder-Anschlüsse schmieren', status: 'DONE', checklistTotal: 2, checklistDone: 2, doneBy: BEN, doneAt: `${isoDay(-1)}T15:00:00Z`,
+      signedBy: ANNA, signedAt: `${isoDay(0)}T09:00:00Z` })
+  ]],
+  [/\/maintenance\/aircraft\/a1\/defects/, []],
+  [/\/maintenance\/logbook\?/, { totalElements: 2, content: [
+    logbookEntry({ id: 'l1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: isoDay(-2), kind: 'REPAIR', summary: 'Reifen Hauptrad gewechselt', performers: [ANNA, BEN],
+      defects: [{ id: 'd3', title: 'Reifen platt', status: 'DONE' }] }),
+    logbookEntry({ id: 'l2', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', date: isoDay(-6), kind: 'MAINTENANCE', summary: 'Seilführung gefettet', performers: [MARIA],
+      materials: [{ id: 'lm1', itemId: 'i3', name: 'Seilfett', unit: null, counting: 'LEVEL', quantity: null }] })
+  ] }],
+  [/\/plan\/mine\?/, [
+    { id: 'p1', planId: 'plan', planName: 'Winterplan', serviceName: 'Frühdienst', startTime: `${isoDay(8)}T09:00:00`, endTime: `${isoDay(8)}T13:00:00`, colleagues: ['Anna Albers'] },
+    { id: 'p2', planId: 'plan', planName: 'Winterplan', serviceName: 'Windenfahrer', startTime: `${isoDay(22)}T13:00:00`, endTime: `${isoDay(22)}T18:00:00`, colleagues: ['David Dorn', 'Greta Graf'] }
+  ]],
+  [/\/user\/permissions$/, ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE']],
+  [/\/plan\/[^/]+\/day-comments$/, [{ date: '2026-10-04', comment: 'Vereinsfest – Flugbetrieb erst ab 14 Uhr' }]]
+]
+
+/** A neutral picture instead of the logo of the club. */
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"/>'
+
+export async function installSampleData(page: Page, language: HelpLanguage): Promise<MockApi> {
+  const api = new MockApi()
+  fill(api.state)
+  api.state = translate(api.state, language)
+  await api.install(page)
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+  // the evaluations are made by the mock itself, also with German names
+  const mock = api as unknown as { respond: (method: string, path: string, ...rest: unknown[]) => unknown }
+  const respond = mock.respond.bind(api)
+  mock.respond = (method, path, ...rest) => {
+    const answer = respond(method, path, ...rest)
+    if (path === '/maintenance/defects') {
+      const aircraftId = (rest[0] as URLSearchParams).get('aircraftId')
+      return aircraftId ? (answer as { aircraftId: string }[]).filter(defect => defect.aircraftId === aircraftId) : answer
+    }
+    return path.startsWith('/statistics/') ? translate(answer, language) : answer
+  }
+  for (const [path, answer] of answers()) {
+    await page.route(url => url.href.includes('/api/v1/') && path.test(url.href), route => route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers })
+      : route.fulfill({ headers, json: translate(answer, language) }))
+  }
+  await page.route(/\/api\/v1\/maintenance\/aircraft\/a1$/, route => route.fulfill({ headers, json: api.state.aircraft[0] }))
+  await page.route(/\/logo[^/]*\.png$/, route => route.fulfill({ contentType: 'image/svg+xml', body: LOGO }))
+  return api
+}

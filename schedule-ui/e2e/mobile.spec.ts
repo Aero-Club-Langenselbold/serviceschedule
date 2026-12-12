@@ -21,6 +21,8 @@ const pages: [Role, string][] = [
   ['admin', '/settings'],
   ['admin', '/alarm/list'],
   ['user', '/permission-denied'],
+  ['user', '/help'],
+  ['user', '/help/operations/winch'],
 ]
 
 test.describe('Darstellung', () => {

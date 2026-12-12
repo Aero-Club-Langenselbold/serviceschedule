@@ -92,6 +92,19 @@ Under **Bugs & Wünsche** every member reports bugs and feature requests:
 
 The author is the participant whose e-mail matches the signed in user. Without a participant an entry has no author and only super administrators see it again.
 
+## Help in the application
+
+The **?** in the header opens the help for the current page in a panel on the right; what you typed into the page stays. Larger dialogs have their own **?** that leads to the matching section. **Alle Themen** lists every topic, `/help` shows them as a page with search and table of contents; a topic is printed with **Drucken** there. The help follows the language of the interface (German, English) and also works on the kiosk tablet. Without signing in only the topics about signing in are readable. It replaces the former PDF guide.
+
+The texts are Markdown files in `schedule-ui/help/de` and `schedule-ui/help/en` and are delivered with the UI build. After a change to a page, adapt both languages and take its pictures anew:
+
+```bash
+cd schedule-ui && pnpm help:screenshots                  # all pictures (public/help/), needs Playwright's chromium
+cd schedule-ui && pnpm help:screenshots -g plan-details  # one picture
+```
+
+`pnpm test` checks that every page has a topic, that both languages match and that links, names of buttons and pictures exist.
+
 ## Tests
 
 ```bash

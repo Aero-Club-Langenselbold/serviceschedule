@@ -134,6 +134,7 @@ const remove = async (aircraft: AircraftChecklists, kind: ChecklistKind) => {
 onMounted(load)
 
 definePageMeta({
+  help: 'operations/checklists',
   middleware: ['authenticated']
 })
 </script>

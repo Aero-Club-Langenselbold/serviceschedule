@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="slot ? $t('maintenance.schedule.edit') : $t('maintenance.schedule.add')">
+    <template #actions>
+      <HelpButton topic="maintenance/schedule#plan" dialog />
+    </template>
     <template #body>
       <form id="workshop-slot-form" class="space-y-5" @submit.prevent="save">
         <!-- the tasks of a visit belong to its aircraft -->

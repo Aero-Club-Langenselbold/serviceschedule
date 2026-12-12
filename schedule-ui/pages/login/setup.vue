@@ -29,6 +29,10 @@
 <script lang="ts" setup>
 import type { AdminEnrolment, AdminSetupInfo } from '~/types/admin-access'
 
+definePageMeta({
+  help: 'login/admin#setup'
+})
+
 /**
  * Opened through a one-time link (`/login/setup#token=…`): sets password and authenticator app of an administrator and
  * signs in. The token is sent in the body only and stays in the fragment until the link is used up.

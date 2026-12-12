@@ -7,6 +7,7 @@
 
 <script lang="ts" setup>
 definePageMeta({
+  help: 'start/home',
   middleware: ['authenticated']
 })
 </script>

@@ -37,6 +37,7 @@ watch(() => route.params.id, load)
 onMounted(load)
 
 definePageMeta({
+  help: 'operations/checklists',
   middleware: ['authenticated']
 })
 </script>

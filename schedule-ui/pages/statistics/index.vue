@@ -103,6 +103,7 @@ watch([tab, period], syncUrl)
 onMounted(syncUrl)
 
 definePageMeta({
+  help: 'statistics/overview',
   middleware: ['authenticated', 'statistics']
 })
 </script>

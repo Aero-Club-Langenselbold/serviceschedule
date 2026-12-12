@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "help:screenshots": "playwright test --config playwright.help.config.ts"
   },
   "dependencies": {
     "@iconify-json/heroicons": "^1.2.3",

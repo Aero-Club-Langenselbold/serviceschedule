@@ -89,6 +89,10 @@
 import { KioskLoginError, LoginError } from '~/stores/user'
 import type { LoginMode } from '~/composables/useKiosk'
 
+definePageMeta({
+  help: 'login/regular'
+})
+
 const { t } = useI18n()
 const loginError = ref<string | null>(null)
 const userStore = useUserStore()
@@ -127,6 +131,7 @@ const onSubmit = async () => {
 // Kiosk mode: e-mail address and PIN only, no password, security question or Vereinsflieger 2FA code; the PIN is
 // checked locally, so it works with and without the Vereinsflieger login.
 const mode = ref<LoginMode>(storedLoginMode())
+useHelpTopic(() => mode.value === 'kiosk' ? 'login/kiosk' : 'login/regular')
 watch(mode, (value) => {
   storeLoginMode(value)
   loginError.value = null

@@ -1,5 +1,8 @@
 <template>
   <UModal v-model:open="open" :title="item ? $t('maintenance.inventory.edit') : $t('maintenance.inventory.add')" :ui="{ content: 'sm:max-w-2xl' }">
+    <template #actions>
+      <HelpButton topic="maintenance/inventory#item" dialog />
+    </template>
     <template #body>
       <form id="inventory-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('maintenance.inventory.name')" required>

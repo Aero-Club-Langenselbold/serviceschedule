@@ -42,6 +42,46 @@ export default defineI18nLocale(async locale => {
         description: 'Du hast keine Berechtigung, auf diese Seite zuzugreifen.',
         back: 'Zur Startseite'
       },
+      help: {
+        title: 'Hilfe',
+        description: 'Wie der Mitgliederbereich funktioniert, nach Bereichen geordnet.',
+        open: 'Hilfe öffnen',
+        openTopic: 'Hilfe dazu öffnen',
+        openPage: 'In neuem Tab öffnen',
+        overview: 'Alle Themen',
+        contents: 'Inhaltsverzeichnis der Hilfe',
+        search: 'Hilfe durchsuchen',
+        noResults: 'Dazu gibt es kein Thema. Versuche es mit einem anderen Wort.',
+        signInForMore: 'Nach der Anmeldung findest du hier die Hilfe zu allen Bereichen.',
+        forYou: 'Für dich',
+        forOthers: 'Weitere Themen',
+        notFound: 'Dieses Thema gibt es nicht.',
+        print: 'Drucken',
+        sections: {
+          login: 'Anmeldung',
+          start: 'Erste Schritte',
+          schedules: 'Dienstpläne',
+          members: 'Mitglieder und Benutzer',
+          maintenance: 'Wartung',
+          operations: 'Betrieb',
+          alarm: 'Alarmanlage',
+          statistics: 'Statistik',
+          settings: 'Einstellungen'
+        },
+        audiences: {
+          winch: 'für Windenfahrer',
+          schedule: 'für Dienstplan-Admins',
+          members: 'für Mitglieder- und Dienstplan-Admins',
+          maintenance: 'für Wartungs-Admins',
+          checklists: 'für Wartungs- und Betriebsadmins',
+          winchBook: 'für Wartungs- und Betriebsadmins',
+          training: 'für Betriebs- und Mitglieder-Admins',
+          alarm: 'für Alarmanlagen-Admins',
+          statistics: 'für Admins der Bereiche',
+          admin: 'für Administratoren',
+          super: 'für Super-Admins'
+        }
+      },
       login: {
         title: 'Anmelden',
         username: 'Benutzername',

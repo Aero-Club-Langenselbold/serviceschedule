@@ -10,6 +10,9 @@
   >
     <template #actions>
       <UModal :title="$t('plan.legend.title')">
+        <template #actions>
+          <HelpButton topic="schedules/matrix#legend" dialog />
+        </template>
         <UButton color="neutral" variant="outline" icon="i-lucide-info">
           {{ $t('plan.legend.button') }}
         </UButton>
@@ -265,6 +268,7 @@ onMounted(() => {
 })
 
 definePageMeta({
+  help: 'schedules/matrix',
   middleware: ['authenticated', 'schedule-admin']
 })
 </script>

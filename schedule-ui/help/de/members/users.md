@@ -1,0 +1,42 @@
+---
+title: Benutzer, Rollen und Rechte
+summary: Wer sich angemeldet hat und wer was verwalten darf.
+section: members
+order: 3
+audience: admin
+---
+![Benutzer mit ihren Rechten](users.png)
+
+## Benutzer und Mitglieder {#difference}
+
+Ein Benutzer ist ein Konto, mit dem sich jemand anmeldet. Ein Mitglied steht in der [Mitgliederliste](help:members/list). Beide gehören zusammen, wenn die E-Mail-Adresse gleich ist.
+
+## Rechte vergeben {#permissions}
+
+Alle Änderungen gelten sofort. {{t:users.roleNames.ROLE_ADMIN}} darf alles im Verein. Für einzelne Bereiche reicht ein Recht:
+
+- {{t:users.permissionNames.PERMISSION_SCHEDULE_MANAGE}}: Dienste, Dienstpläne, Mitglieder und deren Einstellungen
+- {{t:users.permissionNames.PERMISSION_MEMBER_MANAGE}}: Mitgliederliste, Import und Rollen der Windenausbildung
+- {{t:users.permissionNames.PERMISSION_MAINTENANCE_MANAGE}}: Flugzeuge, Aufgaben, Vorlagen, Abnahmen, Inventar und Windenbuch
+- {{t:users.permissionNames.PERMISSION_OPERATIONS_MANAGE}}: Checklisten freigeben, Archiv, Windenbuch und Windenausbildung
+- {{t:users.permissionNames.PERMISSION_ALARM_MANAGE}}: Ereignisprotokoll der Alarmanlage
+
+Den eigenen Administrator-Status kannst du nicht entziehen.
+
+## Als jemand anderes ansehen {#impersonate}
+
+{{t:users.impersonate}} zeigt dir den Mitgliederbereich so, wie dieser Benutzer ihn sieht, zum Beispiel um bei einer Frage zu helfen. Was du dabei einträgst, zählt als seine Eingabe. Mit {{t:nav.stopImpersonation}} oben in der Kopfzeile kehrst du zurück.
+
+## Admin-Zugang {#access}
+
+Für andere Administratoren erzeugst du hier einen [Link](help:login/admin#invitation), mit dem sie ihren Admin-Zugang einrichten.
+
+## Trophäen {#achievements}
+
+Das Fenster zeigt, welche Trophäen ein Benutzer hat und wofür es jede gibt. Du kannst eine von Hand vergeben oder eine versehentlich vergebene zurücknehmen.
+
+## Benutzer löschen {#delete}
+
+Das Konto wird unkenntlich gemacht, und die Person kann sich nicht mehr anmelden. Ihre Einträge in Checklisten, Windenbuch und Wartung bleiben mit ihrem Namen erhalten. Administratoren und das eigene Konto lassen sich nicht löschen.
+
+> Konten ohne Eintrag in der Mitgliederliste werden jede Nacht automatisch gelöscht, ausgenommen die von Administratoren.
