@@ -2,9 +2,7 @@ package de.ct.manager.schedule.participant;
 
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -50,7 +48,7 @@ public class Participant extends AbstractPersistentEntity {
 
     @Column
     @NotNull
-    private Date dateOfBirth;
+    private LocalDate dateOfBirth;
 
     /** Actual member status of the club (Vereinsflieger "Mitgliedsstatus", e.g. "Aktiv"); see {@link MemberStatus}. */
     @Column(name = "member_status", length = MemberStatus.NAME_LENGTH)
@@ -133,14 +131,8 @@ public class Participant extends AbstractPersistentEntity {
     }
 
     @JsonIgnore
-    public int getCurrentAge() {
-        return Period.between(dateOfBirth.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()).getYears();
-    }
-
-    @JsonIgnore
     public int getAgeAtDate(LocalDate date) {
-        return Period.between(dateOfBirth.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(),
-            date).getYears();
+        return Period.between(dateOfBirth, date).getYears();
     }
 
     @Override
@@ -175,7 +167,7 @@ public class Participant extends AbstractPersistentEntity {
         if (!getEmail().equals(other.getEmail())) {
             fields.add("email");
         }
-        if (!toLocalDate(getDateOfBirth()).equals(toLocalDate(other.getDateOfBirth()))) {
+        if (!getDateOfBirth().equals(other.getDateOfBirth())) {
             fields.add("dateOfBirth");
         }
         if (other.getMemberSince() != null && !other.getMemberSince().equals(getMemberSince())) {
@@ -188,9 +180,5 @@ public class Participant extends AbstractPersistentEntity {
             fields.add("services");
         }
         return fields;
-    }
-
-    private static LocalDate toLocalDate(Date date) {
-        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

@@ -36,6 +36,7 @@ import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.user.UserRepository;
+import de.ct.manager.schedule.util.ClubClock;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -66,7 +67,7 @@ class VFMemberImportServiceUnitTest {
                 org.mockito.Mockito.mock(UserRepository.class), memberStatusService,
                 new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
         importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,
-                memberStatusService, "Europe/Berlin");
+                memberStatusService, new ClubClock("Europe/Berlin"));
         // as the schedule administrators configured them: "Fördernd" is not on the plans, "Ehrenmitglied" is unknown
         when(memberStatusRepository.findAll()).thenReturn(List.of(
                 new MemberStatus("Aktiv", true, true, 0), new MemberStatus("Aktiv auf Probe", true, true, 1),
@@ -140,7 +141,7 @@ class VFMemberImportServiceUnitTest {
         existing.setFirstname("Max");
         existing.setLastname("Powers");
         existing.setEmail("Max@Test.de");
-        existing.setDateOfBirth(java.util.Date.from(LocalDate.of(1980, 4, 12).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()));
+        existing.setDateOfBirth(LocalDate.of(1980, 4, 12));
         existing.setServices(List.of(kitchen));
         Participant gone = new Participant();
         gone.setEmail("gone@test.de");

@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.participant;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.assertj.core.api.Assertions;
@@ -133,7 +133,7 @@ class ParticipantIntegrationTest extends AbstractIntegrationTest {
         newby.setFirstname("Donald");
         newby.setLastname("Duck");
         newby.setEmail("therealdonald@theworld.com");
-        newby.setDateOfBirth(new Date());
+        newby.setDateOfBirth(LocalDate.now());
         newby.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
 
         HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(newby), createHeadersWithToken(UserRole.ROLE_ADMIN));

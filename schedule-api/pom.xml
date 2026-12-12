@@ -33,11 +33,15 @@
 
 		<jsonwebtoken.version>0.13.0</jsonwebtoken.version>
 		<itext.version>9.8.1</itext.version>
+		<archunit.version>1.4.2</archunit.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
 
 		<!-- surefire: tests tagged "postgres" need a container runtime, see the profile postgres -->
 		<tests.groups></tests.groups>
 		<tests.excludedGroups>postgres</tests.excludedGroups>
+		<!-- time zone of the JVM running the tests: far away from the club, so that nothing depends on the one of the
+		     server unnoticed; another one: -Dtests.timezone=Pacific/Honolulu -->
+		<tests.timezone>Pacific/Kiritimati</tests.timezone>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -188,6 +192,12 @@
 			<artifactId>testcontainers-junit-jupiter</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit-junit5</artifactId>
+			<version>${archunit.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -197,6 +207,8 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
+					<!-- spring-boot:run like production, see the Dockerfile -->
+					<jvmArguments>-Duser.timezone=UTC</jvmArguments>
 					<excludes>
 						<exclude>
 							<groupId>org.projectlombok</groupId>
@@ -212,6 +224,7 @@
 					<!-- tests that need a container runtime only run with -Ppostgres -->
 					<groups>${tests.groups}</groups>
 					<excludedGroups>${tests.excludedGroups}</excludedGroups>
+					<argLine>-Duser.timezone=${tests.timezone}</argLine>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -238,6 +251,8 @@
 			<properties>
 				<tests.groups>postgres</tests.groups>
 				<tests.excludedGroups></tests.excludedGroups>
+				<!-- as in production: the migration reads the old timestamps in the time zone of the JVM -->
+				<tests.timezone>UTC</tests.timezone>
 			</properties>
 		</profile>
 		<!-- The IDE's background compiler (m2e, used by the VS Code Java extension) must not share

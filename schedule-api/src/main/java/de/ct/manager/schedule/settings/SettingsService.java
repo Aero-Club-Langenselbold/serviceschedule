@@ -3,7 +3,6 @@ package de.ct.manager.schedule.settings;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -172,15 +171,15 @@ public class SettingsService {
         return commonSettingsRepository.saveAll(commonSettings);
     }
 
-    public List<LocalDate> calculateHolidayDates(List<Holiday> holidays, Date dateFrom, Date dateTo) {
-        if (dateFrom == null || dateTo == null || holidays == null || holidays.isEmpty() || dateFrom.after(dateTo)) {
+    public List<LocalDate> calculateHolidayDates(List<Holiday> holidays, LocalDate dateFrom, LocalDate dateTo) {
+        if (dateFrom == null || dateTo == null || holidays == null || holidays.isEmpty() || dateFrom.isAfter(dateTo)) {
             return Collections.emptyList();
         }
 
         List<LocalDate> holidayDates = new ArrayList<>();
 
-        int yearFrom = dateFrom.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate().getYear();
-        int yearTo = dateTo.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate().getYear();
+        int yearFrom = dateFrom.getYear();
+        int yearTo = dateTo.getYear();
 
         while (yearFrom <= yearTo) {
             LocalDate easter = calculateEaster(yearFrom);
@@ -219,8 +218,8 @@ public class SettingsService {
                     }
                 }
 
-                if (holidayDate != null && !holidayDate.isBefore(dateFrom.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate())
-                        && !holidayDate.isAfter(dateTo.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate())) {
+                if (holidayDate != null && !holidayDate.isBefore(dateFrom)
+                        && !holidayDate.isAfter(dateTo)) {
                     holidayDates.add(holidayDate);
                 }
             }

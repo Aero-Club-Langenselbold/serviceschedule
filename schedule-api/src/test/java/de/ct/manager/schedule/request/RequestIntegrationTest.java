@@ -1,5 +1,7 @@
 package de.ct.manager.schedule.request;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.assertj.core.api.Assertions;
@@ -180,6 +182,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(request.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(request.getBody().getStatus()).isEqualTo(RequestStatus.OPEN);
         Assertions.assertThat(request.getBody().isEditable()).isTrue();
+        Assertions.assertThat(request.getBody().getCreatedAt()).isCloseTo(Instant.now(), Assertions.within(1, ChronoUnit.MINUTES));
 
         // the author is the member of the signed in user (e-mail ignoring case), who finds it in their list
         ResponseEntity<List<Request>> response = restTemplate.exchange(

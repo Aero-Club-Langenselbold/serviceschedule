@@ -8,11 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,8 +78,8 @@ class PlanServiceUnitTest {
         Plan plan = new Plan();
         plan.setName("Anger Management");
         plan.setDescription("What the world could look like if we all just got along.");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
 
         when(planRepository.findById("1")).thenReturn(Optional.of(plan));
         when(planRepository.findById("0")).thenReturn(Optional.empty());
@@ -95,8 +93,8 @@ class PlanServiceUnitTest {
         Plan plan = new Plan();
         plan.setName("Anger Management");
         plan.setDescription("What the world could look like if we all just got along.");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
 
         when(planRepository.save(plan)).thenReturn(plan);
 
@@ -108,8 +106,8 @@ class PlanServiceUnitTest {
         Plan plan = new Plan();
         plan.setName("Anger Management");
         plan.setDescription("What the world could look like if we all just got along.");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
 
         when(planRepository.findById("1")).thenReturn(Optional.of(plan));
         when(planRepository.findById("0")).thenReturn(Optional.empty());
@@ -168,7 +166,7 @@ class PlanServiceUnitTest {
         participant.setFirstname("M");
         participant.setLastname(status);
         participant.setEmail(java.util.UUID.randomUUID() + "@test.de");
-        participant.setDateOfBirth(new Date());
+        participant.setDateOfBirth(LocalDate.now());
         participant.setMemberStatus(status);
         participant.setAvailabilityOverride(override);
         participant.setServices(List.of(services));
@@ -446,10 +444,10 @@ class PlanServiceUnitTest {
 
         List<DateParticipantAvailability> participantAvailability = new ArrayList<>();
         for (ParticipantAssignment pa : dummyData.getParticipantAvailability()) {
-            for (Date date : pa.getDatesAvailable()) {
+            for (LocalDate date : pa.getDatesAvailable()) {
                 participantAvailability.add(new DateParticipantAvailability(date, null, pa.getParticipant(), dummyData.getPlan()));
             }
-            for (Pair<Date, Service> date : pa.getDatesRequested()) {
+            for (Pair<LocalDate, Service> date : pa.getDatesRequested()) {
                 participantAvailability.add(new DateParticipantAvailability(date.getFirst(), date.getSecond(), pa.getParticipant(), dummyData.getPlan()));
             }
         }
@@ -469,8 +467,8 @@ class PlanServiceUnitTest {
             Plan plan = new Plan();
             plan.setName("Anger Management " + i);
             plan.setDescription("What the world could look like if we all just got along.");
-            plan.setDateFrom(new Date());
-            plan.setDateUntil(new Date());
+            plan.setDateFrom(LocalDate.now());
+            plan.setDateUntil(LocalDate.now());
             plans.add(plan);
         }
 
@@ -494,7 +492,7 @@ class PlanServiceUnitTest {
         private Plan plan;
         private List<ServiceDate> serviceDates;
         private List<Service> services;
-        private List<Date> assignableDates;
+        private List<LocalDate> assignableDates;
         private List<ParticipantAssignment> participantAvailability;
 
         private int limitedMaximum;
@@ -516,17 +514,17 @@ class PlanServiceUnitTest {
             this.plan = new Plan();
             this.plan.setName("Anger Management");
             this.plan.setDescription("What the world could look like if we all just got along.");
-            this.plan.setDateFrom(new Date());
-            this.plan.setDateUntil(new Date());
+            this.plan.setDateFrom(LocalDate.now());
+            this.plan.setDateUntil(LocalDate.now());
         }
 
         private void generateDummyServiceDates() {
             this.serviceDates = new ArrayList<>();
 
-            for (Date date : this.assignableDates) {
+            for (LocalDate date : this.assignableDates) {
                 for (Service service : this.services) {
                     // the "fancy funky service" requires 2 participants on sundays
-                    if (service.getServicename().equals("Fancy Funky Service") && date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().getDayOfWeek() == DayOfWeek.SUNDAY) {
+                    if (service.getServicename().equals("Fancy Funky Service") && date.getDayOfWeek() == DayOfWeek.SUNDAY) {
                         this.serviceDates.add(new ServiceDate(date, service, 2, LocalTime.of(10, 0), LocalTime.of(12, 0)));
                     } else {
                         this.serviceDates.add(new ServiceDate(date, service, 1, LocalTime.of(10, 0), LocalTime.of(12, 0)));
@@ -560,7 +558,7 @@ class PlanServiceUnitTest {
             LocalDate currentDate = startDate;
             while (!currentDate.isAfter(endDate)) {
                 if (currentDate.getDayOfWeek() == DayOfWeek.SATURDAY || currentDate.getDayOfWeek() == DayOfWeek.SUNDAY) {
-                    assignableDates.add(Date.from(currentDate.atStartOfDay(ZoneId.systemDefault()).toInstant()));
+                    assignableDates.add(currentDate);
                 }
                 currentDate = currentDate.plusDays(1);
             }
@@ -579,7 +577,7 @@ class PlanServiceUnitTest {
                 participant.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
                 participant.setEmail("john.doe." + i + "@funwithflags.com");
                 // create 5 minors (under the age of 18): Birthyear starting 13 years before 2020 increasing by 1 year each loop
-                participant.setDateOfBirth(Date.from(LocalDate.of(2020, Month.APRIL, 1).minusYears(13 + i).atStartOfDay(ZoneId.systemDefault()).toInstant()));
+                participant.setDateOfBirth(LocalDate.of(2020, Month.APRIL, 1).minusYears(13 + i));
 
                 participants.add(participant);
             }
@@ -616,27 +614,27 @@ class PlanServiceUnitTest {
             }
 
             // every sunday
-            List<Date> assignableSundays = assignableDates.stream()
-                .filter(j -> j.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().getDayOfWeek() == DayOfWeek.SUNDAY)
+            List<LocalDate> assignableSundays = assignableDates.stream()
+                .filter(j -> j.getDayOfWeek() == DayOfWeek.SUNDAY)
                 .toList();
             Assertions.assertThat(assignableSundays).hasSize(26);
             // every saturday
-            List<Date> assignableSaturdays = assignableDates.stream()
-                .filter(j -> j.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().getDayOfWeek() == DayOfWeek.SATURDAY)
+            List<LocalDate> assignableSaturdays = assignableDates.stream()
+                .filter(j -> j.getDayOfWeek() == DayOfWeek.SATURDAY)
                 .toList();
             Assertions.assertThat(assignableSaturdays).hasSize(26);
 
             // requested dates for special requests
-            List<Pair<Date, Service>> assignableSpecialRequestDates14 = new ArrayList<>();
-            for (Date date : assignableDates.subList(5, 7)) {
+            List<Pair<LocalDate, Service>> assignableSpecialRequestDates14 = new ArrayList<>();
+            for (LocalDate date : assignableDates.subList(5, 7)) {
                 assignableSpecialRequestDates14.add(Pair.of(date, this.services.get(0)));
             }
-            List<Pair<Date, Service>> assignableSpecialRequestDates18 = new ArrayList<>();
-            for (Date date : assignableDates.subList(5, 6)) {
+            List<Pair<LocalDate, Service>> assignableSpecialRequestDates18 = new ArrayList<>();
+            for (LocalDate date : assignableDates.subList(5, 6)) {
                 assignableSpecialRequestDates18.add(Pair.of(date, this.services.get(0)));
             }
-            List<Pair<Date, Service>> assignableSpecialRequestDates21 = new ArrayList<>();
-            for (Date date : assignableDates.subList(6, 8)) {
+            List<Pair<LocalDate, Service>> assignableSpecialRequestDates21 = new ArrayList<>();
+            for (LocalDate date : assignableDates.subList(6, 8)) {
                 assignableSpecialRequestDates21.add(Pair.of(date, this.services.get(1)));
             }
 

@@ -258,7 +258,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     void testRemovingAParticipantKeepsPlanEntriesAndRequestsWithTheName() throws Exception {
         jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('7001', 0, 'Flugleiter', false)");
         jdbcTemplate.update("INSERT INTO plan (id, version, name, description, date_from, date_until, published) "
-                + "VALUES ('7100', 0, 'Saison', 'x', '2030-04-01 00:00:00', '2030-10-01 00:00:00', true)");
+                + "VALUES ('7100', 0, 'Saison', 'x', '2030-04-01', '2030-10-01', true)");
         jdbcTemplate.update("INSERT INTO plan_entry (id, version, start_time, end_time, service_id, participant_id, plan_id) "
                 + "VALUES ('7200', 0, '2030-05-01 09:00:00', '2030-05-01 17:00:00', '7001', ?, '7100')", MEMBER_PARTICIPANT_ID);
         jdbcTemplate.update("INSERT INTO request (id, version, headline, description, type, status, participant_id, created_at) "

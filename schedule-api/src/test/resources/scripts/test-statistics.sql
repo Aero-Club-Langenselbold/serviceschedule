@@ -122,8 +122,8 @@ INSERT INTO participant_service (participant_id, service_id, min_assignments, ma
     ('st-p2', 'st-sv2', 0, NULL),
     ('st-p4', 'st-sv1', 0, NULL);
 INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES
-    ('st-pl1', 0, 'Saison 2025', NULL, '2025-03-01 00:00:00', '2025-10-31 00:00:00', true),
-    ('st-pl2', 0, 'Entwurf 2025', NULL, '2025-07-01 00:00:00', '2025-07-31 00:00:00', false);
+    ('st-pl1', 0, 'Saison 2025', NULL, '2025-03-01', '2025-10-31', true),
+    ('st-pl2', 0, 'Entwurf 2025', NULL, '2025-07-01', '2025-07-31', false);
 INSERT INTO plan_entry (id, version, start_time, end_time, service_id, participant_id, participant_name, plan_id) VALUES
     ('st-e1', 0, '2025-05-03 09:00:00', '2025-05-03 18:00:00', 'st-sv1', 'st-p1', NULL, 'st-pl1'),
     ('st-e2', 0, '2025-05-03 09:00:00', '2025-05-03 18:00:00', 'st-sv2', 'st-p2', NULL, 'st-pl1'),

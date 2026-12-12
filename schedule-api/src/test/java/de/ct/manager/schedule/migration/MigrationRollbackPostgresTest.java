@@ -119,6 +119,50 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU3_47_pointsInTimeKeepTheirMoment() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("3.47").migrate();
+
+        // read as the wall clock time of the server (UTC), so the moment is the same
+        Assertions.assertThat(query("SELECT to_char(granted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') FROM participant_winch_role WHERE id = 'wr-student'"))
+            .containsExactly("2026-07-01 22:15:30.123456");
+        // new state: a moment written with another offset
+        execute("UPDATE auth_user SET deleted_at = TIMESTAMP WITH TIME ZONE '2026-12-01 10:00:00+05' WHERE id = 'u-gone'");
+
+        rollBackToReference();
+
+        Assertions.assertThat(query("SELECT deleted_at::text FROM auth_user WHERE id = 'u-gone'")).containsExactly("2026-12-01 05:00:00");
+        execute("UPDATE auth_user SET deleted_at = TIMESTAMP '2026-01-01 10:00:00' WHERE id = 'u-gone'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    @Test
+    void testV3_48_plansGetTheDaysThatWereChosen() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        // as the user interface sent them: midnight in Germany, 22:00 UTC in summer and 23:00 in winter
+        execute("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES "
+                        + "('plan-shifted', 0, 'Zweites Halbjahr', '2026-06-30 22:00:00', '2026-10-30 23:00:00', true)",
+                "INSERT INTO plan_aud (id, rev, revtype, name, date_from, date_until) VALUES "
+                        + "('plan-shifted', 1000, 0, 'Zweites Halbjahr', '2026-06-30 22:00:00', NULL)");
+
+        flyway("3.48").migrate();
+
+        String days = "SELECT date_from || ' ' || date_until FROM plan WHERE id = '%s'";
+        Assertions.assertThat(query(days.formatted("plan-shifted"))).containsExactly("2026-07-01 2026-10-31");
+        Assertions.assertThat(query(days.formatted("plan-1"))).containsExactly("2026-01-01 2026-06-30");
+        Assertions.assertThat(query("SELECT date_from::text FROM plan_aud WHERE id = 'plan-shifted'")).containsExactly("2026-07-01");
+        execute("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('plan-new', 0, 'Neu', '2027-01-01', '2027-06-30', false)");
+
+        rollBackToReference();
+
+        // the days stay the right ones, at midnight
+        Assertions.assertThat(query(days.formatted("plan-shifted"))).containsExactly("2026-07-01 00:00:00 2026-10-31 00:00:00");
+        Assertions.assertThat(query(days.formatted("plan-new"))).containsExactly("2027-01-01 00:00:00 2027-06-30 00:00:00");
+        execute("DELETE FROM plan WHERE id IN ('plan-shifted', 'plan-new')", "DELETE FROM plan_aud WHERE id = 'plan-shifted'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     private String passwordOf(String userId) throws SQLException {
         return query("SELECT password FROM auth_user WHERE id = '" + userId + "'").getFirst();
     }

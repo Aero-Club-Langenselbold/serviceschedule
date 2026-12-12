@@ -103,7 +103,7 @@ const options = [
 
 const isSaved = computed(() => !dirty.value && data.value.some(row => row.preferencesSaved))
 
-const formatDate = (date: string) => new Date(date).toLocaleDateString(locale.value, {
+const formatDate = (date: string) => formatDay(date, locale.value, {
   weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit'
 })
 
@@ -143,7 +143,7 @@ const fetchData = async () => {
       onSchedule.value = false
     } else {
       onSchedule.value = true
-      planData.value?.serviceDates.sort((a: ServiceDate, b: ServiceDate) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      planData.value?.serviceDates.sort((a: ServiceDate, b: ServiceDate) => a.date.localeCompare(b.date))
       // Eliminate duplicate entries
       const uniqueDates = new Set<string>()
       planData.value?.serviceDates.forEach((serviceDate: any) => {
@@ -204,7 +204,7 @@ const savePreferences = async () => {
     .filter(row => row.currentState === 'yes' || row.currentState === 'please')
     .map(row => {
       return {
-        date: new Date(row.date),
+        date: row.date,
         requestedService: row.selectedService,
         participant: {
           id: row.participant.id

@@ -12,10 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -189,12 +188,10 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
     private List<DateParticipantAvailability> generatePlanDetails(Service s1, Service s2, Participant p1, Participant p2) {
         List<DateParticipantAvailability> dpa = new ArrayList<>();
 
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(2020, 01, 01, 0, 0, 0);
+        LocalDate date = LocalDate.of(2020, 2, 1);
 
-        ServiceDate serviceDate1 = new ServiceDate(calendar.getTime(), s1, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
-        calendar.add(Calendar.DAY_OF_MONTH, 1);
-        ServiceDate serviceDate2 = new ServiceDate(calendar.getTime(), s2, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
+        ServiceDate serviceDate1 = new ServiceDate(date, s1, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
+        ServiceDate serviceDate2 = new ServiceDate(date.plusDays(1), s2, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
 
         dpa.add(new DateParticipantAvailability(serviceDate1.getDate(), null, p1, null));
         dpa.add(new DateParticipantAvailability(serviceDate2.getDate(), null, p2, null));
@@ -206,8 +203,8 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
         Plan plan = new Plan();
         plan.setName("Anger Management " + index);
         plan.setDescription("What the world could look like if we all just got along.");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
 
         return plan;
     }
@@ -220,25 +217,20 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
     }
 
     private List<ServiceDate> generateServiceDates(Service s1, Service s2) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(2020, 01, 01, 0, 0, 0);
+        LocalDate date = LocalDate.of(2020, 2, 1);
 
-        ServiceDate serviceDate1 = new ServiceDate(calendar.getTime(), s1, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
-        calendar.add(Calendar.DAY_OF_MONTH, 1);
-        ServiceDate serviceDate2 = new ServiceDate(calendar.getTime(), s2, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
+        ServiceDate serviceDate1 = new ServiceDate(date, s1, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
+        ServiceDate serviceDate2 = new ServiceDate(date.plusDays(1), s2, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
 
         return List.of(serviceDate1, serviceDate2);
     }
 
     private Participant generateParticipant(int index) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(2000, 01, 01, 0, 0, 0);
-
         Participant participant = new Participant();
         participant.setFirstname("Donald");
         participant.setLastname("Duck No. " + index);
         participant.setEmail("donald.duck@angermanagementissues.com");
-        participant.setDateOfBirth(calendar.getTime());
+        participant.setDateOfBirth(LocalDate.of(2000, 2, 1));
 
         return participant;
     }

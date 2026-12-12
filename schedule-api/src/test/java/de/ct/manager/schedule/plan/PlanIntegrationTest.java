@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -132,8 +130,8 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
         Plan newby = new Plan();
         newby.setName("Anger Management");
         newby.setDescription("What the world could look like if we all just got along.");
-        newby.setDateFrom(new Date());
-        newby.setDateUntil(new Date());
+        newby.setDateFrom(LocalDate.now());
+        newby.setDateUntil(LocalDate.now());
         newby.setEntries(new HashSet<>());
 
         PlanEntry entry = new PlanEntry();
@@ -223,8 +221,8 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
         Plan newby = new Plan();
         newby.setName("Anger Management");
         newby.setDescription("What the world could look like if we all just got along.");
-        newby.setDateFrom(new Date());
-        newby.setDateUntil(new Date());
+        newby.setDateFrom(LocalDate.now());
+        newby.setDateUntil(LocalDate.now());
 
         HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(newby), createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -262,12 +260,11 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
         List<Participant> participants = participantResponse.getBody();
 
         // generate plan entries
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(2020, 01, 01, 0, 0, 0);
+        LocalDate date = LocalDate.of(2020, 2, 1);
         // add service dates
         List<ServiceDate> sds = new ArrayList<>();
         for (Service s : services) {
-            ServiceDate sd = new ServiceDate(calendar.getTime(), s, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
+            ServiceDate sd = new ServiceDate(date, s, 1, LocalTime.of(10, 0), LocalTime.of(12, 0));
             sd.setPlan(plan.getBody());
             sds.add(sd);
         }
@@ -280,7 +277,7 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
             new ParameterizedTypeReference<List<ServiceDate>>() {});
         // add availability dates
         for (Participant p : participants) {
-            DateParticipantAvailability availability = new DateParticipantAvailability(calendar.getTime(), null, p, plan.getBody());
+            DateParticipantAvailability availability = new DateParticipantAvailability(date, null, p, plan.getBody());
             entity = new HttpEntity<>(objectMapper.writeValueAsString(List.of(availability)), createHeadersWithToken(UserRole.ROLE_ADMIN));
 
             restTemplate.exchange(
@@ -390,5 +387,27 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
             new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_USER)), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         Assertions.assertThat(restTemplate.exchange(createURLWithPort("plan/unfilled/nope"), HttpMethod.GET,
             new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN)), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    @Sql(statements = "DELETE FROM plan", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testTheBoundsOfAPlanArePlainDays() throws Exception {
+        Map<String, Object> saved = savePlan("2026-07-01", "2026-10-31");
+        Assertions.assertThat(saved).containsEntry("dateFrom", "2026-07-01").containsEntry("dateUntil", "2026-10-31");
+
+        // a browser that still runs the former user interface sends points in time: the UTC day counts
+        saved = savePlan("2026-07-01T00:00:00.000Z", "2026-10-31T00:00:00.000Z");
+        Assertions.assertThat(saved).containsEntry("dateFrom", "2026-07-01").containsEntry("dateUntil", "2026-10-31");
+    }
+
+    private Map<String, Object> savePlan(String from, String until) {
+        ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+            createURLWithPort("plan/") + "save",
+            HttpMethod.POST,
+            new HttpEntity<>("{\"name\": \"Halbjahr\", \"dateFrom\": \"" + from + "\", \"dateUntil\": \"" + until + "\"}",
+                createHeadersWithToken(UserRole.ROLE_ADMIN)),
+            new ParameterizedTypeReference<Map<String, Object>>() {});
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return response.getBody();
     }
 }

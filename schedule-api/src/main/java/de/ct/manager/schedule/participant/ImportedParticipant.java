@@ -1,7 +1,6 @@
 package de.ct.manager.schedule.participant;
 
 import java.time.LocalDate;
-import java.util.Date;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
@@ -16,7 +15,7 @@ public record ImportedParticipant(
         @NotBlank @Size(max = 50) String firstname,
         @NotBlank @Size(max = 50) String lastname,
         @NotBlank @Size(max = 150) String email,
-        @NotNull Date dateOfBirth,
+        @NotNull LocalDate dateOfBirth,
         LocalDate memberSince,
         @Size(max = MemberStatus.NAME_LENGTH) String memberStatus,
         List<String> serviceIds) {

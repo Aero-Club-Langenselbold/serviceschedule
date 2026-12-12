@@ -6,10 +6,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -72,7 +70,7 @@ class PlanServiceInvariantUnitTest {
         for (LocalDate day : days) {
             for (Service service : services) {
                 if (random.nextInt(4) > 0) {
-                    serviceDates.add(new ServiceDate(toDate(day), service, 1 + random.nextInt(3), LocalTime.of(9, 0), LocalTime.of(17, 0)));
+                    serviceDates.add(new ServiceDate(day, service, 1 + random.nextInt(3), LocalTime.of(9, 0), LocalTime.of(17, 0)));
                 }
             }
         }
@@ -84,7 +82,7 @@ class PlanServiceInvariantUnitTest {
             participant.setFirstname("P" + i);
             participant.setLastname("Seed" + seed);
             participant.setEmail("p" + i + "@test.de");
-            participant.setDateOfBirth(toDate(START.minusYears(12 + random.nextInt(50)).minusDays(random.nextInt(365))));
+            participant.setDateOfBirth(START.minusYears(12 + random.nextInt(50)).minusDays(random.nextInt(365)));
             int max = random.nextInt(4) == 0 ? 1 + random.nextInt(4) : 0;
             int min = random.nextInt(3);
             List<Service> own = new ArrayList<>(services);
@@ -102,10 +100,10 @@ class PlanServiceInvariantUnitTest {
             for (LocalDate day : days) {
                 int answer = random.nextInt(10);
                 if (answer < 5) {
-                    availabilities.add(new DateParticipantAvailability(toDate(day), null, participant, plan));
+                    availabilities.add(new DateParticipantAvailability(day, null, participant, plan));
                 } else if (answer == 5) {
                     Service requested = participantServices.get(random.nextInt(participantServices.size()));
-                    availabilities.add(new DateParticipantAvailability(toDate(day), requested, participant, plan));
+                    availabilities.add(new DateParticipantAvailability(day, requested, participant, plan));
                 }
             }
         }
@@ -113,7 +111,7 @@ class PlanServiceInvariantUnitTest {
         Plan result = generate(plan, serviceDates, availabilities);
 
         Map<Pair<LocalDate, String>, Integer> required = serviceDates.stream().collect(Collectors.toMap(
-            sd -> Pair.of(toLocalDate(sd.getDate()), sd.getService().getId()), ServiceDate::getMandatoryAssignees));
+            sd -> Pair.of(sd.getDate(), sd.getService().getId()), ServiceDate::getMandatoryAssignees));
         Map<Pair<LocalDate, String>, Long> assigned = result.getEntries().stream().collect(Collectors.groupingBy(
             entry -> Pair.of(entry.getStartTime().toLocalDate(), entry.getService().getId()), Collectors.counting()));
         assigned.forEach((key, count) -> Assertions.assertThat(count)
@@ -127,7 +125,7 @@ class PlanServiceInvariantUnitTest {
         java.util.Set<String> requestedDay = new java.util.HashSet<>();
         java.util.Set<String> requests = new java.util.HashSet<>();
         for (DateParticipantAvailability dpa : availabilities) {
-            String day = dpa.getParticipant().getId() + "|" + toLocalDate(dpa.getDate());
+            String day = dpa.getParticipant().getId() + "|" + dpa.getDate();
             if (dpa.getRequestedService() == null) {
                 plain.add(day);
             } else {
@@ -178,13 +176,5 @@ class PlanServiceInvariantUnitTest {
         PlanService planService = new PlanService(planRepository, serviceDateRepository, availabilityRepository,
             mock(ServiceRepository.class), mock(ParticipantRepository.class), mock(MemberStatusService.class));
         return planService.generatePlan(plan.getId());
-    }
-
-    private static Date toDate(LocalDate date) {
-        return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
-    }
-
-    private static LocalDate toLocalDate(Date date) {
-        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

@@ -387,8 +387,7 @@ const KIND_COLORS: Record<RowKind, 'secondary' | 'warning' | 'error' | 'success'
   new: 'secondary', updated: 'warning', missing: 'error', unchanged: 'success'
 }
 
-const formatDate = (value: Date | string | null | undefined) =>
-  value ? new Date(value).toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+const formatDate = (value: string | null | undefined) => formatDay(value, locale.value)
 const serviceNames = (participant: Participant | null) => participant?.participantServices?.map(ps => ps.service.servicename).join(', ') ?? ''
 
 /** A cell: the value, or for a changed field the stored value struck through above the one of the import. */

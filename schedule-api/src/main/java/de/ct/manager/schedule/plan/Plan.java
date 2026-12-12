@@ -1,7 +1,6 @@
 package de.ct.manager.schedule.plan;
 
-import java.time.ZoneId;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,11 +37,11 @@ public class Plan extends AbstractPersistentEntity {
 
     @Column
     @NotNull
-    private Date dateFrom;
+    private LocalDate dateFrom;
 
     @Column
     @NotNull
-    private Date dateUntil;
+    private LocalDate dateUntil;
 
     @Column
     private boolean published;
@@ -63,10 +62,9 @@ public class Plan extends AbstractPersistentEntity {
     }
 
     @JsonIgnore
-    public List<Date> getAllDates() {
+    public List<LocalDate> getAllDates() {
         return entries.stream()
-            .map(entry -> entry.getStartTime().toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant())
-            .map(Date::from)
+            .map(entry -> entry.getStartTime().toLocalDate())
             .distinct()
             .sorted()
             .toList();

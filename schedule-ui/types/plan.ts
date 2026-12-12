@@ -5,8 +5,9 @@ type Plan = {
     id: string
     name: string
     description: string
-    dateFrom: Date | null
-    dateUntil: Date | null
+    /** First and last day (yyyy-MM-dd), both included. */
+    dateFrom: string | null
+    dateUntil: string | null
     published: boolean
     entries: PlanEntry[]
     serviceDates: ServiceDate[]

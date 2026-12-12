@@ -127,13 +127,6 @@ function debounce(func: (...args: any[]) => void, wait: number) {
   }
 }
 
-/** Value for `<input type="date">`: the stored timestamp or an already picked `yyyy-mm-dd`. */
-const toDateInputValue = (value: Date | string | undefined) => {
-  if (!value) return ''
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  return new Date(value).toLocaleDateString('en-CA')
-}
-
 const fetchDataDebounced = debounce(() => {
   fetchData()
 }, 500)
@@ -214,21 +207,17 @@ const columns = computed<TableColumn<Participant>[]>(() => {
 
         return isEditing.value ?
           h(UInput, {
-            modelValue: toDateInputValue(editedRows[rowId]?.dateOfBirth),
+            modelValue: editedRows[rowId]?.dateOfBirth ?? '',
             type: 'date',
             class: 'min-w-36',
-            'onUpdate:modelValue': (value: Date) => {
+            'onUpdate:modelValue': (value: string) => {
               if (!editedRows[rowId]) {
                 editedRows[rowId] = { ...row.original }
               }
               editedRows[rowId].dateOfBirth = value
             }
           }) :
-          new Date(row.getValue('dateOfBirth')).toLocaleString(locale.value, {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-          })
+          formatDay(row.getValue('dateOfBirth') as string, locale.value)
       }
     }, {
       accessorKey: 'memberSince',
@@ -251,7 +240,7 @@ const columns = computed<TableColumn<Participant>[]>(() => {
               editedRows[rowId].memberSince = value || null
             }
           }) :
-          (value ? new Date(value).toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
+          formatDay(value, locale.value)
       }
     }, {
       accessorKey: 'memberStatus',

@@ -1,9 +1,7 @@
 package de.ct.manager.schedule.plugins.vf;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
@@ -30,6 +27,7 @@ import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.participant.ParticipantService;
 import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.service.ServiceRepository;
+import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -57,18 +55,18 @@ public class VFMemberImportService {
     private final ParticipantRepository participantRepository;
     private final ServiceRepository serviceRepository;
     private final MemberStatusService memberStatusService;
-    private final ZoneId zone;
+    private final ClubClock clock;
 
     public VFMemberImportService(VFConnector connector, VFApiKeyStore apiKeyStore, ParticipantService participantService,
             ParticipantRepository participantRepository, ServiceRepository serviceRepository, MemberStatusService memberStatusService,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String timezone) {
+            ClubClock clock) {
         this.connector = connector;
         this.apiKeyStore = apiKeyStore;
         this.participantService = participantService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
         this.memberStatusService = memberStatusService;
-        this.zone = ZoneId.of(timezone);
+        this.clock = clock;
     }
 
     /**
@@ -112,7 +110,7 @@ public class VFMemberImportService {
         List<de.ct.manager.schedule.service.Service> services = serviceRepository.findAll();
         Map<String, de.ct.manager.schedule.service.Service> servicesByName = new LinkedHashMap<>();
         services.forEach(service -> servicesByName.putIfAbsent(normalize(service.getServicename()), service));
-        LocalDate today = LocalDate.now(zone);
+        LocalDate today = clock.today();
         MemberStatusService.Rules rules = memberStatusService.rules();
 
         Map<String, int[]> counts = new LinkedHashMap<>();
@@ -179,7 +177,7 @@ public class VFMemberImportService {
         participant.setLastname(member.lastname() == null ? "" : member.lastname());
         // keep the spelling of an existing participant, the import page matches rows by e-mail
         participant.setEmail(participantRepository.findFirstByEmailIgnoreCase(email).map(Participant::getEmail).orElse(email));
-        participant.setDateOfBirth(Date.from(member.birthday().atStartOfDay(ZoneId.systemDefault()).toInstant()));
+        participant.setDateOfBirth(member.birthday());
         participant.setMemberSince(member.memberBegin());
         participant.setMemberStatus(status);
         participant.setRegistrationKey(UUID.randomUUID().toString());

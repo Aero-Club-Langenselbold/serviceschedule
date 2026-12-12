@@ -519,9 +519,10 @@ mockNuxtImport('useAPI', () => {
             // an open plan with service dates on two Saturdays
             const service = { id: 'svc1', servicename: 'Flugleiter' }
             return { data: { value: { id: 'p-details', name: 'Maiplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, entries: [],
-                serviceDates: ['2030-05-04', '2030-05-11'].map((day, index) => ({ id: `sd${index}`, date: `${day}T00:00:00.000Z`, service, mandatoryAssignees: 2, startTime: '09:00', endTime: '17:00' }))
+                serviceDates: ['2030-05-04', '2030-05-11'].map((day, index) => ({ id: `sd${index}`, date: day, service, mandatoryAssignees: 2, startTime: '09:00', endTime: '17:00' }))
             } }, error: {} }
         } else if (url === '/plan/serviceDates/save/p-details') {
+            ;(globalThis as any).__savedServiceDates = options.body
             return { data: { value: null }, error: {} }
         } else if (url === '/plan/fetch/p-removed') {
             // one entry of a participant that was removed (name kept) and one of a still existing participant
@@ -618,17 +619,17 @@ mockNuxtImport('useAPI', () => {
             ] }, error: {} }
         } else if (url.startsWith('/plan/availabilities/')) {
             // Anna answered (one date, one with a wish), Ben did not and can by default, Clara did not and cannot
-            if ((globalThis as any).__matrixEmpty) return { data: { value: { dates: ['2030-05-04T00:00:00.000+00:00'], participants: [], availabilities: [] } }, error: {} }
+            if ((globalThis as any).__matrixEmpty) return { data: { value: { dates: ['2030-05-04'], participants: [], availabilities: [] } }, error: {} }
             return { data: { value: {
-                dates: ['2030-05-04T00:00:00.000+00:00', '2030-05-05T00:00:00.000+00:00'],
+                dates: ['2030-05-04', '2030-05-05'],
                 participants: [
                     { id: 'pa', firstname: 'Anna', lastname: 'Albers', serviceIds: ['svc1'], defaultAvailability: 'AVAILABLE' },
                     { id: 'pb', firstname: 'Ben', lastname: 'Becker', serviceIds: ['svc1', 'svc2'], defaultAvailability: 'AVAILABLE' },
                     { id: 'pc', firstname: 'Clara', lastname: 'Christ', serviceIds: ['svc2'], defaultAvailability: 'UNAVAILABLE' }
                 ],
                 availabilities: [
-                    { participantId: 'pa', date: '2030-05-04T00:00:00.000Z', requestedServiceId: null },
-                    { participantId: 'pa', date: '2030-05-05T00:00:00.000+00:00', requestedServiceId: 'svc1' }
+                    { participantId: 'pa', date: '2030-05-04', requestedServiceId: null },
+                    { participantId: 'pa', date: '2030-05-05', requestedServiceId: 'svc1' }
                 ]
             } }, error: {} }
         } else if (url.startsWith('/plan/participantAvailability/save/')) {

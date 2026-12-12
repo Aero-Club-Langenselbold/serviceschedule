@@ -1,8 +1,6 @@
 package de.ct.manager.schedule.plan;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.Date;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -29,10 +27,10 @@ class PlanHistoryIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES "
             + "('h-a', 0, 'Anna', 'Alt', 'anna@example.org', '1980-01-01'), ('h-b', 0, 'Bert', 'Neu', 'bert@example.org', '1980-01-01')");
         jdbcTemplate.update("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES "
-            + "('h-old', 0, 'Saison 2025', '2025-03-01 00:00:00', '2025-10-31 00:00:00', true), "
-            + "('h-draft', 0, 'Entwurf 2025', '2025-03-01 00:00:00', '2025-10-31 00:00:00', false), "
-            + "('h-now', 0, 'Saison 2026', '2026-03-01 00:00:00', '2026-10-31 00:00:00', true), "
-            + "('h-next', 0, 'Saison 2027', '2027-03-01 00:00:00', '2027-10-31 00:00:00', true)");
+            + "('h-old', 0, 'Saison 2025', '2025-03-01', '2025-10-31', true), "
+            + "('h-draft', 0, 'Entwurf 2025', '2025-03-01', '2025-10-31', false), "
+            + "('h-now', 0, 'Saison 2026', '2026-03-01', '2026-10-31', true), "
+            + "('h-next', 0, 'Saison 2027', '2027-03-01', '2027-10-31', true)");
         // Anna: two services in 2025, one in the draft, one in this plan and one in the next
         jdbcTemplate.update("INSERT INTO plan_entry (id, version, start_time, end_time, service_id, participant_id, plan_id) VALUES "
             + "('h-e1', 0, '2025-05-03 09:00:00', '2025-05-03 18:00:00', 'h-sv', 'h-a', 'h-old'), "
@@ -58,7 +56,7 @@ class PlanHistoryIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testOnlyPublishedPlansBeforeThePlanCount() {
         Plan now = planRepository.findById("h-now").orElseThrow();
-        Date before = Date.from(LocalDate.of(2026, 3, 1).atStartOfDay(ZoneId.systemDefault()).toInstant());
+        LocalDate before = LocalDate.of(2026, 3, 1);
 
         Assertions.assertThat(planRepository.findHistoryEntries(now, before))
             .containsExactlyInAnyOrder(new PlanHistory.Row("h-a", "h-old"), new PlanHistory.Row("h-a", "h-old"));

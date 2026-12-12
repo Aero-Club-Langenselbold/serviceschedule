@@ -3,10 +3,11 @@ import type { Service } from './service'
 
 type ServiceDate = {
     id: string
-    date: Date
+    /** yyyy-MM-dd */
+    date: string
     mandatoryAssignees: number
-    startTime: Date
-    endTime: Date
+    startTime: string
+    endTime: string
     service: Service
     plan: Plan
 }

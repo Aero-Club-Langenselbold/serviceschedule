@@ -3,9 +3,11 @@ import type { Service } from './service'
 
 type PlanEntry = {
     id: string
-    date: Date
-    startTime: Date
-    endTime: Date
+    /** yyyy-MM-dd */
+    date: string
+    /** Local wall clock times without zone (yyyy-MM-ddTHH:mm:ss). */
+    startTime: string
+    endTime: string
     service: Service
     /** null once the participant was removed, participantName keeps the name then */
     participant: Participant | null

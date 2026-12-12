@@ -10,7 +10,8 @@ type Participant = {
     lastname: string
     fullname: string
     email: string
-    dateOfBirth: Date | undefined
+    /** yyyy-MM-dd */
+    dateOfBirth: string | undefined
     // actual member status of the club (Vereinsflieger "Mitgliedsstatus", e.g. "Aktiv")
     memberStatus: string | null
     // overrides the default answer of the member status; null = the one of the status

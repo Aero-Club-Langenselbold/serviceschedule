@@ -1,13 +1,11 @@
 package de.ct.manager.schedule.plan;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -120,7 +118,7 @@ final class PlanBalancer {
         Map<String, Participant> known = new LinkedHashMap<>();
         for (DateParticipantAvailability dpa : availabilities) {
             Participant participant = dpa.getParticipant();
-            LocalDate day = toLocalDate(dpa.getDate());
+            LocalDate day = dpa.getDate();
             known.putIfAbsent(participant.getId(), participant);
             if (dpa.getRequestedService() == null) {
                 availableDays.computeIfAbsent(participant.getId(), id -> new HashSet<>()).add(day);
@@ -479,12 +477,5 @@ final class PlanBalancer {
 
     private static String order(Participant participant) {
         return (participant.getEmail() == null ? "" : participant.getEmail().toLowerCase()) + "|" + participant.getId();
-    }
-
-    // java.sql.Date (as loaded from a DATE column) does not support toInstant()
-    private static LocalDate toLocalDate(Date date) {
-        return date instanceof java.sql.Date sqlDate
-            ? sqlDate.toLocalDate()
-            : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 }

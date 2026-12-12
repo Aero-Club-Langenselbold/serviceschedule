@@ -1,6 +1,5 @@
 package de.ct.manager.schedule.participant;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,10 +45,8 @@ public class DateAssignment {
 
     @Override
     public String toString() {
-        SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
-
         return "DateAssignment{" +
-            "date=" + df.format(serviceDate.getDate()) +
+            "date=" + serviceDate.getDate() +
             ", service=" + serviceDate.getService().getServicename() +
             ", mandatoryAssignees=" + serviceDate.getMandatoryAssignees() +
             ", possibleAssignees=" + possibleAssignees +

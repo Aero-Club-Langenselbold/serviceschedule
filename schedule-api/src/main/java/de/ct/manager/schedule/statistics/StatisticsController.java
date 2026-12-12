@@ -1,9 +1,7 @@
 package de.ct.manager.schedule.statistics;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +16,7 @@ import de.ct.manager.schedule.statistics.StatisticsDtos.InventoryStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.MaintenanceStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ScheduleStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.WinchStatistics;
+import de.ct.manager.schedule.util.ClubClock;
 
 /**
  * Statistics page. Every evaluation is restricted to the administrators of its area (administrators hold every right):
@@ -34,21 +33,21 @@ public class StatisticsController {
     private final DefectInventoryStatisticsService defectInventory;
     private final AlarmStatisticsService alarm;
     private final ScheduleStatisticsService schedule;
-    private final ZoneId zone;
+    private final ClubClock clock;
 
     public StatisticsController(OperationsStatisticsService operations, MaintenanceStatisticsService maintenance,
             DefectInventoryStatisticsService defectInventory, AlarmStatisticsService alarm, ScheduleStatisticsService schedule,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            ClubClock clock) {
         this.operations = operations;
         this.maintenance = maintenance;
         this.defectInventory = defectInventory;
         this.alarm = alarm;
         this.schedule = schedule;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
     }
 
     private StatisticsPeriod period(LocalDate from, LocalDate to) {
-        return StatisticsPeriod.of(from, to, zone);
+        return StatisticsPeriod.of(from, to, clock);
     }
 
     @GetMapping("/winch")
@@ -102,6 +101,6 @@ public class StatisticsController {
     public ScheduleStatistics schedule(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "true") boolean publishedOnly, @RequestParam(required = false) String planId) {
-        return planId != null && !planId.isBlank() ? schedule.plan(planId, zone) : schedule.schedule(period(from, to), publishedOnly);
+        return planId != null && !planId.isBlank() ? schedule.plan(planId, clock.zone()) : schedule.schedule(period(from, to), publishedOnly);
     }
 }

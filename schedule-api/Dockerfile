@@ -10,4 +10,7 @@ WORKDIR /usr/app
 
 RUN touch schedule-api.jar
 
-ENTRYPOINT ["java", "-Djava.net.preferIPv4Stack=true", "-jar", "schedule-api.jar"]
+# no value depends on the time zone of the server (see ClubClock); fixed so that a new base image changes nothing
+ENV TZ=UTC
+
+ENTRYPOINT ["java", "-Duser.timezone=UTC", "-Djava.net.preferIPv4Stack=true", "-jar", "schedule-api.jar"]

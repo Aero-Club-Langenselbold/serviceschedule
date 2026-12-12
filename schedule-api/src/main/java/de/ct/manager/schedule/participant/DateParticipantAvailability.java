@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.participant;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -32,7 +32,7 @@ public class DateParticipantAvailability extends AbstractPersistentEntity {
 
     @Column
     @NotNull
-    private Date date;
+    private LocalDate date;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "requested_service_id")

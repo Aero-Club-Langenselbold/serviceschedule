@@ -3,7 +3,6 @@ package de.ct.manager.schedule.winch;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -21,7 +20,6 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
@@ -47,6 +45,7 @@ import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.ClubClock;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
 import de.ct.manager.schedule.winch.WinchDtos.LogbookTextResponse;
@@ -111,7 +110,7 @@ public class WinchBookService {
     private final MaintenanceAccess access;
     private final WinchBookSettingRepository settingRepository;
     private final MaintenanceAircraftRepository aircraftRepository;
-    private final ZoneId zone;
+    private final ClubClock clock;
     private final AchievementService achievements;
     private final WinchLogbook logbook;
     private final MaintenanceInventoryItemRepository itemRepository;
@@ -127,7 +126,7 @@ public class WinchBookService {
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
             WinchPhotoContentRepository contentRepository, MaintenanceAccess access,
             WinchBookSettingRepository settingRepository, MaintenanceAircraftRepository aircraftRepository,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements, WinchLogbook logbook,
+            ClubClock clock, AchievementService achievements, WinchLogbook logbook,
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository) {
@@ -142,7 +141,7 @@ public class WinchBookService {
         this.access = access;
         this.settingRepository = settingRepository;
         this.aircraftRepository = aircraftRepository;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
         this.achievements = achievements;
         this.logbook = logbook;
         this.itemRepository = itemRepository;
@@ -155,9 +154,9 @@ public class WinchBookService {
         this.logbookTexts = logbookTexts;
     }
 
-    /** The day of the club, independent of the time zone of the server. */
+    /** The day of the club, see {@link ClubClock}. */
     public LocalDate today() {
-        return LocalDate.now(zone);
+        return clock.today();
     }
 
     // --- settings

@@ -1,7 +1,6 @@
 package de.ct.manager.schedule.winch;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,7 +16,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -31,6 +29,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.user.User;
+import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -60,11 +59,11 @@ public class WinchLogbook {
     private final WinchTrainingRepository trainingRepository;
     private final WinchLogbookTexts logbookTexts;
     private final MaintenanceAccess access;
-    private final ZoneId zone;
+    private final ClubClock clock;
 
     public WinchLogbook(LogbookEntryRepository entryRepository, WinchBookSettingRepository settingRepository, WinchDayRepository dayRepository,
             WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository, WinchRopeDayRepository ropeDayRepository,
-            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, ClubClock clock) {
         this.entryRepository = entryRepository;
         this.settingRepository = settingRepository;
         this.dayRepository = dayRepository;
@@ -75,7 +74,7 @@ public class WinchLogbook {
         this.trainingRepository = trainingRepository;
         this.logbookTexts = logbookTexts;
         this.access = access;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
     }
 
     /** The equipment the winch book is linked to, or null. */
@@ -288,7 +287,7 @@ public class WinchLogbook {
             texts.add(lines, WinchLogbookText.ROPE, values("rope", rope.getName(), "launches", launches.getOrDefault(rope.getId(), 0)));
             incidents.stream().filter(incident -> incident.getRope().getId().equals(rope.getId())).forEach(incident -> {
                 String driver = Optional.ofNullable(names.of(incident.getDriver())).map(person -> person.name()).orElse(null);
-                texts.add(lines, WinchLogbookText.INCIDENT, values("time", TIME.format(incident.getCreatedAt().atZone(zone)), "type",
+                texts.add(lines, WinchLogbookText.INCIDENT, values("time", TIME.format(incident.getCreatedAt().atZone(clock.zone())), "type",
                         incident.getType().getName(), "driver", driver, "comment", incident.getComment()));
                 incident.getAnswers().forEach(answer -> texts.add(lines, WinchLogbookText.ANSWER,
                         values("question", answer.getQuestion(), "answer", answerText(texts, answer))));

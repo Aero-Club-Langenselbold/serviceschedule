@@ -2,9 +2,7 @@ package de.ct.manager.schedule.plan;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -301,7 +299,7 @@ class PlanBalancerRangeUnitTest {
     }
 
     private void entry(LocalDate day, Service kind, int assignees, Participant... people) {
-        serviceDates.add(new ServiceDate(toDate(day), kind, assignees, LocalTime.of(10, 0), LocalTime.of(18, 0)));
+        serviceDates.add(new ServiceDate(day, kind, assignees, LocalTime.of(10, 0), LocalTime.of(18, 0)));
         for (Participant participant : people) {
             PlanEntry entry = new PlanEntry();
             entry.setService(kind);
@@ -313,11 +311,11 @@ class PlanBalancerRangeUnitTest {
     }
 
     private void available(Participant participant, LocalDate day) {
-        availabilities.add(new DateParticipantAvailability(toDate(day), null, participant, plan));
+        availabilities.add(new DateParticipantAvailability(day, null, participant, plan));
     }
 
     private void requested(Participant participant, LocalDate day, Service requested) {
-        availabilities.add(new DateParticipantAvailability(toDate(day), requested, participant, plan));
+        availabilities.add(new DateParticipantAvailability(day, requested, participant, plan));
     }
 
     private static Service service(String name) {
@@ -333,14 +331,10 @@ class PlanBalancerRangeUnitTest {
         participant.setFirstname(name);
         participant.setLastname("Test");
         participant.setEmail(name + "@test.de");
-        participant.setDateOfBirth(toDate(D0.minusYears(40)));
+        participant.setDateOfBirth(D0.minusYears(40));
         for (Service service : services) {
             participant.addService(service, min, max);
         }
         return participant;
-    }
-
-    private static Date toDate(LocalDate date) {
-        return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 }

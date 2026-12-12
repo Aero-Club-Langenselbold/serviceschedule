@@ -37,7 +37,7 @@ const route = useRoute()
 const { t, locale } = useI18n()
 
 const userStore = useUserStore()
-const { user } = storeToRefs(userStore)
+const { canManageSchedule } = storeToRefs(userStore)
 
 const UButton = resolveComponent('UButton')
 const UIcon = resolveComponent('UIcon')
@@ -62,11 +62,10 @@ const table = useTemplateRef('table')
 const DAY_COMMENT_MAX_LENGTH = 500
 const dayComments = ref<Record<string, string>>({})
 const commentEditing = reactive<Record<string, { text: string, saving: boolean }>>({})
-const dayKey = (date: Date | string) => new Date(date).toISOString().slice(0, 10)
 
 const tableMeta = {
   class: {
-    tr: (row: { original: PlanTableEntryRow }) => dayComments.value[dayKey(row.original.date)] ? 'bg-warning/10' : ''
+    tr: (row: { original: PlanTableEntryRow }) => dayComments.value[row.original.date] ? 'bg-warning/10' : ''
   }
 }
 
@@ -95,13 +94,13 @@ const saveDayComment = async (key: string) => {
 }
 
 type PlanTableEntryRow = {
-  date: Date,
+  date: string, // yyyy-MM-dd
   service: {
     id: string,
     entryIds: string[],    // all plan entry ids associated with this date
     servicename: string,
-    startTime: Date | undefined,
-    endTime: Date | undefined,
+    startTime: string | undefined,
+    endTime: string | undefined,
     participants: {   // all participants associated with this service and date
       id: string,
       firstname: string,
@@ -138,13 +137,13 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
     header: t('plan.date'),
     meta: { cardTitle: true, class: { td: 'font-medium text-highlighted whitespace-nowrap align-top' } },
     cell: ({ row }: { row: { getValue: (key: string) => any } }) => {
-      const date = new Date(row.getValue('date')).toLocaleString(locale.value, {
+      const date = formatDay(row.getValue('date'), locale.value, {
         weekday: 'short',
         day: '2-digit',
         month: '2-digit',
         year: 'numeric'
       })
-      const key = dayKey(row.getValue('date'))
+      const key = row.getValue('date') as string
       const comment = dayComments.value[key]
       const editing = commentEditing[key]
 
@@ -193,7 +192,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               ])
             : null
         ]),
-        userStore.canManageSchedule
+        canManageSchedule.value
           ? h(UButton, {
               color: 'neutral',
               variant: 'ghost',
@@ -319,17 +318,10 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
       const saveEntry = async () => {
         const planEntry = ref<PlanEntry[]>([])
         await editingState[cellIndex].elements.forEach(async (element: { selectedId: string }) => {
-          const offset = new Date(row.getValue('date')).getTimezoneOffset() / 60
           planEntry.value.push({
             id: '',
-            startTime: new Date(new Date(row.getValue('date')).setHours(
-              parseInt(editingState[cellIndex].startTime.split(':')[0]) - offset,
-              parseInt(editingState[cellIndex].startTime.split(':')[1])
-            )),
-            endTime: new Date(new Date(row.getValue('date')).setHours(
-              parseInt(editingState[cellIndex].endTime.split(':')[0]) - offset,
-              parseInt(editingState[cellIndex].endTime.split(':')[1])
-            )),
+            startTime: `${row.original.date}T${editingState[cellIndex].startTime}:00`,
+            endTime: `${row.original.date}T${editingState[cellIndex].endTime}:00`,
             date: row.original.date,
             // removed participant: no participant, the kept name goes back unchanged
             participantName: removedParticipants.find(participant => participant.id === element.selectedId)?.participantName ?? null,
@@ -339,7 +331,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               lastname: '',
               fullname: '',
               email: '',
-              dateOfBirth: new Date(),
+              dateOfBirth: undefined,
               memberStatus: null,
               availabilityOverride: null,
               registrationKey: '',
@@ -384,7 +376,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
             hours ? h('p', { class: 'mb-1 text-xs text-muted' }, hours) : null,
             ...participants.map(participant => h('p', { class: participant.removed ? 'text-sm text-muted' : 'text-sm' }, participant.fullname))
           ]),
-          user.value?.roles.includes('ROLE_ADMIN') ? editButton : null
+          canManageSchedule.value ? editButton : null
         ])
       }
 
@@ -426,7 +418,7 @@ const fetchData = async () => {
     // fetch the plan details and all services
     const { data: planData, error: planError } = await useAPI<Plan>(`/plan/fetch/` + id, { method: 'GET' })
 
-    if (user.value?.roles.includes('ROLE_ADMIN')) {
+    if (canManageSchedule.value) {
       const { data: ad, error: availabilityError } = await useAPI<ParticipantAvailability[]>(`/plan/participantAvailability/fetch/` + id, { method: 'GET' })
 
       if (availabilityError?.value?.message === 'error') {
@@ -449,7 +441,7 @@ const fetchData = async () => {
 
     if (planData.value?.entries) {
       // Extract unique dates
-      const uniqueDates = Array.from(new Set(planData.value.entries.map(entry => new Date(entry.date).toISOString()))).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+      const uniqueDates = Array.from(new Set(planData.value.entries.map(entry => entry.date))).sort()
 
       // Extract unique services
       const uniqueServices = Array.from(new Set(planData.value.entries.map(entry => entry.service.id))).map(serviceId => {
@@ -464,7 +456,7 @@ const fetchData = async () => {
 
       // Initialize data.value with dates and services
       data.value = uniqueDates.map(date => ({
-        date: new Date(date),
+        date,
         service: uniqueServices.map(service => ({
           ...service,
           entryIds: [],
@@ -474,7 +466,7 @@ const fetchData = async () => {
 
       // Populate participants into the corresponding service
       planData.value.entries.forEach(entry => {
-        const matchingRow = data.value?.find(row => row.date.getTime() === new Date(entry.date).getTime())
+        const matchingRow = data.value?.find(row => row.date === entry.date)
         if (matchingRow) {
           const matchingService = matchingRow.service.find(service => service.id === entry.service.id)
           if (matchingService) {

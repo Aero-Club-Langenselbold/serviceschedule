@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.request;
 
-import java.util.Date;
+import java.time.Instant;
 
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
@@ -49,7 +49,7 @@ public class Request extends AbstractPersistentEntity {
     private String authorName;
 
     @Column
-    private Date createdAt = new Date();
+    private Instant createdAt = Instant.now();
 
     /**
      * Whether the caller may edit and delete the request: its author (owner) and super administrators. Set by

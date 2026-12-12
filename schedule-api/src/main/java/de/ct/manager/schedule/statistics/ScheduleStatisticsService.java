@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,8 +52,8 @@ public class ScheduleStatisticsService {
         if (plan == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not found");
         }
-        LocalDate from = toLocalDate(plan.getDateFrom());
-        LocalDate to = toLocalDate(plan.getDateUntil());
+        LocalDate from = plan.getDateFrom();
+        LocalDate to = plan.getDateUntil();
         return evaluate(new StatisticsPeriod(from, to.isBefore(from) ? from : to, zone), false, plan);
     }
 
@@ -79,14 +78,14 @@ public class ScheduleStatisticsService {
                 : entityManager.createQuery(
                         "SELECT d FROM ServiceDate d JOIN FETCH d.plan p JOIN FETCH d.service "
                                 + "WHERE d.date >= :from AND d.date < :until AND (p.published = true OR :all = true)", ServiceDate.class)
-                        .setParameter("from", java.sql.Date.valueOf(period.from())).setParameter("until", java.sql.Date.valueOf(period.to().plusDays(1)))
+                        .setParameter("from", period.from()).setParameter("until", period.to().plusDays(1))
                         .setParameter("all", !publishedOnly).getResultList();
         List<Participant> participants = entityManager.createQuery("SELECT p FROM Participant p", Participant.class).getResultList();
         Map<String, Long> availabilities = new HashMap<>();
         entityManager.createQuery(
                 "SELECT a.participant.id, COUNT(a) FROM DateParticipantAvailability a WHERE a.date >= :from AND a.date < :until GROUP BY a.participant.id",
                 Object[].class)
-                .setParameter("from", java.sql.Date.valueOf(period.from())).setParameter("until", java.sql.Date.valueOf(period.to().plusDays(1)))
+                .setParameter("from", period.from()).setParameter("until", period.to().plusDays(1))
                 .getResultList().forEach(row -> availabilities.put((String) row[0], (Long) row[1]));
 
         // per participant (by id; removed participants by the name kept on their entries)
@@ -115,8 +114,8 @@ public class ScheduleStatisticsService {
     /** Every plan for the selection of a single plan, newest first. */
     private List<SchedulePlanOption> planOptions() {
         return entityManager.createQuery("SELECT p FROM Plan p", Plan.class).getResultList().stream()
-                .map(plan -> new SchedulePlanOption(plan.getId(), plan.getName(), plan.isPublished(), toLocalDate(plan.getDateFrom()),
-                        toLocalDate(plan.getDateUntil())))
+                .map(plan -> new SchedulePlanOption(plan.getId(), plan.getName(), plan.isPublished(), plan.getDateFrom(),
+                        plan.getDateUntil()))
                 .sorted(Comparator.comparing(SchedulePlanOption::from, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(SchedulePlanOption::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -132,7 +131,7 @@ public class ScheduleStatisticsService {
             Plan plan = serviceDate.getPlan();
             plans.putIfAbsent(plan.getId(), plan);
             long required = serviceDate.getMandatoryAssignees();
-            long present = assigned.getOrDefault(slot(plan, toLocalDate(serviceDate.getDate()), serviceDate.getService().getId()), 0L);
+            long present = assigned.getOrDefault(slot(plan, serviceDate.getDate(), serviceDate.getService().getId()), 0L);
             long[] sums = perPlan.computeIfAbsent(plan.getId(), id -> new long[3]);
             sums[0]++;
             sums[1] += required;
@@ -149,14 +148,6 @@ public class ScheduleStatisticsService {
 
     private static String slot(Plan plan, LocalDate date, String serviceId) {
         return plan.getId() + "|" + date + "|" + serviceId;
-    }
-
-    // java.sql.Date (as loaded from a DATE column) does not support toInstant()
-    private static LocalDate toLocalDate(Date date) {
-        if (date == null) {
-            return null;
-        }
-        return date instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate() : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     /** Services of one participant (or of a removed one, by name). */

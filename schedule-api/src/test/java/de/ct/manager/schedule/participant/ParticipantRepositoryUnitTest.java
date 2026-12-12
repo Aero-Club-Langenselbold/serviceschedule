@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.participant;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +25,7 @@ class ParticipantRepositoryUnitTest {
         participant.setFirstname("Donald");
         participant.setLastname("Duck");
         participant.setEmail("donald.duck@angermanagementissues.com");
-        participant.setDateOfBirth(new Date());
+        participant.setDateOfBirth(LocalDate.now());
         participantRepository.save(participant);
     }
 

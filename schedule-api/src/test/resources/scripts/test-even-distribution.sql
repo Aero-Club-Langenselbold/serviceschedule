@@ -145,7 +145,7 @@ INSERT INTO public.participant_service (participant_id, service_id, min_assignme
 INSERT INTO public.participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES('69790e43-b981-41a6-9bbb-67a4c1209cd9', '195e5a6a-fc6f-4fdb-80ec-58d0dada49b6', 0, NULL);
 INSERT INTO public.participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES('69790e43-b981-41a6-9bbb-67a4c1209cd9', '485ef88d-9777-40b9-85ea-664a4e254593', 0, NULL);
 
-INSERT INTO public.plan (id, version, name, description, date_from, date_until, published) VALUES('5ef2162a-25c7-4f1c-beaa-f78c6e9907f7', 1, 'Fix Test', '', '2025-01-01 00:00:00.000', '2025-06-30 00:00:00.000', true);
+INSERT INTO public.plan (id, version, name, description, date_from, date_until, published) VALUES('5ef2162a-25c7-4f1c-beaa-f78c6e9907f7', 1, 'Fix Test', '', '2025-01-01', '2025-06-30', true);
 
 INSERT INTO public.service_date (id, version, date, service_id, plan_id, mandatory_assignees, start_time, end_time) VALUES('0949f513-5e93-4ecf-b195-7e1b8a848fc5', 0, '2025-01-01', '6f90c890-55b4-478c-af36-679fa1c375d0', '5ef2162a-25c7-4f1c-beaa-f78c6e9907f7', 1, '14:00:00', '17:00:00');
 INSERT INTO public.service_date (id, version, date, service_id, plan_id, mandatory_assignees, start_time, end_time) VALUES('7e923d87-cafa-48a5-829e-db4c5a382067', 0, '2025-01-05', '6f90c890-55b4-478c-af36-679fa1c375d0', '5ef2162a-25c7-4f1c-beaa-f78c6e9907f7', 1, '14:00:00', '17:00:00');

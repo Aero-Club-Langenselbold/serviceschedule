@@ -5,8 +5,8 @@ import static org.mockito.Mockito.when;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -167,7 +167,7 @@ class ParticipantServiceUnitTest {
             participant.setFirstname("Donald");
             participant.setLastname("Duck No. " + i);
             participant.setEmail("donald.duck@angermanagementissues.com");
-            participant.setDateOfBirth(new Date());
+            participant.setDateOfBirth(LocalDate.now());
             participants.add(participant);
         }
 

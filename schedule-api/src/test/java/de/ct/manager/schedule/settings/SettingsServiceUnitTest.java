@@ -3,10 +3,8 @@ package de.ct.manager.schedule.settings;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -112,9 +110,8 @@ class SettingsServiceUnitTest {
     @Test
     void testCalculateAnualHolidayDates() throws Exception {
         List<Holiday> holidays = generateHolidayList();
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        Date dateFrom = sdf.parse("2025-01-01");
-        Date dateTo = sdf.parse("2025-12-31");
+        LocalDate dateFrom = LocalDate.parse("2025-01-01");
+        LocalDate dateTo = LocalDate.parse("2025-12-31");
 
         List<LocalDate> result = settingsService.calculateHolidayDates(holidays, dateFrom, dateTo);
         Assertions.assertThat(result).isNotNull().hasSize(16);
@@ -140,9 +137,8 @@ class SettingsServiceUnitTest {
     @Test
     void testCalculatePartHolidayDates() throws Exception {
         List<Holiday> holidays = generateHolidayList();
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        Date dateFrom = sdf.parse("2025-01-01");
-        Date dateTo = sdf.parse("2025-06-30");
+        LocalDate dateFrom = LocalDate.parse("2025-01-01");
+        LocalDate dateTo = LocalDate.parse("2025-06-30");
 
         List<LocalDate> result = settingsService.calculateHolidayDates(holidays, dateFrom, dateTo);
         Assertions.assertThat(result).isNotNull().hasSize(8);
@@ -155,9 +151,8 @@ class SettingsServiceUnitTest {
     @Test
     void testCalculateTwoAnualHolidayDates() throws Exception {
         List<Holiday> holidays = generateHolidayList();
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        Date dateFrom = sdf.parse("2025-01-01");
-        Date dateTo = sdf.parse("2026-12-31");
+        LocalDate dateFrom = LocalDate.parse("2025-01-01");
+        LocalDate dateTo = LocalDate.parse("2026-12-31");
 
         List<LocalDate> result = settingsService.calculateHolidayDates(holidays, dateFrom, dateTo);
         Assertions.assertThat(result).isNotNull().hasSize(32);

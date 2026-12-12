@@ -1,14 +1,11 @@
 package de.ct.manager.schedule.plan;
 
 import java.io.ByteArrayOutputStream;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -220,7 +217,7 @@ public class PlanService {
     public AvailabilityMatrix getAvailabilityMatrix(String planId) {
         Plan plan = planRepository.findById(planId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Plan not found"));
-        List<Date> dates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
+        List<LocalDate> dates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
             .map(ServiceDate::getDate)
             .distinct()
             .sorted()
@@ -242,7 +239,7 @@ public class PlanService {
         Plan plan = planRepository.findById(planId).orElseThrow();
 
         return dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
-            .filter(dpa -> dpa.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString().equals(date) &&
+            .filter(dpa -> dpa.getDate().toString().equals(date) &&
                 dpa.getParticipant().getServices().stream().anyMatch(service -> service.getId().equals(serviceId)))
             .toList();
     }
@@ -298,10 +295,10 @@ public class PlanService {
             }
 
             // add date rows and contents
-            SimpleDateFormat df = new SimpleDateFormat("EE,\r\n dd.MM.yyyy", Locale.GERMAN);
+            DateTimeFormatter df = DateTimeFormatter.ofPattern("EE,\r\n dd.MM.yyyy", Locale.GERMAN);
             PdfFont commentFont = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
-            for (Date date : plan.getAllDates()) {
-                String dayComment = dayComments.get(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate());
+            for (LocalDate date : plan.getAllDates()) {
+                String dayComment = dayComments.get(date);
                 Color rowBackground = dayComment != null ? COMMENTED_DAY_BACKGROUND : null;
                 Cell cell = new Cell();
                 cell.setKeepTogether(true);
@@ -315,7 +312,7 @@ public class PlanService {
                     List<PlanEntry> matchingEntries = plan.getEntries().stream()
                         .filter(entry -> {
                             boolean serviceMatches = entry.getService().getId().equals(service.getId());
-                            boolean dateMatches = entry.getStartTime().toLocalDate().toString().equals(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString());
+                            boolean dateMatches = entry.getStartTime().toLocalDate().equals(date);
                             return serviceMatches && dateMatches;
                         })
                         .toList();
@@ -464,12 +461,12 @@ public class PlanService {
 
     /** Services per plan of every member in the published plans that started before this one (see {@link PlanHistory}). */
     private PlanHistory history(Plan plan) {
-        Date before = plan.getDateFrom() != null ? plan.getDateFrom() : HISTORY_WITHOUT_START;
+        LocalDate before = plan.getDateFrom() != null ? plan.getDateFrom() : HISTORY_WITHOUT_START;
         return PlanHistory.of(planRepository.findHistoryEntries(plan, before), planRepository.findHistoryAnswers(plan, before));
     }
 
     /** A plan without start compares with every earlier plan. */
-    private static final Date HISTORY_WITHOUT_START = Date.from(LocalDate.of(9999, 12, 31).atStartOfDay(ZoneId.systemDefault()).toInstant());
+    private static final LocalDate HISTORY_WITHOUT_START = LocalDate.of(9999, 12, 31);
 
     /**
      * The services of the plan with fewer assigned people than required, ordered by day and service name.
@@ -484,7 +481,7 @@ public class PlanService {
 
         return serviceDateRepository.findByPlan(plan).orElse(List.of()).stream()
             .map(serviceDate -> {
-                LocalDate date = toLocalDate(serviceDate.getDate());
+                LocalDate date = serviceDate.getDate();
                 int count = assigned.getOrDefault(date + "|" + serviceDate.getService().getId(), 0L).intValue();
                 return new UnfilledServiceDate(date, serviceDate.getService().getId(), serviceDate.getService().getServicename(),
                     serviceDate.getStartTime(), serviceDate.getEndTime(), serviceDate.getMandatoryAssignees(), count);
@@ -492,13 +489,6 @@ public class PlanService {
             .filter(unfilled -> unfilled.assigned() < unfilled.required())
             .sorted(Comparator.comparing(UnfilledServiceDate::date).thenComparing(UnfilledServiceDate::servicename, String.CASE_INSENSITIVE_ORDER))
             .toList();
-    }
-
-    // java.sql.Date (as loaded from a DATE column) does not support toInstant()
-    private static LocalDate toLocalDate(Date date) {
-        return date instanceof java.sql.Date sqlDate
-            ? sqlDate.toLocalDate()
-            : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     /** Exports are German only; an entry of a removed participant keeps their name, else it is unknown. */
@@ -545,10 +535,9 @@ public class PlanService {
     }
 
     public List<Service> getAvailableServices(String planId, String date) {
-        SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
         Plan plan = planRepository.findById(planId).orElseThrow();
         List<ServiceDate> serviceDates = serviceDateRepository.findByPlan(plan).orElseThrow().stream()
-            .filter(sd -> df.format(sd.getDate()).equals(date))
+            .filter(sd -> sd.getDate().toString().equals(date))
             .toList();
         List<Service> availableServices = new ArrayList<>();
 
@@ -654,13 +643,12 @@ public class PlanService {
     private void calculateAvailability(List<ParticipantAssignment> availability, DateAssignment da) {
         // count all participants available at that date for that service
         for (ParticipantAssignment pa : availability) {
-            LocalDate serviceDate = da.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            LocalDate serviceDate = da.getServiceDate().getDate();
             boolean isAvailable = pa.getDatesAvailable().stream()
-                .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
                 .anyMatch(date -> date.equals(serviceDate));
             boolean isRequested = pa.getDatesRequested().stream()
                 .map(pair -> Map.entry(
-                    pair.getFirst().toInstant().atZone(ZoneId.systemDefault()).toLocalDate(),
+                    pair.getFirst(),
                     pair.getSecond()))
                 .anyMatch(pair -> pair.getKey().equals(serviceDate) && pair.getValue().getId().equals(da.getServiceDate().getService().getId()));
             // if somebody has requested this date, this service will be given to that participant (unless the maximum
@@ -701,13 +689,12 @@ public class PlanService {
             return false;
         }
 
-        LocalDate serviceDate = dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate serviceDate = dateAssignment.getServiceDate().getDate();
         boolean isAvailable = pa.getDatesAvailable().stream()
-            .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
             .anyMatch(date -> date.equals(serviceDate));
         boolean isRequested = pa.getDatesRequested().stream()
             .map(pair -> Map.entry(
-                pair.getFirst().toInstant().atZone(ZoneId.systemDefault()).toLocalDate(),
+                pair.getFirst(),
                 pair.getSecond()))
             .anyMatch(pair -> pair.getKey().equals(serviceDate) && pair.getValue().getId().equals(dateAssignment.getServiceDate().getService().getId()));
 
@@ -722,17 +709,15 @@ public class PlanService {
             return false;
         }
 
-        LocalDate serviceDate = dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate serviceDate = dateAssignment.getServiceDate().getDate();
         boolean isAvailable = pa.getDatesAvailable().stream()
-            .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
             .anyMatch(date -> date.equals(serviceDate));
         boolean isRequested = pa.getDatesRequested().stream()
             .map(pair -> Map.entry(
-                pair.getFirst().toInstant().atZone(ZoneId.systemDefault()).toLocalDate(),
+                pair.getFirst(),
                 pair.getSecond()))
             .anyMatch(pair -> pair.getKey().equals(serviceDate) && pair.getValue().getId().equals(dateAssignment.getServiceDate().getService().getId()));
         boolean isInThreshold = pa.getDatesWithinAssignmentThreshold().stream()
-            .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
             .anyMatch(date -> date.equals(serviceDate));
 
         return pa.getParticipant().getServices().contains(dateAssignment.getServiceDate().getService()) && (isAvailable || isRequested || isInThreshold)
@@ -745,7 +730,7 @@ public class PlanService {
      */
     private static boolean mayServeAlone(Participant participant, ServiceDate serviceDate) {
         Integer minimumAge = serviceDate.getService().getMinimumAge();
-        return participant.getAgeAtDate(serviceDate.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
+        return participant.getAgeAtDate(serviceDate.getDate())
             >= (minimumAge != null ? minimumAge : Service.DEFAULT_MINIMUM_AGE);
     }
 
@@ -762,7 +747,7 @@ public class PlanService {
             return false;
         }
 
-        log.trace("Participant {} may be assigned to date {}, age at date: {}", pa.getParticipant().getEmail(), dateAssignment.getServiceDate().getDate(), pa.getParticipant().getAgeAtDate(dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()));
+        log.trace("Participant {} may be assigned to date {}, age at date: {}", pa.getParticipant().getEmail(), dateAssignment.getServiceDate().getDate(), pa.getParticipant().getAgeAtDate(dateAssignment.getServiceDate().getDate()));
 
         return true;
     }
@@ -771,7 +756,7 @@ public class PlanService {
         PlanEntry planEntry = new PlanEntry();
         planEntry.setService(serviceDate.getService());
 
-        LocalDate localDate = serviceDate.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate localDate = serviceDate.getDate();
 
         planEntry.setStartTime(localDate.atTime(serviceDate.getStartTime()));
         planEntry.setEndTime(localDate.atTime(serviceDate.getEndTime()));
@@ -809,7 +794,7 @@ public class PlanService {
         // fewest services of this kind, then most missing to the minimum of this kind, then fewest services per plan
         // before (history); if more than one participants match these criteria pick the one whose closest assignment
         // is farthest from the chosen date
-        LocalDate chosenDate = dateAssignment.getServiceDate().getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate chosenDate = dateAssignment.getServiceDate().getDate();
         Service service = dateAssignment.getServiceDate().getService();
 
         return availableParticipants.stream()
@@ -817,7 +802,6 @@ public class PlanService {
                 .thenComparingInt(pa -> pa.assigned(service) - pa.minimum(service))
                 .thenComparingDouble(ParticipantAssignment::getHistoryAverage)
                 .thenComparing(Comparator.comparingLong((ParticipantAssignment pa) -> pa.getDatesAssigned().stream()
-                    .map(date -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())
                     .mapToLong(assignedDate -> Math.abs(assignedDate.toEpochDay() - chosenDate.toEpochDay()))
                     .min()
                     .orElse(Long.MAX_VALUE)).reversed()))

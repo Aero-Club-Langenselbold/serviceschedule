@@ -109,6 +109,8 @@ cd schedule-ui && pnpm help:screenshots -g plan-details  # one picture
 
 ```bash
 cd schedule-api && ./mvnw test      # backend: unit and integration tests against H2, no database needed
+# they run with the JVM in a far time zone on purpose (Pacific/Kiritimati, UTC+14); another one:
+./mvnw test -Dtests.timezone=Pacific/Honolulu
 # tests against a real PostgreSQL (Testcontainers, e.g. the rollback test); with Podman:
 DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
 bash schedule-api/scripts/rollback-check.sh   # migrate up and roll back, then start the old version against it (Podman)

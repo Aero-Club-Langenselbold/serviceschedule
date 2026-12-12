@@ -65,6 +65,26 @@ test.describe('Dienstplanliste', () => {
     }
   })
 
+  test('zeigt Mitgliedern mit dem Recht für Dienstpläne die Verwaltung und ihre eigenen Verfügbarkeiten', async ({ page, api, loginAs }) => {
+    await loginAs('schedule')
+    await page.goto('/plan/list')
+
+    await expect(page.getByRole('main').getByRole('link', { name: 'Dienstplan hinzufügen' })).toBeVisible()
+    for (const name of [MY_AVAILABILITY, DETAILS, AVAILABILITY, GENERATE, DELETE]) {
+      await expect(action(page, 'Winterplan', name)).toBeEnabled()
+    }
+    for (const name of [STATS, CSV]) {
+      await expect(action(page, 'Herbstplan', name)).toBeEnabled()
+    }
+
+    // also the entries of the finished plan
+    api.state.availabilities = [{ date: api.state.plans[1].entries[0].date, participant: api.state.participants[0], requestedService: null }]
+    await page.goto('/plan/generated/plan-published')
+    await row(page, '03.10.2026').getByRole('button', { name: 'Bearbeiten' }).first().click()
+    await row(page, '03.10.2026').getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Dienstplan erfolgreich gespeichert')).toBeVisible()
+  })
+
   test('führt Benutzer zu ihren Verfügbarkeiten', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.goto('/plan/list')
@@ -168,7 +188,9 @@ test.describe('Dienstplan anlegen', () => {
     await expectPath(page, '/plan/details/plan-new')
     const body = api.sent('POST', '/plan/save')[0]!.body
     expect(body).toMatchObject({ name: 'Frühlingsplan', description: 'März', published: false })
-    expect(new Date(body.dateFrom).getTime()).toBeLessThan(new Date(body.dateUntil).getTime())
+    // plain days, not midnight in Germany (the day before in UTC)
+    const month = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date())
+    expect(body).toMatchObject({ dateFrom: `${month}-01`, dateUntil: `${month}-15` })
   })
 
   test('meldet Fehler beim Speichern', async ({ page, api, loginAs }) => {
@@ -203,6 +225,14 @@ test.describe('Dienstplan-Details', () => {
     await expect(page.getByText(/04\.01\.2027/)).toHaveCount(0)
   })
 
+  test('schlägt auch den letzten Tag vor, auch über die Zeitumstellung', async ({ page, api, loginAs }) => {
+    Object.assign(api.state.plans.find((plan: any) => plan.id === 'plan-empty')!, { dateFrom: '2026-10-24', dateUntil: '2026-11-01' })
+    await loginAs('schedule')
+    await page.goto('/plan/details/plan-empty')
+
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Sa., 24.10.2026', 'So., 25.10.2026', 'Sa., 31.10.2026', 'So., 01.11.2026'])
+  })
+
   test('speichert nur Dienste mit Teilnehmerzahl', async ({ page, api, loginAs }) => {
     await loginAs('schedule')
     await page.goto('/plan/details/plan-open')
@@ -212,7 +242,7 @@ test.describe('Dienstplan-Details', () => {
     await expect(toast(page, 'Dienstplan erfolgreich gespeichert')).toBeVisible()
 
     const body = api.sent('POST', '/plan/serviceDates/save/plan-open')[0]!.body
-    expect(body.map((e: any) => [e.date.slice(0, 10), e.service.id])).toEqual([
+    expect(body.map((e: any) => [e.date, e.service.id])).toEqual([
       ['2026-12-05', 's1'], ['2026-12-05', 's2'], ['2026-12-06', 's1'],
     ])
   })
@@ -229,7 +259,7 @@ test.describe('Dienstplan-Details', () => {
     await expect(toast(page, 'Dienstplan erfolgreich gespeichert')).toBeVisible()
     const body = api.sent('POST', '/plan/serviceDates/save/plan-open')[0]!.body
     expect(body).toHaveLength(1)
-    expect(body[0].date).toContain('2026-12-06')
+    expect(body[0].date).toBe('2026-12-06')
   })
 
   test('fügt einen Termin über den Kalender hinzu', async ({ page, loginAs }) => {

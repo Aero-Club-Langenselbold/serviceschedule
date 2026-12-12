@@ -15,3 +15,24 @@ INSERT INTO auth_user_roles (user_id, role_id) VALUES
     ('u-local', '00000000-0000-0000-0000-000000000001');
 
 INSERT INTO auth_user_permissions (user_id, permission) VALUES ('u-member', 'PERMISSION_MAINTENANCE_MANAGE');
+
+-- Members, a winch training and a retired rope: columns with a point in time that had no time zone (V3.47)
+INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES
+    ('p-instructor', 0, 'Max', 'Member', 'member@club.de', '1980-05-01'),
+    ('p-student', 0, 'Sina', 'Student', 'student@club.de', '2008-02-29');
+INSERT INTO participant_winch_role (id, version, participant_id, role, granted_by_id, granted_at, launch_offset, day_offset, totals_set_at, totals_set_by_id) VALUES
+    ('wr-instructor', 0, 'p-instructor', 'WINCH_INSTRUCTOR', 'u-admin', TIMESTAMP '2026-03-29 01:30:00', 0, 0, NULL, NULL),
+    ('wr-student', 0, 'p-student', 'WINCH_STUDENT', 'u-admin', TIMESTAMP '2026-07-01 22:15:30.123456', 20, 2, TIMESTAMP '2026-07-02 08:00:00', 'u-admin');
+INSERT INTO winch_day (id, version, day_date) VALUES ('wd-1', 0, '2026-07-04');
+INSERT INTO winch_training (id, version, day_id, instructor_id, instructor_name, student_id, launches, created_by_id, created_at, updated_by_id, updated_at) VALUES
+    ('wt-1', 0, 'wd-1', 'p-instructor', 'Max Member', 'p-student', 7, 'u-member', TIMESTAMP '2026-07-04 09:00:00', 'u-admin', TIMESTAMP '2026-07-04 10:00:00');
+INSERT INTO winch_rope (id, version, name, position, active, retirement_key) VALUES ('rope-old', 0, 'Seil 1', 0, false, 'rope-old');
+INSERT INTO winch_rope_retirement (id, version, rope_id, rope_name, used_to, days, launches, retired_at, retired_by_id) VALUES
+    ('rr-1', 0, 'rope-old', 'Seil 1', '2026-07-04', 1, 7, TIMESTAMP '2026-07-04 18:00:00', 'u-admin');
+
+-- A plan with its history (V3.48); plans stored at 22:00 or 23:00 of the day before are in testV3_48_...
+INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES
+    ('plan-1', 0, 'Erstes Halbjahr', NULL, TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-06-30 00:00:00', true);
+INSERT INTO revinfo (rev, revtstmp) VALUES (1000, 1767225600000);
+INSERT INTO plan_aud (id, rev, revtype, name, date_from, date_until) VALUES
+    ('plan-1', 1000, 0, 'Erstes Halbjahr', TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-06-30 00:00:00');

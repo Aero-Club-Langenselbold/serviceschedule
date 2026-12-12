@@ -65,7 +65,7 @@ export const sessionFor = (role: Role) => {
   }
 }
 
-const day = (date: string) => `${date}T00:00:00.000+00:00`
+const day = (date: string) => date
 const time = (date: string, hhmm: string) => `${date}T${hhmm}:00.000+00:00`
 
 const setting = {
@@ -571,7 +571,7 @@ export class MockApi {
     if (path.startsWith('/plan/download/csv/')) return new RawResponse('text/csv', 'Datum;Name\n03.10.2026;Müller')
 
     // settings
-    if (path.startsWith('/settings/holidays/')) return ['2027-01-06T00:00:00.000+00:00']
+    if (path.startsWith('/settings/holidays/')) return ['2027-01-06']
     // like the backend: the settings of the service plans have their own endpoint (schedule administrators)
     const scheduleKeys = ['min_participation_count', 'default_min_assignments', 'default_max_assignments']
     const scheduleFormats: Record<string, RegExp> = { min_participation_count: /^\d{1,3}$/, default_min_assignments: /^\d{1,2}$/, default_max_assignments: /^\d{0,2}$/ }

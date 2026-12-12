@@ -28,7 +28,7 @@ const userData = ref<Participant | null>({
   lastname: '',
   fullname: '',
   email: '',
-  dateOfBirth: new Date(),
+  dateOfBirth: undefined,
   memberStatus: null,
   availabilityOverride: null,
   registrationKey: '',

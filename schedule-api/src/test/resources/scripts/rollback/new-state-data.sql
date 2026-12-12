@@ -8,3 +8,9 @@ INSERT INTO auth_user_roles (user_id, role_id) VALUES ('u-member', '00000000-000
 UPDATE auth_user SET totp_secret = 'v1:encrypted', totp_last_step = 59000000 WHERE id = 'u-admin';
 INSERT INTO tenant_invitation (id, version, user_id, purpose, token_hash, created_by_id, created_at, expires_at) VALUES
     ('inv-1', 0, 'u-member', 'ADMIN_SETUP', 'hash-1', 'u-admin', now(), now());
+
+-- V3.47: points in time written with any offset
+UPDATE participant_winch_role SET totals_set_at = TIMESTAMP WITH TIME ZONE '2026-12-01 10:00:00+05' WHERE id = 'wr-student';
+
+-- V3.48: a plan with plain days
+INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('plan-new', 0, 'Zweites Halbjahr', '2026-07-01', '2026-10-31', true);

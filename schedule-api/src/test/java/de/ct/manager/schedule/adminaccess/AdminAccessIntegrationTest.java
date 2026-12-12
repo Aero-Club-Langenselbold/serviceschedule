@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -75,7 +76,8 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, ?)", SECOND_ID, SECOND, SECOND);
         grant(SECOND_ID, ROLE_ADMIN_ID);
         service.resetAttempts();
-        setTime(Instant.now());
+        // as precise as the database, which rounds: otherwise an expiry may be read back a little later
+        setTime(Instant.now().truncatedTo(ChronoUnit.MICROS));
     }
 
     @AfterEach

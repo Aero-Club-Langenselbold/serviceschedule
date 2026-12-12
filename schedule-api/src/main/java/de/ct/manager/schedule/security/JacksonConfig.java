@@ -1,10 +1,8 @@
 package de.ct.manager.schedule.security;
 
-import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Date;
 
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -15,13 +13,11 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.cfg.EnumFeature;
-import tools.jackson.databind.deser.jdk.JavaUtilDateDeserializer;
 import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
 import tools.jackson.databind.ext.javatime.deser.LocalTimeDeserializer;
 import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
 import tools.jackson.databind.ext.javatime.ser.LocalTimeSerializer;
 import tools.jackson.databind.module.SimpleModule;
-import tools.jackson.databind.ser.jdk.JavaUtilDateSerializer;
 
 /**
  * JSON settings of the API (Jackson 3, applied to Spring Boot's {@code JsonMapper}).
@@ -39,8 +35,6 @@ public class JacksonConfig {
         dateTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(isoFormatter));
         dateTimeModule.addSerializer(LocalTime.class, new LocalTimeSerializer(timeFormatter));
         dateTimeModule.addDeserializer(LocalTime.class, new LocalTimeDeserializer(timeFormatter));
-        dateTimeModule.addSerializer(Date.class, new JavaUtilDateSerializer(false, new SimpleDateFormat("yyyy-MM-dd")));
-        dateTimeModule.addDeserializer(Date.class, new JavaUtilDateDeserializer());
 
         return builder -> builder
             .addModule(dateTimeModule)

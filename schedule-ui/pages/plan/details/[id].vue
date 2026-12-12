@@ -20,9 +20,9 @@
     <ul v-else class="space-y-4 pb-20">
       <li
         v-for="(date, dateIndex) in dates"
-        :key="date.originalDate.getTime()"
+        :key="date.day"
         class="rounded-xl border p-4"
-        :class="comments[dayKey(date.originalDate)]?.trim() ? 'border-warning/40 bg-warning/10' : 'border-default bg-default'"
+        :class="comments[date.day]?.trim() ? 'border-warning/40 bg-warning/10' : 'border-default bg-default'"
       >
         <div class="mb-3 flex items-center justify-between gap-3">
           <h2 class="font-semibold text-highlighted">{{ date.localeString }}</h2>
@@ -46,13 +46,13 @@
         </div>
         <UFormField :label="$t('plan.dayComment.label')" :help="$t('plan.dayComment.detailsHint')" class="mt-3">
           <UTextarea
-            v-model="comments[dayKey(date.originalDate)]"
+            v-model="comments[date.day]"
             :rows="1"
             autoresize
             :maxlength="DAY_COMMENT_MAX_LENGTH"
             :placeholder="$t('plan.dayComment.placeholder')"
             class="w-full"
-            :data-day-comment-input="dayKey(date.originalDate)"
+            :data-day-comment-input="date.day"
           />
         </UFormField>
       </li>
@@ -108,7 +108,7 @@ const selectedDate = shallowRef<CalendarDate | DateValue | undefined>(undefined)
 const services = ref<any[]>([])
 interface DateEntry {
   localeString: string
-  originalDate: Date
+  day: string // yyyy-MM-dd
 }
 
 const dates = ref<DateEntry[]>([])
@@ -120,20 +120,17 @@ const plan = ref<any>({})
 const DAY_COMMENT_MAX_LENGTH = 500
 const comments = ref<Record<string, string>>({})
 const savedComments = ref<Record<string, string>>({})
-// The dates of the editor are UTC midnight.
-const dayKey = (date: Date) => date.toISOString().slice(0, 10)
+const dateEntry = (day: string): DateEntry => ({
+  localeString: formatDay(day, locale.value, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric' }),
+  day
+})
 
 const applyComments = (list: DayComment[] | null | undefined) => {
   savedComments.value = Object.fromEntries((list ?? []).map(comment => [comment.date, comment.comment]))
   comments.value = { ...savedComments.value }
 }
 
-const isDateUnavailable = (date: DateValue) => {
-  return dates.value.some(d =>  {
-    const originalDate = new Date(d.originalDate)
-    return originalDate.getDate() === date.day && originalDate.getMonth() + 1 === date.month && originalDate.getFullYear() === date.year
-  })
-}
+const isDateUnavailable = (date: DateValue) => dates.value.some(entry => entry.day === date.toString())
 
 const fetchData = async () => {
   errorMessage.value = null
@@ -181,21 +178,17 @@ const buildTableData = (planData: any, servicesData: any, fromDataBase: boolean)
 }
 
 function createPageFromDB() {
-  plan.value.serviceDates.sort((a: ServiceDate, b: ServiceDate) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  plan.value.serviceDates.sort((a: ServiceDate, b: ServiceDate) => a.date.localeCompare(b.date))
 
   plan.value.serviceDates.forEach((entry: any) => {
-      const existingDate = dates.value.find(date => date.originalDate.getTime() === new Date(entry.date).getTime())
-      if (!existingDate) {
-        dates.value.push({
-          localeString: new Date(entry.date).toLocaleDateString(locale.value, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric' }),
-          originalDate: new Date(entry.date)
-        })
+      if (!dates.value.some(date => date.day === entry.date)) {
+        dates.value.push(dateEntry(entry.date))
       }
     })
     values.value = dates.value.map(date =>
       services.value.map(service => {
         const entry = plan.value.serviceDates.find((e: any) =>
-          new Date(e.date).getTime() === date.originalDate.getTime() && e.service.id === service.id
+          e.date === date.day && e.service.id === service.id
         )
         return entry ? {
           id: entry.id,
@@ -213,35 +206,17 @@ function createPageFromDB() {
 }
 
 const createNewPage = async () => {
-  const startDate = new Date(plan.value.dateFrom)
-  const endDate = new Date(plan.value.dateUntil)
-  const currentDate = new Date(Date.UTC(
-    startDate.getUTCFullYear(),
-    startDate.getUTCMonth(),
-    startDate.getUTCDate()
-  ))
-
   // consider holidays
-  const { data: holidayData, error: holidayError } = await useAPI<Holiday[]>('/settings/holidays/' + id, { method: 'GET' })
+  const { data: holidayData } = await useAPI<Holiday[]>('/settings/holidays/' + id, { method: 'GET' })
+  const holidays = new Set<string>((holidayData.value ?? []) as any)
 
-  while (currentDate < endDate) {
-    const isHoliday = holidayData.value?.some((holiday: any) => {
-      const holidayDate = new Date(holiday)
-      return holidayDate.toDateString() === currentDate.toDateString()
-    })
-
-    if (currentDate.getUTCDay() === 6 || currentDate.getUTCDay() === 0 || isHoliday) { // Saturday or Sunday or Holiday
-      const clonedDate = new Date(currentDate)
-      dates.value.push({
-        localeString: clonedDate.toLocaleDateString(locale.value, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric' }),
-        originalDate: clonedDate
-      })
-    }
-    currentDate.setDate(currentDate.getDate() + 1)
-  }
+  // every Saturday, Sunday and holiday of the plan, its last day included
+  daysBetween(plan.value.dateFrom, plan.value.dateUntil)
+    .filter(day => weekdayOf(day) === 6 || weekdayOf(day) === 0 || holidays.has(day))
+    .forEach(day => dates.value.push(dateEntry(day)))
 
   values.value = dates.value.map(date => services.value.map(service => {
-    const s = getSettings(service, date.originalDate.toISOString())
+    const s = getSettings(service, date.day)
       return s ? {
         id: '',
         mandatoryAssignees: s.mandatoryAssignees,
@@ -257,29 +232,21 @@ const createNewPage = async () => {
   )
 }
 
-// The dates of the editor are UTC midnight; only weekend days and public holidays are listed.
-const getSettings = (service: any, date: string) => {
-  const currentDate = new Date(date)
-  const weekday = currentDate.getUTCDay()
+// Only weekend days and public holidays are listed.
+const getSettings = (service: any, day: string) => {
+  const weekday = weekdayOf(day)
   const dayType = weekday === 6 ? 'saturdays' : weekday === 0 ? 'sundays' : 'publicHolidays'
-  return settingFor(service.settings, currentDate, dayType)
+  return settingFor(service.settings, dayToUtc(day), dayType)
 }
 
 const addDate = () => {
   if (selectedDate.value) {
-    const newDate = {
-      localeString: selectedDate.value.toDate(getLocalTimeZone()).toLocaleDateString(locale.value, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric' }),
-      originalDate: new Date(Date.UTC(
-        selectedDate.value.year,
-        selectedDate.value.month - 1,
-        selectedDate.value.day
-      ))
-    }
+    const newDate = dateEntry(selectedDate.value.toString())
 
     // Check if the date already exists
-    if (!dates.value.some(date => date.localeString === newDate.localeString)) {
+    if (!dates.value.some(date => date.day === newDate.day)) {
       dates.value.push(newDate)
-      dates.value.sort((a, b) => a.originalDate.getTime() - b.originalDate.getTime())
+      dates.value.sort((a, b) => a.day.localeCompare(b.day))
 
       // Initialize values for the new date
       const newValues = services.value.map(service => ({
@@ -288,7 +255,7 @@ const addDate = () => {
         startTime: service.settings.startTime || '',
         endTime: service.settings.endTime || ''
       }))
-      values.value.splice(dates.value.findIndex(date => date.localeString === newDate.localeString), 0, newValues)
+      values.value.splice(dates.value.findIndex(date => date.day === newDate.day), 0, newValues)
     }
 
     selectedDate.value = undefined
@@ -309,7 +276,7 @@ const saveDetails = async () => {
         if (mandatoryAssignees > 0) {
           return {
             id: id,
-            date: date.originalDate.getFullYear() + "-" + String(date.originalDate.getMonth() + 1).padStart(2, '0') + "-" + String(date.originalDate.getDate()).padStart(2, '0') + 'T00:00:00.000Z',
+            date: date.day,
             service: {
               id: service.id
             },
@@ -343,7 +310,7 @@ const saveDetails = async () => {
 
 // Sends the comments that changed; a removed date loses its comment. False when one could not be saved.
 const saveComments = async () => {
-  const days = new Set(dates.value.map(date => dayKey(date.originalDate)))
+  const days = new Set(dates.value.map(date => date.day))
   const changes = new Map<string, string>()
   days.forEach(day => {
     const text = (comments.value[day] ?? '').trim()

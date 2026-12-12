@@ -23,6 +23,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateImportRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.WorkshopSlotResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.UnscheduledCounts;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
@@ -38,11 +39,12 @@ public class MaintenanceAircraftService {
     private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
+    private final ClubClock clock;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
-            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements) {
+            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements, ClubClock clock) {
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
@@ -52,6 +54,7 @@ public class MaintenanceAircraftService {
         this.logbookEntryRepository = logbookEntryRepository;
         this.access = access;
         this.achievements = achievements;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -70,7 +73,7 @@ public class MaintenanceAircraftService {
 
     /** Per aircraft the workshop period running today or else the next one; past periods are ignored. */
     private Map<String, WorkshopSlotResponse> currentOrNextWorkshops() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = clock.today();
         Map<String, MaintenanceWorkshopService.Progress> progress = workshopService.progressBySlot();
         return slotRepository.findAllByOrderByStartDateAscEndDateAsc().stream()
                 .filter(slot -> !slot.getEndDate().isBefore(today))

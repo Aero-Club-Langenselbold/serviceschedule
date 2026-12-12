@@ -453,7 +453,7 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
 
     private void plan() {
         jdbcTemplate.update("INSERT INTO plan (id, version, name, description, date_from, date_until, published) "
-                + "VALUES ('m-pl', 0, 'Saison', NULL, '2026-05-01 00:00:00', '2026-05-31 00:00:00', false)");
+                + "VALUES ('m-pl', 0, 'Saison', NULL, '2026-05-01', '2026-05-31', false)");
         jdbcTemplate.update("INSERT INTO service_date (id, version, date, service_id, plan_id, mandatory_assignees, start_time, end_time) VALUES "
                 + "('m-sd1', 0, '2026-05-09', 'm-sv1', 'm-pl', 1, '09:00:00', '18:00:00'), "
                 + "('m-sd2', 0, '2026-05-02', 'm-sv1', 'm-pl', 1, '09:00:00', '18:00:00'), "
@@ -468,9 +468,9 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
         // not on the plans (any more), although they answered once
         member("m-3", "Gerd", "gerd@test.de", "Foerdernd", null);
         jdbcTemplate.update("INSERT INTO date_participant_availability (id, version, date, requested_service_id, participant_id, plan_id) VALUES "
-                + "('m-a1', 0, '2026-05-02 00:00:00', NULL, 'm-1', 'm-pl'), "
-                + "('m-a2', 0, '2026-05-09 00:00:00', 'm-sv2', 'm-2', 'm-pl'), "
-                + "('m-a3', 0, '2026-05-09 00:00:00', NULL, 'm-3', 'm-pl')");
+                + "('m-a1', 0, '2026-05-02', NULL, 'm-1', 'm-pl'), "
+                + "('m-a2', 0, '2026-05-09', 'm-sv2', 'm-2', 'm-pl'), "
+                + "('m-a3', 0, '2026-05-09', NULL, 'm-3', 'm-pl')");
 
         JsonNode matrix = json(call(HttpMethod.GET, "plan/availabilities/m-pl", UserRole.ROLE_ADMIN, null));
 
@@ -501,12 +501,12 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
         member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1");
         member("m-2", "Paul", "paul@test.de", "Passiv", null, "m-sv1");
         jdbcTemplate.update("INSERT INTO date_participant_availability (id, version, date, requested_service_id, participant_id, plan_id) VALUES "
-                + "('m-a1', 0, '2026-05-02 00:00:00', NULL, 'm-1', 'm-pl'), "
-                + "('m-a2', 0, '2026-05-09 00:00:00', NULL, 'm-2', 'm-pl')");
+                + "('m-a1', 0, '2026-05-02', NULL, 'm-1', 'm-pl'), "
+                + "('m-a2', 0, '2026-05-09', NULL, 'm-2', 'm-pl')");
 
         ResponseEntity<String> response = call(HttpMethod.POST, "plan/participantAvailability/save/m-pl", UserRole.ROLE_ADMIN, List.of(
-                Map.of("date", "2026-05-09T00:00:00.000+00:00", "participant", Map.of("id", "m-1"), "requestedService", Map.of("id", "m-sv1")),
-                Map.of("date", "2026-05-02T00:00:00.000+00:00", "participant", Map.of("id", "m-1"))));
+                Map.of("date", "2026-05-09", "participant", Map.of("id", "m-1"), "requestedService", Map.of("id", "m-sv1")),
+                Map.of("date", "2026-05-02", "participant", Map.of("id", "m-1"))));
 
         Assertions.assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM date_participant_availability WHERE participant_id = 'm-1'", Long.class)).isEqualTo(2);

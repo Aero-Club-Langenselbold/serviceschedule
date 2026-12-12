@@ -1,8 +1,7 @@
 package de.ct.manager.schedule.participant;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,14 +19,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ParticipantAssignment {
 
-    private static final long ASSIGNMENT_THRESHOLD = 8L * 24 * 60 * 60 * 1000; // 8 days
-    private static final long NO_WAY_THRESHOLD = 3L * 24 * 60 * 60 * 1000; // 3 days
+    private static final long ASSIGNMENT_THRESHOLD = 8; // days
+    private static final long NO_WAY_THRESHOLD = 3; // days
 
     private Participant participant;
-    private List<Pair<Date, Service>> datesRequested = new CopyOnWriteArrayList<>();
-    private List<Date> datesAvailable = new CopyOnWriteArrayList<>();
-    private List<Date> datesAssigned = new ArrayList<>();
-    private List<Date> datesWithinAssignmentThreshold = new ArrayList<>();
+    private List<Pair<LocalDate, Service>> datesRequested = new CopyOnWriteArrayList<>();
+    private List<LocalDate> datesAvailable = new CopyOnWriteArrayList<>();
+    private List<LocalDate> datesAssigned = new ArrayList<>();
+    private List<LocalDate> datesWithinAssignmentThreshold = new ArrayList<>();
     private List<Service> availableServices;
     private int nextServiceIndex = 0;
     /** Services assigned so far per kind of service (by service id); the range of a member applies per kind. */
@@ -38,11 +37,11 @@ public class ParticipantAssignment {
      */
     private double historyAverage;
 
-    public ParticipantAssignment(Participant participant, List<Date> datesAvailable) {
+    public ParticipantAssignment(Participant participant, List<LocalDate> datesAvailable) {
         this(participant, datesAvailable, null);
     }
 
-    public ParticipantAssignment(Participant participant, List<Date> datesAvailable, List<Pair<Date, Service>>  datesRequested) {
+    public ParticipantAssignment(Participant participant, List<LocalDate> datesAvailable, List<Pair<LocalDate, Service>>  datesRequested) {
         this.participant = participant;
         this.datesAvailable = new CopyOnWriteArrayList<>(datesAvailable);
         if (datesRequested != null) {
@@ -56,18 +55,10 @@ public class ParticipantAssignment {
             .collect(Collectors.toCollection(CopyOnWriteArrayList::new));
     }
 
-    public boolean assignDate(Date date, Service service) {
-        String dateFormat = "yyyy-MM-dd";
-        String isoDate = new SimpleDateFormat(dateFormat).format(date);
-        boolean isDateAvailable = datesAvailable.stream()
-            .map(d -> new SimpleDateFormat(dateFormat).format(d))
-            .anyMatch(d -> d.equals(isoDate));
-        boolean isDateRequested = datesRequested.stream()
-            .map(d -> new SimpleDateFormat(dateFormat).format(d.getFirst()))
-            .anyMatch(d -> d.equals(isoDate));
-        boolean isDateWithinThreshold = datesWithinAssignmentThreshold.stream()
-            .map(d -> new SimpleDateFormat(dateFormat).format(d))
-            .anyMatch(d -> d.equals(isoDate));
+    public boolean assignDate(LocalDate date, Service service) {
+        boolean isDateAvailable = datesAvailable.contains(date);
+        boolean isDateRequested = datesRequested.stream().anyMatch(d -> d.getFirst().equals(date));
+        boolean isDateWithinThreshold = datesWithinAssignmentThreshold.contains(date);
 
         if (!isDateAvailable && !isDateRequested && !isDateWithinThreshold) {
             return false;
@@ -98,7 +89,7 @@ public class ParticipantAssignment {
     }
 
     /** Whether the member asked for this service on this date. */
-    public boolean isRequested(Date date, Service service) {
+    public boolean isRequested(LocalDate date, Service service) {
         return datesRequested.stream().anyMatch(pair -> pair.getFirst().equals(date) && pair.getSecond().equals(service));
     }
 
@@ -123,7 +114,7 @@ public class ParticipantAssignment {
 
     public boolean canAssignService(ServiceDate serviceDate) {
         Service service = serviceDate.getService();
-        Date date = serviceDate.getDate();
+        LocalDate date = serviceDate.getDate();
         // the maximum of this kind of service is never exceeded, also not by requests (only on request = no limit)
         if (isFull(service)) {
             return false;
@@ -181,16 +172,16 @@ public class ParticipantAssignment {
         }
     }
 
-    private void moveDatesWithinThreshold(Date assignedDate) {
+    private void moveDatesWithinThreshold(LocalDate assignedDate) {
         // avoid participants being assigned to dates that are too close to the assigned date
-        List<Date> nextDayThreshold = datesAvailable.stream()
-            .filter(date -> Math.abs(date.getTime() - assignedDate.getTime()) < NO_WAY_THRESHOLD)
+        List<LocalDate> nextDayThreshold = datesAvailable.stream()
+            .filter(date -> Math.abs(date.toEpochDay() - assignedDate.toEpochDay()) < NO_WAY_THRESHOLD)
             .toList();
         datesAvailable.removeAll(nextDayThreshold);
         datesWithinAssignmentThreshold.removeAll(nextDayThreshold);
 
-        List<Date> datesWithinThreshold = datesAvailable.stream()
-            .filter(date -> Math.abs(date.getTime() - assignedDate.getTime()) < ASSIGNMENT_THRESHOLD)
+        List<LocalDate> datesWithinThreshold = datesAvailable.stream()
+            .filter(date -> Math.abs(date.toEpochDay() - assignedDate.toEpochDay()) < ASSIGNMENT_THRESHOLD)
             .toList();
         datesWithinAssignmentThreshold.addAll(datesWithinThreshold);
         datesAvailable.removeAll(datesWithinThreshold);

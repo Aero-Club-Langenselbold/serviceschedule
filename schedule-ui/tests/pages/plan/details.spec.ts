@@ -5,6 +5,7 @@ import PlanDetails from '~/pages/plan/details/[id].vue'
 
 afterEach(() => {
     delete (globalThis as any).__dayComments
+    delete (globalThis as any).__savedServiceDates
 })
 
 const mountDetails = async () => {
@@ -56,4 +57,13 @@ it('keeps the way back to the plan list next to the floating save button', async
     expect(back.exists()).toBe(true)
     expect(back.classes()).toContain('fixed')
     expect(back.attributes('aria-label')).toBe('Back to list')
+})
+
+it('sends the dates as plain days', async () => {
+    const page = await mountDetails()
+    await page.findAll('button').find(button => button.text() === 'Save')!.trigger('click')
+    await flushPromises()
+
+    const sent = JSON.parse((globalThis as any).__savedServiceDates)
+    expect(sent.map((entry: { date: string }) => entry.date)).toEqual(['2030-05-04', '2030-05-11'])
 })

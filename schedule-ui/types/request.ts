@@ -4,7 +4,8 @@ type Request = {
     id: string
     headline: string
     description: string
-    createdAt: Date | undefined
+    /** Point in time (ISO 8601), set by the backend. */
+    createdAt?: string
     type: 'BUG' | 'FEATURE' | undefined
     status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'REJECTED'
     author: Participant | undefined | null

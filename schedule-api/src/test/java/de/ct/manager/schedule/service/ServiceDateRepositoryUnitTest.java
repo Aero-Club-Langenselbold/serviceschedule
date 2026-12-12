@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.service;
 
-import java.util.Date;
+
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -37,14 +38,14 @@ class ServiceDateRepositoryUnitTest {
 
         Plan plan = new Plan();
         plan.setId("fancyplan");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
         plan.setName("Woah - what a plan");
         planRepository.save(plan);
 
         ServiceDate serviceDate = new ServiceDate();
         serviceDate.setId("myservicedate");
-        serviceDate.setDate(new Date());
+        serviceDate.setDate(LocalDate.now());
         serviceDate.setService(service);
         serviceDate.setPlan(plan);
         serviceDate.setMandatoryAssignees(1);
@@ -65,7 +66,7 @@ class ServiceDateRepositoryUnitTest {
         Plan plan = planRepository.findById("fancyplan").get();
         ServiceDate serviceDate = new ServiceDate();
         serviceDate.setId("anotherservicedate");
-        serviceDate.setDate(new Date());
+        serviceDate.setDate(LocalDate.now());
         serviceDate.setService(service);
         serviceDate.setPlan(plan);
         serviceDate.setMandatoryAssignees(1);

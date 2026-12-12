@@ -2,23 +2,24 @@ package de.ct.manager.schedule.statistics;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.util.ClubClock;
+
 class StatisticsPeriodUnitTest {
 
-    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    private static final ClubClock BERLIN = new ClubClock("Europe/Berlin");
 
     @Test
     void testMissingBoundsAreTheYearOfTheOtherOne() {
         StatisticsPeriod period = StatisticsPeriod.of(null, LocalDate.of(2025, 4, 30), BERLIN);
         Assertions.assertThat(period.from()).isEqualTo(LocalDate.of(2025, 1, 1));
         Assertions.assertThat(StatisticsPeriod.of(LocalDate.of(2024, 2, 1), null, BERLIN).to()).isEqualTo(LocalDate.of(2024, 12, 31));
-        LocalDate today = LocalDate.now(BERLIN);
+        LocalDate today = BERLIN.today();
         Assertions.assertThat(StatisticsPeriod.of(null, null, BERLIN).from()).isEqualTo(today.withDayOfYear(1));
     }
 

@@ -150,7 +150,7 @@ INSERT INTO participant_service (participant_id, service_id, min_assignments, ma
 INSERT INTO participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES('285fea41-8ec4-49c0-aa70-a73c637b0e5b', 'b9118ec3-41f5-4dc1-885c-60bf0a5f2d8b', 0, NULL);
 INSERT INTO participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES('42153dac-08aa-4e88-8ebf-f92315f0e7fa', 'b9118ec3-41f5-4dc1-885c-60bf0a5f2d8b', 0, NULL);
 
-INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES('bb883bd7-53cb-4c1f-8596-b0ef222211f3', 2, 'Testplan', 'what a test', '2025-04-01 00:00:00.000', '2025-04-30 00:00:00.000', false);
+INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES('bb883bd7-53cb-4c1f-8596-b0ef222211f3', 2, 'Testplan', 'what a test', '2025-04-01', '2025-04-30', false);
 
 INSERT INTO service_date (id, version, date, service_id, plan_id, mandatory_assignees, start_time, end_time) VALUES('9db3fe7f-2fdb-44a7-b4d0-02f779c84d3d', 0, '2025-04-05', 'b9118ec3-41f5-4dc1-885c-60bf0a5f2d8b', 'bb883bd7-53cb-4c1f-8596-b0ef222211f3', 1, '10:00:00', '21:00:00');
 INSERT INTO service_date (id, version, date, service_id, plan_id, mandatory_assignees, start_time, end_time) VALUES('93c735a9-2eee-4dd0-8e6e-ea063a14e2ff', 0, '2025-04-05', 'a14551a9-fbef-46d4-b360-54b7192a8544', 'bb883bd7-53cb-4c1f-8596-b0ef222211f3', 1, '10:00:00', '18:00:00');

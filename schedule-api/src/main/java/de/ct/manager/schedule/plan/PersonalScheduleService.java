@@ -3,7 +3,6 @@ package de.ct.manager.schedule.plan;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -12,10 +11,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.util.ClubClock;
 
 /**
  * The services a signed in user is assigned to. Users are matched to participants by e-mail address,
@@ -38,17 +37,17 @@ public class PersonalScheduleService {
     private static final DateTimeFormatter ICS_UTC = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
 
     private final PlanEntryRepository planEntryRepository;
-    private final ZoneId zone;
+    private final ClubClock clock;
 
     public PersonalScheduleService(PlanEntryRepository planEntryRepository,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone) {
+            ClubClock clock) {
         this.planEntryRepository = planEntryRepository;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<PersonalService> getServices(String username, boolean includePast) {
-        LocalDateTime from = includePast ? LocalDateTime.of(1900, 1, 1, 0, 0) : LocalDateTime.now(zone);
+        LocalDateTime from = includePast ? LocalDateTime.of(1900, 1, 1, 0, 0) : clock.now();
         List<PlanEntry> own = planEntryRepository.findPublishedByParticipantEmail(username, from);
         if (own.isEmpty()) {
             return List.of();
@@ -108,7 +107,7 @@ public class PersonalScheduleService {
     }
 
     private String utc(LocalDateTime time) {
-        return ICS_UTC.format(time.atZone(zone).withZoneSameInstant(ZoneOffset.UTC));
+        return ICS_UTC.format(time.atZone(clock.zone()).withZoneSameInstant(ZoneOffset.UTC));
     }
 
     private static String slot(PlanEntry entry) {

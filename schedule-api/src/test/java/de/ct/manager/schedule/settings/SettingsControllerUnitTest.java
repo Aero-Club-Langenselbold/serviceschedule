@@ -10,8 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -180,9 +179,8 @@ public class SettingsControllerUnitTest extends AbstractControllerUnitTest {
     void testCalculateHolidayDates() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
 
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        Date dateFrom = sdf.parse("2025-01-01");
-        Date dateTo = sdf.parse("2025-12-31");
+        LocalDate dateFrom = LocalDate.parse("2025-01-01");
+        LocalDate dateTo = LocalDate.parse("2025-12-31");
 
         Plan plan = new Plan();
         plan.setId("1");

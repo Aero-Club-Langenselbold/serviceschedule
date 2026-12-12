@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.plan;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -24,8 +24,8 @@ class PlanRepositoryUnitTest {
         plan.setId("reallyuniqueid");
         plan.setName("Anger Management");
         plan.setDescription("What the world could look like if we all just got along.");
-        plan.setDateFrom(new Date());
-        plan.setDateUntil(new Date());
+        plan.setDateFrom(LocalDate.now());
+        plan.setDateUntil(LocalDate.now());
         planRepository.save(plan);
     }
 

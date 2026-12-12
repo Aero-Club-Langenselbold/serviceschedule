@@ -1,7 +1,6 @@
 package de.ct.manager.schedule.plan;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,11 +70,9 @@ public class PlanDayCommentService {
         return list(planId);
     }
 
-    /** Days of the plan as {@link Plan#getAllDates()} sees them (zone of the server), both bounds inclusive. */
+    /** Both bounds of the plan are inclusive. */
     private static boolean withinPlan(Plan plan, LocalDate date) {
-        LocalDate from = plan.getDateFrom().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        LocalDate until = plan.getDateUntil().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        return !date.isBefore(from) && !date.isAfter(until);
+        return !date.isBefore(plan.getDateFrom()) && !date.isAfter(plan.getDateUntil());
     }
 
     private Plan requirePlan(String planId) {

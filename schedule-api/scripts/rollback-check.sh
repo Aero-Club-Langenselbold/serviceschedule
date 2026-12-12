@@ -8,7 +8,7 @@
 #   4. the schema equals the one of the reference before (pg_dump), and the reference starts on it as in production
 #      (Flyway validation) and answers real requests (sign in, users page, own settings, notifications, trophies …).
 # Hibernate's schema validation cannot be used: the reference fails it already on its own fresh schema
-# (java.util.Date fields on date columns, see "Bereinigung der Zeitbehandlung"). The row by row comparison is in
+# (java.util.Date fields on date columns, cleaned up since). The row by row comparison is in
 # MigrationRollbackPostgresTest (-Ppostgres).
 # Needs podman, java, mvn and curl. Run it for every migration before it is deployed.
 set -euo pipefail
@@ -112,7 +112,8 @@ start_app() {
     local name="$1" jar="$2"
     api_port="$(free_port)"
     log "Starting $name on port $api_port"
-    java -jar "$jar" \
+    # UTC as in the Dockerfile
+    java -Duser.timezone=UTC -jar "$jar" \
         --spring.datasource.url="jdbc:postgresql://127.0.0.1:$db_port/schedule" \
         --spring.datasource.username=schedule --spring.datasource.password=password \
         --server.port="$api_port" \
@@ -211,6 +212,8 @@ expect 200 GET achievements "$member_token"
 expect 200 GET maintenance/defects "$member_token"
 expect 200 GET "plan/mine" "$member_token"
 expect 200 GET "request/page?page=0&size=20" "$admin_token"
+expect 200 GET plan/list "$admin_token"
+grep -q '"dateFrom":"2026-07-01' "$work_dir/body" || die "the plan of the new state lost its first day: $(head -c 600 "$work_dir/body")"
 stop_app
 
 log "Rollback check passed: $current_version → $ref_version, $ref ($ref_commit) runs on the rolled back database"

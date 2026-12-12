@@ -65,7 +65,7 @@ const participant = ref<Participant> ({
   lastname: '',
   fullname: '',
   email: '',
-  dateOfBirth: new Date(),
+  dateOfBirth: undefined,
   memberStatus: null,
   availabilityOverride: null,
   registrationKey: '',
@@ -99,7 +99,7 @@ const onSubmit = async () => {
   errorMessage.value = null
   successMessage.value = null
 
-  participant.value.dateOfBirth = dateOfBirth.value ? dateOfBirth.value.toDate(getLocalTimeZone()) : undefined
+  participant.value.dateOfBirth = dateOfBirth.value?.toString()
   participant.value.memberStatus = memberStatus.value.trim() || null
   participant.value.availabilityOverride = override.value === STATUS_DEFAULT ? null : override.value as DefaultAvailability
   if (!participantServicesValid(participantServices.value)) {
@@ -121,7 +121,7 @@ const onSubmit = async () => {
       participant.value.firstname = ''
       participant.value.lastname = ''
       participant.value.email = ''
-      participant.value.dateOfBirth = new Date()
+      participant.value.dateOfBirth = undefined
       memberStatus.value = ''
       override.value = STATUS_DEFAULT
     }

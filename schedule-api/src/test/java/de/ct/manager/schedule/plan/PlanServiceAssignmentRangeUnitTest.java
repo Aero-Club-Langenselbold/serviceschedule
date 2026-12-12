@@ -7,9 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -70,7 +68,7 @@ class PlanServiceAssignmentRangeUnitTest {
 
     @BeforeEach
     void setUp() {
-        plan.setDateFrom(toDate(D0));
+        plan.setDateFrom(D0);
         when(planRepository.findById(plan.getId())).thenReturn(Optional.of(plan));
         when(planRepository.save(any(Plan.class))).thenAnswer(i -> i.getArgument(0));
         when(serviceDateRepository.findByPlan(plan)).thenReturn(Optional.of(serviceDates));
@@ -167,14 +165,14 @@ class PlanServiceAssignmentRangeUnitTest {
         both.setFirstname("both");
         both.setLastname("Test");
         both.setEmail("both@test.de");
-        both.setDateOfBirth(toDate(D0.minusYears(40)));
+        both.setDateOfBirth(D0.minusYears(40));
         both.addService(service, 0, 1);
         both.addService(other, 0, null);
         for (int d = 0; d < 4; d++) {
             date(day(d), 1);
-            serviceDates.add(new ServiceDate(toDate(day(d).plusWeeks(1)), other, 1, LocalTime.of(9, 0), LocalTime.of(17, 0)));
+            serviceDates.add(new ServiceDate(day(d).plusWeeks(1), other, 1, LocalTime.of(9, 0), LocalTime.of(17, 0)));
             available(both, d);
-            availabilities.add(new DateParticipantAvailability(toDate(day(d).plusWeeks(1)), null, both, plan));
+            availabilities.add(new DateParticipantAvailability(day(d).plusWeeks(1), null, both, plan));
         }
 
         Map<String, Long> perKind = generate().getEntries().stream()
@@ -193,11 +191,11 @@ class PlanServiceAssignmentRangeUnitTest {
             available(seldom, d);
         }
         // earlier plans: often 4 services in 1 plan, seldom 1 service in 2 plans
-        when(planRepository.findHistoryEntries(eq(plan), any(Date.class))).thenReturn(List.of(
+        when(planRepository.findHistoryEntries(eq(plan), any(LocalDate.class))).thenReturn(List.of(
             new PlanHistory.Row(often.getId(), "p1"), new PlanHistory.Row(often.getId(), "p1"),
             new PlanHistory.Row(often.getId(), "p1"), new PlanHistory.Row(often.getId(), "p1"),
             new PlanHistory.Row(seldom.getId(), "p1")));
-        when(planRepository.findHistoryAnswers(eq(plan), any(Date.class))).thenReturn(List.of(
+        when(planRepository.findHistoryAnswers(eq(plan), any(LocalDate.class))).thenReturn(List.of(
             new PlanHistory.Row(seldom.getId(), "p2")));
 
         Assertions.assertThat(counts(generate())).containsExactlyInAnyOrderEntriesOf(Map.of("often", 1L, "seldom", 2L));
@@ -210,8 +208,8 @@ class PlanServiceAssignmentRangeUnitTest {
 
         generate();
 
-        org.mockito.Mockito.verify(planRepository).findHistoryEntries(plan, toDate(D0));
-        org.mockito.Mockito.verify(planRepository).findHistoryAnswers(plan, toDate(D0));
+        org.mockito.Mockito.verify(planRepository).findHistoryEntries(plan, D0);
+        org.mockito.Mockito.verify(planRepository).findHistoryAnswers(plan, D0);
     }
 
     private Plan generate() {
@@ -231,15 +229,15 @@ class PlanServiceAssignmentRangeUnitTest {
     }
 
     private void date(LocalDate day, int assignees) {
-        serviceDates.add(new ServiceDate(toDate(day), service, assignees, LocalTime.of(9, 0), LocalTime.of(17, 0)));
+        serviceDates.add(new ServiceDate(day, service, assignees, LocalTime.of(9, 0), LocalTime.of(17, 0)));
     }
 
     private void available(Participant participant, int d) {
-        availabilities.add(new DateParticipantAvailability(toDate(day(d)), null, participant, plan));
+        availabilities.add(new DateParticipantAvailability(day(d), null, participant, plan));
     }
 
     private void requested(Participant participant, int d) {
-        availabilities.add(new DateParticipantAvailability(toDate(day(d)), service, participant, plan));
+        availabilities.add(new DateParticipantAvailability(day(d), service, participant, plan));
     }
 
     private Participant member(String name, int min, Integer max) {
@@ -247,7 +245,7 @@ class PlanServiceAssignmentRangeUnitTest {
         participant.setFirstname(name);
         participant.setLastname("Test");
         participant.setEmail(name + "@test.de");
-        participant.setDateOfBirth(toDate(D0.minusYears(40)));
+        participant.setDateOfBirth(D0.minusYears(40));
         participant.addService(service, min, max);
         return participant;
     }
@@ -257,9 +255,5 @@ class PlanServiceAssignmentRangeUnitTest {
         service.setServicename(name);
         service.setMinimumAge(18);
         return service;
-    }
-
-    private static Date toDate(LocalDate date) {
-        return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 }

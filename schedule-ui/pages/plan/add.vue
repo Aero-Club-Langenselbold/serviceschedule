@@ -68,8 +68,9 @@ const onSubmit = async () => {
   errorMessage.value = null
   successMessage.value = null
 
-  plan.value.dateFrom = dateFrom.value ? dateFrom.value.toDate(getLocalTimeZone()) : null
-  plan.value.dateUntil = dateUntil.value ? dateUntil.value.toDate(getLocalTimeZone()) : null
+  // plain days (yyyy-MM-dd), never points in time: midnight in Germany is the day before in UTC
+  plan.value.dateFrom = dateFrom.value?.toString() ?? null
+  plan.value.dateUntil = dateUntil.value?.toString() ?? null
 
   try {
     const { data: pd, error: planError } = await useAPI<Plan>('/plan/save', { method: 'POST', body: JSON.stringify(plan.value) })

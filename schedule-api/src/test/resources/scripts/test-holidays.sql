@@ -223,6 +223,6 @@ INSERT INTO state_holiday (state_id, holiday_id) VALUES ('0f4e28ba-1fa2-11d3-883
 INSERT INTO state_holiday (state_id, holiday_id) VALUES ('0f4e28ba-1fa2-11d3-883f-0016d3cca442', '8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e'); -- Thuringia - Christmas Day
 INSERT INTO state_holiday (state_id, holiday_id) VALUES ('0f4e28ba-1fa2-11d3-883f-0016d3cca442', '9c0d1e2f-3a4b-5c6d-7e8f-9a0b1c2d3e4f'); -- Thuringia - Boxing Day
 
-INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES ('6000', 0, 'World Domination tour', 'Schedule for all team members trying to take over the world', '2025-01-01 00:00:00', '2025-12-31 00:00:00', false);
+INSERT INTO plan (id, version, name, description, date_from, date_until, published) VALUES ('6000', 0, 'World Domination tour', 'Schedule for all team members trying to take over the world', '2025-01-01', '2025-12-31', false);
 
 INSERT INTO selected_state (id, version, country_id, state_id) VALUES ('1234', 0, 'f47ac10b-58cc-4372-a567-0e02b2c3d479', '7b4e28ba-8fa1-11d2-883f-0016d3cca433');

@@ -1,6 +1,6 @@
 <template>
   <AppPage :title="$t('nav.plan.usermenu')" :error-message="errorMessage" :success-message="successMessage">
-    <template v-if="isAdmin" #actions>
+    <template v-if="canManageSchedule" #actions>
       <UButton to="/plan/add" icon="i-lucide-plus" :label="$t('nav.plan.add')" />
     </template>
 
@@ -36,7 +36,7 @@
               />
             </UTooltip>
             <ConfirmationDialog
-              v-if="isAdmin"
+              v-if="canManageSchedule"
               color="error"
               variant="ghost"
               icon="i-lucide-trash"
@@ -90,18 +90,14 @@ import type { Service } from '~/types/service'
 const { t, locale } = useI18n()
 
 const userStore = useUserStore()
-const { user } = storeToRefs(userStore)
+const { isAdmin, canManageSchedule } = storeToRefs(userStore)
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 
 const listData = ref<Plan[]>([])
 
-const isAdmin = computed(() => !!user.value?.roles.includes('ROLE_ADMIN'))
-
-const formatDate = (date: Date | null) => date
-  ? new Date(date).toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' })
-  : ''
+const formatDate = (day: string | null) => formatDay(day, locale.value)
 
 const stateOf = (plan: Plan) => {
   if (plan.published) {
@@ -130,18 +126,21 @@ const actionsFor = (plan: Plan) => {
     onClick: () => downloadPdf(plan.id)
   }
 
-  if (!isAdmin.value) {
-    return [{
-      label: t('plan.actionLabels.myAvailability'),
-      tooltip: t('plan.availabilityInfo'),
-      icon: 'i-lucide-calendar-check',
-      disabled: !hasServiceDates || plan.published,
-      primary: hasServiceDates && !plan.published,
-      onClick: () => navigateTo(`/plan/availabilities/me/${plan.id}`)
-    }, finalPlan, pdf]
+  const myAvailability = {
+    label: t('plan.actionLabels.myAvailability'),
+    tooltip: t('plan.availabilityInfo'),
+    icon: 'i-lucide-calendar-check',
+    disabled: !hasServiceDates || plan.published,
+    primary: hasServiceDates && !plan.published,
+    onClick: () => navigateTo(`/plan/availabilities/me/${plan.id}`)
   }
 
-  return [{
+  if (!canManageSchedule.value) {
+    return [myAvailability, finalPlan, pdf]
+  }
+
+  // members holding the right still enter their own availability
+  return [...(isAdmin.value ? [] : [myAvailability]), {
     label: t('plan.actionLabels.details'),
     tooltip: t('plan.detailsInfo'),
     icon: 'i-lucide-pencil',

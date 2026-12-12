@@ -136,7 +136,7 @@ const toggleColumn = (memberId: string, checked: boolean) => {
   edited.value.add(memberId)
 }
 
-const formatDate = (date: string, options: Intl.DateTimeFormatOptions) => new Date(date).toLocaleDateString(locale.value, options)
+const formatDate = (date: string, options: Intl.DateTimeFormatOptions) => formatDay(date, locale.value, options)
 
 const columns = computed<TableColumn<Row>[]>(() => [
   {
@@ -197,28 +197,27 @@ const fetchData = async () => {
     selectedServiceIds.value = new Set(services.value.map(service => service.id))
     participants.value = matrix.participants
 
-    // answers by member and date (instant), looked up once per cell
-    const answers = new Map<string, Map<number, string | null>>()
+    // answers by member and day, looked up once per cell
+    const answers = new Map<string, Map<string, string | null>>()
     matrix.availabilities.forEach((answer) => {
       if (!answers.has(answer.participantId)) {
         answers.set(answer.participantId, new Map())
       }
-      answers.get(answer.participantId)!.set(new Date(answer.date).getTime(), answer.requestedServiceId)
+      answers.get(answer.participantId)!.set(answer.date, answer.requestedServiceId)
     })
     saved.value = new Set(answers.keys())
     edited.value = new Set(answers.keys())
 
     rows.value = matrix.dates.map((date) => {
       const row: Row = { date }
-      const time = new Date(date).getTime()
       matrix.participants.forEach((member) => {
         const memberAnswers = answers.get(member.id)
         let state: State
         let requestedServiceId: string | null = null
         if (memberAnswers) {
           // answered: only the saved dates are available
-          state = memberAnswers.has(time) ? (memberAnswers.get(time) ? 'please' : 'yes') : 'no'
-          requestedServiceId = memberAnswers.get(time) ?? null
+          state = memberAnswers.has(date) ? (memberAnswers.get(date) ? 'please' : 'yes') : 'no'
+          requestedServiceId = memberAnswers.get(date) ?? null
         } else {
           state = member.defaultAvailability === 'AVAILABLE' ? 'yes' : 'no'
         }
@@ -244,7 +243,7 @@ const savePreferences = async () => {
         return []
       }
       return [{
-        date: new Date(row.date),
+        date: row.date,
         requestedService: cell.state === 'please' && cell.requestedServiceId ? { id: cell.requestedServiceId } : null,
         participant: { id: member.id },
         plan: { id }

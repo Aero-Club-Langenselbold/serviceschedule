@@ -2,7 +2,6 @@ package de.ct.manager.schedule.operations;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,7 +11,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +45,7 @@ import de.ct.manager.schedule.operations.OperationsDtos.TemplateResponse;
 import de.ct.manager.schedule.operations.OperationsDtos.TodayResponse;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -73,13 +72,13 @@ public class OperationsChecklistService {
     private final MaintenanceDefectService defectService;
     private final NotificationService notificationService;
     private final MaintenanceAccess access;
-    private final ZoneId zone;
+    private final ClubClock clock;
     private final AchievementService achievements;
 
     public OperationsChecklistService(OperationsChecklistTemplateRepository templateRepository, OperationsChecklistRepository checklistRepository,
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
-            MaintenanceAccess access, @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
+            MaintenanceAccess access, ClubClock clock, AchievementService achievements) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -88,13 +87,13 @@ public class OperationsChecklistService {
         this.defectService = defectService;
         this.notificationService = notificationService;
         this.access = access;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
         this.achievements = achievements;
     }
 
-    /** The day of the club, independent of the time zone of the server. */
+    /** The day of the club, see {@link ClubClock}. */
     public LocalDate today() {
-        return LocalDate.now(zone);
+        return clock.today();
     }
 
     // --- rights

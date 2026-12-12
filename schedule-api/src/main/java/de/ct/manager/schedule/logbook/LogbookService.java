@@ -2,7 +2,6 @@ package de.ct.manager.schedule.logbook;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -16,7 +15,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -50,6 +48,7 @@ import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.util.ClubClock;
 import de.ct.manager.schedule.util.PhotoUpload;
 import lombok.extern.slf4j.Slf4j;
 
@@ -79,13 +78,13 @@ public class LogbookService {
     private final MaintenanceInventoryService inventoryService;
     private final UserRepository userRepository;
     private final MaintenanceAccess access;
-    private final ZoneId zone;
+    private final ClubClock clock;
     private final AchievementService achievements;
 
     public LogbookService(LogbookEntryRepository entryRepository, LogbookPhotoRepository photoRepository, LogbookPhotoContentRepository contentRepository,
             MaintenanceAircraftRepository aircraftRepository, MaintenanceDefectRepository defectRepository, MaintenanceInventoryItemRepository itemRepository,
             MaintenanceDefectService defectService, MaintenanceInventoryService inventoryService, UserRepository userRepository, MaintenanceAccess access,
-            @Value("${schedule.calendar.timezone:Europe/Berlin}") String zone, AchievementService achievements) {
+            ClubClock clock, AchievementService achievements) {
         this.entryRepository = entryRepository;
         this.photoRepository = photoRepository;
         this.contentRepository = contentRepository;
@@ -96,12 +95,12 @@ public class LogbookService {
         this.inventoryService = inventoryService;
         this.userRepository = userRepository;
         this.access = access;
-        this.zone = ZoneId.of(zone);
+        this.clock = clock;
         this.achievements = achievements;
     }
 
     public LocalDate today() {
-        return LocalDate.now(zone);
+        return clock.today();
     }
 
     // --- reading

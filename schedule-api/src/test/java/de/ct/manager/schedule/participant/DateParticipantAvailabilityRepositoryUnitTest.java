@@ -1,6 +1,6 @@
 package de.ct.manager.schedule.participant;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +28,7 @@ public class DateParticipantAvailabilityRepositoryUnitTest {
 
     private Plan plan;
     private Participant participant;
-    private Date date = new Date();
+    private LocalDate date = LocalDate.now();
 
     @BeforeEach
     void setup() {
@@ -37,14 +37,14 @@ public class DateParticipantAvailabilityRepositoryUnitTest {
         this.participant.setFirstname("John");
         this.participant.setLastname("Doe");
         this.participant.setEmail("testme@tryit.com");
-        this.participant.setDateOfBirth(new Date());
+        this.participant.setDateOfBirth(LocalDate.now());
         this.participant.setAvailabilityOverride(DefaultAvailability.AVAILABLE);
         this.participant = participantRepository.save(participant);
 
         this.plan = new Plan();
         this.plan.setId("fancyplan");
-        this.plan.setDateFrom(new Date());
-        this.plan.setDateUntil(new Date());
+        this.plan.setDateFrom(LocalDate.now());
+        this.plan.setDateUntil(LocalDate.now());
         this.plan.setName("Woah - what a plan");
         this.plan = planRepository.save(this.plan);
 
@@ -68,7 +68,7 @@ public class DateParticipantAvailabilityRepositoryUnitTest {
         dateParticipantAvailability.setId("wonderfulavailability");
         dateParticipantAvailability.setPlan(this.plan);
         dateParticipantAvailability.setParticipant(this.participant);
-        dateParticipantAvailability.setDate(new Date());
+        dateParticipantAvailability.setDate(LocalDate.now());
         dateParticipantAvailabilityRepository.save(dateParticipantAvailability);
 
         Assertions.assertThat(dateParticipantAvailabilityRepository.findById("wonderfulavailability")).isNotEmpty();

@@ -12,6 +12,8 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.util.ClubClock;
+
 /**
  * The period of an evaluation: calendar days {@code from} to {@code to}, both inclusive, in the club's time zone
  * ({@code schedule.calendar.timezone}). Without dates it is the current year.
@@ -21,11 +23,11 @@ public record StatisticsPeriod(LocalDate from, LocalDate to, ZoneId zone) {
     /** Longer periods would only produce unreadable charts. */
     static final int MAX_YEARS = 10;
 
-    public static StatisticsPeriod of(LocalDate from, LocalDate to, ZoneId zone) {
+    public static StatisticsPeriod of(LocalDate from, LocalDate to, ClubClock clock) {
         // a missing bound is the start/end of the year of the other one (of the current year without dates)
         LocalDate anchor = from != null ? from : to;
         if (anchor == null) {
-            anchor = LocalDate.now(zone);
+            anchor = clock.today();
         }
         LocalDate start = from != null ? from : anchor.withDayOfYear(1);
         LocalDate end = to != null ? to : anchor.withDayOfYear(anchor.lengthOfYear());
@@ -35,7 +37,7 @@ public record StatisticsPeriod(LocalDate from, LocalDate to, ZoneId zone) {
         if (start.plusYears(MAX_YEARS).isBefore(end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The period must not exceed " + MAX_YEARS + " years");
         }
-        return new StatisticsPeriod(start, end, zone);
+        return new StatisticsPeriod(start, end, clock.zone());
     }
 
     /** First instant of the period. */

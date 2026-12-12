@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.request;
 
-import java.util.Date;
+
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -33,7 +34,7 @@ class RequestRepositoryUnitTest {
         participant.setEmail("mail@superhero.com");
         participant.setFirstname("Bruce");
         participant.setLastname("Wayne");
-        participant.setDateOfBirth(new Date());
+        participant.setDateOfBirth(LocalDate.now());
         participant = participantRepository.save(participant);
 
         Request request = new Request();

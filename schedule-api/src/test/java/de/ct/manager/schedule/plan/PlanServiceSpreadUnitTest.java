@@ -5,9 +5,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -120,7 +118,7 @@ class PlanServiceSpreadUnitTest {
     }
 
     private void serviceDate(LocalDate date, Service service, int assignees) {
-        serviceDates.add(new ServiceDate(toDate(date), service, assignees, LocalTime.of(10, 0), LocalTime.of(18, 0)));
+        serviceDates.add(new ServiceDate(date, service, assignees, LocalTime.of(10, 0), LocalTime.of(18, 0)));
     }
 
     private static Participant member(String name, LocalDate dateOfBirth, Service... services) {
@@ -128,7 +126,7 @@ class PlanServiceSpreadUnitTest {
         participant.setFirstname(name);
         participant.setLastname("Test");
         participant.setEmail(name + "@test.de");
-        participant.setDateOfBirth(toDate(dateOfBirth));
+        participant.setDateOfBirth(dateOfBirth);
         for (Service service : services) {
             participant.addService(service);
         }
@@ -137,11 +135,7 @@ class PlanServiceSpreadUnitTest {
 
     private void available(Participant participant, LocalDate... dates) {
         for (LocalDate date : dates) {
-            availabilities.add(new DateParticipantAvailability(toDate(date), null, participant, plan));
+            availabilities.add(new DateParticipantAvailability(date, null, participant, plan));
         }
-    }
-
-    private static Date toDate(LocalDate date) {
-        return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 }

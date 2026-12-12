@@ -88,7 +88,6 @@ const emptyRequest = (): Request => ({
   id: '',
   headline: '',
   description: '',
-  createdAt: new Date(),
   status: 'OPEN',
   type: 'BUG',
   author: null

@@ -1,7 +1,7 @@
 package de.ct.manager.schedule.service;
 
 import java.time.LocalTime;
-import java.util.Date;
+import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 public class ServiceDate extends AbstractPersistentEntity {
     @Column
     @NotNull
-    private Date date;
+    private LocalDate date;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "service_id")
@@ -47,7 +47,7 @@ public class ServiceDate extends AbstractPersistentEntity {
     @NotNull
     private LocalTime endTime;
 
-    public ServiceDate(Date date, Service service, int mandatoryAssignees, LocalTime startTime, LocalTime endTime) {
+    public ServiceDate(LocalDate date, Service service, int mandatoryAssignees, LocalTime startTime, LocalTime endTime) {
         if (date == null || service == null) {
             throw new IllegalArgumentException("Date and service must not be null");
         }

@@ -5,7 +5,7 @@ section: schedules
 order: 5
 audience: schedule
 ---
-> Die Knöpfe zum Verwalten auf der Seite mit den Dienstplänen sehen nur Administratoren. Mitglieder mit dem Recht {{t:users.permissionNames.PERMISSION_SCHEDULE_MANAGE}} sehen dort die Knöpfe für Mitglieder.
+> Die Knöpfe zum Verwalten sehen Administratoren und Mitglieder mit dem Recht {{t:users.permissionNames.PERMISSION_SCHEDULE_MANAGE}}.
 
 ## Ablauf {#steps}
 
@@ -17,13 +17,13 @@ audience: schedule
 
 ## Plan anlegen {#create}
 
-Tippe auf {{t:nav.plan.add}} und gib Name, Beschreibung und Zeitraum an. Der Zeitraum lässt sich später nicht mehr ändern.
+Tippe auf {{t:nav.plan.add}} und gib Name, Beschreibung und Zeitraum an. Der erste und der letzte Tag gehören dazu. Der Zeitraum lässt sich später nicht mehr ändern.
 
 ## Termine festlegen {#details}
 
 ![Termine eines Plans](plan-details.png)
 
-{{t:plan.actionLabels.details}} öffnet die Termine. Für einen neuen Plan sind sie aus den [Einstellungen der Dienste](help:schedules/services#settings) vorgeschlagen.
+{{t:plan.actionLabels.details}} öffnet die Termine. Für einen neuen Plan sind alle Samstage, Sonntage und Feiertage des Zeitraums vorgeschlagen, Anzahl und Uhrzeiten kommen aus den [Einstellungen der Dienste](help:schedules/services#settings).
 
 - Passe je Tag und Dienst Anzahl und Uhrzeiten an. Die Anzahl 0 heißt: Dieser Dienst findet an dem Tag nicht statt.
 - Mit {{t:plan.addDate}} nimmst du einen weiteren Tag auf, der Papierkorb entfernt einen.
