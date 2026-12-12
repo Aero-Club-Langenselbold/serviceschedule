@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.adminaccess.AdminInvitationRepository;
 import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.achievement.UserAchievementRepository;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
@@ -41,9 +42,11 @@ public class UserService {
     private final UserNotificationRepository notificationRepository;
     private final UserAchievementRepository achievementRepository;
     private final AchievementService achievements;
+    private final AdminInvitationRepository invitationRepository;
 
     public UserService(UserRepository userRepository, RoleRepository roleRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
-            PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements) {
+            PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements,
+            AdminInvitationRepository invitationRepository) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.participantRepository = participantRepository;
@@ -52,6 +55,7 @@ public class UserService {
         this.notificationRepository = notificationRepository;
         this.achievementRepository = achievementRepository;
         this.achievements = achievements;
+        this.invitationRepository = invitationRepository;
     }
 
     public UserSettings getSettings(String username) {
@@ -146,7 +150,8 @@ public class UserService {
         });
     }
 
-    public JwtResponse impersonate(String id, String impersonator) {
+    /** {@code token} is the session of the administrator: how they signed in is kept for the way back. */
+    public JwtResponse impersonate(String id, String impersonator, String token) {
         User target = findUser(id);
         if (target.getUsername().equals(impersonator)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot impersonate yourself");
@@ -157,7 +162,7 @@ public class UserService {
         log.info("User {} started impersonating {}", impersonator, target.getUsername());
 
         UserDetailsImpl details = UserDetailsImpl.build(target);
-        return JwtResponse.of(jwtUtils.generateImpersonationToken(details, impersonator), details, impersonator);
+        return JwtResponse.of(jwtUtils.generateImpersonationToken(details, impersonator, jwtUtils.getLoginMethod(token)), details, impersonator);
     }
 
     public JwtResponse stopImpersonation(String token) {
@@ -168,12 +173,12 @@ public class UserService {
 
         // The administrator gets a fresh token, so they must still exist and still be an administrator.
         User admin = userRepository.findByUsername(impersonator)
-                .filter(this::isAdmin)
+                .filter(UserService::isAdmin)
                 .orElseThrow(() -> new AccessDeniedException("Impersonator is no longer an administrator"));
         log.info("User {} stopped impersonating", impersonator);
 
         UserDetailsImpl details = UserDetailsImpl.build(admin);
-        return JwtResponse.of(jwtUtils.generateJwtToken(details), details, null);
+        return JwtResponse.of(jwtUtils.generateJwtToken(details, jwtUtils.getLoginMethod(token)), details, null);
     }
 
     /**
@@ -240,6 +245,9 @@ public class UserService {
         user.setUsername(user.getId().replace("-", "") + "@deleted.invalid");
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         user.setKioskPin(null);
+        user.setTotpSecret(null);
+        user.setTotpLastStep(null);
+        invitationRepository.deleteAllOfUser(user);
         user.getRoles().clear();
         user.getPermissions().clear();
         user.setDeletedAt(Instant.now());
@@ -251,7 +259,7 @@ public class UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    private boolean isAdmin(User user) {
+    public static boolean isAdmin(User user) {
         return user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN);
     }
 

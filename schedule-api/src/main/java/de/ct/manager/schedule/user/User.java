@@ -65,6 +65,17 @@ public class User extends AbstractPersistentEntity {
     @ToString.Exclude
     private String kioskPin;
 
+    /** Secret of the authenticator app, encrypted ({@code AdminAccessService}); set = the account has an admin access. */
+    @Column(name = "totp_secret", length = 255)
+    @NotAudited
+    @ToString.Exclude
+    private String totpSecret;
+
+    /** The 30 second step of the last accepted one-time code: every code works once. */
+    @Column(name = "totp_last_step")
+    @NotAudited
+    private Long totpLastStep;
+
     /** Last known participant name, kept so records of a deleted user still show who it was. */
     @Column(name = "display_name", length = 110)
     @NotAudited

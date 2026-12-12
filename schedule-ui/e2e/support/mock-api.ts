@@ -135,6 +135,7 @@ function createState() {
     availabilities: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
     vfLogin: false,
+    adminAccess: false,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
     importDiff: {
@@ -404,6 +405,28 @@ export class MockApi {
       const role = body.username.split('@')[0]
       return { id: `u-${role}`, username: body.username, roles: ['ROLE_USER'], permissions: [], kiosk: true, token: `kiosk-${role}`, type: 'Bearer' }
     }
+    // admin sign in: code 123456, the password "wrong" is refused; link "setup" sets up an access, others are invalid
+    if (key === 'POST /auth/admin/signin') {
+      if (!ROLES[body.username]?.includes('ROLE_ADMIN') || body.password === 'wrong' || body.totp !== '123456') return new HttpError(401)
+      return { id: 'u-admin', username: body.username, roles: ROLES[body.username], permissions: [], token: 'token-admin', type: 'Bearer' }
+    }
+    const enrolment = { enrolment: 'v1:enrolment', secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', uri: 'otpauth://totp/App:admin?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' }
+    if (key === 'POST /auth/admin/setup/check') {
+      if (body.token !== 'setup') return new HttpError(404)
+      return { username: 'admin@example.org', reset: false, changeable: true, enrolment }
+    }
+    if (key === 'POST /auth/admin/setup') {
+      if (body.totp !== '123456') return new HttpError(400)
+      return { id: 'u-admin', username: 'admin@example.org', roles: ['ROLE_ADMIN'], permissions: [], token: 'token-admin', type: 'Bearer' }
+    }
+    if (key === 'GET /user/me/admin-access') return { eligible: true, configured: s.adminAccess, passwordRequired: false, encryptionAvailable: true }
+    if (key === 'POST /user/me/admin-access/enrolment') return enrolment
+    if (key === 'PUT /user/me/admin-access') {
+      if (body.totp !== '123456') return new HttpError(400)
+      s.adminAccess = true
+      return { eligible: true, configured: true, passwordRequired: false, encryptionAvailable: true }
+    }
+    if (/^\/user\/[^/]+\/admin-invitation$/.test(path) && method === 'POST') return { token: 'setup', expiresAt: '2026-12-15T10:00:00Z' }
     if (key === 'POST /auth/signup') return { message: 'ok' }
 
     // participants

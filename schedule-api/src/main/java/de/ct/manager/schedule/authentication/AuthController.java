@@ -20,6 +20,7 @@ import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
 import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.user.Role;
 import de.ct.manager.schedule.user.RoleRepository;
 import de.ct.manager.schedule.user.User;
@@ -68,6 +69,7 @@ public class AuthController {
     @PostMapping("/signin")
     public ResponseEntity<JwtResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         Authentication authentication;
+        LoginMethod loginMethod;
 
         if (vfApiKeyStore.isEnabled()) {
             // the security question keeps guesses away from Vereinsflieger: it is checked first and required with a key
@@ -82,16 +84,17 @@ public class AuthController {
                     .badRequest()
                     .build();
             }
+            loginMethod = LoginMethod.VF;
             authentication = vfConnector.signIn(loginRequest);
         } else {
+            loginMethod = LoginMethod.LOCAL;
             authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
         }
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        String jwt = jwtUtils.generateJwtToken(authentication);
-
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+        String jwt = jwtUtils.generateJwtToken(userDetails, loginMethod);
 
         return ResponseEntity.ok(JwtResponse.of(jwt, userDetails, null));
     }

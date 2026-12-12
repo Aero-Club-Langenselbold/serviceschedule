@@ -1,0 +1,61 @@
+<template>
+  <div class="flex justify-center px-4 py-10 sm:py-16">
+    <UCard class="w-full max-w-md" :ui="{ root: 'rounded-2xl', body: 'sm:p-8' }">
+      <h1 class="text-2xl font-semibold tracking-tight text-highlighted">{{ $t('login.admin.title') }}</h1>
+      <p class="mt-1 mb-6 text-sm text-muted">{{ $t('login.admin.description') }}</p>
+      <form class="space-y-5" data-admin-login @submit.prevent="onSubmit">
+        <Messages :error-message="errorMessage" :success-message="null" />
+        <UFormField :label="$t('login.kiosk.username')">
+          <UInput v-model="username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" class="w-full" data-admin-username />
+        </UFormField>
+        <UFormField :label="$t('login.password')">
+          <UInput v-model="password" type="password" autocomplete="current-password" class="w-full" data-admin-password />
+        </UFormField>
+        <UFormField :label="$t('login.admin.code')" :help="$t('login.admin.codeHint')">
+          <UInput v-model="totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" trailing-icon="i-lucide-key" class="w-full" data-admin-code />
+        </UFormField>
+        <UButton block size="lg" :label="$t('login.submit')" type="submit" :loading="working" :disabled="!complete" />
+        <p class="text-xs text-muted">{{ $t('login.admin.noAccess') }}</p>
+        <UButton block variant="link" color="neutral" icon="i-lucide-arrow-left" :label="$t('login.admin.back')" to="/login" />
+      </form>
+    </UCard>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { AdminLoginError } from '~/stores/user'
+
+/**
+ * Sign in for administrators with e-mail, local password and the code of an authenticator app: never asks Vereinsflieger,
+ * so it works without, with a wrong and with an unreadable API key.
+ */
+const { t } = useI18n()
+const { loginAdmin } = useUserStore()
+
+const username = ref('')
+const password = ref('')
+const totp = ref('')
+const working = ref(false)
+const errorMessage = ref<string | null>(null)
+
+const complete = computed(() => !!username.value.trim() && !!password.value && isTotp(totp.value))
+
+const onSubmit = async () => {
+  if (!complete.value || working.value) {
+    return
+  }
+  working.value = true
+  errorMessage.value = null
+  try {
+    await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value) })
+    await navigateTo('/')
+  } catch (error) {
+    const reason = error instanceof AdminLoginError ? error.reason : 'unavailable'
+    errorMessage.value = t(`login.admin.${reason}`)
+    // a code works only once
+    totp.value = ''
+  } finally {
+    working.value = false
+  }
+}
+</script>

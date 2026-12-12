@@ -76,6 +76,22 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU3_45_adminAccessesAndLinksAreDroppedThePasswordStays() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("3.45").migrate();
+
+        execute("UPDATE auth_user SET password = 'new-hash', totp_secret = 'v1:secret', totp_last_step = 59000000 WHERE id = 'u-admin'",
+                "INSERT INTO tenant_invitation (id, version, user_id, purpose, token_hash, created_by_id, created_at, expires_at, used_at) "
+                        + "VALUES ('inv-1', 0, 'u-admin', 'ADMIN_SETUP', 'hash-1', 'u-admin', now(), now(), now())");
+
+        rollBackToReference();
+
+        Assertions.assertThat(query("SELECT password FROM auth_user WHERE id = 'u-admin'")).containsExactly("new-hash");
+        execute("UPDATE auth_user SET password = 'admin@club.de' WHERE id = 'u-admin'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     private Snapshot migrateToReferenceWithData() throws Exception {
         flyway(RollbackScripts.REFERENCE.toString()).migrate();
         try (Connection connection = connect()) {

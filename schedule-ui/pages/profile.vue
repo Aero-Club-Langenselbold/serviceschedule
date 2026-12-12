@@ -31,6 +31,7 @@
         </div>
       </form>
     </section>
+    <AdminAccessOwnAccess v-if="(isAdmin || isSuperAdmin) && !isImpersonating" class="mt-6" />
   </AppPage>
 </template>
 
@@ -43,6 +44,7 @@ type UserSettings = { username: string, kioskPinSet: boolean }
  */
 const { t } = useI18n()
 const toast = useToast()
+const { isAdmin, isSuperAdmin, isImpersonating } = storeToRefs(useUserStore())
 
 const settings = ref<UserSettings | null>(null)
 const errorMessage = ref<string | null>(null)

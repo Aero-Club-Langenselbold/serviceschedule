@@ -31,6 +31,16 @@ export class LoginError extends Error {
     }
 }
 
+/**
+ * Thrown by loginAdmin: 'invalid' for every refusal (the backend never says why), 'locked' after too many failed attempts,
+ * 'unavailable' without encryption key (the codes cannot be checked) or when the backend cannot be reached.
+ */
+export class AdminLoginError extends Error {
+    constructor(readonly reason: 'invalid' | 'locked' | 'unavailable') {
+        super(`Admin login failed: ${reason}`)
+    }
+}
+
 export const useUserStore = defineStore('user', () => {
     const user = ref<User | null>(null)
     const session = ref<Session | null>(null)
@@ -131,6 +141,30 @@ export const useUserStore = defineStore('user', () => {
         await storeAuthentication(response.data.value as User & Session)
     }
 
+    // Admin sign in: local password and one-time code, never through Vereinsflieger.
+    async function loginAdmin(credentials: { username: string, password: string, totp: string }) {
+        const response = await useAPI('/auth/admin/signin', { method: 'POST', body: credentials })
+
+        if (response.error?.value) {
+            const status = response.error.value.statusCode
+            throw new AdminLoginError(status === 400 || status === 401 ? 'invalid' : status === 429 ? 'locked' : 'unavailable')
+        }
+
+        await storeAuthentication(response.data.value as User & Session)
+    }
+
+    /** Sets up the admin access through a one-time link and signs in; returns the status code of a refusal, null on success. */
+    async function setupAdminAccess(request: { token: string, password: string, enrolment: string, totp: string }): Promise<number | null> {
+        const response = await useAPI('/auth/admin/setup', { method: 'POST', body: request })
+
+        if (response.error?.value) {
+            return response.error.value.statusCode ?? 0
+        }
+
+        await storeAuthentication(response.data.value as User & Session)
+        return null
+    }
+
     async function impersonate(id: string) {
         const response = await useAPI(`/user/${id}/impersonate`, { method: 'POST' })
 
@@ -178,5 +212,5 @@ export const useUserStore = defineStore('user', () => {
         winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, logout, validate }
 })

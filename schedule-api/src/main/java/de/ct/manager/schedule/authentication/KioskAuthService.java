@@ -2,10 +2,7 @@ package de.ct.manager.schedule.authentication;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,13 +30,10 @@ public class KioskAuthService {
     static final int MAX_FAILED_ATTEMPTS = 5;
     static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 
-    private record Attempts(int failures, Instant lockedUntil) {
-    }
-
     private final UserRepository userRepository;
     private final UserService userService;
     private final JwtUtils jwtUtils;
-    private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
+    private final SignInAttempts attempts = new SignInAttempts("Kiosk sign in", MAX_FAILED_ATTEMPTS, LOCK_DURATION);
     private final AchievementService achievements;
     private Clock clock = Clock.systemUTC();
 
@@ -53,36 +47,20 @@ public class KioskAuthService {
     public JwtResponse signIn(KioskLoginRequest request) {
         String username = request.username().trim();
         String key = username.toLowerCase(Locale.ROOT);
-        Attempts previous = attempts.get(key);
-        if (previous != null && previous.lockedUntil() != null && previous.lockedUntil().isAfter(clock.instant())) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts");
-        }
+        attempts.requireUnlocked(key, clock);
 
         User user = userRepository.findByUsername(username).orElse(null);
         if (user == null || !userService.matchesKioskPin(user, request.pin())) {
-            recordFailure(key);
+            attempts.recordFailure(key, clock);
             // same answer for unknown users, users without PIN and wrong PINs
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or PIN");
         }
-        attempts.remove(key);
+        attempts.clear(key);
 
         UserDetailsImpl details = UserDetailsImpl.kiosk(user);
         achievements.award(user, Achievements.KIOSK_SIGNED_IN);
         log.info("User {} signed in through the kiosk mode", user.getUsername());
         return JwtResponse.of(jwtUtils.generateKioskToken(details), details, null);
-    }
-
-    private void recordFailure(String key) {
-        attempts.compute(key, (k, current) -> {
-            Instant now = clock.instant();
-            int failures = current == null || (current.lockedUntil() != null && !current.lockedUntil().isAfter(now))
-                    ? 1 : current.failures() + 1;
-            if (failures >= MAX_FAILED_ATTEMPTS) {
-                log.warn("Kiosk sign in for {} locked after {} failed attempts", k, failures);
-                return new Attempts(0, now.plus(LOCK_DURATION));
-            }
-            return new Attempts(failures, null);
-        });
     }
 
     // for tests
@@ -91,6 +69,6 @@ public class KioskAuthService {
     }
 
     void resetAttempts() {
-        attempts.clear();
+        attempts.clearAll();
     }
 }

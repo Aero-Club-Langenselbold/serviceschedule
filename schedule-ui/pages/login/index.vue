@@ -77,6 +77,9 @@
           :label="$t('login.register')"
           to="/register"
         />
+        <div class="border-t border-default pt-4 text-center text-sm">
+          <ULink to="/login/admin" data-admin-login-link>{{ $t('login.admin.link') }}</ULink>
+        </div>
       </form>
     </UCard>
   </div>

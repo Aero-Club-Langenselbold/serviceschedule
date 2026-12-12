@@ -856,6 +856,35 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity, minQuantity: 2, unit: 'Dosen', stocks: [{ location: 'Regal A', quantity }], comment: null, category: null, aircraftTypes: [], compatibleItemIds: ['i3'], status: quantity > 2 ? 'OK' : 'LOW' } }, error: {} }
         } else if (/^\/maintenance\/inventory\/[^/]+\/receipt$/.test(url)) {
             return { data: { value: { id: url.split('/')[3], name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: options.body.quantity, stocks: [], minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], status: options.body.quantity === 0 ? 'EMPTY' : options.body.quantity === 1 ? 'LOW' : 'OK' } }, error: {} }
+        } else if (url === '/user/me/admin-access/enrolment') {
+            return { data: { value: { enrolment: 'v1:own', secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', uri: 'otpauth://totp/App:testadmin?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' } }, error: {} }
+        } else if (url === '/user/me/admin-access') {
+            // tests switch the state with globalThis.__adminAccess; the password "wrong" is refused
+            const status = (globalThis as any).__adminAccess ?? { eligible: true, configured: false, passwordRequired: false, encryptionAvailable: true }
+            if (options.method === 'PUT' && options.body.currentPassword === 'wrong') {
+                return { data: {}, error: { value: Object.assign(new Error('forbidden'), { statusCode: 403 }) } }
+            }
+            return { data: { value: options.method === 'PUT' ? { ...status, configured: true, passwordRequired: false } : { ...status } }, error: {} }
+        } else if (/^\/user\/[^/]+\/admin-invitation$/.test(url)) {
+            return { data: { value: { token: 'one-time-token', expiresAt: '2026-12-15T10:00:00Z' } }, error: {} }
+        } else if (url === '/auth/admin/signin') {
+            // the password decides about the answer
+            const statusCode = ({ wrong: 401, locked: 429, unavailable: 503 } as Record<string, number>)[options.body.password]
+            return statusCode
+                ? { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode }) } }
+                : { data: { value: { id: '2', username: options.body.username, roles: ['ROLE_ADMIN'], permissions: [], token: 'admintoken', type: 'Bearer' } }, error: {} }
+        } else if (url === '/auth/admin/setup/check') {
+            const enrolment = { enrolment: 'v1:setup', secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', uri: 'otpauth://totp/App:new@example.org?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' }
+            switch (options.body.token) {
+                case 'setup': return { data: { value: { username: 'new@example.org', reset: false, changeable: true, enrolment } }, error: {} }
+                case 'reset': return { data: { value: { username: 'new@example.org', reset: true, changeable: true, enrolment } }, error: {} }
+                case 'existing': return { data: { value: { username: 'new@example.org', reset: false, changeable: false, enrolment: null } }, error: {} }
+                default: return { data: {}, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
+            }
+        } else if (url === '/auth/admin/setup') {
+            return options.body.totp === '000000'
+                ? { data: {}, error: { value: Object.assign(new Error('wrong code'), { statusCode: 400 }) } }
+                : { data: { value: { id: '3', username: 'new@example.org', roles: ['ROLE_ADMIN'], permissions: [], token: 'setuptoken', type: 'Bearer' } }, error: {} }
         } else if (url === '/user/me/settings') {
             return { data: { value: { username: 'testuser', kioskPinSet: false } }, error: {} }
         } else if (url === '/user/me/kiosk-pin') {

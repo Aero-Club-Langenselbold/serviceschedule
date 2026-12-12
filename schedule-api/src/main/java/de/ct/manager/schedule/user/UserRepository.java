@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface UserRepository extends JpaRepository<User, String> {
@@ -14,6 +15,14 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     /** The user of an e-mail address, ignoring case (members are linked to users that way). */
     Optional<User> findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(String username);
+
+    /**
+     * Uses up a one-time code: only one of several requests with the same code gets 1 back, later ones and codes older
+     * than the last one get 0.
+     */
+    @Modifying
+    @Query("UPDATE User u SET u.totpLastStep = :step WHERE u.id = :id AND (u.totpLastStep IS NULL OR u.totpLastStep < :step)")
+    int useTotpStep(String id, long step);
 
     /** Users holding the role, not deleted. */
     @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name = :role AND u.deletedAt IS NULL")

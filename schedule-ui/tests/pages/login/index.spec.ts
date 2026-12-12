@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Login from '~/pages/login.vue'
+import Login from '~/pages/login/index.vue'
 
 const { mockNavigateTo } = vi.hoisted(() => ({ mockNavigateTo: vi.fn() }))
 mockNuxtImport('navigateTo', () => mockNavigateTo)
@@ -55,6 +55,15 @@ describe('sign in method', () => {
         expect(page.text()).toContain('not set up completely')
         expect(page.text()).not.toContain('Invalid credentials')
     })
+})
+
+it('links the sign in of the administrators, not on a kiosk tablet', async () => {
+    const page = await mountSuspended(Login, { route: '/login' })
+    expect(page.find('[data-admin-login-link]').attributes('href')).toBe('/login/admin')
+    localStorage.setItem('loginMode', 'kiosk')
+    const kiosk = await mountSuspended(Login, { route: '/login' })
+    expect(kiosk.find('[data-admin-login-link]').exists()).toBe(false)
+    localStorage.removeItem('loginMode')
 })
 
 it ('Can render Login Page', async () => {

@@ -30,6 +30,7 @@ import org.springframework.http.MediaType;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.UserAchievementRepository;
+import de.ct.manager.schedule.adminaccess.AdminInvitationRepository;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.security.JwtUtils;
@@ -43,6 +44,9 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private UserNotificationRepository notificationRepository;
+
+    @MockitoBean
+    private AdminInvitationRepository invitationRepository;
 
     @MockitoBean
     private UserAchievementRepository achievementRepository;

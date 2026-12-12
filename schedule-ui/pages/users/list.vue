@@ -18,6 +18,7 @@ const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
 const ConfirmationDialog = resolveComponent('ConfirmationDialog')
 const AchievementAdminDialog = resolveComponent('AchievementAdminDialog')
+const AdminAccessInvitation = resolveComponent('AdminAccessInvitation')
 
 const { t } = useI18n()
 const toast = useToast()
@@ -79,6 +80,9 @@ const toggleRole = async (row: UserOverview, role: string, granted: boolean) => 
 
 // Administrators cannot be deleted (take the role away first), neither can one's own account; the backend refuses both.
 const isDeletable = (row: UserOverview) => !row.roles.includes('ROLE_ADMIN') && row.username !== user.value?.username
+
+// Links for the admin access (password and authenticator app) go to other administrators, the own one is in the profile.
+const isInvitable = (row: UserOverview) => row.roles.includes('ROLE_ADMIN') && row.username !== user.value?.username
 
 // The user is anonymised in the backend: whatever they recorded keeps their name, they can no longer sign in.
 const deleteUser = async (row: UserOverview) => {
@@ -162,6 +166,9 @@ const columns = computed<TableColumn<UserOverview>[]>(() => [
       }, () => t('users.impersonate')),
       achievementsEnabled.value
         ? h(AchievementAdminDialog, { userId: row.original.id, userLabel: row.original.fullname ?? row.original.username })
+        : null,
+      isInvitable(row.original)
+        ? h(AdminAccessInvitation, { userId: row.original.id, userLabel: row.original.fullname ?? row.original.username })
         : null,
       isDeletable(row.original)
         ? h('span', { 'data-delete-user': row.original.id }, [h(ConfirmationDialog, {

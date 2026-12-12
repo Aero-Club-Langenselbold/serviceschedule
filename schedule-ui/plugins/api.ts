@@ -22,8 +22,9 @@ export default defineNuxtPlugin((nuxtApp) => {
                 nuxtApp.runWithContext(() => { useAchievementCheck().value++ })
             }
         },
-        async onResponseError({ response }) {
-            if (response.status === 401) {
+        async onResponseError({ request, response }) {
+            // the admin sign in reports wrong credentials on its own page
+            if (response.status === 401 && !String(request).includes('/auth/admin/')) {
                 await nuxtApp.runWithContext(() => navigateTo('/login'))
             }
         }

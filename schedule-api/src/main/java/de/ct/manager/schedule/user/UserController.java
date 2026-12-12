@@ -77,8 +77,8 @@ public class UserController {
 
     @PostMapping("/{id}/impersonate")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<JwtResponse> impersonate(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.impersonate(id, currentUser.getUsername()));
+    public ResponseEntity<JwtResponse> impersonate(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest request) {
+        return ResponseEntity.ok(userService.impersonate(id, currentUser.getUsername(), AuthTokenFilter.parseJwt(request)));
     }
 
     /** The personal settings of the signed in user. */
