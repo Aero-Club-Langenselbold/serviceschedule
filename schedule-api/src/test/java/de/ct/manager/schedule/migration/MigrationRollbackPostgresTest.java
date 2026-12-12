@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -90,6 +91,36 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(query("SELECT password FROM auth_user WHERE id = 'u-admin'")).containsExactly("new-hash");
         execute("UPDATE auth_user SET password = 'admin@club.de' WHERE id = 'u-admin'");
         Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    @Test
+    void testV3_46_replacesOnlyPasswordsThatAreNoHash() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("3.45").migrate();
+        String localHash = passwordOf("u-local");
+        execute("INSERT INTO auth_user (id, version, username, password) VALUES ('0b70bcc8-44f7-4c32-b4ae-577a5d0e90f9', 0, 'new@club.de', 'new@club.de')");
+
+        flyway("3.46").migrate();
+
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        Assertions.assertThat(passwordOf("u-local")).isEqualTo(localHash);
+        List<String> replaced = List.of(passwordOf("u-admin"), passwordOf("u-member"), passwordOf("0b70bcc8-44f7-4c32-b4ae-577a5d0e90f9"));
+        // a different one for every account, well-formed for the encoder, matching nothing known
+        Assertions.assertThat(replaced).doesNotHaveDuplicates().allMatch(hash -> hash.matches("\\$2a\\$10\\$[0-9a-z]{21}e[0-9a-z]{31}"));
+        Assertions.assertThat(encoder.matches("admin@club.de", replaced.get(0))).isFalse();
+        Assertions.assertThat(encoder.matches("", replaced.get(0))).isFalse();
+
+        // a password set since stays, the replaced ones are back
+        execute("UPDATE auth_user SET password = '" + localHash + "' WHERE id = 'u-member'");
+        rollBackToReference();
+        Assertions.assertThat(passwordOf("u-member")).isEqualTo(localHash);
+        execute("UPDATE auth_user SET password = username WHERE id = 'u-member'",
+                "DELETE FROM auth_user WHERE id = '0b70bcc8-44f7-4c32-b4ae-577a5d0e90f9'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    private String passwordOf(String userId) throws SQLException {
+        return query("SELECT password FROM auth_user WHERE id = '" + userId + "'").getFirst();
     }
 
     private Snapshot migrateToReferenceWithData() throws Exception {

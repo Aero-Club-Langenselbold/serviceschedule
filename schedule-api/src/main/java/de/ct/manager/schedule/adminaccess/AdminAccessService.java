@@ -141,7 +141,7 @@ public class AdminAccessService {
 
     private AccessStatus toStatus(User user, LoginMethod loginMethod) {
         boolean configured = secretOf(user).isPresent();
-        return new AccessStatus(isEligible(user), configured, !configured && needsPassword(user, loginMethod), cipher.isAvailable());
+        return new AccessStatus(isEligible(user), configured, !configured && needsPassword(loginMethod), cipher.isAvailable());
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +171,7 @@ public class AdminAccessService {
         }
         NewSecret secret = newAuthenticator ? checkEnrolment(user, request.enrolment(), request.totp()) : null;
 
-        if (configured || needsPassword(user, loginMethod)) {
+        if (configured || needsPassword(loginMethod)) {
             String key = attemptsKey(user.getUsername());
             attempts.requireUnlocked(key, clock);
             String currentPassword = request.currentPassword() == null ? "" : request.currentPassword();
@@ -195,9 +195,12 @@ public class AdminAccessService {
         return toStatus(user, loginMethod);
     }
 
-    /** Accounts created by the Vereinsflieger sign in have no password anybody knows. */
-    private static boolean needsPassword(User user, LoginMethod loginMethod) {
-        return loginMethod != LoginMethod.VF && user.getPassword() != null && user.getPassword().matches("\\$2[abxy]?\\$.+");
+    /**
+     * Accounts created by the Vereinsflieger sign in have a random hash nobody knows the password for. It looks like any
+     * other, so only the way the user signed in tells.
+     */
+    private static boolean needsPassword(LoginMethod loginMethod) {
+        return loginMethod != LoginMethod.VF;
     }
 
     // --- links -------------------------------------------------------------------------------------------------------

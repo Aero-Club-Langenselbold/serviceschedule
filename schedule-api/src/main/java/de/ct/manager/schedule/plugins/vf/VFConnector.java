@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -21,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.client.HttpClientErrorException;
@@ -57,6 +59,7 @@ public class VFConnector {
     private UserRepository userRepository;
     private RoleRepository roleRepository;
     private ParticipantRepository participantRepository;
+    private PasswordEncoder passwordEncoder;
     private CircuitBreaker circuitBreaker;
     private final ObjectMapper memberListMapper = new ObjectMapper();
 
@@ -68,13 +71,14 @@ public class VFConnector {
     private final Map<String, String> sessions = new ConcurrentHashMap<>();
 
     public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, VFApiKeyStore apiKeyStore, UserRepository userRepository, RoleRepository roleRepository,
-            ParticipantRepository participantRepository) {
+            ParticipantRepository participantRepository, PasswordEncoder passwordEncoder) {
         this.restTemplate = restTemplate;
         this.apiUrl = apiUrl;
         this.apiKeyStore = apiKeyStore;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.participantRepository = participantRepository;
+        this.passwordEncoder = passwordEncoder;
 
         // Configure the Circuit Breaker
         CircuitBreakerConfig config = CircuitBreakerConfig.custom()
@@ -202,7 +206,8 @@ public class VFConnector {
 
                 User newUser = new User();
                 newUser.setUsername(userResponse.getEmail());
-                newUser.setPassword(userResponse.getEmail());
+                // no local password: a hash nobody knows the password for
+                newUser.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
                 newUser.setDisplayName(participant.map(Participant::getFullname).orElse(null));
                 newUser.getRoles().add(defaultRole);
                 userRepository.save(newUser);

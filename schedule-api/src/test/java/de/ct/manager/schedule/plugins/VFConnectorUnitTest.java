@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.plugins;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,6 +44,8 @@ import de.ct.manager.schedule.plugins.vf.VFResponse;
 import de.ct.manager.schedule.plugins.vf.VFSessionExpiredException;
 import de.ct.manager.schedule.plugins.vf.VFUserResponse;
 import de.ct.manager.schedule.security.JacksonConfig;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import de.ct.manager.schedule.user.Role;
 import de.ct.manager.schedule.user.RoleRepository;
 import de.ct.manager.schedule.user.User;
@@ -69,13 +73,15 @@ public class VFConnectorUnitTest {
     @Mock
     private VFApiKeyStore apiKeyStore;
 
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
     private VFConnector vfConnector;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
-        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, roleRepository, participantRepository);
+        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, roleRepository, participantRepository, passwordEncoder);
         tools.jackson.databind.json.JsonMapper.Builder builder = tools.jackson.databind.json.JsonMapper.builder();
         new JacksonConfig().scheduleJsonMapperCustomizer().customize(builder);
         objectMapper = builder.build();
@@ -160,6 +166,11 @@ public class VFConnectorUnitTest {
         verify(userRepository).save(saved.capture());
         assertEquals(VF_EMAIL, saved.getValue().getUsername());
         assertEquals("Powers, Max", saved.getValue().getDisplayName());
+        // and a hash no known value matches: neither the e-mail address nor the Vereinsflieger password
+        String password = saved.getValue().getPassword();
+        assertTrue(password.matches("\\$2a\\$10\\$[./A-Za-z0-9]{53}"), password);
+        assertFalse(passwordEncoder.matches(VF_EMAIL, password));
+        assertFalse(passwordEncoder.matches("testpassword", password));
     }
 
     @Test
