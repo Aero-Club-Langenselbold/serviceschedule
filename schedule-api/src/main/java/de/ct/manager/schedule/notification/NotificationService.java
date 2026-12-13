@@ -76,7 +76,7 @@ public class NotificationService {
      */
     @Transactional
     public void checklistSubmitted(OperationsChecklist checklist, User actor) {
-        withAdministrators(userRepository.findAllWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE)).stream()
+        withAdministrators(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE)).stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .forEach(user -> {
                     UserNotification notification = new UserNotification();
@@ -102,13 +102,13 @@ public class NotificationService {
     }
 
     /**
-     * The holders of a right together with the administrators, each once and not deleted: administrators get every
+     * The holders of a right together with the administrators of the club, each once: administrators get every
      * notification the administrators of an area get.
      */
     private List<User> withAdministrators(List<User> holders) {
         Map<String, User> recipients = new LinkedHashMap<>();
-        holders.stream().filter(user -> user.getDeletedAt() == null).forEach(user -> recipients.putIfAbsent(user.getId(), user));
-        userRepository.findAllWithRole(UserRole.ROLE_ADMIN).forEach(user -> recipients.putIfAbsent(user.getId(), user));
+        holders.forEach(user -> recipients.putIfAbsent(user.getId(), user));
+        userRepository.findMembersWithRole(UserRole.ROLE_ADMIN).forEach(user -> recipients.putIfAbsent(user.getId(), user));
         return List.copyOf(recipients.values());
     }
 
@@ -118,7 +118,7 @@ public class NotificationService {
      */
     @Transactional
     public void requestCreated(Request request, User actor) {
-        userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).stream()
+        userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull().stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .forEach(user -> {
                     UserNotification notification = new UserNotification();

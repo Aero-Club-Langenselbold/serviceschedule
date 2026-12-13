@@ -11,6 +11,10 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface UserRepository extends JpaRepository<User, String> {
 
+    /** Without the closing bracket, for further conditions on the membership {@code m}. */
+    String MEMBERS_WHERE = "FROM User u WHERE u.deletedAt IS NULL AND u.id IN (SELECT m.user.id FROM TenantMembership m WHERE m.deletedAt IS NULL";
+    String MEMBERS = MEMBERS_WHERE + ")";
+
     Optional<User> findByUsername(String username);
 
     /** The user of an e-mail address, ignoring case (members are linked to users that way). */
@@ -24,33 +28,43 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query("UPDATE User u SET u.totpLastStep = :step WHERE u.id = :id AND (u.totpLastStep IS NULL OR u.totpLastStep < :step)")
     int useTotpStep(String id, long step);
 
-    /** Users holding the role, not deleted. */
-    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name = :role AND u.deletedAt IS NULL")
-    List<User> findAllWithRole(UserRole role);
-
-    /** Users that were not deleted (deleted ones stay as anonymised rows, see {@link User#getDeletedAt()}). */
-    List<User> findAllByDeletedAtIsNull();
-
-    Page<User> findAllByDeletedAtIsNull(Pageable pageable);
+    /** The super administrators of the platform, not deleted. */
+    List<User> findAllBySuperAdminIsTrueAndDeletedAtIsNull();
 
     Optional<User> findByIdAndDeletedAtIsNull(String id);
 
-    long countByDeletedAtIsNull();
+    // --- members of the current club: accounts with a membership there that did not end
 
-    @Query("SELECT u.id FROM User u WHERE u.deletedAt IS NULL")
-    List<String> findAllIdsByDeletedAtIsNull();
+    @Query("SELECT u " + MEMBERS)
+    List<User> findAllMembers();
 
-    /** Users granted the right explicitly; administrators hold every right through the hierarchy and are not included. */
-    @Query("SELECT u FROM User u WHERE :permission MEMBER OF u.permissions")
-    List<User> findAllWithPermission(UserPermission permission);
+    @Query("SELECT u " + MEMBERS)
+    Page<User> findMembers(Pageable pageable);
+
+    @Query("SELECT u " + MEMBERS + " AND u.id = :id")
+    Optional<User> findMember(String id);
+
+    @Query("SELECT u.id " + MEMBERS)
+    List<String> findMemberIds();
+
+    @Query("SELECT COUNT(u) " + MEMBERS)
+    long countMembers();
+
+    /** Members granted the role in the current club. */
+    @Query("SELECT u " + MEMBERS_WHERE + " AND :role MEMBER OF m.roles)")
+    List<User> findMembersWithRole(UserRole role);
+
+    /** Members granted the right explicitly; administrators hold every right through the hierarchy and are not included. */
+    @Query("SELECT u " + MEMBERS_WHERE + " AND :permission MEMBER OF m.permissions)")
+    List<User> findMembersWithPermission(UserPermission permission);
 
     boolean existsByUsername(String username);
 
-    @Query("SELECT u FROM User u WHERE u.deletedAt IS NULL AND ("
+    @Query("SELECT u " + MEMBERS + " AND ("
             + "LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) OR "
             + "u.username IN (SELECT p.email FROM Participant p WHERE "
             + "LOWER(p.firstname) LIKE LOWER(CONCAT('%', :search, '%')) OR "
             + "LOWER(p.lastname) LIKE LOWER(CONCAT('%', :search, '%'))))")
-    Page<User> findAll(Pageable pageable, String search);
+    Page<User> findMembers(Pageable pageable, String search);
 
 }

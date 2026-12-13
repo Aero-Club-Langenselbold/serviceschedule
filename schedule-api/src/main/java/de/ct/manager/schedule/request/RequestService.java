@@ -14,6 +14,7 @@ import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -36,14 +37,16 @@ public class RequestService {
     private final ParticipantRepository participantRepository;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final MembershipService memberships;
     private final CurrentTenant currentTenant;
 
     public RequestService(RequestRepository requestRepository, ParticipantRepository participantRepository, NotificationService notificationService,
-            UserRepository userRepository, CurrentTenant currentTenant) {
+            UserRepository userRepository, MembershipService memberships, CurrentTenant currentTenant) {
         this.requestRepository = requestRepository;
         this.participantRepository = participantRepository;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.memberships = memberships;
         this.currentTenant = currentTenant;
     }
 
@@ -101,7 +104,7 @@ public class RequestService {
         User author = actor(user);
         request.setAuthorUser(author);
         request.setAuthorName(participantRepository.findFirstByEmailIgnoreCase(user.getUsername()).map(Participant::getFullname)
-                .orElseGet(() -> author == null ? null : author.fallbackName()));
+                .orElseGet(() -> author == null ? null : memberships.fallbackNames(List.of(author)).get(author.getId())));
         request.setTenantId(currentTenant.id());
         Request saved = requestRepository.save(request);
         notificationService.requestCreated(saved, author);

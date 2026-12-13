@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -24,14 +25,16 @@ public class RequestCommentService {
     private final UserRepository userRepository;
     private final ParticipantRepository participantRepository;
     private final NotificationService notificationService;
+    private final MembershipService memberships;
 
     public RequestCommentService(RequestRepository requestRepository, RequestCommentRepository commentRepository, UserRepository userRepository,
-            ParticipantRepository participantRepository, NotificationService notificationService) {
+            ParticipantRepository participantRepository, NotificationService notificationService, MembershipService memberships) {
         this.requestRepository = requestRepository;
         this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.participantRepository = participantRepository;
         this.notificationService = notificationService;
+        this.memberships = memberships;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +50,9 @@ public class RequestCommentService {
         Map<String, String> fullnames = participantRepository.findAllByEmailIn(usernames).stream()
                 .collect(Collectors.toMap(Participant::getEmail, Participant::getFullname, (first, second) -> first));
 
-        return comments.stream().map(comment -> toResponse(comment, fullnames)).toList();
+        Map<String, String> fallbackNames = memberships.fallbackNames(comments.stream().map(RequestComment::getAuthor).toList());
+
+        return comments.stream().map(comment -> toResponse(comment, fullnames, fallbackNames)).toList();
     }
 
     /**
@@ -83,7 +88,7 @@ public class RequestCommentService {
         RequestComment saved = commentRepository.save(comment);
 
         String fullname = participantRepository.findByEmail(author.getUsername()).map(Participant::getFullname).orElse(null);
-        return toResponse(saved, fullname == null ? Map.of() : Map.of(author.getUsername(), fullname));
+        return toResponse(saved, fullname == null ? Map.of() : Map.of(author.getUsername(), fullname), memberships.fallbackNames(List.of(author)));
     }
 
     // Same visibility as the request list: super administrators see everything, everybody else only their own
@@ -94,9 +99,9 @@ public class RequestCommentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found"));
     }
 
-    private RequestCommentResponse toResponse(RequestComment comment, Map<String, String> fullnames) {
+    private RequestCommentResponse toResponse(RequestComment comment, Map<String, String> fullnames, Map<String, String> fallbackNames) {
         User author = comment.getAuthor();
-        String name = author == null ? null : fullnames.getOrDefault(author.getUsername(), author.fallbackName());
+        String name = author == null ? null : fullnames.getOrDefault(author.getUsername(), fallbackNames.get(author.getId()));
         return new RequestCommentResponse(comment.getId(), comment.getContent(), comment.getCreatedAt(), name);
     }
 }

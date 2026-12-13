@@ -35,7 +35,8 @@ import lombok.extern.slf4j.Slf4j;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final MembershipService memberships;
+    private final TenantMembershipRepository membershipRepository;
     private final ParticipantRepository participantRepository;
     private final JwtUtils jwtUtils;
     private final PasswordEncoder passwordEncoder;
@@ -44,11 +45,12 @@ public class UserService {
     private final AchievementService achievements;
     private final AdminInvitationRepository invitationRepository;
 
-    public UserService(UserRepository userRepository, RoleRepository roleRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
+    public UserService(UserRepository userRepository, MembershipService memberships, TenantMembershipRepository membershipRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
             PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements,
             AdminInvitationRepository invitationRepository) {
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+        this.memberships = memberships;
+        this.membershipRepository = membershipRepository;
         this.participantRepository = participantRepository;
         this.jwtUtils = jwtUtils;
         this.passwordEncoder = passwordEncoder;
@@ -58,110 +60,114 @@ public class UserService {
         this.invitationRepository = invitationRepository;
     }
 
+    @Transactional
     public UserSettings getSettings(String username) {
-        return toSettings(findByUsername(username));
+        User user = findByUsername(username);
+        return toSettings(user, memberships.find(user).orElse(null));
     }
 
-    /** Stores the kiosk PIN hashed like a password; it cannot be read back, not even by its owner. */
+    /**
+     * Stores the kiosk PIN of the member in the current club, hashed like a password; it cannot be read back, not even
+     * by its owner.
+     */
     @Transactional
     public UserSettings setKioskPin(String username, String pin) {
         User user = findByUsername(username);
-        user.setKioskPin(passwordEncoder.encode(pin));
+        TenantMembership membership = findMembership(user);
+        membership.setKioskPin(passwordEncoder.encode(pin));
         achievements.award(user, Achievements.KIOSK_PIN_SET);
         log.info("User {} set their kiosk PIN", username);
-        return toSettings(userRepository.save(user));
+        return toSettings(user, membershipRepository.save(membership));
     }
 
     @Transactional
     public UserSettings deleteKioskPin(String username) {
         User user = findByUsername(username);
-        user.setKioskPin(null);
+        TenantMembership membership = findMembership(user);
+        membership.setKioskPin(null);
         log.info("User {} removed their kiosk PIN", username);
-        return toSettings(userRepository.save(user));
+        return toSettings(user, membershipRepository.save(membership));
     }
 
-    /** For the kiosk mode: whether the PIN is the one the user set. */
+    /** For the kiosk mode: whether the PIN is the one the user set in the current club. */
     public boolean matchesKioskPin(User user, String pin) {
-        return user.getKioskPin() != null && pin != null && passwordEncoder.matches(pin, user.getKioskPin());
+        String hash = memberships.find(user).map(TenantMembership::getKioskPin).orElse(null);
+        return hash != null && pin != null && passwordEncoder.matches(pin, hash);
     }
 
     private User findByUsername(String username) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return userRepository.findByUsername(username).orElseThrow(UserService::notFound);
     }
 
-    private static UserSettings toSettings(User user) {
-        return new UserSettings(user.getUsername(), user.getKioskPin() != null);
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+    }
+
+    private static UserSettings toSettings(User user, TenantMembership membership) {
+        return new UserSettings(user.getUsername(), membership != null && membership.getKioskPin() != null);
     }
 
     public Page<UserOverview> getUsers(Pageable pageable, String search) {
         Page<User> users = search == null || search.isBlank()
-                ? userRepository.findAllByDeletedAtIsNull(pageable)
-                : userRepository.findAll(pageable, search);
+                ? userRepository.findMembers(pageable)
+                : userRepository.findMembers(pageable, search);
 
         List<String> usernames = users.map(User::getUsername).getContent();
         Map<String, Participant> participants = participantRepository.findAllByEmailIn(usernames).stream()
                 .collect(Collectors.toMap(Participant::getEmail, Function.identity(), (first, second) -> first));
 
-        return users.map(user -> toOverview(user, participants.get(user.getUsername())));
+        Map<String, TenantMembership> membershipsByUser = membershipRepository.findAllByUser_IdIn(users.map(User::getId).getContent()).stream()
+                .collect(Collectors.toMap(membership -> membership.getUser().getId(), Function.identity()));
+
+        return users.map(user -> toOverview(membershipsByUser.get(user.getId()), participants.get(user.getUsername())));
     }
 
     @Transactional
     public UserOverview updatePermissions(String id, Set<UserPermission> permissions, String changedBy) {
-        User user = findUser(id);
-        user.setPermissions(new HashSet<>(permissions));
-        User saved = userRepository.save(user);
-        log.info("User {} set permissions of {} to {}", changedBy, saved.getUsername(), permissions);
+        TenantMembership membership = findMember(id);
+        membership.setPermissions(new HashSet<>(permissions));
+        TenantMembership saved = membershipRepository.save(membership);
+        log.info("User {} set permissions of {} to {}", changedBy, saved.getUser().getUsername(), permissions);
 
-        return toOverview(saved, participantRepository.findByEmail(saved.getUsername()).orElse(null));
+        return toOverview(saved, participantRepository.findByEmail(saved.getUser().getUsername()).orElse(null));
     }
 
     /**
-     * Sets the assignable roles of a user (see {@link UserRole#assignable()}); ROLE_USER stays as it is, and a user left
-     * without any role gets ROLE_USER. Administrators cannot take away their own administrator role, so there is always one left.
-     * ROLE_SUPER_ADMIN is not assignable here and stays as it is (see {@link #grantSuperAdmin}).
+     * Sets the assignable roles of a member (see {@link UserRole#assignable()}); ROLE_USER stays as it is, and a member
+     * left without any role gets ROLE_USER. Administrators cannot take away their own administrator role, so there is
+     * always one left. ROLE_SUPER_ADMIN is no role of the club and not touched here (see {@link #grantSuperAdmin}).
      */
     @Transactional
     public UserOverview updateRoles(String id, Set<UserRole> roles, String changedBy) {
-        User user = findUser(id);
-        if (user.getUsername().equals(changedBy) && isAdmin(user) && !roles.contains(UserRole.ROLE_ADMIN)) {
+        TenantMembership membership = findMember(id);
+        String username = membership.getUser().getUsername();
+        if (username.equals(changedBy) && membership.isAdmin() && !roles.contains(UserRole.ROLE_ADMIN)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot revoke your own administrator role");
         }
         Set<UserRole> wanted = roles.stream().filter(UserRole.assignable()::contains).collect(Collectors.toCollection(HashSet::new));
-        if (user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_USER) || wanted.isEmpty()) {
+        if (membership.getRoles().contains(UserRole.ROLE_USER) || wanted.isEmpty()) {
             wanted.add(UserRole.ROLE_USER);
         }
-        if (isSuperAdmin(user)) {
-            wanted.add(UserRole.ROLE_SUPER_ADMIN);
-        }
-        user.setRoles(wanted.stream().map(this::findOrCreateRole).collect(Collectors.toCollection(HashSet::new)));
-        User saved = userRepository.save(user);
-        log.info("User {} set roles of {} to {}", changedBy, saved.getUsername(), wanted);
+        membership.setRoles(wanted);
+        TenantMembership saved = membershipRepository.save(membership);
+        log.info("User {} set roles of {} to {}", changedBy, username, wanted);
 
-        return toOverview(saved, participantRepository.findByEmail(saved.getUsername()).orElse(null));
-    }
-
-    /** Roles are reference data seeded by migrations; a missing one is created rather than failing. */
-    private Role findOrCreateRole(UserRole name) {
-        return roleRepository.findByName(name).orElseGet(() -> {
-            Role role = new Role();
-            role.setName(name);
-            return roleRepository.save(role);
-        });
+        return toOverview(saved, participantRepository.findByEmail(username).orElse(null));
     }
 
     /** {@code token} is the session of the administrator: how they signed in is kept for the way back. */
     public JwtResponse impersonate(String id, String impersonator, String token) {
-        User target = findUser(id);
+        TenantMembership membership = findMember(id);
+        User target = membership.getUser();
         if (target.getUsername().equals(impersonator)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot impersonate yourself");
         }
-        if (isAdmin(target) || isSuperAdmin(target)) {
+        if (membership.isAdmin() || target.isSuperAdmin()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot impersonate an administrator");
         }
         log.info("User {} started impersonating {}", impersonator, target.getUsername());
 
-        UserDetailsImpl details = UserDetailsImpl.build(target);
+        UserDetailsImpl details = UserDetailsImpl.build(target, membership);
         return JwtResponse.of(jwtUtils.generateImpersonationToken(details, impersonator, jwtUtils.getLoginMethod(token)), details, impersonator);
     }
 
@@ -173,11 +179,11 @@ public class UserService {
 
         // The administrator gets a fresh token, so they must still exist and still be an administrator.
         User admin = userRepository.findByUsername(impersonator)
-                .filter(UserService::isAdmin)
+                .filter(memberships::isAdmin)
                 .orElseThrow(() -> new AccessDeniedException("Impersonator is no longer an administrator"));
         log.info("User {} stopped impersonating", impersonator);
 
-        UserDetailsImpl details = UserDetailsImpl.build(admin);
+        UserDetailsImpl details = memberships.details(admin);
         return JwtResponse.of(jwtUtils.generateJwtToken(details, jwtUtils.getLoginMethod(token)), details, null);
     }
 
@@ -188,15 +194,16 @@ public class UserService {
      */
     @Transactional
     public void deleteUser(String id, String deletedBy) {
-        User user = findUser(id);
+        TenantMembership membership = findMember(id);
+        User user = membership.getUser();
         if (user.getUsername().equals(deletedBy)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete yourself");
         }
-        if (isAdmin(user) || isSuperAdmin(user)) {
+        if (membership.isAdmin() || user.isSuperAdmin()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete an administrator");
         }
         String username = user.getUsername();
-        anonymize(user);
+        remove(membership);
         log.info("User {} deleted user {}", deletedBy, username);
     }
 
@@ -210,16 +217,17 @@ public class UserService {
     @Transactional
     public int deleteUsersWithoutParticipant() {
         int deleted = 0;
-        for (User user : userRepository.findAllByDeletedAtIsNull()) {
+        for (TenantMembership membership : membershipRepository.findAllByDeletedAtIsNull()) {
+            User user = membership.getUser();
             Optional<Participant> participant = linkedParticipant(user.getUsername());
             if (participant.isPresent()) {
-                if (!participant.get().getFullname().equals(user.getDisplayName())) {
-                    user.setDisplayName(participant.get().getFullname());
-                    userRepository.save(user);
+                if (!participant.get().getFullname().equals(membership.getDisplayName())) {
+                    membership.setDisplayName(participant.get().getFullname());
+                    membershipRepository.save(membership);
                 }
-            } else if (!isAdmin(user) && !isSuperAdmin(user)) {
+            } else if (!membership.isAdmin() && !user.isSuperAdmin()) {
                 String username = user.getUsername();
-                anonymize(user);
+                remove(membership);
                 deleted++;
                 log.info("Deleted user {}: no participant linked any more", username);
             }
@@ -233,48 +241,59 @@ public class UserService {
     }
 
     /**
-     * Users are never removed from the database, so whatever they recorded (checklists, winch book, maintenance,
-     * comments …) keeps its author. The row loses everything personal except the name and can no longer sign in.
+     * Ends the membership and, as there is only one club so far, the account with it. Accounts that belong to other clubs
+     * too have to stay once there are some (phase 4 of docs/mandantenfaehigkeit-plan.md).
      */
-    private void anonymize(User user) {
-        linkedParticipant(user.getUsername()).ifPresent(participant -> user.setDisplayName(participant.getFullname()));
+    private void remove(TenantMembership membership) {
+        User user = membership.getUser();
+        linkedParticipant(user.getUsername()).ifPresent(participant -> membership.setDisplayName(participant.getFullname()));
         notificationRepository.deleteAllOfUser(user);
         // trophies are personal; removing them keeps the rarity based on the users that are left
         achievementRepository.deleteAllOfUser(user);
+        memberships.end(membership);
+        anonymize(user);
+    }
+
+    /**
+     * Accounts are never removed from the database, so whatever they recorded (checklists, winch book, maintenance,
+     * comments …) keeps its author, with the name of the membership. The row loses everything personal and can no longer
+     * sign in.
+     */
+    private void anonymize(User user) {
         // 32 hex characters + domain fit the 50 characters of the column; .invalid can never be a real address
         user.setUsername(user.getId().replace("-", "") + "@deleted.invalid");
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        user.setKioskPin(null);
         user.setTotpSecret(null);
         user.setTotpLastStep(null);
         invitationRepository.deleteAllOfUser(user);
-        user.getRoles().clear();
-        user.getPermissions().clear();
         user.setDeletedAt(Instant.now());
         userRepository.save(user);
     }
 
-    private User findUser(String id) {
-        return userRepository.findByIdAndDeletedAtIsNull(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    /** The membership of an account in the current club; {@code 404} also for accounts of other clubs. */
+    private TenantMembership findMember(String userId) {
+        return userRepository.findByIdAndDeletedAtIsNull(userId).map(this::findMembership).orElseThrow(UserService::notFound);
     }
 
-    public static boolean isAdmin(User user) {
-        return user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_ADMIN);
+    private TenantMembership findMembership(User user) {
+        return memberships.find(user).orElseThrow(UserService::notFound);
     }
 
-    public static boolean isSuperAdmin(User user) {
-        return user.getRoles().stream().anyMatch(role -> role.getName() == UserRole.ROLE_SUPER_ADMIN);
+    /** An account of the platform, whatever clubs it belongs to. */
+    private User findAccount(String id) {
+        return userRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(UserService::notFound);
     }
 
     /** The super administrators, ordered by username. */
     public List<SuperAdmin> getSuperAdmins() {
-        List<User> users = userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN);
+        List<User> users = userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull();
         Map<String, Participant> participants = participantRepository.findAllByEmailIn(users.stream().map(User::getUsername).toList()).stream()
                 .collect(Collectors.toMap(Participant::getEmail, Function.identity(), (first, second) -> first));
+        Map<String, String> fallbackNames = memberships.fallbackNames(users);
         return users.stream()
                 .map(user -> new SuperAdmin(user.getId(), user.getUsername(),
-                        participants.containsKey(user.getUsername()) ? participants.get(user.getUsername()).getFullname() : user.fallbackName()))
+                        participants.containsKey(user.getUsername()) ? participants.get(user.getUsername()).getFullname()
+                                : fallbackNames.getOrDefault(user.getId(), user.getUsername())))
                 .sorted(java.util.Comparator.comparing(SuperAdmin::username))
                 .toList();
     }
@@ -282,9 +301,9 @@ public class UserService {
     /** Makes an account a super administrator (idempotent); deleted or unknown accounts are {@code 404}. */
     @Transactional
     public List<SuperAdmin> grantSuperAdmin(String id, String grantedBy) {
-        User user = findUser(id);
-        if (!isSuperAdmin(user)) {
-            user.getRoles().add(findOrCreateRole(UserRole.ROLE_SUPER_ADMIN));
+        User user = findAccount(id);
+        if (!user.isSuperAdmin()) {
+            user.setSuperAdmin(true);
             userRepository.save(user);
             log.info("User {} made {} a super administrator", grantedBy, user.getUsername());
         }
@@ -297,15 +316,17 @@ public class UserService {
      */
     @Transactional
     public List<SuperAdmin> revokeSuperAdmin(String id, String revokedBy) {
-        User user = findUser(id);
-        if (isSuperAdmin(user)) {
-            if (userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).size() <= 1) {
+        User user = findAccount(id);
+        if (user.isSuperAdmin()) {
+            if (userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull().size() <= 1) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot revoke the last super administrator");
             }
-            user.getRoles().removeIf(role -> role.getName() == UserRole.ROLE_SUPER_ADMIN);
-            if (user.getRoles().isEmpty()) {
-                user.getRoles().add(findOrCreateRole(UserRole.ROLE_USER));
-            }
+            user.setSuperAdmin(false);
+            // a member who only held the platform role would be left without any
+            memberships.find(user).filter(membership -> membership.getRoles().isEmpty()).ifPresent(membership -> {
+                membership.getRoles().add(UserRole.ROLE_USER);
+                membershipRepository.save(membership);
+            });
             userRepository.save(user);
             log.info("User {} revoked the super administrator role of {}", revokedBy, user.getUsername());
         }
@@ -318,7 +339,7 @@ public class UserService {
      */
     @Transactional
     public boolean bootstrapSuperAdmin(String username) {
-        if (username == null || username.isBlank() || !userRepository.findAllWithRole(UserRole.ROLE_SUPER_ADMIN).isEmpty()) {
+        if (username == null || username.isBlank() || !userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull().isEmpty()) {
             return false;
         }
         Optional<User> user = userRepository.findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(username.trim());
@@ -326,7 +347,7 @@ public class UserService {
             log.warn("app.bootstrapSuperAdmin: no account {} yet, no super administrator granted", username);
             return false;
         }
-        user.get().getRoles().add(findOrCreateRole(UserRole.ROLE_SUPER_ADMIN));
+        user.get().setSuperAdmin(true);
         userRepository.save(user.get());
         log.warn("app.bootstrapSuperAdmin: {} is the first super administrator", user.get().getUsername());
         return true;
@@ -336,13 +357,14 @@ public class UserService {
     public record SuperAdmin(String id, String username, String name) {
     }
 
-    private UserOverview toOverview(User user, Participant participant) {
+    /** The roles of the club only: that somebody is a super administrator is not shown to the administrators of the club. */
+    private static UserOverview toOverview(TenantMembership membership, Participant participant) {
+        User user = membership.getUser();
         return new UserOverview(
                 user.getId(),
                 user.getUsername(),
                 participant != null ? participant.getFullname() : null,
-                // the platform role is not shown to the administrators of the club (they cannot change it either)
-                user.getRoles().stream().map(Role::getName).filter(role -> role != UserRole.ROLE_SUPER_ADMIN).map(UserRole::name).sorted().toList(),
-                user.getPermissions().stream().map(UserPermission::name).sorted().toList());
+                membership.getRoles().stream().map(UserRole::name).sorted().toList(),
+                membership.getPermissions().stream().map(UserPermission::name).sorted().toList());
     }
 }

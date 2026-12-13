@@ -113,7 +113,7 @@ public class AchievementService {
         if (achievementRepository.existsByUserIdAndAchievementKey(userId, key)) {
             return false;
         }
-        User user = userRepository.findByIdAndDeletedAtIsNull(userId).orElse(null);
+        User user = userRepository.findMember(userId).orElse(null);
         if (user == null) {
             return false;
         }
@@ -191,7 +191,7 @@ public class AchievementService {
 
         record Score(String userId, int points, int achievements) {
         }
-        List<Score> scores = userRepository.findAllIdsByDeletedAtIsNull().stream().map(userId -> {
+        List<Score> scores = userRepository.findMemberIds().stream().map(userId -> {
             List<String> keys = keysByUser.getOrDefault(userId, List.of());
             return new Score(userId, keys.stream().mapToInt(key -> stats.rarity(key).getPoints()).sum(), keys.size());
         }).sorted(Comparator.comparingInt(Score::points).reversed()
@@ -277,7 +277,7 @@ public class AchievementService {
     private Stats stats() {
         Map<String, Long> holders = new HashMap<>();
         achievementRepository.countHolders().forEach(row -> holders.put(row.getKey(), row.getCount()));
-        return new Stats(userRepository.countByDeletedAtIsNull(), holders);
+        return new Stats(userRepository.countMembers(), holders);
     }
 
     private record Stats(long userCount, Map<String, Long> holders) {
@@ -296,7 +296,7 @@ public class AchievementService {
     }
 
     private User findUser(String userId) {
-        return userRepository.findByIdAndDeletedAtIsNull(userId).orElseThrow(() -> MaintenanceAccess.notFound("User"));
+        return userRepository.findMember(userId).orElseThrow(() -> MaintenanceAccess.notFound("User"));
     }
 
     private void requireKnown(String key) {

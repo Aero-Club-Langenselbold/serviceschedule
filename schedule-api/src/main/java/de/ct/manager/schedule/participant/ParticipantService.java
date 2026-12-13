@@ -27,6 +27,7 @@ import de.ct.manager.schedule.plan.PlanEntryRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.settings.SettingsService;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -38,17 +39,19 @@ public class ParticipantService {
     private final ServiceRepository serviceRepository;
     private final PlanEntryRepository planEntryRepository;
     private final UserRepository userRepository;
+    private final MembershipService memberships;
     private final MemberStatusService memberStatusService;
     private final SettingsService settingsService;
 
     public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
-            PlanEntryRepository planEntryRepository, UserRepository userRepository,
+            PlanEntryRepository planEntryRepository, UserRepository userRepository, MembershipService memberships,
             MemberStatusService memberStatusService, SettingsService settingsService) {
         this.settingsService = settingsService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
         this.planEntryRepository = planEntryRepository;
         this.userRepository = userRepository;
+        this.memberships = memberships;
         this.memberStatusService = memberStatusService;
     }
 
@@ -186,10 +189,7 @@ public class ParticipantService {
         participantRepository.findById(id).ifPresent(participant -> {
             String name = participant.getFullname();
             int entries = planEntryRepository.detachParticipant(participant, name);
-            userRepository.findByUsername(participant.getEmail()).ifPresent(user -> {
-                user.setDisplayName(name);
-                userRepository.save(user);
-            });
+            userRepository.findByUsername(participant.getEmail()).ifPresent(user -> memberships.rememberName(user, name));
             participantRepository.delete(participant);
             log.info("Deleted participant {}, kept {} plan entries with their name", participant.getEmail(), entries);
         });

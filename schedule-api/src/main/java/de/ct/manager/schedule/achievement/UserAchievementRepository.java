@@ -17,6 +17,9 @@ public interface UserAchievementRepository extends JpaRepository<UserAchievement
         long getCount();
     }
 
+    /** Held by a member of the current club. */
+    String BY_MEMBERS = "a.user.id IN (SELECT m.user.id FROM TenantMembership m WHERE m.deletedAt IS NULL)";
+
     interface UserKey {
         String getUserId();
 
@@ -31,12 +34,12 @@ public interface UserAchievementRepository extends JpaRepository<UserAchievement
 
     List<UserAchievement> findAllByUserAndSeenAtIsNullOrderByUnlockedAtAscIdAsc(User user);
 
-    /** How many users (not deleted) hold each achievement. */
-    @Query("SELECT a.achievementKey AS key, COUNT(a) AS count FROM UserAchievement a WHERE a.user.deletedAt IS NULL GROUP BY a.achievementKey")
+    /** How many members hold each achievement. */
+    @Query("SELECT a.achievementKey AS key, COUNT(a) AS count FROM UserAchievement a WHERE " + BY_MEMBERS + " GROUP BY a.achievementKey")
     List<KeyCount> countHolders();
 
-    /** Every achievement of every user that is not deleted, for the leaderboard. */
-    @Query("SELECT a.user.id AS userId, a.achievementKey AS key FROM UserAchievement a WHERE a.user.deletedAt IS NULL")
+    /** Every achievement of every member, for the leaderboard. */
+    @Query("SELECT a.user.id AS userId, a.achievementKey AS key FROM UserAchievement a WHERE " + BY_MEMBERS + "")
     List<UserKey> findAllOfActiveUsers();
 
     @Modifying

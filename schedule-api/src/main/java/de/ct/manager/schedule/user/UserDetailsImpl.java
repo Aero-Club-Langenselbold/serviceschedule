@@ -28,12 +28,13 @@ public class UserDetailsImpl implements UserDetails {
 
     private Collection<? extends GrantedAuthority> authorities;
 
-    public static UserDetailsImpl build(User user) {
+    /** The account with its rights in a club; without membership ({@code null}) only the platform role is left. */
+    public static UserDetailsImpl build(User user, TenantMembership membership) {
         return new UserDetailsImpl(
                 user.getId(),
                 user.getUsername(),
                 user.getPassword(),
-                authoritiesOf(user));
+                authoritiesOf(user, membership));
     }
 
     /**
@@ -65,10 +66,12 @@ public class UserDetailsImpl implements UserDetails {
         return authorities.stream().anyMatch(authority -> KIOSK.equals(authority.getAuthority()));
     }
 
-    public static List<GrantedAuthority> authoritiesOf(User user) {
-        return Stream.concat(
-                user.getRoles().stream().map(role -> role.getName().name()),
-                user.getPermissions().stream().map(UserPermission::name))
+    private static List<GrantedAuthority> authoritiesOf(User user, TenantMembership membership) {
+        Stream<String> platform = user.isSuperAdmin() ? Stream.of(UserRole.ROLE_SUPER_ADMIN.name()) : Stream.empty();
+        Stream<String> club = membership == null || !membership.isActive() ? Stream.empty() : Stream.concat(
+                membership.getRoles().stream().map(UserRole::name),
+                membership.getPermissions().stream().map(UserPermission::name));
+        return Stream.concat(club, platform)
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
     }

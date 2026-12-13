@@ -35,10 +35,10 @@ import de.ct.manager.schedule.authentication.SignInAttempts;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
-import de.ct.manager.schedule.user.UserService;
 import de.ct.manager.schedule.util.SecretCipher;
 import lombok.extern.slf4j.Slf4j;
 
@@ -63,6 +63,7 @@ public class AdminAccessService {
     private static final int TOKEN_BYTES = 32;
 
     private final UserRepository userRepository;
+    private final MembershipService memberships;
     private final AdminInvitationRepository invitationRepository;
     private final PasswordEncoder passwordEncoder;
     private final SecretCipher cipher;
@@ -76,9 +77,10 @@ public class AdminAccessService {
     private final SignInAttempts addressAttempts = new SignInAttempts("Admin sign in", MAX_FAILED_ATTEMPTS_PER_ADDRESS, LOCK_DURATION);
     private Clock clock = Clock.systemUTC();
 
-    public AdminAccessService(UserRepository userRepository, AdminInvitationRepository invitationRepository, PasswordEncoder passwordEncoder,
+    public AdminAccessService(UserRepository userRepository, MembershipService memberships, AdminInvitationRepository invitationRepository, PasswordEncoder passwordEncoder,
             SecretCipher cipher, JwtUtils jwtUtils, CurrentTenant currentTenant, @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
         this.userRepository = userRepository;
+        this.memberships = memberships;
         this.invitationRepository = invitationRepository;
         this.passwordEncoder = passwordEncoder;
         this.cipher = cipher;
@@ -131,7 +133,7 @@ public class AdminAccessService {
     }
 
     private JwtResponse session(User user) {
-        UserDetailsImpl details = UserDetailsImpl.build(user);
+        UserDetailsImpl details = memberships.details(user);
         return JwtResponse.of(jwtUtils.generateJwtToken(details, LoginMethod.ADMIN), details, null);
     }
 
@@ -222,7 +224,7 @@ public class AdminAccessService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Change your own access in the personal settings");
         }
         // that somebody is a super administrator is only known to super administrators
-        if (!UserService.isAdmin(user) && !(UserService.isSuperAdmin(creator) && UserService.isSuperAdmin(user))) {
+        if (!memberships.isAdmin(user) && !(creator.isSuperAdmin() && user.isSuperAdmin())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only administrators have an admin access");
         }
         requireCipher();
@@ -235,7 +237,7 @@ public class AdminAccessService {
         AdminInvitation invitation = new AdminInvitation();
         invitation.setUser(user);
         invitation.setCreatedBy(creator);
-        invitation.setPurpose(UserService.isSuperAdmin(creator) && secretOf(user).isPresent()
+        invitation.setPurpose(creator.isSuperAdmin() && secretOf(user).isPresent()
                 ? AdminInvitation.Purpose.PASSWORD_RESET : AdminInvitation.Purpose.ADMIN_SETUP);
         invitation.setTenantId(invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP ? currentTenant.id() : null);
         invitation.setTokenHash(hash(token));
@@ -291,10 +293,10 @@ public class AdminAccessService {
      */
     private boolean changesAccess(AdminInvitation invitation) {
         User user = invitation.getUser();
-        if (UserService.isSuperAdmin(invitation.getCreatedBy())) {
+        if (invitation.getCreatedBy().isSuperAdmin()) {
             return invitation.getPurpose() == AdminInvitation.Purpose.PASSWORD_RESET || secretOf(user).isEmpty();
         }
-        return invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP && !UserService.isSuperAdmin(user) && secretOf(user).isEmpty();
+        return invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP && !user.isSuperAdmin() && secretOf(user).isEmpty();
     }
 
     // --- shared ------------------------------------------------------------------------------------------------------
@@ -358,8 +360,8 @@ public class AdminAccessService {
         }
     }
 
-    private static boolean isEligible(User user) {
-        return !user.isDeleted() && (UserService.isAdmin(user) || UserService.isSuperAdmin(user));
+    private boolean isEligible(User user) {
+        return !user.isDeleted() && (user.isSuperAdmin() || memberships.isAdmin(user));
     }
 
     private User findEligible(String username) {

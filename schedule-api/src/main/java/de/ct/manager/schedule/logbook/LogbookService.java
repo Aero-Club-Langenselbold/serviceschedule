@@ -44,6 +44,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryItem;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryItemRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryService;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -77,13 +78,14 @@ public class LogbookService {
     private final MaintenanceDefectService defectService;
     private final MaintenanceInventoryService inventoryService;
     private final UserRepository userRepository;
+    private final MembershipService memberships;
     private final MaintenanceAccess access;
     private final ClubClock clock;
     private final AchievementService achievements;
 
     public LogbookService(LogbookEntryRepository entryRepository, LogbookPhotoRepository photoRepository, LogbookPhotoContentRepository contentRepository,
             MaintenanceAircraftRepository aircraftRepository, MaintenanceDefectRepository defectRepository, MaintenanceInventoryItemRepository itemRepository,
-            MaintenanceDefectService defectService, MaintenanceInventoryService inventoryService, UserRepository userRepository, MaintenanceAccess access,
+            MaintenanceDefectService defectService, MaintenanceInventoryService inventoryService, UserRepository userRepository, MembershipService memberships, MaintenanceAccess access,
             ClubClock clock, AchievementService achievements) {
         this.entryRepository = entryRepository;
         this.photoRepository = photoRepository;
@@ -94,6 +96,7 @@ public class LogbookService {
         this.defectService = defectService;
         this.inventoryService = inventoryService;
         this.userRepository = userRepository;
+        this.memberships = memberships;
         this.access = access;
         this.clock = clock;
         this.achievements = achievements;
@@ -123,7 +126,7 @@ public class LogbookService {
     /** Everybody who can be named as having done the work: all users that are not deleted, by name. */
     @Transactional(readOnly = true)
     public List<Person> getPeople() {
-        List<User> users = userRepository.findAllByDeletedAtIsNull();
+        List<User> users = userRepository.findAllMembers();
         Names names = access.names(users);
         return users.stream().map(names::of)
                 .sorted(Comparator.comparing(person -> Objects.requireNonNullElse(person.name(), ""), String.CASE_INSENSITIVE_ORDER))
@@ -240,8 +243,9 @@ public class LogbookService {
     /** Deleted users may stay on an entry (it keeps its history), but cannot be added anew. */
     private void applyPerformers(LogbookEntry entry, Set<String> performerIds) {
         List<User> wanted = userRepository.findAllById(performerIds);
+        Set<String> members = memberships.memberIds(wanted);
         Set<String> before = ids(entry.getPerformers());
-        if (wanted.size() != performerIds.size() || wanted.stream().anyMatch(user -> user.isDeleted() && !before.contains(user.getId()))) {
+        if (wanted.size() != performerIds.size() || wanted.stream().anyMatch(user -> !members.contains(user.getId()) && !before.contains(user.getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user");
         }
         // replace the content, Hibernate tracks the collection instance

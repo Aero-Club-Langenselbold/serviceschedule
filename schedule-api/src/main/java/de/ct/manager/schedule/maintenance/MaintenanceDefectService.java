@@ -30,6 +30,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
 import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.notification.NotificationService;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -50,6 +51,7 @@ public class MaintenanceDefectService {
     private final MaintenanceTaskRepository taskRepository;
     private final MaintenanceAircraftService aircraftService;
     private final UserRepository userRepository;
+    private final MembershipService memberships;
     private final NotificationService notificationService;
     private final LogbookEntryRepository logbookEntryRepository;
     private final MaintenanceMaterialService materialService;
@@ -57,7 +59,7 @@ public class MaintenanceDefectService {
     private final AchievementService achievements;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
-            MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository,
+            MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements) {
         this.defectRepository = defectRepository;
@@ -65,6 +67,7 @@ public class MaintenanceDefectService {
         this.taskRepository = taskRepository;
         this.aircraftService = aircraftService;
         this.userRepository = userRepository;
+        this.memberships = memberships;
         this.notificationService = notificationService;
         this.logbookEntryRepository = logbookEntryRepository;
         this.materialService = materialService;
@@ -101,7 +104,7 @@ public class MaintenanceDefectService {
     @Transactional(readOnly = true)
     public List<Person> getAssignableUsers(UserDetailsImpl currentUser) {
         access.requireManage(currentUser);
-        List<User> users = userRepository.findAllByDeletedAtIsNull();
+        List<User> users = userRepository.findAllMembers();
         Names names = access.names(users);
         return users.stream().map(names::of).sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER)).toList();
     }
@@ -335,9 +338,10 @@ public class MaintenanceDefectService {
         if (wanted.size() != userIds.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user");
         }
+        Set<String> members = memberships.memberIds(wanted);
         Set<String> before = ids(defect.getAssignees());
         // deleted users may stay assigned (the defect keeps its history) but cannot be newly assigned
-        if (wanted.stream().anyMatch(user -> user.isDeleted() && !before.contains(user.getId()))) {
+        if (wanted.stream().anyMatch(user -> !members.contains(user.getId()) && !before.contains(user.getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown user");
         }
         Set<String> after = ids(wanted);
