@@ -50,7 +50,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testSuperAdministratorsHearOfANewRequest() throws Exception {
         Map<String, Object> request = new HashMap<>();
@@ -88,7 +88,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAnAdministratorCreatingARequestIsNotToldOfIt() throws Exception {
         Map<String, Object> request = Map.of("headline", "Neu", "description", "Text", "type", "BUG");
@@ -98,7 +98,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testTheAuthorHearsOfAClosedOrRejectedRequest() throws Exception {
         authoredByTheUser();
@@ -124,7 +124,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testTheAuthorHearsOfEveryStatusAsItWasSet() throws Exception {
         authoredByTheUser();
@@ -144,7 +144,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" },
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testRequestsWithoutAuthorTellNobody() throws Exception {
         Assertions.assertThat(call(HttpMethod.POST, "request/" + OPEN_BUG + "/comments", ADMIN, Map.of("content", "Erledigt", "status", "CLOSED"))
@@ -155,9 +155,9 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAdministratorsOfTheClubWithoutThePlatformRoleHearNothing() throws Exception {
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE role_id = ?", "00000000-0000-0000-0000-000000000006");
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
 
         Assertions.assertThat(call(HttpMethod.POST, "request/save", USER, Map.of("headline", "Neu", "description", "Text", "type", "BUG")).getStatusCode())
                 .isEqualTo(HttpStatus.OK);

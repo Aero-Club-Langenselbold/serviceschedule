@@ -43,9 +43,9 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
     private static final String USER_ID = "1234";
     private static final String ADMIN_ID = "5678";
     private static final String SECOND_ID = "9999";
-    private static final String ROLE_USER_ID = "00000000-0000-0000-0000-000000000001";
-    private static final String ROLE_ADMIN_ID = "00000000-0000-0000-0000-000000000002";
-    private static final String ROLE_SUPER_ADMIN_ID = "00000000-0000-0000-0000-000000000006";
+    private static final String ROLE_USER = "ROLE_USER";
+    private static final String ROLE_ADMIN = "ROLE_ADMIN";
+    private static final String ROLE_SUPER_ADMIN = "ROLE_SUPER_ADMIN";
     private static final String PASSWORD = "correct horse battery";
 
     @Autowired
@@ -74,7 +74,8 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         originalHash = jdbcTemplate.queryForObject("SELECT password FROM auth_user WHERE id = ?", String.class, ADMIN_ID);
         // an account of the Vereinsflieger sign in: no usable password
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, ?)", SECOND_ID, SECOND, SECOND);
-        grant(SECOND_ID, ROLE_ADMIN_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES (?, 0, ?)", SECOND_ID, SECOND_ID);
+        grant(SECOND_ID, ROLE_ADMIN);
         service.resetAttempts();
         // as precise as the database, which rounds: otherwise an expiry may be read back a little later
         setTime(Instant.now().truncatedTo(ChronoUnit.MICROS));
@@ -85,16 +86,20 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         service.resetAttempts();
         service.setClock(Clock.systemUTC());
         jdbcTemplate.update("DELETE FROM tenant_invitation");
-        jdbcTemplate.update("DELETE FROM auth_user_roles");
+        jdbcTemplate.update("DELETE FROM tenant_membership_role");
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = ?", SECOND_ID);
-        jdbcTemplate.update("UPDATE auth_user SET totp_secret = NULL, totp_last_step = NULL, password = ?", originalHash);
-        grant(USER_ID, ROLE_USER_ID);
-        grant(ADMIN_ID, ROLE_ADMIN_ID);
+        jdbcTemplate.update("UPDATE auth_user SET totp_secret = NULL, totp_last_step = NULL, super_admin = FALSE, password = ?", originalHash);
+        grant(USER_ID, ROLE_USER);
+        grant(ADMIN_ID, ROLE_ADMIN);
         jdbcTemplate.update("DELETE FROM common_settings");
     }
 
-    private void grant(String userId, String roleId) {
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", userId, roleId);
+    private void grant(String userId, String role) {
+        if (ROLE_SUPER_ADMIN.equals(role)) {
+            jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = ?", userId);
+            return;
+        }
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, ?)", userId, role);
     }
 
     private void setTime(Instant instant) {
@@ -205,7 +210,7 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> withoutAccess = signIn(ADMIN, PASSWORD, code);
         ResponseEntity<String> member = signIn(USER, PASSWORD, code);
         // the role is gone, password and code are right
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", SECOND_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", SECOND_ID);
         ResponseEntity<String> formerAdministrator = signIn(SECOND, PASSWORD, code);
 
         for (ResponseEntity<String> refused : java.util.List.of(wrongPassword, wrongCode, unknown, withoutAccess, member, formerAdministrator)) {
@@ -216,8 +221,8 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testSuperAdministratorsGetInWithoutClubRole() {
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", SECOND_ID);
-        grant(SECOND_ID, ROLE_SUPER_ADMIN_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", SECOND_ID);
+        grant(SECOND_ID, ROLE_SUPER_ADMIN);
         String secret = setUp(SECOND);
         JsonNode body = json(signIn(SECOND, PASSWORD, Totp.codeAt(secret, now)));
         Assertions.assertThat(body.get("roles")).extracting(JsonNode::asText).containsExactly("ROLE_SUPER_ADMIN");
@@ -338,7 +343,7 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testNothingIsChangedWhileWorkingAsAnotherUser() {
         // the user became an administrator in the meantime
-        grant(USER_ID, ROLE_ADMIN_ID);
+        grant(USER_ID, ROLE_ADMIN);
         String token = jwtUtils.generateImpersonationToken(new UserDetailsImpl(USER_ID, USER, "", java.util.List.of()), ADMIN, LoginMethod.VF);
         expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/me/admin-access", token, null));
         expect(HttpStatus.FORBIDDEN, call(HttpMethod.POST, "user/me/admin-access/enrolment", token, null));
@@ -408,7 +413,7 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testAnAdministratorCannotTakeOverASuperAdministrator() {
-        grant(SECOND_ID, ROLE_SUPER_ADMIN_ID);
+        grant(SECOND_ID, ROLE_SUPER_ADMIN);
         JsonNode info = json(check(invite(ADMIN, SECOND_ID)));
         Assertions.assertThat(info.get("changeable").asBoolean()).isFalse();
     }
@@ -416,7 +421,7 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testSuperAdministratorsResetAnAccess() {
         String secret = setUp(SECOND);
-        grant(ADMIN_ID, ROLE_SUPER_ADMIN_ID);
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
         String link = invite(ADMIN, SECOND_ID);
         JsonNode info = json(check(link));
         Assertions.assertThat(info.get("reset").asBoolean()).isTrue();
@@ -432,17 +437,17 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testLinksAreVoidOnceTheRolesAreGone() {
         setUp(SECOND);
-        grant(ADMIN_ID, ROLE_SUPER_ADMIN_ID);
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
         String reset = invite(ADMIN, SECOND_ID);
         // no super administrator any more: the link resets nothing
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ? AND role_id = ?", ADMIN_ID, ROLE_SUPER_ADMIN_ID);
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE WHERE id = ?", ADMIN_ID);
         Assertions.assertThat(json(check(reset)).get("changeable").asBoolean()).isFalse();
         // neither administrator
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", ADMIN_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", ADMIN_ID);
         expect(HttpStatus.NOT_FOUND, check(reset));
-        grant(ADMIN_ID, ROLE_ADMIN_ID);
+        grant(ADMIN_ID, ROLE_ADMIN);
         // the invited one is no administrator any more
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", SECOND_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", SECOND_ID);
         expect(HttpStatus.NOT_FOUND, check(reset));
     }
 
@@ -453,9 +458,9 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "user/" + ADMIN_ID + "/admin-invitation", token, null));
         expect(HttpStatus.NOT_FOUND, call(HttpMethod.POST, "user/unknown/admin-invitation", token, null));
         // an administrator learns nothing about the platform role, super administrators may invite each other
-        grant(USER_ID, ROLE_SUPER_ADMIN_ID);
+        grant(USER_ID, ROLE_SUPER_ADMIN);
         expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "user/" + USER_ID + "/admin-invitation", token, null));
-        grant(ADMIN_ID, ROLE_SUPER_ADMIN_ID);
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
         expect(HttpStatus.OK, call(HttpMethod.POST, "user/" + USER_ID + "/admin-invitation", token, null));
     }
 
@@ -463,8 +468,8 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
     void testDeletingAUserRemovesTheAccess() {
         setUp(SECOND);
         invite(ADMIN, SECOND_ID);
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", SECOND_ID);
-        grant(SECOND_ID, ROLE_USER_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", SECOND_ID);
+        grant(SECOND_ID, ROLE_USER);
 
         userService.deleteUser(SECOND_ID, ADMIN);
 

@@ -42,10 +42,11 @@ class AlarmControllerUnitTest extends AbstractControllerUnitTest {
 
     @BeforeEach
     void setup() {
-        when(userRepository.findByUsername(TestUtils.TEST_ADMIN))
-                .thenReturn(Optional.of(createTestUser(UserRole.ROLE_ADMIN)));
-        when(userRepository.findByUsername(TestUtils.TEST_USER))
-                .thenReturn(Optional.of(createTestUser(UserRole.ROLE_USER)));
+        // created first: it mocks the membership itself
+        var admin = createTestUser(UserRole.ROLE_ADMIN);
+        var user = createTestUser(UserRole.ROLE_USER);
+        when(userRepository.findByUsername(TestUtils.TEST_ADMIN)).thenReturn(Optional.of(admin));
+        when(userRepository.findByUsername(TestUtils.TEST_USER)).thenReturn(Optional.of(user));
     }
 
     @Test

@@ -1,4 +1,4 @@
-DELETE FROM auth_user_roles;
+DELETE FROM tenant_membership;
 DELETE FROM auth_user;
 
 INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth, registration_key) VALUES

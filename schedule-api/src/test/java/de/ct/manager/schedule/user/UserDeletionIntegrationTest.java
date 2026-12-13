@@ -36,14 +36,14 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
     "DELETE FROM maintenance_defect", "DELETE FROM maintenance_aircraft",
     "DELETE FROM request", "DELETE FROM date_participant_availability", "DELETE FROM plan_entry", "DELETE FROM plan",
     "DELETE FROM participant_service", "DELETE FROM participant", "DELETE FROM service",
-    "DELETE FROM auth_user_permissions WHERE user_id NOT IN ('1234', '5678')",
-    "DELETE FROM auth_user_roles WHERE user_id NOT IN ('1234', '5678')",
+    "DELETE FROM tenant_membership_permission WHERE membership_id NOT IN ('1234', '5678')",
+    "DELETE FROM tenant_membership_role WHERE membership_id NOT IN ('1234', '5678')",
     "DELETE FROM auth_user WHERE id NOT IN ('1234', '5678')"
 }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class UserDeletionIntegrationTest extends AbstractIntegrationTest {
 
-    private static final String ROLE_USER_ID = "00000000-0000-0000-0000-000000000001";
-    private static final String ROLE_ADMIN_ID = "00000000-0000-0000-0000-000000000002";
+    private static final String ROLE_USER = "ROLE_USER";
+    private static final String ROLE_ADMIN = "ROLE_ADMIN";
 
     private static final String MEMBER_ID = "9001";
     private static final String MEMBER = "member@test.com";
@@ -69,18 +69,19 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void createUsers() {
-        insertUser(MEMBER_ID, MEMBER, ROLE_USER_ID);
-        insertUser(GHOST_ID, GHOST, ROLE_USER_ID);
-        insertUser(INACTIVE_ID, INACTIVE, ROLE_USER_ID);
-        insertUser(OTHER_ADMIN_ID, OTHER_ADMIN, ROLE_ADMIN_ID);
+        insertUser(MEMBER_ID, MEMBER, ROLE_USER);
+        insertUser(GHOST_ID, GHOST, ROLE_USER);
+        insertUser(INACTIVE_ID, INACTIVE, ROLE_USER);
+        insertUser(OTHER_ADMIN_ID, OTHER_ADMIN, ROLE_ADMIN);
         insertParticipant(MEMBER_PARTICIPANT_ID, "Max", "Muster", MEMBER, "AVAILABLE");
         // linked ignoring case, and an inactive participant still counts
         insertParticipant("8003", "Ina", "Aktiv", "Inactive@Test.com", "UNAVAILABLE");
     }
 
-    private void insertUser(String id, String username, String roleId) {
+    private void insertUser(String id, String username, String role) {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", id, username);
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", id, roleId);
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES (?, 0, ?)", id, id);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, ?)", id, role);
     }
 
     private void insertParticipant(String id, String firstname, String lastname, String email, String status) {
@@ -110,7 +111,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> userRow(String id) {
-        return jdbcTemplate.queryForMap("SELECT username, display_name, deleted_at, kiosk_pin FROM auth_user WHERE id = ?", id);
+        return jdbcTemplate.queryForMap("SELECT u.username, m.display_name, u.deleted_at, m.deleted_at AS left_at, m.kiosk_pin FROM auth_user u JOIN tenant_membership m ON m.user_id = u.id WHERE u.id = ?", id);
     }
 
     private int count(String sql, Object... args) {
@@ -150,8 +151,8 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         assign.put("priority", "NORMAL");
         assign.put("assigneeIds", Set.of(MEMBER_ID));
         Assertions.assertThat(asAdmin(HttpMethod.PUT, "maintenance/defects/" + defectId, assign).getStatusCode()).isEqualTo(HttpStatus.OK);
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, 'PERMISSION_ALARM_MANAGE')", MEMBER_ID);
-        jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = 'hash' WHERE id = ?", MEMBER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, 'PERMISSION_ALARM_MANAGE')", MEMBER_ID);
+        jdbcTemplate.update("UPDATE tenant_membership SET kiosk_pin = 'hash' WHERE user_id = ?", MEMBER_ID);
         Assertions.assertThat(count("SELECT COUNT(*) FROM user_notification WHERE user_id = ?", MEMBER_ID)).isEqualTo(1);
 
         ResponseEntity<String> deleted = asAdmin(HttpMethod.DELETE, "user/" + MEMBER_ID, null);
@@ -162,9 +163,10 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat((String) row.get("username")).isEqualTo("9001@deleted.invalid");
         Assertions.assertThat(row.get("display_name")).isEqualTo("Muster, Max");
         Assertions.assertThat(row.get("deleted_at")).isNotNull();
+        Assertions.assertThat(row.get("left_at")).isNotNull();
         Assertions.assertThat(row.get("kiosk_pin")).isNull();
-        Assertions.assertThat(count("SELECT COUNT(*) FROM auth_user_roles WHERE user_id = ?", MEMBER_ID)).isZero();
-        Assertions.assertThat(count("SELECT COUNT(*) FROM auth_user_permissions WHERE user_id = ?", MEMBER_ID)).isZero();
+        Assertions.assertThat(count("SELECT COUNT(*) FROM tenant_membership_role WHERE membership_id = ?", MEMBER_ID)).isZero();
+        Assertions.assertThat(count("SELECT COUNT(*) FROM tenant_membership_permission WHERE membership_id = ?", MEMBER_ID)).isZero();
         Assertions.assertThat(count("SELECT COUNT(*) FROM user_notification WHERE user_id = ?", MEMBER_ID)).isZero();
 
         // what they recorded still shows their name, the assignment stays as history
@@ -237,7 +239,7 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
     void testTheDailyJobDeletesUsersWithoutParticipantExceptAdministrators() {
         // keep the shared test user, it has no participant otherwise
         insertParticipant("8004", "Tim", "Test", "test@test.com", "AVAILABLE");
-        jdbcTemplate.update("UPDATE auth_user SET display_name = 'Alter Name' WHERE id = ?", MEMBER_ID);
+        jdbcTemplate.update("UPDATE tenant_membership SET display_name = 'Alter Name' WHERE user_id = ?", MEMBER_ID);
 
         userCleanupJob.deleteUsersWithoutParticipant();
 
@@ -290,12 +292,12 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(asAdmin(HttpMethod.GET, "plan/download/pdf/7100", null).getStatusCode()).isEqualTo(HttpStatus.OK);
         // the bug list is the platform's: only super administrators read entries of others (and those without author)
         Assertions.assertThat(asAdmin(HttpMethod.GET, "request/fetch/7300", null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES ('5678', '00000000-0000-0000-0000-000000000006')");
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = '5678'");
         try {
             JsonNode request = json(asAdmin(HttpMethod.GET, "request/fetch/7300", null));
             Assertions.assertThat(request.get("authorName").asText()).isEqualTo("Muster, Max");
         } finally {
-            jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = '5678' AND role_id = '00000000-0000-0000-0000-000000000006'");
+            jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE WHERE id = '5678'");
         }
 
         // editing the cell keeps the entry of the removed participant with its name

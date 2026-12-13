@@ -24,7 +24,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import de.ct.manager.schedule.participant.Participant;
-import de.ct.manager.schedule.user.Role;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractControllerUnitTest;
@@ -135,7 +134,7 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
     void testSignInFailure() throws Exception {
         UsernamePasswordAuthenticationToken token = new UsernamePasswordAuthenticationToken(TEST_ADMIN, "I'm_pretty_wrong");
 
-        when(userRepository.findByUsername(TEST_ADMIN)).thenReturn(Optional.of(createTestUser(UserRole.ROLE_ADMIN)));
+        mockValidAuthentication(UserRole.ROLE_ADMIN);
         when(authenticationManager.authenticate(token)).thenThrow(new BadCredentialsException("Bad credentials"));
 
         mockMvc.perform(
@@ -150,13 +149,9 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
 
     @Test
     void testSignUpSuccess() throws Exception {
-
-        Role userRole = new Role();
-        userRole.setName(UserRole.ROLE_USER);
-
         when(userRepository.existsByUsername(TEST_ADMIN)).thenReturn(false);
         when(participantRepository.findByEmail(TEST_ADMIN)).thenReturn(Optional.of(createTestParticipant("4711")));
-        when(roleRepository.findByName(UserRole.ROLE_USER)).thenReturn(Optional.of(userRole));
+        when(userRepository.save(any())).thenAnswer(saved -> saved.getArgument(0));
 
         mockMvc.perform(
             post("/auth/signup")

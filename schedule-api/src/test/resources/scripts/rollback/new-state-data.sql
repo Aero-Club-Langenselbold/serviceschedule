@@ -1,8 +1,8 @@
 -- Data only the state of the tenancy work writes, loaded by scripts/rollback-check.sh after migrating up and before
 -- the rollback. Extend it with what a new migration makes possible.
 
--- V3.44: a member becomes super administrator
-INSERT INTO auth_user_roles (user_id, role_id) VALUES ('u-member', '00000000-0000-0000-0000-000000000006');
+-- V3.44: a member becomes super administrator (a column of the account since V4.3)
+UPDATE auth_user SET super_admin = true WHERE id = 'u-member';
 
 -- V3.45: the administrator has an admin access, an open link for the member who became super administrator
 UPDATE auth_user SET totp_secret = 'v1:encrypted', totp_last_step = 59000000 WHERE id = 'u-admin';
@@ -22,3 +22,9 @@ INSERT INTO user_notification (id, version, user_id, type, defect_id, created_at
 -- V4.2: a request of an account, without link to the member
 INSERT INTO request (id, version, headline, description, author_user_id, author_name, tenant_id) VALUES
     ('r-new', 0, 'Neu', 'Text', 'u-member', 'Member, Max', '7e0a0000-0000-4000-8000-000000000001');
+
+-- V4.3: an account created since, whose membership has an id of its own, with a right and a kiosk PIN
+INSERT INTO auth_user (id, version, username, password) VALUES ('u-new', 0, 'new@club.de', 'x');
+INSERT INTO tenant_membership (id, version, user_id, display_name, kiosk_pin) VALUES ('m-new', 0, 'u-new', 'Nina Neu', 'pin');
+INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-new', 'ROLE_USER');
+INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('m-new', 'PERMISSION_ALARM_MANAGE');

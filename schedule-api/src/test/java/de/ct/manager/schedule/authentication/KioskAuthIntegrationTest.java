@@ -46,14 +46,14 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
     void setPins() {
         kioskAuthService.resetAttempts();
         kioskAuthService.setClock(Clock.systemUTC());
-        jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = ? WHERE username IN (?, ?)", passwordEncoder.encode(PIN), USER, ADMIN);
+        jdbcTemplate.update("UPDATE tenant_membership SET kiosk_pin = ? WHERE user_id IN (SELECT id FROM auth_user WHERE username IN (?, ?))", passwordEncoder.encode(PIN), USER, ADMIN);
     }
 
     @AfterEach
     void cleanUp() {
         kioskAuthService.resetAttempts();
         kioskAuthService.setClock(Clock.systemUTC());
-        jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = NULL");
+        jdbcTemplate.update("UPDATE tenant_membership SET kiosk_pin = NULL");
         // Vereinsflieger API key and security question
         jdbcTemplate.update("DELETE FROM common_settings");
     }
@@ -140,7 +140,7 @@ class KioskAuthIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(signIn(USER, "654321").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         Assertions.assertThat(signIn("nobody@test.com", PIN).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = NULL WHERE username = ?", USER);
+        jdbcTemplate.update("UPDATE tenant_membership SET kiosk_pin = NULL WHERE user_id = (SELECT id FROM auth_user WHERE username = ?)", USER);
         Assertions.assertThat(signIn(USER, PIN).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 

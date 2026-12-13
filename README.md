@@ -59,9 +59,9 @@ How members sign in depends on whether a Vereinsflieger API key is stored (**Set
 2. Register under **Register** on the login page with this e-mail address and the key `first-key`.
 3. Make the user an administrator:
    ```sql
-   INSERT INTO auth_user_roles (user_id, role_id)
-   SELECT u.id, r.id FROM auth_user u, auth_role r
-   WHERE u.username = 'admin@example.org' AND r.name = 'ROLE_ADMIN';
+   INSERT INTO tenant_membership_role (membership_id, role)
+   SELECT m.id, 'ROLE_ADMIN' FROM tenant_membership m JOIN auth_user u ON u.id = m.user_id
+   WHERE u.username = 'admin@example.org';
    ```
    For the platform role set `app.bootstrapSuperAdmin=admin@example.org` as well (see below).
 

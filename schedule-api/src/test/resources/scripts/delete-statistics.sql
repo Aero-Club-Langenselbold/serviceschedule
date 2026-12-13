@@ -23,4 +23,4 @@ DELETE FROM plan;
 DELETE FROM participant_service;
 DELETE FROM participant;
 DELETE FROM service;
-DELETE FROM auth_user_permissions;
+DELETE FROM tenant_membership_permission;

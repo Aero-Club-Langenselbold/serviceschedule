@@ -53,6 +53,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void addOtherUser() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES ('9999', 0, '9999')");
         // Only winch drivers and winch book administrators use the winch book: the three users are winch drivers. The
         // members are spelled differently from the usernames (drivers are found ignoring case), so the names in the
         // responses stay the usernames (names are resolved by the exact e-mail address).
@@ -78,7 +79,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
                 "maintenance_logbook_entry", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft",
                 "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident", "winch_rope_day",
                 "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope_retirement_incident", "winch_rope_retirement", "winch_rope", "winch_incident_question", "winch_incident_type_material",
-                "winch_incident_type", "maintenance_inventory_compatibility", "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "auth_user_permissions",
+                "winch_incident_type", "maintenance_inventory_compatibility", "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item", "tenant_membership_permission",
                 "participant_service", "participant", "service")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
@@ -280,13 +281,13 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(access(kiosk("admin@test.de"))).isFalse();
 
         for (String permission : List.of("PERMISSION_MAINTENANCE_MANAGE", "PERMISSION_OPERATIONS_MANAGE")) {
-            jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", OTHER_ID, permission);
+            jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", OTHER_ID, permission);
             Assertions.assertThat(access(other())).as(permission).isTrue();
             expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null), HttpStatus.OK);
-            jdbcTemplate.update("DELETE FROM auth_user_permissions");
+            jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         }
         // schedule administrators are no winch book administrators
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", OTHER_ID, "PERMISSION_SCHEDULE_MANAGE");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", OTHER_ID, "PERMISSION_SCHEDULE_MANAGE");
         Assertions.assertThat(access(other())).isFalse();
         expectStatus(call(HttpMethod.GET, "maintenance/winch/days/today", other(), null), HttpStatus.FORBIDDEN);
     }
@@ -338,7 +339,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/hooks", ADMIN, Map.of("name", "Haken")), HttpStatus.NOT_FOUND);
 
         // the maintenance right is enough to rename and reorder
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", USER_ID, "PERMISSION_MAINTENANCE_MANAGE");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", USER_ID, "PERMISSION_MAINTENANCE_MANAGE");
         String seil2 = idOf(settings.get("ropes"), "Seil 2");
         String seil1 = idOf(settings.get("ropes"), "Seil 1");
         ResponseEntity<String> renamed = call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil2, USER, Map.of("name", "Rechtes Seil", "active", true));
@@ -360,7 +361,7 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         earlierDay("d-yesterday", yesterday, seil1, riss);
         expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", USER, Map.of("name", "Seil 3")), HttpStatus.FORBIDDEN);
 
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", USER_ID, "PERMISSION_OPERATIONS_MANAGE");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", USER_ID, "PERMISSION_OPERATIONS_MANAGE");
         expectStatus(call(HttpMethod.POST, "maintenance/winch/settings/ropes", USER, Map.of("name", "Seil 3")), HttpStatus.CREATED);
         expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/ropes/" + seil1 + "/launch-total", USER, Map.of("launchTotal", 0)), HttpStatus.OK);
         expectStatus(call(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", USER, Collections.singletonMap("aircraftId", null)), HttpStatus.OK);

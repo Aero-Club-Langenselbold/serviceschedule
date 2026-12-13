@@ -67,7 +67,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void grant(String permission) {
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", USER_ID, permission);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", USER_ID, permission);
     }
 
     /** The areas the plain member test@test.com may evaluate with their current rights. */
@@ -107,15 +107,15 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         grant("PERMISSION_OPERATIONS_MANAGE");
         Assertions.assertThat(allowedAreas()).containsExactly("winch", "checklists", "defects", "inventory");
 
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant("PERMISSION_MAINTENANCE_MANAGE");
         Assertions.assertThat(allowedAreas()).containsExactly("maintenance", "defects", "inventory");
 
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant("PERMISSION_ALARM_MANAGE");
         Assertions.assertThat(allowedAreas()).containsExactly("alarm");
 
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant("PERMISSION_SCHEDULE_MANAGE");
         Assertions.assertThat(allowedAreas()).containsExactly("schedule");
 

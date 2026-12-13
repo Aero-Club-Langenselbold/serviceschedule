@@ -81,7 +81,7 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = "DELETE FROM auth_user_permissions", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = "DELETE FROM tenant_membership_permission", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testGrantedPermissionsUnlockTheModuleAndRevokingLocksIt() throws Exception {
         HttpHeaders admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
         HttpHeaders user = createHeadersWithToken(UserRole.ROLE_USER);
@@ -113,9 +113,9 @@ class UserIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(objectMapper.readTree(response.getBody()).get("roles")).hasSize(1);
     }
 
-    private static final String RESTORE_ROLES_1 = "DELETE FROM auth_user_roles";
-    private static final String RESTORE_ROLES_2 = "INSERT INTO auth_user_roles (user_id, role_id) VALUES "
-            + "('1234', '00000000-0000-0000-0000-000000000001'), ('5678', '00000000-0000-0000-0000-000000000002')";
+    private static final String RESTORE_ROLES_1 = "DELETE FROM tenant_membership_role";
+    private static final String RESTORE_ROLES_2 = "INSERT INTO tenant_membership_role (membership_id, role) VALUES "
+            + "('1234', 'ROLE_USER'), ('5678', 'ROLE_ADMIN')";
 
     @Test
     void testAdministratorsSeeTheAssignableRoles() throws Exception {
@@ -217,7 +217,7 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     // --- personal settings: kiosk PIN
 
     @Test
-    @Sql(statements = "UPDATE auth_user SET kiosk_pin = NULL", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = "UPDATE tenant_membership SET kiosk_pin = NULL", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testUsersSetTheirKioskPinWhichIsStoredHashed() throws Exception {
         HttpHeaders user = createHeadersWithToken(UserRole.ROLE_USER);
 
@@ -230,20 +230,20 @@ class UserIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(set.getBody()).doesNotContain("012345");
         Assertions.assertThat(objectMapper.readTree(set.getBody()).get("kioskPinSet").asBoolean()).isTrue();
 
-        String stored = jdbcTemplate.queryForObject("SELECT kiosk_pin FROM auth_user WHERE id = ?", String.class, TEST_USER_ID);
+        String stored = jdbcTemplate.queryForObject("SELECT kiosk_pin FROM tenant_membership WHERE user_id = ?", String.class, TEST_USER_ID);
         Assertions.assertThat(stored).isNotEqualTo("012345").startsWith("$2");
         Assertions.assertThat(passwordEncoder.matches("012345", stored)).isTrue();
         Assertions.assertThat(userService.matchesKioskPin(userRepository.findById(TEST_USER_ID).orElseThrow(), "012345")).isTrue();
         Assertions.assertThat(userService.matchesKioskPin(userRepository.findById(TEST_USER_ID).orElseThrow(), "543210")).isFalse();
         // only the own PIN is changed
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM auth_user WHERE id = ?", String.class, ADMIN_ID)).isNull();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM tenant_membership WHERE user_id = ?", String.class, ADMIN_ID)).isNull();
         // the PIN never shows up anywhere, not even hashed
         Assertions.assertThat(call(HttpMethod.GET, "user/me/settings", user, null).getBody()).doesNotContain(stored).doesNotContain("012345");
         Assertions.assertThat(call(HttpMethod.GET, "user/page", createHeadersWithToken(UserRole.ROLE_ADMIN), null).getBody()).doesNotContain("kiosk");
 
         ResponseEntity<String> removed = call(HttpMethod.DELETE, "user/me/kiosk-pin", user, null);
         Assertions.assertThat(objectMapper.readTree(removed.getBody()).get("kioskPinSet").asBoolean()).isFalse();
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM auth_user WHERE id = ?", String.class, TEST_USER_ID)).isNull();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM tenant_membership WHERE user_id = ?", String.class, TEST_USER_ID)).isNull();
     }
 
     @Test
@@ -255,7 +255,7 @@ class UserIntegrationTest extends AbstractIntegrationTest {
                     .as(pin).isEqualTo(HttpStatus.BAD_REQUEST);
         }
         Assertions.assertThat(call(HttpMethod.PUT, "user/me/kiosk-pin", user, "{}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM auth_user WHERE id = ?", String.class, TEST_USER_ID)).isNull();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT kiosk_pin FROM tenant_membership WHERE user_id = ?", String.class, TEST_USER_ID)).isNull();
     }
 
     @Test

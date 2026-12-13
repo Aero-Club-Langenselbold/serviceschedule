@@ -39,7 +39,7 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
             "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-min', 0, 'min_participation_count', '4')",
             "INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('cs-alarm', 0, 'alarm_password', 'geheim')"
     }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(scripts = "classpath:scripts/delete-holidays.sql", statements = { "DELETE FROM common_settings", "DELETE FROM auth_user_permissions" },
+    @Sql(scripts = "classpath:scripts/delete-holidays.sql", statements = { "DELETE FROM common_settings", "DELETE FROM tenant_membership_permission" },
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testScheduleManagersMaintainCountryStateAndTheSettingsOfTheServicePlans() throws Exception {
         // plain members: nothing
@@ -47,7 +47,7 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
             Assertions.assertThat(exchange(HttpMethod.GET, path, UserRole.ROLE_USER, null).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
         }
 
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
         for (String path : List.of("selected-state", "countries", "states/f47ac10b-58cc-4372-a567-0e02b2c3d479", "holidays/6000")) {
             Assertions.assertThat(exchange(HttpMethod.GET, path, UserRole.ROLE_USER, null).getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
         }
@@ -80,9 +80,9 @@ public class SettingsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = { "DELETE FROM common_settings", "DELETE FROM auth_user_permissions" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM common_settings", "DELETE FROM tenant_membership_permission" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testTheDefaultRangeOfServicesIsASettingOfTheServicePlans() throws Exception {
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_SCHEDULE_MANAGE')");
         // not saved yet: 2 to 5, as the former fixed values
         Assertions.assertThat(objectMapper.readTree(exchange(HttpMethod.GET, "schedule", UserRole.ROLE_USER, null).getBody()).findValuesAsString("settingValue"))
             .containsExactly("2", "5");

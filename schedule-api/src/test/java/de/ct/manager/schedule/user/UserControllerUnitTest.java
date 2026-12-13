@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,13 +57,14 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     private JwtUtils jwtUtils;
 
     private User createUser(String id, String username, UserRole roleName) {
-        Role role = new Role();
-        role.setName(roleName);
-
         User user = new User(username, "secret-hash");
         user.setId(id);
-        user.setRoles(Set.of(role));
+        mockMembership(user, roleName);
         return user;
+    }
+
+    private UserDetailsImpl details(User user) {
+        return UserDetailsImpl.build(user, membershipRepository.findByUser_Id(user.getId()).orElse(null));
     }
 
     private String bearer(UserRole role) {
@@ -76,14 +76,16 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
 
         User user = createUser("42", "anna@test.de", UserRole.ROLE_USER);
-        user.setPermissions(Set.of(UserPermission.PERMISSION_ALARM_MANAGE));
+        TenantMembership membership = membershipRepository.findByUser_Id("42").orElseThrow();
+        membership.getPermissions().add(UserPermission.PERMISSION_ALARM_MANAGE);
 
         Participant participant = new Participant();
         participant.setEmail("anna@test.de");
         participant.setFirstname("Anna");
         participant.setLastname("Albers");
 
-        when(userRepository.findAllByDeletedAtIsNull(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(user)));
+        when(userRepository.findMembers(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(user)));
+        when(membershipRepository.findAllByUser_IdIn(List.of("42"))).thenReturn(List.of(membership));
         when(participantRepository.findAllByEmailIn(List.of("anna@test.de"))).thenReturn(List.of(participant));
 
         mockMvc.perform(get("/user/page").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
@@ -99,12 +101,12 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testGetUsersPassesSearchToRepository() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
-        when(userRepository.findAll(any(Pageable.class), any(String.class))).thenReturn(new PageImpl<>(List.of()));
+        when(userRepository.findMembers(any(Pageable.class), any(String.class))).thenReturn(new PageImpl<>(List.of()));
 
         mockMvc.perform(get("/user/page?search=anna").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
             .andExpect(status().isOk());
 
-        verify(userRepository).findAll(any(Pageable.class), any(String.class));
+        verify(userRepository).findMembers(any(Pageable.class), any(String.class));
     }
 
     @Test
@@ -134,9 +136,9 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
 
         User user = createUser("42", "anna@test.de", UserRole.ROLE_USER);
-        user.setPermissions(Set.of(UserPermission.PERMISSION_ALARM_MANAGE));
+        TenantMembership membership = membershipRepository.findByUser_Id("42").orElseThrow();
+        membership.getPermissions().add(UserPermission.PERMISSION_ALARM_MANAGE);
         when(userRepository.findByIdAndDeletedAtIsNull("42")).thenReturn(Optional.of(user));
-        when(userRepository.save(user)).thenReturn(user);
 
         mockMvc.perform(
             put("/user/42/permissions")
@@ -161,13 +163,14 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
             )
             .andExpect(status().isNotFound());
 
-        verify(userRepository, never()).save(any());
+        verify(membershipRepository, never()).save(any());
     }
 
     @Test
     void testImpersonateReturnsTokenOfTargetUser() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
-        when(userRepository.findByIdAndDeletedAtIsNull("42")).thenReturn(Optional.of(createUser("42", "anna@test.de", UserRole.ROLE_USER)));
+        User user = createUser("42", "anna@test.de", UserRole.ROLE_USER);
+        when(userRepository.findByIdAndDeletedAtIsNull("42")).thenReturn(Optional.of(user));
 
         String body = mockMvc.perform(post("/user/42/impersonate").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
             .andExpect(status().isOk())
@@ -185,7 +188,8 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testCannotImpersonateYourself() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
-        when(userRepository.findByIdAndDeletedAtIsNull("1234")).thenReturn(Optional.of(createUser("1234", "admin@test.de", UserRole.ROLE_ADMIN)));
+        User user = createUser("1234", "admin@test.de", UserRole.ROLE_ADMIN);
+        when(userRepository.findByIdAndDeletedAtIsNull("1234")).thenReturn(Optional.of(user));
 
         mockMvc.perform(post("/user/1234/impersonate").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
             .andExpect(status().isBadRequest());
@@ -194,7 +198,8 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testCannotImpersonateOtherAdministrators() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
-        when(userRepository.findByIdAndDeletedAtIsNull("99")).thenReturn(Optional.of(createUser("99", "other@test.de", UserRole.ROLE_ADMIN)));
+        User user = createUser("99", "other@test.de", UserRole.ROLE_ADMIN);
+        when(userRepository.findByIdAndDeletedAtIsNull("99")).thenReturn(Optional.of(user));
 
         mockMvc.perform(post("/user/99/impersonate").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
             .andExpect(status().isBadRequest());
@@ -204,9 +209,10 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     void testStopImpersonationReturnsAdminSession() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
         mockValidAuthentication(UserRole.ROLE_USER);
-        when(userRepository.findByIdAndDeletedAtIsNull("42")).thenReturn(Optional.of(createUser("42", "test@test.com", UserRole.ROLE_USER)));
+        User user = createUser("42", "test@test.com", UserRole.ROLE_USER);
+        when(userRepository.findByIdAndDeletedAtIsNull("42")).thenReturn(Optional.of(user));
 
-        String token = jwtUtils.generateImpersonationToken(UserDetailsImpl.build(createUser("42", "test@test.com", UserRole.ROLE_USER)), "admin@test.de");
+        String token = jwtUtils.generateImpersonationToken(details(createUser("42", "test@test.com", UserRole.ROLE_USER)), "admin@test.de");
 
         String body = mockMvc.perform(post("/user/impersonation/stop").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
@@ -230,9 +236,10 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testStopImpersonationFailsWhenImpersonatorLostAdminRole() throws Exception {
         mockValidAuthentication(UserRole.ROLE_USER);
-        when(userRepository.findByUsername("demoted@test.de")).thenReturn(Optional.of(createUser("7", "demoted@test.de", UserRole.ROLE_USER)));
+        User user = createUser("7", "demoted@test.de", UserRole.ROLE_USER);
+        when(userRepository.findByUsername("demoted@test.de")).thenReturn(Optional.of(user));
 
-        String token = jwtUtils.generateImpersonationToken(UserDetailsImpl.build(createUser("42", "test@test.com", UserRole.ROLE_USER)), "demoted@test.de");
+        String token = jwtUtils.generateImpersonationToken(details(createUser("42", "test@test.com", UserRole.ROLE_USER)), "demoted@test.de");
 
         mockMvc.perform(post("/user/impersonation/stop").header("Authorization", "Bearer " + token))
             .andExpect(status().isForbidden());

@@ -30,7 +30,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAddAndListCommentsInOrder() throws Exception {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"  first  \"}").getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"second\"}").getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -49,14 +49,14 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testRequestsInProgressCountAsOpen() {
         Assertions.assertThat(addComment(IN_PROGRESS, UserRole.ROLE_ADMIN, "{\"content\":\"on it\"}").getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testClosedRequestsCannotBeCommentedButStayReadable() {
         Assertions.assertThat(addComment(CLOSED, UserRole.ROLE_ADMIN, "{\"content\":\"too late\"}").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         Assertions.assertThat(getComments(CLOSED, UserRole.ROLE_ADMIN).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -64,7 +64,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testBlankAndTooLongCommentsAreRejected() {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"   \"}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"" + "x".repeat(5001) + "\"}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -72,7 +72,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testUnknownRequest() {
         Assertions.assertThat(getComments("nope", UserRole.ROLE_ADMIN).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         Assertions.assertThat(addComment("nope", UserRole.ROLE_ADMIN, "{\"content\":\"hello\"}").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -80,7 +80,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testUsersCannotAccessRequestsOfOthers() {
         // like unknown ones, so ids cannot be probed
         Assertions.assertThat(getComments(OPEN_BUG, UserRole.ROLE_USER).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -89,7 +89,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAuthorsCanCommentTheirOwnRequestAndAreShownByName() throws Exception {
         ResponseEntity<String> response = addComment(OPEN_BUG, UserRole.ROLE_USER, "{\"content\":\"still broken\"}");
 
@@ -102,7 +102,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testDeletingARequestRemovesItsComments() throws Exception {
         addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"bye\"}");
 
@@ -119,7 +119,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testSuperAdministratorsCloseAndRejectWithAComment() throws Exception {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"fixed\",\"status\":\"CLOSED\"}").getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(addComment(IN_PROGRESS, UserRole.ROLE_ADMIN, "{\"content\":\"not planned\",\"status\":\"REJECTED\"}").getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -132,7 +132,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testOnlyClosingOrRejectingIsAllowedWithAComment() throws Exception {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"hm\",\"status\":\"IN_PROGRESS\"}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_ADMIN, "{\"content\":\"   \",\"status\":\"CLOSED\"}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -143,7 +143,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAuthorsCannotCloseTheirOwnRequestWithAComment() throws Exception {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_USER, "{\"content\":\"done?\",\"status\":\"CLOSED\"}").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 

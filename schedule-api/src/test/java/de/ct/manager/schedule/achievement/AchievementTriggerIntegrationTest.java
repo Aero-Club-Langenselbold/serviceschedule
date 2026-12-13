@@ -73,6 +73,9 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     private AchievementTexts achievementTexts;
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private de.ct.manager.schedule.user.MembershipService memberships;
     @Autowired
     private MaintenanceAircraftService aircraftService;
     @Autowired
@@ -98,7 +101,8 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, 'other@test.com', 'x')", OTHER_ID);
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, '00000000-0000-0000-0000-000000000001')", OTHER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES (?, 0, ?)", OTHER_ID, OTHER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER')", OTHER_ID);
         member = details("test@test.com");
         admin = details("admin@test.de");
         other = details("other@test.com");
@@ -121,14 +125,14 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
                 "participant", "service", "plan", "common_settings")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
-        jdbcTemplate.update("UPDATE auth_user SET kiosk_pin = NULL");
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id = ?", OTHER_ID);
+        jdbcTemplate.update("UPDATE tenant_membership SET kiosk_pin = NULL");
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", OTHER_ID);
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = ?", OTHER_ID);
     }
 
 
     private UserDetailsImpl details(String username) {
-        return UserDetailsImpl.build(userRepository.findByUsername(username).orElseThrow());
+        return memberships.details(userRepository.findByUsername(username).orElseThrow());
     }
 
     private List<String> achievementsOf(String userId) {

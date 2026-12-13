@@ -218,6 +218,52 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testV4_3_rolesRightsPinAndNameBelongToTheMembership() throws Exception {
+        migrateToReferenceWithData();
+        execute("UPDATE auth_user SET kiosk_pin = 'pin-hash' WHERE id = 'u-member'");
+        Snapshot reference = snapshot();
+        flyway("4.3").migrate();
+
+        Assertions.assertThat(membershipOf("u-admin")).containsExactly("- Ada Admin active ROLE_ADMIN,ROLE_USER -");
+        Assertions.assertThat(membershipOf("u-member")).containsExactly("pin-hash Max Member active ROLE_USER PERMISSION_MAINTENANCE_MANAGE");
+        Assertions.assertThat(membershipOf("u-gone")).containsExactly("- Gone ended - -");
+        Assertions.assertThat(query("SELECT id FROM auth_user WHERE super_admin")).containsExactly("u-admin");
+        // nothing outdated stays in the former places
+        Assertions.assertThat(query("SELECT user_id FROM auth_user_roles")).isEmpty();
+        Assertions.assertThat(query("SELECT user_id FROM auth_user_permissions")).isEmpty();
+        Assertions.assertThat(query("SELECT id FROM auth_user WHERE kiosk_pin IS NOT NULL OR display_name IS NOT NULL")).isEmpty();
+
+        // new state: a new account with a membership of its own id, changed roles, rights, PIN and name
+        execute("INSERT INTO auth_user (id, version, username, password) VALUES ('u-new', 0, 'new@club.de', 'x')",
+                "INSERT INTO tenant_membership (id, user_id, display_name, kiosk_pin) VALUES ('m-new', 'u-new', 'Nina Neu', 'new-pin')",
+                "INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-new', 'ROLE_USER'), ('u-local', 'ROLE_ADMIN')",
+                "INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('m-new', 'PERMISSION_ALARM_MANAGE')",
+                "DELETE FROM tenant_membership_permission WHERE membership_id = 'u-member'",
+                "UPDATE tenant_membership SET kiosk_pin = NULL, display_name = 'Max Neumann' WHERE user_id = 'u-member'");
+
+        rollBackToReference();
+
+        Assertions.assertThat(query("SELECT display_name || ' ' || kiosk_pin FROM auth_user WHERE id = 'u-new'")).containsExactly("Nina Neu new-pin");
+        Assertions.assertThat(rolesOf("u-new")).containsExactly("ROLE_USER");
+        Assertions.assertThat(query("SELECT permission FROM auth_user_permissions")).containsExactly("PERMISSION_ALARM_MANAGE");
+        Assertions.assertThat(rolesOf("u-local")).containsExactly("ROLE_ADMIN", "ROLE_USER");
+        Assertions.assertThat(query("SELECT display_name || COALESCE(kiosk_pin, '') FROM auth_user WHERE id = 'u-member'")).containsExactly("Max Neumann");
+        execute("DELETE FROM auth_user WHERE id = 'u-new'",
+                "DELETE FROM auth_user_roles WHERE user_id = 'u-local' AND role_id = '00000000-0000-0000-0000-000000000002'",
+                "INSERT INTO auth_user_permissions (user_id, permission) VALUES ('u-member', 'PERMISSION_MAINTENANCE_MANAGE')",
+                "UPDATE auth_user SET display_name = 'Max Member', kiosk_pin = 'pin-hash' WHERE id = 'u-member'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    /** PIN, name, whether it is active, roles and rights. */
+    private List<String> membershipOf(String userId) throws SQLException {
+        return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "
+                + "|| COALESCE((SELECT string_agg(role, ',' ORDER BY role) FROM tenant_membership_role WHERE membership_id = m.id), '-') || ' ' "
+                + "|| COALESCE((SELECT string_agg(permission, ',' ORDER BY permission) FROM tenant_membership_permission WHERE membership_id = m.id), '-') "
+                + "FROM tenant_membership m WHERE m.user_id = '" + userId + "' AND m.tenant_id = '" + CurrentTenant.LANGENSELBOLD + "'");
+    }
+
     private String passwordOf(String userId) throws SQLException {
         return query("SELECT password FROM auth_user WHERE id = '" + userId + "'").getFirst();
     }

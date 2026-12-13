@@ -21,7 +21,7 @@ class TenantEntitiesUnitTest {
 
     private static final List<String> GLOBAL = List.of(
         // accounts and their access; an invitation only notes the club
-        "User", "Role", "AdminInvitation",
+        "User", "AdminInvitation",
         // public holidays, each club chooses its state
         "Country", "State", "Holiday",
         // the bug list is shared by all clubs, its notifications are shown in each

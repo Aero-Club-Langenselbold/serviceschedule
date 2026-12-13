@@ -55,12 +55,12 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM participant");
         jdbcTemplate.update("DELETE FROM service");
         jdbcTemplate.update("DELETE FROM member_status");
-        jdbcTemplate.update("DELETE FROM auth_user_permissions WHERE user_id = ?", USER_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission WHERE membership_id = ?", USER_ID);
         jdbcTemplate.update("DELETE FROM common_settings WHERE id = 'm-min'");
     }
 
     private void grant(String permission) {
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", USER_ID, permission);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", USER_ID, permission);
     }
 
     private void member(String id, String firstname, String email, String status, String override, String... serviceIds) {
@@ -289,7 +289,7 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
             Map.of("serviceId", "m-sv1", "minAssignments", 3, "maxAssignments", 4));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, 'PERMISSION_MEMBER_MANAGE')", USER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, 'PERMISSION_MEMBER_MANAGE')", USER_ID);
         response = call(HttpMethod.PUT, "participant/service-range", UserRole.ROLE_USER,
             Map.of("serviceId", "m-sv1", "minAssignments", 3, "maxAssignments", 4));
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

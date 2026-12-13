@@ -46,8 +46,9 @@ import de.ct.manager.schedule.plugins.vf.VFUserResponse;
 import de.ct.manager.schedule.security.JacksonConfig;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import de.ct.manager.schedule.user.Role;
-import de.ct.manager.schedule.user.RoleRepository;
+import de.ct.manager.schedule.user.MembershipService;
+import de.ct.manager.schedule.user.TenantMembership;
+import de.ct.manager.schedule.user.TenantMembershipRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
@@ -65,7 +66,7 @@ public class VFConnectorUnitTest {
     private UserRepository userRepository;
 
     @Mock
-    private RoleRepository roleRepository;
+    private TenantMembershipRepository membershipRepository;
 
     @Mock
     private ParticipantRepository participantRepository;
@@ -81,7 +82,7 @@ public class VFConnectorUnitTest {
     @BeforeEach
     void setUp() {
         when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
-        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, roleRepository, participantRepository, passwordEncoder);
+        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, new MembershipService(membershipRepository, userRepository), participantRepository, passwordEncoder);
         tools.jackson.databind.json.JsonMapper.Builder builder = tools.jackson.databind.json.JsonMapper.builder();
         new JacksonConfig().scheduleJsonMapperCustomizer().customize(builder);
         objectMapper = builder.build();
@@ -120,9 +121,7 @@ public class VFConnectorUnitTest {
         VFUserResponse mockUserResponse = objectMapper.readValue(Files.readString(userPath), VFUserResponse.class);
         when(restTemplate.postForObject(eq(VF_API_URL + "/auth/getuser"), any(), eq(VFUserResponse.class))).thenReturn(mockUserResponse);
 
-        Role defaultRole = new Role();
-        defaultRole.setName(UserRole.ROLE_USER);
-        when(roleRepository.findByName(UserRole.ROLE_USER)).thenReturn(java.util.Optional.of(defaultRole));
+        when(userRepository.save(any())).thenAnswer(saved -> saved.getArgument(0));
     }
 
     private static LoginRequest loginRequest() {
@@ -140,11 +139,11 @@ public class VFConnectorUnitTest {
         return participant;
     }
 
-    private static User existingUser(UserRole role) {
-        Role r = new Role();
-        r.setName(role);
+    private User existingUser(UserRole role) {
         User user = new User(VF_EMAIL, "x");
-        user.getRoles().add(r);
+        TenantMembership membership = new TenantMembership(user);
+        membership.getRoles().add(role);
+        when(membershipRepository.findByUser_Id(user.getId())).thenReturn(java.util.Optional.of(membership));
         return user;
     }
 
@@ -165,7 +164,10 @@ public class VFConnectorUnitTest {
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
         assertEquals(VF_EMAIL, saved.getValue().getUsername());
-        assertEquals("Powers, Max", saved.getValue().getDisplayName());
+        ArgumentCaptor<TenantMembership> joined = ArgumentCaptor.forClass(TenantMembership.class);
+        verify(membershipRepository, org.mockito.Mockito.atLeastOnce()).save(joined.capture());
+        assertEquals("Powers, Max", joined.getValue().getDisplayName());
+        assertEquals(java.util.Set.of(UserRole.ROLE_USER), joined.getValue().getRoles());
         // and a hash no known value matches: neither the e-mail address nor the Vereinsflieger password
         String password = saved.getValue().getPassword();
         assertTrue(password.matches("\\$2a\\$10\\$[./A-Za-z0-9]{53}"), password);
@@ -188,7 +190,8 @@ public class VFConnectorUnitTest {
     @Test
     void testSignInOfAnExistingMemberWithoutParticipantIsRefused() throws Exception {
         mockVereinsfliegerSignIn();
-        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(existingUser(UserRole.ROLE_USER)));
+        User user = existingUser(UserRole.ROLE_USER);
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(user));
         when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
 
         ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> vfConnector.signIn(loginRequest()));
@@ -197,9 +200,29 @@ public class VFConnectorUnitTest {
     }
 
     @Test
+    void testAFormerMemberWithParticipantBecomesAPlainMemberAgain() throws Exception {
+        mockVereinsfliegerSignIn();
+        User user = existingUser(UserRole.ROLE_USER);
+        TenantMembership membership = membershipRepository.findByUser_Id(user.getId()).orElseThrow();
+        membership.getRoles().clear();
+        membership.setDeletedAt(java.time.Instant.now());
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(user));
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+
+        Authentication auth = vfConnector.signIn(loginRequest());
+
+        assertEquals(java.util.List.of("ROLE_USER"), auth.getPrincipal() instanceof UserDetails details
+                ? details.getAuthorities().stream().map(authority -> authority.getAuthority()).toList() : null);
+        assertTrue(membership.isActive());
+        verify(membershipRepository).save(membership);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void testAdministratorsSignInWithoutParticipant() throws Exception {
         mockVereinsfliegerSignIn();
-        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(existingUser(UserRole.ROLE_ADMIN)));
+        User user = existingUser(UserRole.ROLE_ADMIN);
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(user));
         when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
 
         Authentication auth = vfConnector.signIn(loginRequest());

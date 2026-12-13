@@ -29,7 +29,7 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
     "DELETE FROM maintenance_defect_assignee", "DELETE FROM maintenance_defect", "DELETE FROM maintenance_template_checklist_item",
     "DELETE FROM maintenance_template_aircraft_type", "DELETE FROM maintenance_template", "DELETE FROM maintenance_workshop_slot",
     "DELETE FROM maintenance_aircraft",
-    "DELETE FROM auth_user_permissions"
+    "DELETE FROM tenant_membership_permission"
 }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class MaintenanceIntegrationTest extends AbstractIntegrationTest {
 
@@ -146,7 +146,7 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = "INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')")
+    @Sql(statements = "INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')")
     void testTheMaintenanceRightUnlocksAdministration() {
         Assertions.assertThat(call(HttpMethod.POST, "aircraft", USER, Map.of("category", "AIRCRAFT", "type", "LS 8", "registration", "D-5678")).getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);

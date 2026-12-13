@@ -53,8 +53,11 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void addOtherUsers() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')");
-        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password, display_name, deleted_at) "
-                + "VALUES ('8888', 0, '8888@deleted.invalid', 'x', 'Ehemaliges Mitglied', CURRENT_TIMESTAMP)");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES ('9999', 0, '9999')");
+        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password, deleted_at) "
+                + "VALUES ('8888', 0, '8888@deleted.invalid', 'x', CURRENT_TIMESTAMP)");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id, display_name, deleted_at) "
+                + "VALUES ('8888', 0, '8888', 'Ehemaliges Mitglied', CURRENT_TIMESTAMP)");
     }
 
     @AfterEach
@@ -63,7 +66,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
                 "maintenance_logbook_defect", "maintenance_logbook_performer", "maintenance_logbook_entry",
                 "maintenance_inventory_history", "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item",
                 "user_notification", "maintenance_defect_event", "maintenance_defect_assignee", "maintenance_task", "maintenance_defect",
-                "maintenance_aircraft", "auth_user_permissions")) {
+                "maintenance_aircraft", "tenant_membership_permission")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('9999', '8888')");
@@ -319,7 +322,7 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
         expectStatus(byAdmin, HttpStatus.OK);
         JsonNode adminEntry = create(createHeadersWithToken(ADMIN), entry(ask21, today(), "REPAIR", "Vom Admin", Set.of(ADMIN_ID)));
         expectStatus(call(HttpMethod.DELETE, "maintenance/logbook/" + adminEntry.get("id").asText(), other(), null), HttpStatus.FORBIDDEN);
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, 'PERMISSION_MAINTENANCE_MANAGE')", OTHER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, 'PERMISSION_MAINTENANCE_MANAGE')", OTHER_ID);
         Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/logbook/" + adminEntry.get("id").asText(), other(), null)).get("deletable").asBoolean()).isTrue();
         expectStatus(call(HttpMethod.DELETE, "maintenance/logbook/" + adminEntry.get("id").asText(), other(), null), HttpStatus.NO_CONTENT);
 

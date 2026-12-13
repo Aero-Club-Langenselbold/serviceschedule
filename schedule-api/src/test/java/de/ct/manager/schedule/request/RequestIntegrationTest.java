@@ -22,7 +22,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testPageRequestsWithoutParams() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -41,7 +41,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testPageRequestsWithoutParamsAsUser() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_USER));
 
@@ -60,7 +60,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testPageRequestsWithParams() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -80,7 +80,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testListRequests() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -99,7 +99,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testListRequestsAsUser() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_USER));
 
@@ -118,7 +118,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testFetchRequest() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -136,7 +136,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testDeleteRequest() {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -200,7 +200,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testUpdateRequest() throws Exception {
         HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
 
@@ -257,7 +257,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'",
             executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testOwnersReadEditAndDeleteTheirOwnRequestsButNeverSetTheStatus() throws Exception {
         tools.jackson.databind.JsonNode page = objectMapper.readTree(call(HttpMethod.GET, "request/page", UserRole.ROLE_USER, null).getBody());
         Assertions.assertThat(page.get("totalElements").asInt()).isEqualTo(1);
@@ -290,9 +290,9 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAdministratorsOfTheClubWithoutThePlatformRoleAreMembersHere() throws Exception {
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE role_id = ?", "00000000-0000-0000-0000-000000000006");
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
 
         Assertions.assertThat(objectMapper.readTree(call(HttpMethod.GET, "request/page", UserRole.ROLE_ADMIN, null).getBody()).get("totalElements").asInt()).isZero();
         Assertions.assertThat(call(HttpMethod.GET, "request/fetch/" + OPEN_BUG, UserRole.ROLE_ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -306,7 +306,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Sql(scripts = "classpath:scripts/test-requests.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testSuperAdministratorsSetTheStatus() throws Exception {
         ResponseEntity<String> changed = call(HttpMethod.PUT, "request/" + OPEN_BUG + "/status", UserRole.ROLE_ADMIN, java.util.Map.of("status", "IN_PROGRESS"));
         Assertions.assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);

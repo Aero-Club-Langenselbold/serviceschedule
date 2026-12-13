@@ -33,7 +33,7 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 @Sql(statements = {
     "DELETE FROM user_notification", "DELETE FROM maintenance_defect_event", "DELETE FROM maintenance_defect_assignee",
     "DELETE FROM maintenance_task", "DELETE FROM maintenance_defect", "DELETE FROM maintenance_aircraft",
-    "DELETE FROM auth_user_permissions"
+    "DELETE FROM tenant_membership_permission"
 }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
 
@@ -43,6 +43,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
     private static final String ADMIN_ID = "5678";
 
     private static final String OTHER_USER = "INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')";
+    private static final String OTHER_MEMBER = "INSERT INTO tenant_membership (id, version, user_id) VALUES ('9999', 0, '9999')";
     private static final String REMOVE_OTHER_USER = "DELETE FROM auth_user WHERE id = '9999'";
 
     @Autowired
@@ -195,7 +196,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = OTHER_USER)
+    @Sql(statements = { OTHER_USER, OTHER_MEMBER })
     @Sql(statements = REMOVE_OTHER_USER, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAssigneesAreNotifiedAndMayEditTheDefect() throws Exception {
         String aircraft = createAircraft("ASK 21", "D-1234");
@@ -245,7 +246,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(statements = OTHER_USER)
+    @Sql(statements = { OTHER_USER, OTHER_MEMBER })
     @Sql(statements = REMOVE_OTHER_USER, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testOnlyMaintenanceAdministratorsAssignDefects() throws Exception {
         String aircraft = createAircraft("ASK 21", "D-1234");
@@ -275,7 +276,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(json(call(HttpMethod.GET, "notifications", otherUser(), null)).get("items")).isEmpty();
 
         // the right unlocks assigning as well
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')");
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')");
         Assertions.assertThat(call(HttpMethod.PUT, "maintenance/defects/" + defect, USER, defect("Kratzer", Set.of())).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 

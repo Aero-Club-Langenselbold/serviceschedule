@@ -8,4 +8,4 @@ INSERT INTO request (id, version, headline, description, type, status, created_a
 INSERT INTO participant (id, version, firstname, lastname, email, availability_override, date_of_birth) VALUES
     ('4711', 0, 'Donald', 'Duck', 'test@test.com', 'AVAILABLE', '1934-06-09');
 -- the bug list is managed by super administrators: admin@test.de is one here (as every administrator after V3.44)
-INSERT INTO auth_user_roles (user_id, role_id) VALUES ('5678', '00000000-0000-0000-0000-000000000006');
+UPDATE auth_user SET super_admin = TRUE WHERE id = '5678';

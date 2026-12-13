@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import de.ct.manager.schedule.plan.PlanEntryRepository;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
@@ -48,6 +49,9 @@ class ParticipantServiceUnitTest {
     UserRepository userRepository;
 
     @Mock
+    MembershipService memberships;
+
+    @Mock
     MemberStatusRepository memberStatusRepository;
 
     ParticipantService participantService;
@@ -55,7 +59,7 @@ class ParticipantServiceUnitTest {
     @BeforeEach
     void setUp() {
         participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository,
-                userRepository, new MemberStatusService(memberStatusRepository),
+                userRepository, memberships, new MemberStatusService(memberStatusRepository),
                 new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
     }
 
@@ -123,8 +127,7 @@ class ParticipantServiceUnitTest {
 
         // plan entries keep the name, so does the linked user
         Mockito.verify(planEntryRepository).detachParticipant(participant, "Duck, Donald");
-        Assertions.assertThat(user.getDisplayName()).isEqualTo("Duck, Donald");
-        Mockito.verify(userRepository).save(user);
+        Mockito.verify(memberships).rememberName(user, "Duck, Donald");
         Mockito.verify(participantRepository, Mockito.times(1)).delete(participant);
     }
 

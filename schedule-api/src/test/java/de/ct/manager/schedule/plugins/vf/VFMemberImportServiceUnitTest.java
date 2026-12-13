@@ -63,7 +63,7 @@ class VFMemberImportServiceUnitTest {
         MemberStatusService memberStatusService = new MemberStatusService(memberStatusRepository);
         ParticipantService participantService = new ParticipantService(participantRepository, serviceRepository,
                 org.mockito.Mockito.mock(PlanEntryRepository.class),
-                org.mockito.Mockito.mock(UserRepository.class), memberStatusService,
+                org.mockito.Mockito.mock(UserRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.user.MembershipService.class), memberStatusService,
                 new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
         importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,
                 memberStatusService, new ClubClock("Europe/Berlin"));

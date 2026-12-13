@@ -23,8 +23,9 @@ import de.ct.manager.schedule.security.AuthEntryPointJwt;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.WebSecurityConfig;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
-import de.ct.manager.schedule.user.Role;
-import de.ct.manager.schedule.user.RoleRepository;
+import de.ct.manager.schedule.user.MembershipService;
+import de.ct.manager.schedule.user.TenantMembership;
+import de.ct.manager.schedule.user.TenantMembershipRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserDetailsServiceImpl;
@@ -32,6 +33,7 @@ import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 
 @Import({
+    MembershipService.class,
     WebSecurityConfig.class,
     JwtUtils.class,
     AuthEntryPointJwt.class,
@@ -54,7 +56,7 @@ public abstract class AbstractControllerUnitTest {
     protected UserRepository userRepository;
 
     @MockitoBean
-    protected RoleRepository roleRepository;
+    protected TenantMembershipRepository membershipRepository;
 
     @MockitoBean
     protected ParticipantRepository participantRepository;
@@ -74,23 +76,31 @@ public abstract class AbstractControllerUnitTest {
 
         Authentication authentication = new TestingAuthenticationToken(new UserDetailsImpl("1234", user.getUsername(), user.getPassword(), createAuthorities(role)), null);
 
-        when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(createTestUser(role)));
+        User testUser = createTestUser(role);
+        when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(testUser));
         when(authenticationManager.authenticate(token)).thenReturn(authentication);
     }
 
     protected User createTestUser(UserRole userRole) {
         UserDto userMock = TestUtils.getUserForRole(userRole);
 
-        Role role = new Role();
-        role.setName(userRole);
-
         User user = new User();
-        user.setId("1234");
+        // every role is another account, so a test may mock several
+        user.setId(userRole == UserRole.ROLE_ADMIN ? "5678" : "1234");
         user.setUsername(userMock.getUsername());
-        user.setRoles(java.util.Set.of(role));
         user.setPassword(userMock.getPassword());
+        mockMembership(user, userRole);
 
         return user;
+    }
+
+    /** The user is a member of the club with the role. */
+    protected TenantMembership mockMembership(User user, UserRole role) {
+        TenantMembership membership = new TenantMembership(user);
+        membership.getRoles().add(role);
+        when(membershipRepository.findByUser_Id(user.getId())).thenReturn(Optional.of(membership));
+        when(membershipRepository.save(membership)).thenReturn(membership);
+        return membership;
     }
 
     protected String generateValidJwtToken(UserRole role) {

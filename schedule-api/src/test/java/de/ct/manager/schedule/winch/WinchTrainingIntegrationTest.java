@@ -59,6 +59,7 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES ('9999', 0, '9999')");
         jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('wt-winch', 0, 'Winde fahren', false), "
                 + "('wt-fl', 0, 'Flugleiter', false)");
         // the service of the winch drivers is a setting, its name does not matter
@@ -77,7 +78,7 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
     void cleanUp() {
         for (String table : List.of("winch_book_setting", "maintenance_logbook_material", "maintenance_logbook_performer", "maintenance_logbook_entry",
                 "maintenance_aircraft", "winch_training", "participant_winch_role", "winch_launch_count", "winch_day_driver", "winch_day", "winch_rope",
-                "winch_incident_type", "participant_service", "participant", "service", "auth_user_permissions")) {
+                "winch_incident_type", "participant_service", "participant", "service", "tenant_membership_permission")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = '9999'");
@@ -120,7 +121,7 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void grant(String userId, String permission) {
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", userId, permission);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", userId, permission);
     }
 
     private JsonNode setRoles(String member, boolean instructor, boolean student) throws Exception {
@@ -477,10 +478,10 @@ class WinchTrainingIntegrationTest extends AbstractIntegrationTest {
         expectStatus(setTotals(SVEN, other(), 10, 2), HttpStatus.FORBIDDEN);
         expectStatus(setTotals(SVEN, kiosk("admin@test.de"), 10, 2), HttpStatus.FORBIDDEN);
         // operations and member administrators may
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant(OTHER_ID, "PERMISSION_MEMBER_MANAGE");
         expectStatus(setTotals(SVEN, other(), 10, 2), HttpStatus.OK);
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant(OTHER_ID, "PERMISSION_OPERATIONS_MANAGE");
         expectStatus(setTotals(SVEN, other(), 11, 3), HttpStatus.OK);
 

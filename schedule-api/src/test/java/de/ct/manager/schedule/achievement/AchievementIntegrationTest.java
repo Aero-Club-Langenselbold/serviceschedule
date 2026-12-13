@@ -42,7 +42,7 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 @SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
 @Sql(statements = {
     "DELETE FROM user_achievement",
-    "DELETE FROM auth_user_roles WHERE user_id NOT IN ('1234', '5678')",
+    "DELETE FROM tenant_membership_role WHERE membership_id NOT IN ('1234', '5678')",
     "DELETE FROM auth_user WHERE id NOT IN ('1234', '5678')"
 }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class AchievementIntegrationTest extends AbstractIntegrationTest {
@@ -53,7 +53,7 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
 
     private static final String USER_ID = "1234";
     private static final String ADMIN_ID = "5678";
-    private static final String ROLE_USER_ID = "00000000-0000-0000-0000-000000000001";
+    private static final String ROLE_USER = "ROLE_USER";
     /** Eight more members, so ten users are the base of the shares. */
     private static final List<String> MEMBERS = List.of("9101", "9102", "9103", "9104", "9105", "9106", "9107", "9108");
 
@@ -100,13 +100,17 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
     private JwtUtils jwtUtils;
 
     @Autowired
+    private de.ct.manager.schedule.user.MembershipService memberships;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void setUp() {
         MEMBERS.forEach(id -> {
             jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", id, "member" + id + "@test.com");
-            jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", id, ROLE_USER_ID);
+            jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES (?, 0, ?)", id, id);
+            jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, ?)", id, ROLE_USER);
         });
     }
 
@@ -160,7 +164,7 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
 
     private HttpHeaders kioskHeaders(String userId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(jwtUtils.generateKioskToken(UserDetailsImpl.build(user(userId))));
+        headers.setBearerAuth(jwtUtils.generateKioskToken(memberships.details(user(userId))));
         return headers;
     }
 
@@ -185,7 +189,7 @@ class AchievementIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testAwardsTheSignedInUser() {
-        achievementService.award(UserDetailsImpl.build(user("9101")), BETA);
+        achievementService.award(memberships.details(user("9101")), BETA);
 
         Assertions.assertThat(countOf("9101", BETA)).isEqualTo(1);
     }

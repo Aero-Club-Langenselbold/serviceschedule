@@ -47,12 +47,13 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void addOtherUser() {
         jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9999', 0, 'other@test.com', 'x')");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES ('9999', 0, '9999')");
     }
 
     @AfterEach
     void cleanUp() {
         for (String table : List.of("user_notification", "operations_checklist_item", "operations_checklist", "operations_checklist_template_item",
-                "operations_checklist_template", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft", "auth_user_permissions")) {
+                "operations_checklist_template", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft", "tenant_membership_permission")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = '9999'");
@@ -79,7 +80,7 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void grant(String userId, String permission) {
-        jdbcTemplate.update("INSERT INTO auth_user_permissions (user_id, permission) VALUES (?, ?)", userId, permission);
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, ?)", userId, permission);
     }
 
     private JsonNode json(ResponseEntity<String> response) throws Exception {
@@ -137,7 +138,7 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(json(saved).get("items").toString()).isEqualTo("[\"Haube reinigen\",\"Reifendruck\"]");
 
-        jdbcTemplate.update("DELETE FROM auth_user_permissions");
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         grant(USER_ID, "PERMISSION_MAINTENANCE_MANAGE");
         Assertions.assertThat(saveTemplate(aircraft, "END", USER, List.of("Abdeckung drauf")).getStatusCode()).isEqualTo(HttpStatus.OK);
         // replacing keeps one template per aircraft and kind

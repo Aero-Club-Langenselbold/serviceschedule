@@ -25,7 +25,6 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
 
     private static final String USER_ID = "1234";
     private static final String ADMIN_ID = "5678";
-    private static final String SUPER_ADMIN_ROLE_ID = "00000000-0000-0000-0000-000000000006";
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -35,16 +34,15 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void makeAdminSuperAdmin() {
-        jdbcTemplate.update("MERGE INTO auth_role (id, name) KEY(id) VALUES (?, 'ROLE_SUPER_ADMIN')", SUPER_ADMIN_ROLE_ID);
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", ADMIN_ID, SUPER_ADMIN_ROLE_ID);
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = ?", ADMIN_ID);
     }
 
     @AfterEach
     void restoreRoles() {
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE user_id IN (?, ?)", USER_ID, ADMIN_ID);
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, '00000000-0000-0000-0000-000000000001'), (?, '00000000-0000-0000-0000-000000000002')",
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id IN (?, ?)", USER_ID, ADMIN_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER'), (?, 'ROLE_ADMIN')",
                 USER_ID, ADMIN_ID);
-        jdbcTemplate.update("UPDATE auth_user SET deleted_at = NULL WHERE id IN (?, ?)", USER_ID, ADMIN_ID);
+        jdbcTemplate.update("UPDATE auth_user SET deleted_at = NULL, super_admin = FALSE WHERE id IN (?, ?)", USER_ID, ADMIN_ID);
     }
 
     private ResponseEntity<String> call(HttpMethod method, String path, HttpHeaders headers, String body) {
@@ -56,7 +54,7 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void makeUserSuperAdmin() {
-        jdbcTemplate.update("INSERT INTO auth_user_roles (user_id, role_id) VALUES (?, ?)", USER_ID, SUPER_ADMIN_ROLE_ID);
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = ?", USER_ID);
     }
 
     @Test
@@ -78,7 +76,7 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testAnAdministratorWithoutThePlatformRoleIsNoSuperAdmin() {
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE role_id = ?", SUPER_ADMIN_ROLE_ID);
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
 
         Assertions.assertThat(call(HttpMethod.GET, "platform/super-admins", createHeadersWithToken(UserRole.ROLE_ADMIN), null).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
@@ -183,7 +181,7 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
     void testBootstrapOnlyWhileThereIsNone() {
         Assertions.assertThat(userService.bootstrapSuperAdmin("test@test.com")).isFalse();
 
-        jdbcTemplate.update("DELETE FROM auth_user_roles WHERE role_id = ?", SUPER_ADMIN_ROLE_ID);
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
         Assertions.assertThat(userService.bootstrapSuperAdmin("unknown@test.com")).isFalse();
         Assertions.assertThat(userService.bootstrapSuperAdmin(" TEST@test.com ")).isTrue();
         Assertions.assertThat(userService.getSuperAdmins()).extracting(UserService.SuperAdmin::username).containsExactly("test@test.com");
