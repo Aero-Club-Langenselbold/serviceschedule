@@ -261,8 +261,8 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
                 + "VALUES ('7100', 0, 'Saison', 'x', '2030-04-01', '2030-10-01', true)");
         jdbcTemplate.update("INSERT INTO plan_entry (id, version, start_time, end_time, service_id, participant_id, plan_id) "
                 + "VALUES ('7200', 0, '2030-05-01 09:00:00', '2030-05-01 17:00:00', '7001', ?, '7100')", MEMBER_PARTICIPANT_ID);
-        jdbcTemplate.update("INSERT INTO request (id, version, headline, description, type, status, participant_id, created_at) "
-                + "VALUES ('7300', 0, 'Bug', 'Etwas geht nicht', 'BUG', 'OPEN', ?, CURRENT_TIMESTAMP)", MEMBER_PARTICIPANT_ID);
+        jdbcTemplate.update("INSERT INTO request (id, version, headline, description, type, status, author_user_id, author_name, created_at) "
+                + "VALUES ('7300', 0, 'Bug', 'Etwas geht nicht', 'BUG', 'OPEN', ?, 'Muster, Max', CURRENT_TIMESTAMP)", MEMBER_ID);
         jdbcTemplate.update("INSERT INTO date_participant_availability (id, version, date, participant_id, plan_id) "
                 + "VALUES ('7400', 0, '2030-05-01', ?, '7100')", MEMBER_PARTICIPANT_ID);
 
@@ -273,8 +273,8 @@ class UserDeletionIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(count("SELECT COUNT(*) FROM date_participant_availability WHERE id = '7400'")).isZero();
         Assertions.assertThat(jdbcTemplate.queryForMap("SELECT participant_id, participant_name FROM plan_entry WHERE id = '7200'"))
                 .containsEntry("PARTICIPANT_ID", null).containsEntry("PARTICIPANT_NAME", "Muster, Max");
-        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT participant_id, author_name FROM request WHERE id = '7300'"))
-                .containsEntry("PARTICIPANT_ID", null).containsEntry("AUTHOR_NAME", "Muster, Max");
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT author_user_id, author_name FROM request WHERE id = '7300'"))
+                .as("a request belongs to the account, not to the member").containsEntry("AUTHOR_USER_ID", MEMBER_ID).containsEntry("AUTHOR_NAME", "Muster, Max");
         Assertions.assertThat(userRow(MEMBER_ID).get("display_name")).as("kept for the user's records").isEqualTo("Muster, Max");
 
         // the plan, its statistics and the exports still work and show the name

@@ -659,7 +659,7 @@ mockNuxtImport('useAPI', () => {
                 attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'FUNCTION', value: 'Schatzmeister', members: 1, service: null }]
             } }, error: {} }
         } else if (url.startsWith('/request/page')) {
-            const entry = { description: 'Text', createdAt: '2026-10-20T10:00:00Z', author: null, authorName: null, version: 0 }
+            const entry = { description: 'Text', createdAt: '2026-10-20T10:00:00Z', authorName: null, version: 0 }
             return { data: { value: { totalElements: 2, content: [
                 // editable: the caller's own entry (or every entry for super administrators)
                 { ...entry, id: 'rq2', headline: 'Dunkles Design', type: 'FEATURE', status: 'OPEN', description: 'Bitte ein dunkles Design', editable: true },

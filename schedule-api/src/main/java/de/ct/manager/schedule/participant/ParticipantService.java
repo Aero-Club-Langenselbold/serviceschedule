@@ -24,7 +24,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.plan.PlanEntryRepository;
-import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.settings.SettingsService;
@@ -38,19 +37,17 @@ public class ParticipantService {
     private final ParticipantRepository participantRepository;
     private final ServiceRepository serviceRepository;
     private final PlanEntryRepository planEntryRepository;
-    private final RequestRepository requestRepository;
     private final UserRepository userRepository;
     private final MemberStatusService memberStatusService;
     private final SettingsService settingsService;
 
     public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
-            PlanEntryRepository planEntryRepository, RequestRepository requestRepository, UserRepository userRepository,
+            PlanEntryRepository planEntryRepository, UserRepository userRepository,
             MemberStatusService memberStatusService, SettingsService settingsService) {
         this.settingsService = settingsService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
         this.planEntryRepository = planEntryRepository;
-        this.requestRepository = requestRepository;
         this.userRepository = userRepository;
         this.memberStatusService = memberStatusService;
     }
@@ -180,8 +177,8 @@ public class ParticipantService {
     }
 
     /**
-     * Removes a participant. Their plan entries and requests stay with the name of the participant; the linked user
-     * keeps the name as well, so records of the user show it after the user is deleted. Availabilities and service
+     * Removes a participant. Their plan entries stay with the name of the participant (requests belong to the account); the
+     * linked user keeps the name as well, so records of the user show it after the user is deleted. Availabilities and service
      * assignments go with the participant.
      */
     @Transactional
@@ -189,13 +186,12 @@ public class ParticipantService {
         participantRepository.findById(id).ifPresent(participant -> {
             String name = participant.getFullname();
             int entries = planEntryRepository.detachParticipant(participant, name);
-            int requests = requestRepository.detachAuthor(participant, name);
             userRepository.findByUsername(participant.getEmail()).ifPresent(user -> {
                 user.setDisplayName(name);
                 userRepository.save(user);
             });
             participantRepository.delete(participant);
-            log.info("Deleted participant {}, kept {} plan entries and {} requests with their name", participant.getEmail(), entries, requests);
+            log.info("Deleted participant {}, kept {} plan entries with their name", participant.getEmail(), entries);
         });
     }
 

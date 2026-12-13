@@ -9,7 +9,7 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -31,7 +31,7 @@ import lombok.ToString;
 @Table(name = "operations_checklist_template", uniqueConstraints = @UniqueConstraint(columnNames = { "aircraft_id", "kind" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class OperationsChecklistTemplate extends AbstractPersistentEntity {
+public class OperationsChecklistTemplate extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "aircraft_id", nullable = false)

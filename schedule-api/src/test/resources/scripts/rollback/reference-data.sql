@@ -36,3 +36,18 @@ INSERT INTO plan (id, version, name, description, date_from, date_until, publish
 INSERT INTO revinfo (rev, revtstmp) VALUES (1000, 1767225600000);
 INSERT INTO plan_aud (id, rev, revtype, name, date_from, date_until) VALUES
     ('plan-1', 1000, 0, 'Erstes Halbjahr', TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-06-30 00:00:00');
+
+-- Entries of the bug list (V4.2): by a member with account (the e-mail addresses differ in case), by one without account
+-- and by a member removed since; notifications of the club and of the bug list (V4.1)
+UPDATE participant SET email = 'Member@Club.de' WHERE id = 'p-instructor';
+INSERT INTO request (id, version, headline, description, type, status, participant_id, author_name, created_at) VALUES
+    ('r-member', 0, 'Knopf fehlt', 'Text', 'BUG', 'OPEN', 'p-instructor', NULL, TIMESTAMP '2026-05-01 10:00:00'),
+    ('r-without-account', 0, 'Dunkelmodus', 'Text', 'FEATURE', 'OPEN', 'p-student', NULL, TIMESTAMP '2026-05-02 10:00:00'),
+    ('r-removed', 0, 'Alt', 'Text', 'BUG', 'CLOSED', NULL, 'Fort, Fritz', TIMESTAMP '2026-05-03 10:00:00');
+INSERT INTO maintenance_aircraft (id, version, aircraft_type, registration, category, created_at) VALUES
+    ('a-1', 0, 'ASK 21', 'D-1234', 'AIRCRAFT', TIMESTAMP '2026-05-01 10:00:00');
+INSERT INTO maintenance_defect (id, version, aircraft_id, title, priority, status, reported_by_id, reported_at) VALUES
+    ('d-1', 0, 'a-1', 'Haube klemmt', 'NORMAL', 'OPEN', 'u-member', TIMESTAMP '2026-05-01 10:00:00');
+INSERT INTO user_notification (id, version, user_id, type, defect_id, request_id, created_at) VALUES
+    ('n-defect', 0, 'u-member', 'DEFECT_ASSIGNED', 'd-1', NULL, TIMESTAMP '2026-05-01 10:00:00'),
+    ('n-request', 0, 'u-admin', 'REQUEST_CREATED', NULL, 'r-member', TIMESTAMP '2026-05-01 10:00:00');

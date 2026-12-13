@@ -24,6 +24,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import de.ct.manager.schedule.tenant.CurrentTenant;
+
 /**
  * Rollback during the tenancy work (docs/mandantenfaehigkeit-plan.md): from the reference point with data, migrate up,
  * run the rollback scripts in reverse order and compare schema and data with the reference point. Runs with -Ppostgres.
@@ -160,6 +162,59 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(query(days.formatted("plan-shifted"))).containsExactly("2026-07-01 00:00:00 2026-10-31 00:00:00");
         Assertions.assertThat(query(days.formatted("plan-new"))).containsExactly("2027-01-01 00:00:00 2027-06-30 00:00:00");
         execute("DELETE FROM plan WHERE id IN ('plan-shifted', 'plan-new')", "DELETE FROM plan_aud WHERE id = 'plan-shifted'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    @Test
+    void testV4_1_theDataBelongsToTheClubAndUniqueIsPerClub() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("4.1").migrate();
+
+        String club = CurrentTenant.LANGENSELBOLD;
+        Assertions.assertThat(query("SELECT DISTINCT tenant_id FROM participant")).containsExactly(club);
+        Assertions.assertThat(query("SELECT DISTINCT tenant_id FROM plan_aud")).containsExactly(club);
+        Assertions.assertThat(query("SELECT tenant_id FROM user_notification WHERE id = 'n-defect'")).containsExactly(club);
+        Assertions.assertThat(query("SELECT tenant_id FROM user_notification WHERE id = 'n-request'")).containsExactly((String) null);
+        // another club may use the same e-mail address, text key and day; deleting it takes all of its data along
+        execute("INSERT INTO tenant (id, slug, name, short_name) VALUES ('t-2', 'zweiter', 'Zweiter Verein', 'Zwei')",
+                "INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, tenant_id) VALUES ('p-2', 0, 'Max', 'Member', 'Member@Club.de', '1980-05-01', 't-2')",
+                "INSERT INTO winch_logbook_text (tenant_id, text_key, template) VALUES ('t-2', 'SUMMARY', 'x')",
+                "INSERT INTO winch_day (id, version, day_date, tenant_id) VALUES ('wd-2', 0, '2026-07-04', 't-2')");
+        Assertions.assertThatThrownBy(() -> execute("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES ('p-3', 0, 'Max', 'Member', 'Member@Club.de', '1980-05-01')"))
+            .hasMessageContaining("unique_email");
+
+        // there is no way back with the data of a second club, and nothing is changed by trying
+        Assertions.assertThatThrownBy(this::rollBackToReference).hasStackTraceContaining("Rollback refused: there is more than one club");
+        Assertions.assertThat(appliedVersions()).last().isEqualTo("4.1");
+
+        execute("DELETE FROM tenant WHERE id = 't-2'");
+        Assertions.assertThat(query("SELECT id FROM participant WHERE id = 'p-2'")).isEmpty();
+        // settings of the winch book that were created anew have another id, the old code needs the fixed one
+        execute("UPDATE winch_book_setting SET id = 'new-id'");
+        rollBackToReference();
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    @Test
+    void testV4_2_requestsBelongToTheAccount() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("4.2").migrate();
+
+        String author = "SELECT COALESCE(author_user_id, '-') || ' ' || author_name FROM request WHERE id = '%s'";
+        Assertions.assertThat(query(author.formatted("r-member"))).containsExactly("u-member Member, Max");
+        Assertions.assertThat(query(author.formatted("r-without-account"))).containsExactly("- Student, Sina");
+        Assertions.assertThat(query(author.formatted("r-removed"))).containsExactly("- Fort, Fritz");
+        // new state: by an account with and one without member
+        execute("INSERT INTO request (id, version, headline, description, author_user_id, author_name, tenant_id) VALUES "
+                        + "('r-new', 0, 'Neu', 'x', 'u-member', 'Member, Max', '" + CurrentTenant.LANGENSELBOLD + "'), "
+                        + "('r-new-local', 0, 'Neu', 'x', 'u-local', 'Lea Local', '" + CurrentTenant.LANGENSELBOLD + "')");
+
+        rollBackToReference();
+
+        String member = "SELECT COALESCE(participant_id, '-') || ' ' || COALESCE(author_name, '-') FROM request WHERE id = '%s'";
+        Assertions.assertThat(query(member.formatted("r-new"))).containsExactly("p-instructor -");
+        Assertions.assertThat(query(member.formatted("r-new-local"))).containsExactly("- Lea Local");
+        execute("DELETE FROM request WHERE id IN ('r-new', 'r-new-local')");
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 

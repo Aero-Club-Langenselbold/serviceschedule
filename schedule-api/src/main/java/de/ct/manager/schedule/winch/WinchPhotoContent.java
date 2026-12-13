@@ -1,9 +1,10 @@
 package de.ct.manager.schedule.winch;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,7 +21,7 @@ import lombok.ToString;
 @Table(name = "winch_photo_content")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchPhotoContent extends AbstractPersistentEntity {
+public class WinchPhotoContent extends AbstractTenantEntity {
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "photo_id", nullable = false, unique = true)

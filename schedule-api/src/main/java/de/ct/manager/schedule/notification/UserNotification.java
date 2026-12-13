@@ -37,6 +37,10 @@ public class UserNotification extends AbstractPersistentEntity {
     @EqualsAndHashCode.Exclude
     private User user;
 
+    /** The club it belongs to; null for the ones of the bug list, which are shown in every club. */
+    @Column(name = "tenant_id", length = 36)
+    private String tenantId;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 30, nullable = false)
     private NotificationType type;

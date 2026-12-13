@@ -5,8 +5,8 @@ import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -22,7 +22,7 @@ import lombok.ToString;
 @Table(name = "winch_photo")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchPhoto extends AbstractPersistentEntity {
+public class WinchPhoto extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "day_id", nullable = false)

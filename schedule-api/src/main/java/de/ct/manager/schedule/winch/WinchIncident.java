@@ -8,8 +8,8 @@ import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,7 +28,7 @@ import lombok.ToString;
 @Table(name = "winch_incident")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchIncident extends AbstractPersistentEntity {
+public class WinchIncident extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "day_id", nullable = false)

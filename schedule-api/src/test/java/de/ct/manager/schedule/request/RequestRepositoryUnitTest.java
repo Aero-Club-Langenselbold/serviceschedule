@@ -1,7 +1,6 @@
 package de.ct.manager.schedule.request;
 
 
-import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -13,8 +12,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.data.domain.Sort;
 
-import de.ct.manager.schedule.participant.Participant;
-import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.user.User;
+import de.ct.manager.schedule.user.UserRepository;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(connection = EmbeddedDatabaseConnection.H2)
@@ -24,18 +23,13 @@ class RequestRepositoryUnitTest {
     RequestRepository requestRepository;
 
     @Autowired
-    ParticipantRepository participantRepository;
+    UserRepository userRepository;
 
     @BeforeEach
     void setup() {
-        // Create a participant to associate with the request
-        Participant participant = new Participant();
-        participant.setId("test-participant-id");
-        participant.setEmail("mail@superhero.com");
-        participant.setFirstname("Bruce");
-        participant.setLastname("Wayne");
-        participant.setDateOfBirth(LocalDate.now());
-        participant = participantRepository.save(participant);
+        User author = new User("mail@superhero.com", "x");
+        author.setId("test-user-id");
+        author = userRepository.save(author);
 
         Request request = new Request();
         request.setId("reallyuniqueid");
@@ -43,7 +37,7 @@ class RequestRepositoryUnitTest {
         request.setDescription("What the world could look like if we all just got along.");
         request.setStatus(RequestStatus.OPEN);
         request.setType(RequestType.BUG);
-        request.setAuthor(participant);
+        request.setAuthorUser(author);
 
         requestRepository.save(request);
     }
@@ -55,13 +49,14 @@ class RequestRepositoryUnitTest {
     }
 
     @Test
-    void findAllByAuthorEmailIgnoringCase() {
-        Assertions.assertThat(requestRepository.findAllByAuthor_EmailIgnoreCase("nobody@superhero.com", Sort.by("id").descending())).isEmpty();
-        Assertions.assertThat(requestRepository.findAllByAuthor_EmailIgnoreCase("Mail@SuperHero.com", Sort.by("id").descending())).hasSize(1);
+    void findAllByTheAccountOfTheAuthor() {
+        Assertions.assertThat(requestRepository.findAllByAuthorUser_Id("somebody-else", Sort.by("id").descending())).isEmpty();
+        Assertions.assertThat(requestRepository.findAllByAuthorUser_Id("test-user-id", Sort.by("id").descending())).hasSize(1);
     }
 
     @AfterEach
     void destroy() {
         requestRepository.deleteAll();
+        userRepository.deleteAll();
     }
 }

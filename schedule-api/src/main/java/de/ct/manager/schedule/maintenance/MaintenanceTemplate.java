@@ -1,11 +1,12 @@
 package de.ct.manager.schedule.maintenance;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -25,7 +26,7 @@ import org.hibernate.annotations.ColumnDefault;
 @Table(name = "maintenance_template")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceTemplate extends AbstractPersistentEntity {
+public class MaintenanceTemplate extends AbstractTenantEntity {
 
     @Column(length = 255, nullable = false)
     private String title;

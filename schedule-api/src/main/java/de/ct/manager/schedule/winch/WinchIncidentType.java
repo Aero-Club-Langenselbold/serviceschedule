@@ -10,6 +10,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -17,7 +18,8 @@ import lombok.ToString;
 /** A kind of incident that can be recorded for a rope, e.g. "Seilriss", with the questions the winch driver answers
  * and the material that fixes it. */
 @Entity
-@Table(name = "winch_incident_type")
+@Table(name = "winch_incident_type",
+        uniqueConstraints = @UniqueConstraint(name = "winch_incident_type_name_unique", columnNames = { "tenant_id", "name" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class WinchIncidentType extends WinchOption {

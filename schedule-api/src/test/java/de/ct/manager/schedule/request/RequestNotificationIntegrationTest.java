@@ -24,7 +24,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
 
     private static final UserRole ADMIN = UserRole.ROLE_ADMIN;
     private static final UserRole USER = UserRole.ROLE_USER;
-    /** The open bug of test-requests.sql, written by test@test.com (participant 4711) in these tests. */
+    /** The open bug of test-requests.sql, written by test@test.com (user 1234) in these tests. */
     private static final String OPEN_BUG = "1a2b3c4d-5678-90ab-cdef-1234567890ab";
 
     @Autowired
@@ -41,7 +41,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void authoredByTheUser() {
-        jdbcTemplate.update("UPDATE request SET participant_id = '4711' WHERE id = ?", OPEN_BUG);
+        jdbcTemplate.update("UPDATE request SET author_user_id = '1234' WHERE id = ?", OPEN_BUG);
     }
 
     private JsonNode fetch(String id) throws Exception {

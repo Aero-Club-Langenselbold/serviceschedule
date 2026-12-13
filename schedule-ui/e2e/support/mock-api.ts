@@ -593,10 +593,12 @@ export class MockApi {
     if (key === 'POST /settings/selected-state') { s.selectedState = body; return body }
 
     // requests
-    // the bug list: everybody their own entries (author = participant of the caller), super administrators all of them
+    // the bug list: everybody their own entries (author = account of the caller), super administrators all of them
     const superAdmin = !!ROLES[this.caller]?.includes('ROLE_SUPER_ADMIN')
     const accessible = (r: any) => superAdmin || r.author?.email?.toLowerCase() === this.caller
-    if (key === 'GET /request/page') return page_(s.requests.filter(accessible).map(r => ({ ...r, editable: true })), query)
+    // the author is never part of an answer, only the name
+    const answer = ({ author, ...r }: any) => ({ ...r, authorName: author?.fullname ?? null, editable: true })
+    if (key === 'GET /request/page') return page_(s.requests.filter(accessible).map(answer), query)
     if (key === 'POST /request/save') {
       const existing = body.id ? s.requests.find(r => r.id === body.id) : undefined
       if (body.id && (!existing || !accessible(existing))) return new HttpError(404)
@@ -606,14 +608,14 @@ export class MockApi {
         : { ...body, id: `r${Date.now()}`, createdAt: time('2026-11-05', '10:00'), status: 'OPEN',
             author: s.participants.find(p => p.email === this.caller) ?? null }
       if (!existing) s.requests.push(saved)
-      return saved
+      return answer(saved)
     }
     if ((m = path.match(/^\/request\/([^/]+)\/status$/)) && method === 'PUT') {
       if (!superAdmin) return new HttpError(403)
       const request = s.requests.find(r => r.id === m![1])
       if (!request) return new HttpError(404)
       request.status = body.status
-      return request
+      return answer(request)
     }
     if ((m = path.match(/^\/request\/delete\/([^/]+)$/)) && method === 'DELETE') {
       const index = s.requests.findIndex(r => r.id === m![1] && accessible(r))

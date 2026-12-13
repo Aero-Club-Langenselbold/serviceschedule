@@ -66,7 +66,7 @@ public class RequestControllerUnitTest extends AbstractControllerUnitTest {
     void testListUserRequests() throws Exception {
         mockValidAuthentication(UserRole.ROLE_USER);
 
-        when(requestRepository.findAllByAuthor_EmailIgnoreCase("test@test.com", Sort.by("createdAt").descending())).thenReturn(generateListResponse());
+        when(requestRepository.findAllByAuthorUser_Id("1234", Sort.by("createdAt").descending())).thenReturn(generateListResponse());
 
         mockMvc.perform(
             get("/request/list")
@@ -107,7 +107,7 @@ public class RequestControllerUnitTest extends AbstractControllerUnitTest {
         mockValidAuthentication(UserRole.ROLE_USER);
         PageRequest pr = PageRequest.of(2, 10, Direction.DESC, "headline");
 
-        when(requestRepository.findAllByAuthor_EmailIgnoreCase("test@test.com", pr)).thenReturn(generatePageResponse());
+        when(requestRepository.findAllByAuthorUser_Id("1234", pr)).thenReturn(generatePageResponse());
 
         mockMvc.perform(
             get("/request/page")

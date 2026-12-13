@@ -3,7 +3,10 @@ package de.ct.manager.schedule.participant;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.service.Service;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.TenantId;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
@@ -12,8 +15,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Data
 @Entity
@@ -33,6 +40,16 @@ public class ParticipantServiceEntity {
     @MapsId("serviceId")
     @JoinColumn(name = "service_id")
     private Service service;
+
+    /** The club, see {@link AbstractTenantEntity}. */
+    @TenantId
+    @ColumnDefault("'" + CurrentTenant.LANGENSELBOLD + "'")
+    @Column(name = "tenant_id", length = 36, nullable = false, updatable = false)
+    @JsonIgnore
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Setter(AccessLevel.NONE)
+    private String tenantId;
 
     /** Highest minimum and maximum that can be set. */
     public static final int LIMIT = 99;

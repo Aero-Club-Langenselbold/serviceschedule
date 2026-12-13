@@ -60,7 +60,6 @@
 <script lang="ts" setup>
 import type { TableColumn } from '@nuxt/ui'
 import type { Page } from '~/types/page'
-import type { Participant } from '~/types/participant'
 import type { Request } from '~/types/request'
 
 const UBadge = resolveComponent('UBadge')
@@ -89,8 +88,7 @@ const emptyRequest = (): Request => ({
   headline: '',
   description: '',
   status: 'OPEN',
-  type: 'BUG',
-  author: null
+  type: 'BUG'
 })
 const request = ref<Request>(emptyRequest())
 // the status when the dialog was opened, to send a change through its own endpoint
@@ -215,10 +213,9 @@ const columns = computed<TableColumn<Request>[]>(() => [
       return h(UBadge, { class: 'capitalize', variant: 'subtle', color }, () => t('request.type.' + String(row.getValue('type'))?.toLowerCase()))
     }
   }, {
-    accessorKey: 'author',
+    accessorKey: 'authorName',
     header: t('request.author'),
-    // the name is kept once the author's participant was removed
-    cell: ({ row }) => (row.getValue('author') as Participant | null)?.fullname ?? row.original.authorName ?? t('common.unknownUser')
+    cell: ({ row }) => row.original.authorName ?? t('common.unknownUser')
   }, {
     id: 'edit',
     cell: ({ row }) =>

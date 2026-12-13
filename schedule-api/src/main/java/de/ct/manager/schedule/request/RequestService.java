@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.notification.NotificationService;
+import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -19,7 +21,7 @@ import de.ct.manager.schedule.user.UserRole;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The bug list, shared by all clubs: the owner (author, the member of the signed in user's e-mail address) reads,
+ * The bug list, shared by all clubs: the owner (the account that wrote it) reads,
  * edits, comments and deletes their own requests, super administrators all of them; only super administrators change
  * the status and hear of new requests. Requests of others are {@code 404}, so ids cannot be probed. Administrators of
  * the club have the rights of every member here.
@@ -34,23 +36,24 @@ public class RequestService {
     private final ParticipantRepository participantRepository;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final CurrentTenant currentTenant;
 
     public RequestService(RequestRepository requestRepository, ParticipantRepository participantRepository, NotificationService notificationService,
-            UserRepository userRepository) {
+            UserRepository userRepository, CurrentTenant currentTenant) {
         this.requestRepository = requestRepository;
         this.participantRepository = participantRepository;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.currentTenant = currentTenant;
     }
 
     public static boolean isSuperAdmin(UserDetailsImpl user) {
         return user != null && user.getAuthorities().stream().anyMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));
     }
 
-    /** The owner: the author's e-mail address is the username (ignoring case); later the user of the request. */
+    /** The owner: the account that wrote the request. */
     public static boolean isOwner(Request request, UserDetailsImpl user) {
-        return user != null && request.getAuthor() != null && request.getAuthor().getEmail() != null
-                && request.getAuthor().getEmail().equalsIgnoreCase(user.getUsername());
+        return user != null && request.getAuthorUser() != null && request.getAuthorUser().getId().equals(user.getId());
     }
 
     public static boolean mayAccess(Request request, UserDetailsImpl user) {
@@ -72,7 +75,7 @@ public class RequestService {
     public List<Request> getRequests(UserDetailsImpl user) {
         List<Request> requests = isSuperAdmin(user)
                 ? requestRepository.findAll(NEWEST_FIRST)
-                : requestRepository.findAllByAuthor_EmailIgnoreCase(user.getUsername(), NEWEST_FIRST);
+                : requestRepository.findAllByAuthorUser_Id(user.getId(), NEWEST_FIRST);
         requests.forEach(request -> withRights(request, user));
         return requests;
     }
@@ -81,13 +84,13 @@ public class RequestService {
     public Page<Request> getRequestsByPage(Pageable pageable, UserDetailsImpl user) {
         Page<Request> page = isSuperAdmin(user)
                 ? requestRepository.findAll(pageable)
-                : requestRepository.findAllByAuthor_EmailIgnoreCase(user.getUsername(), pageable);
+                : requestRepository.findAllByAuthorUser_Id(user.getId(), pageable);
         return page.map(request -> withRights(request, user));
     }
 
     /**
-     * A new request: status OPEN whatever is sent, author = the member of the signed in user (none for users without
-     * one). Announced to the super administrators.
+     * A new request: status OPEN whatever is sent, author = the signed in user, with the name of their member
+     * (else of the account). Announced to the super administrators.
      */
     @Transactional
     public Request createRequest(Request sent, UserDetailsImpl user) {
@@ -95,9 +98,13 @@ public class RequestService {
         request.setId(sent.getId() == null || sent.getId().isEmpty() ? UUID.randomUUID().toString() : sent.getId());
         copyContent(sent, request);
         request.setStatus(RequestStatus.OPEN);
-        request.setAuthor(participantRepository.findFirstByEmailIgnoreCase(user.getUsername()).orElse(null));
+        User author = actor(user);
+        request.setAuthorUser(author);
+        request.setAuthorName(participantRepository.findFirstByEmailIgnoreCase(user.getUsername()).map(Participant::getFullname)
+                .orElseGet(() -> author == null ? null : author.fallbackName()));
+        request.setTenantId(currentTenant.id());
         Request saved = requestRepository.save(request);
-        notificationService.requestCreated(saved, actor(user));
+        notificationService.requestCreated(saved, author);
         return withRights(saved, user);
     }
 

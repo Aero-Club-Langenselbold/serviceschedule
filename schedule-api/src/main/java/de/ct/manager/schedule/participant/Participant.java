@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.plan.PlanEntry;
 import de.ct.manager.schedule.service.Service;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,7 +29,7 @@ import lombok.EqualsAndHashCode;
 @Table(name = "participant")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class Participant extends AbstractPersistentEntity {
+public class Participant extends AbstractTenantEntity {
 
     @Column(length = 50)
     @NotBlank

@@ -8,8 +8,8 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,7 +32,7 @@ import lombok.ToString;
 @Table(name = "operations_checklist", uniqueConstraints = @UniqueConstraint(columnNames = { "aircraft_id", "kind", "checklist_date" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class OperationsChecklist extends AbstractPersistentEntity {
+public class OperationsChecklist extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "aircraft_id", nullable = false)

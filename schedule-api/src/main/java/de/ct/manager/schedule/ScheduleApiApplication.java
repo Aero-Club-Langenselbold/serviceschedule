@@ -2,8 +2,13 @@ package de.ct.manager.schedule;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import de.ct.manager.schedule.tenant.CurrentTenant;
+
+// not a @Component: the repository tests (@DataJpaTest) only see what is imported here, and Hibernate needs it there too
+@Import(CurrentTenant.class)
 @SpringBootApplication
 @EnableScheduling
 public class ScheduleApiApplication {

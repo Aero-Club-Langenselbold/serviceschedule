@@ -1,5 +1,7 @@
 package de.ct.manager.schedule.maintenance;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -10,7 +12,6 @@ import java.util.Set;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -29,7 +30,7 @@ import lombok.EqualsAndHashCode;
 @Table(name = "maintenance_inventory_item")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceInventoryItem extends AbstractPersistentEntity {
+public class MaintenanceInventoryItem extends AbstractTenantEntity {
 
     @Column(length = 255, nullable = false)
     private String name;

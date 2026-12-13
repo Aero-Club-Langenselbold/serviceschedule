@@ -5,23 +5,23 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.service.Service;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-/** The settings of the winch book, a single row with the id {@link #ID}. */
+/** The settings of the winch book, one row per club. */
 @Entity
-@Table(name = "winch_book_setting")
+@Table(name = "winch_book_setting",
+        uniqueConstraints = @UniqueConstraint(name = "winch_book_setting_tenant_unique", columnNames = { "tenant_id" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchBookSetting extends AbstractPersistentEntity {
-
-    public static final String ID = "winch-book";
+public class WinchBookSetting extends AbstractTenantEntity {
 
     /** The equipment of the defect book that is the winch; null until a winch book administrator chooses it. */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -34,8 +34,4 @@ public class WinchBookSetting extends AbstractPersistentEntity {
     @JoinColumn(name = "winch_driver_service_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private Service winchDriverService;
-
-    public WinchBookSetting() {
-        setId(ID);
-    }
 }

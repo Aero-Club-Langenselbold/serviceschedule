@@ -34,6 +34,7 @@ import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.authentication.SignInAttempts;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -66,6 +67,7 @@ public class AdminAccessService {
     private final PasswordEncoder passwordEncoder;
     private final SecretCipher cipher;
     private final JwtUtils jwtUtils;
+    private final CurrentTenant currentTenant;
     private final String issuer;
     /** Checked for accounts without access, so the answer takes as long as for a wrong password. */
     private final String unusableHash;
@@ -75,12 +77,13 @@ public class AdminAccessService {
     private Clock clock = Clock.systemUTC();
 
     public AdminAccessService(UserRepository userRepository, AdminInvitationRepository invitationRepository, PasswordEncoder passwordEncoder,
-            SecretCipher cipher, JwtUtils jwtUtils, @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
+            SecretCipher cipher, JwtUtils jwtUtils, CurrentTenant currentTenant, @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
         this.userRepository = userRepository;
         this.invitationRepository = invitationRepository;
         this.passwordEncoder = passwordEncoder;
         this.cipher = cipher;
         this.jwtUtils = jwtUtils;
+        this.currentTenant = currentTenant;
         this.issuer = issuer;
         this.unusableHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -234,6 +237,7 @@ public class AdminAccessService {
         invitation.setCreatedBy(creator);
         invitation.setPurpose(UserService.isSuperAdmin(creator) && secretOf(user).isPresent()
                 ? AdminInvitation.Purpose.PASSWORD_RESET : AdminInvitation.Purpose.ADMIN_SETUP);
+        invitation.setTenantId(invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP ? currentTenant.id() : null);
         invitation.setTokenHash(hash(token));
         invitation.setCreatedAt(now);
         invitation.setExpiresAt(now.plus(INVITATION_VALIDITY));

@@ -8,7 +8,7 @@ import org.hibernate.annotations.ColumnDefault;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.participant.ParticipantServiceEntity;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +22,7 @@ import lombok.Data;
 @Entity
 @Table(name = "service")
 @Data
-public class Service extends AbstractPersistentEntity {
+public class Service extends AbstractTenantEntity {
 
     /** The former fixed age of the plan generation; default for new services and for requests without an age. */
     public static final int DEFAULT_MINIMUM_AGE = 18;

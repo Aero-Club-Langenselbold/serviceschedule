@@ -5,8 +5,8 @@ import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -26,7 +26,7 @@ import lombok.ToString;
 @Table(name = "maintenance_material_usage")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceMaterialUsage extends AbstractPersistentEntity {
+public class MaintenanceMaterialUsage extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "task_id")

@@ -32,7 +32,6 @@ import de.ct.manager.schedule.participant.ParticipantDiff.SkipReason;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.participant.ParticipantService;
 import de.ct.manager.schedule.plan.PlanEntryRepository;
-import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.user.UserRepository;
@@ -63,7 +62,7 @@ class VFMemberImportServiceUnitTest {
     void setUp() {
         MemberStatusService memberStatusService = new MemberStatusService(memberStatusRepository);
         ParticipantService participantService = new ParticipantService(participantRepository, serviceRepository,
-                org.mockito.Mockito.mock(PlanEntryRepository.class), org.mockito.Mockito.mock(RequestRepository.class),
+                org.mockito.Mockito.mock(PlanEntryRepository.class),
                 org.mockito.Mockito.mock(UserRepository.class), memberStatusService,
                 new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
         importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,

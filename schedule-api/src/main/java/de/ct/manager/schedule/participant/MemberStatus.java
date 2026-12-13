@@ -1,11 +1,13 @@
 package de.ct.manager.schedule.participant;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.util.Locale;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -15,15 +17,16 @@ import lombok.NoArgsConstructor;
  * service plans; maintained by schedule administrators. Members are matched to it by name ignoring case and spaces.
  */
 @Entity
-@Table(name = "member_status")
+@Table(name = "member_status",
+        uniqueConstraints = @UniqueConstraint(name = "member_status_name_unique", columnNames = { "tenant_id", "name" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
-public class MemberStatus extends AbstractPersistentEntity {
+public class MemberStatus extends AbstractTenantEntity {
 
     public static final int NAME_LENGTH = 50;
 
-    @Column(length = NAME_LENGTH, nullable = false, unique = true)
+    @Column(length = NAME_LENGTH, nullable = false)
     private String name;
 
     /** Members with this status get the services of the import (functions and services added at import). */

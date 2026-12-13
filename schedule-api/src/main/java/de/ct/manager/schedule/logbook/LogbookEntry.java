@@ -14,8 +14,8 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import de.ct.manager.schedule.winch.WinchDay;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -43,7 +43,7 @@ import lombok.ToString;
 @Table(name = "maintenance_logbook_entry")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class LogbookEntry extends AbstractPersistentEntity {
+public class LogbookEntry extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "aircraft_id", nullable = false)

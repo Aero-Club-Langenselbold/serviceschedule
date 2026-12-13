@@ -8,8 +8,8 @@ import java.util.List;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -33,7 +33,7 @@ import lombok.ToString;
 @Table(name = "winch_rope_retirement")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchRopeRetirement extends AbstractPersistentEntity {
+public class WinchRopeRetirement extends AbstractTenantEntity {
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "rope_id", nullable = false, unique = true)

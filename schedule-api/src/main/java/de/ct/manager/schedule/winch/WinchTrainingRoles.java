@@ -34,7 +34,7 @@ public class WinchTrainingRoles {
 
     /** The service of the winch drivers as chosen in the settings, or null. */
     public Service winchDriverService() {
-        return settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getWinchDriverService).orElse(null);
+        return settingRepository.findCurrent().map(WinchBookSetting::getWinchDriverService).orElse(null);
     }
 
     /** The member has the service of the winch drivers (never while none is chosen). */

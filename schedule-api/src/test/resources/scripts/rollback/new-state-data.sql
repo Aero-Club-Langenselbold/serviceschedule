@@ -14,3 +14,11 @@ UPDATE participant_winch_role SET totals_set_at = TIMESTAMP WITH TIME ZONE '2026
 
 -- V3.48: a plan with plain days
 INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('plan-new', 0, 'Zweites Halbjahr', '2026-07-01', '2026-10-31', true);
+
+-- V4.1: a notification names the club
+INSERT INTO user_notification (id, version, user_id, type, defect_id, created_at, tenant_id) VALUES
+    ('n-new', 0, 'u-admin', 'DEFECT_ASSIGNED', 'd-1', now(), '7e0a0000-0000-4000-8000-000000000001');
+
+-- V4.2: a request of an account, without link to the member
+INSERT INTO request (id, version, headline, description, author_user_id, author_name, tenant_id) VALUES
+    ('r-new', 0, 'Neu', 'Text', 'u-member', 'Member, Max', '7e0a0000-0000-4000-8000-000000000001');

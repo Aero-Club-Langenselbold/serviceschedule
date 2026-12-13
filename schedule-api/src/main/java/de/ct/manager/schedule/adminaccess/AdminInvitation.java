@@ -27,7 +27,8 @@ import lombok.ToString;
         uniqueConstraints = @UniqueConstraint(name = "tenant_invitation_token", columnNames = "token_hash"),
         indexes = {
             @Index(name = "idx_tenant_invitation_user", columnList = "user_id"),
-            @Index(name = "idx_tenant_invitation_created_by", columnList = "created_by_id")
+            @Index(name = "idx_tenant_invitation_created_by", columnList = "created_by_id"),
+            @Index(name = "idx_tenant_invitation_tenant", columnList = "tenant_id")
         })
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -46,6 +47,10 @@ public class AdminInvitation extends AbstractPersistentEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private User user;
+
+    /** ADMIN_SETUP: the club whose administrator gets the access; null for PASSWORD_RESET, which is about the account. */
+    @Column(name = "tenant_id", length = 36)
+    private String tenantId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "purpose", length = 20, nullable = false)

@@ -1,11 +1,12 @@
 package de.ct.manager.schedule.maintenance;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.time.LocalDate;
 
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -21,7 +22,7 @@ import lombok.ToString;
 @Table(name = "maintenance_workshop_slot")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceWorkshopSlot extends AbstractPersistentEntity {
+public class MaintenanceWorkshopSlot extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "aircraft_id", nullable = false)

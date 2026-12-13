@@ -1,29 +1,32 @@
 package de.ct.manager.schedule.alarm;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.time.LocalDateTime;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 
 @Entity
-@Table(name = "alarm")
+@Table(name = "alarm",
+        uniqueConstraints = @UniqueConstraint(name = "alarm_tenant_system_timestamp_unique", columnNames = { "tenant_id", "system_timestamp" }))
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class Alarm extends AbstractPersistentEntity {
+public class Alarm extends AbstractTenantEntity {
 
     @Column(name = "alarm_timestamp", nullable = false)
     private LocalDateTime timestamp;
 
-    @Column(name = "system_timestamp", unique = true)
+    @Column(name = "system_timestamp")
     private LocalDateTime systemTimestamp;
 
     @Column(name = "rfid_id", length = 32)

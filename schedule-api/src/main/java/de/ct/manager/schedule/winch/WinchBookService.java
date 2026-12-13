@@ -209,7 +209,7 @@ public class WinchBookService {
                 .map(type -> new OptionResponse(type.id(), type.name(), type.position(), type.active(), type.used(), null,
                         questions.getOrDefault(type.id(), List.of()), materials.getOrDefault(type.id(), List.of())))
                 .toList();
-        de.ct.manager.schedule.service.Service driverService = settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getWinchDriverService).orElse(null);
+        de.ct.manager.schedule.service.Service driverService = settingRepository.findCurrent().map(WinchBookSetting::getWinchDriverService).orElse(null);
         List<ServiceRef> services = serviceRepository.findAll().stream().map(WinchBookService::serviceRef)
                 .sorted(Comparator.comparing(ServiceRef::name, String.CASE_INSENSITIVE_ORDER)).toList();
         Map<WinchLogbookText, String> templates = logbookTexts.templates();
@@ -229,7 +229,7 @@ public class WinchBookService {
         access.requireManageWinch(currentUser);
         de.ct.manager.schedule.service.Service service = serviceId == null || serviceId.isBlank() ? null
                 : serviceRepository.findById(serviceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service"));
-        WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
+        WinchBookSetting setting = settingRepository.findCurrent().orElseGet(WinchBookSetting::new);
         setting.setWinchDriverService(service);
         settingRepository.saveAndFlush(setting);
         log.info("User {} chose {} as service of the winch drivers", currentUser.getUsername(), service == null ? "nothing" : service.getServicename());
@@ -420,7 +420,7 @@ public class WinchBookService {
         access.requireManageWinch(currentUser);
         MaintenanceAircraft aircraft = aircraftId == null || aircraftId.isBlank() ? null
                 : aircraftRepository.findById(aircraftId).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
-        WinchBookSetting setting = settingRepository.findById(WinchBookSetting.ID).orElseGet(WinchBookSetting::new);
+        WinchBookSetting setting = settingRepository.findCurrent().orElseGet(WinchBookSetting::new);
         String before = setting.getDefectAircraft() == null ? null : setting.getDefectAircraft().getId();
         setting.setDefectAircraft(aircraft);
         settingRepository.saveAndFlush(setting);

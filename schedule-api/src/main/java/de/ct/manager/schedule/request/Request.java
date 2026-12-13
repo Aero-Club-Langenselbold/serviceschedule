@@ -2,7 +2,9 @@ package de.ct.manager.schedule.request;
 
 import java.time.Instant;
 
-import de.ct.manager.schedule.participant.Participant;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -18,6 +20,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 @Entity
 @Table(name = "request")
@@ -39,12 +42,24 @@ public class Request extends AbstractPersistentEntity {
     @Column(length = 15)
     private RequestStatus status = RequestStatus.OPEN;
 
+    /**
+     * The account that wrote it: the owner. Not a member, because the bug list is shared by all clubs and members belong
+     * to one. Never part of an answer.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "participant_id")
+    @JoinColumn(name = "author_user_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
-    private Participant author;
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User authorUser;
 
-    /** Name of the author once the participant was removed (author is null then). */
+    /** The club it was written in, only to show and filter. */
+    @Column(name = "tenant_id", length = 36)
+    @JsonIgnore
+    private String tenantId;
+
+    /** Name of the author when writing it. */
     @Column(name = "author_name", length = 110)
     private String authorName;
 

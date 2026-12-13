@@ -4,7 +4,6 @@ import java.time.LocalDate;
 
 import org.hibernate.annotations.ColumnDefault;
 
-import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -17,8 +16,7 @@ import lombok.EqualsAndHashCode;
  * in the settings, cannot be chosen and its launches and incidents are closed (see {@link WinchRopeRetirement}).
  */
 @Entity
-@Table(name = "winch_rope", uniqueConstraints = @UniqueConstraint(name = "winch_rope_name_unique", columnNames = { "name", "retirement_key" }))
-@AttributeOverride(name = "name", column = @Column(name = "name", length = 100, nullable = false))
+@Table(name = "winch_rope", uniqueConstraints = @UniqueConstraint(name = "winch_rope_name_unique", columnNames = { "tenant_id", "name", "retirement_key" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class WinchRope extends WinchOption {

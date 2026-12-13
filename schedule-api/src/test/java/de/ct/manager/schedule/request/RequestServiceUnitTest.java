@@ -26,6 +26,8 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
 
@@ -45,6 +47,9 @@ class RequestServiceUnitTest {
     @Mock
     UserRepository userRepository;
 
+    @Mock
+    CurrentTenant currentTenant;
+
     @InjectMocks
     RequestService requestService;
 
@@ -59,14 +64,14 @@ class RequestServiceUnitTest {
     private static final UserDetailsImpl SUPER_ADMIN = user("super@club.de", "ROLE_USER", "ROLE_SUPER_ADMIN");
 
     private static Request requestOfAnna(RequestStatus status) {
-        Participant anna = new Participant();
-        anna.setEmail("anna@club.de");
+        User anna = new User();
+        anna.setId(OWNER.getId());
         Request request = new Request();
         request.setId("r1");
         request.setHeadline("Bug");
         request.setDescription("broken");
         request.setStatus(status);
-        request.setAuthor(anna);
+        request.setAuthorUser(anna);
         return request;
     }
 
@@ -90,8 +95,8 @@ class RequestServiceUnitTest {
     void testListsShowSuperAdminsEverythingAndOthersTheirOwn() {
         Sort newestFirst = Sort.by("createdAt").descending();
         when(requestRepository.findAll(newestFirst)).thenReturn(List.of(requestOfAnna(RequestStatus.OPEN), new Request()));
-        when(requestRepository.findAllByAuthor_EmailIgnoreCase("admin@club.de", newestFirst)).thenReturn(List.of());
-        when(requestRepository.findAllByAuthor_EmailIgnoreCase("Anna@Club.de", PageRequest.of(0, 10)))
+        when(requestRepository.findAllByAuthorUser_Id(CLUB_ADMIN.getId(), newestFirst)).thenReturn(List.of());
+        when(requestRepository.findAllByAuthorUser_Id(OWNER.getId(), PageRequest.of(0, 10)))
                 .thenReturn(new PageImpl<>(List.of(requestOfAnna(RequestStatus.OPEN))));
 
         Assertions.assertThat(requestService.getRequests(SUPER_ADMIN)).hasSize(2).allMatch(Request::isEditable);
@@ -102,20 +107,28 @@ class RequestServiceUnitTest {
     @Test
     void testANewRequestIsOpenBelongsToTheCallerAndTellsTheSuperAdmins() {
         Participant anna = new Participant();
-        anna.setEmail("anna@club.de");
+        anna.setFirstname("Anna");
+        anna.setLastname("Albers");
+        User account = new User();
+        account.setId(OWNER.getId());
+        when(userRepository.findByUsername("Anna@Club.de")).thenReturn(Optional.of(account));
+        when(currentTenant.id()).thenReturn("club");
         when(participantRepository.findFirstByEmailIgnoreCase("Anna@Club.de")).thenReturn(Optional.of(anna));
         when(requestRepository.save(any(Request.class))).thenAnswer(invocation -> invocation.getArgument(0));
         Request sent = new Request();
         sent.setHeadline("New");
         sent.setStatus(RequestStatus.CLOSED);
-        sent.setAuthor(new Participant());
+        sent.setAuthorUser(new User());
+        sent.setAuthorName("Somebody else");
 
         Request saved = requestService.createRequest(sent, OWNER);
 
         Assertions.assertThat(saved.getStatus()).isEqualTo(RequestStatus.OPEN);
-        Assertions.assertThat(saved.getAuthor()).isSameAs(anna);
+        Assertions.assertThat(saved.getAuthorUser()).isSameAs(account);
+        Assertions.assertThat(saved.getAuthorName()).isEqualTo("Albers, Anna");
+        Assertions.assertThat(saved.getTenantId()).isEqualTo("club");
         Assertions.assertThat(saved.isEditable()).isTrue();
-        verify(notificationService).requestCreated(saved, null);
+        verify(notificationService).requestCreated(saved, account);
     }
 
     @Test

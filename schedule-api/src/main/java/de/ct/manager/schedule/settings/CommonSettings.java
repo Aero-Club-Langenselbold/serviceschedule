@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.settings;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -12,13 +13,13 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "common_settings", uniqueConstraints = {
-        @UniqueConstraint(columnNames = "setting_key")
+        @UniqueConstraint(name = "common_settings_tenant_key_unique", columnNames = { "tenant_id", "setting_key" })
 })
 @Data
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public class CommonSettings extends AbstractPersistentEntity {
+public class CommonSettings extends AbstractTenantEntity {
     @Column(length = 100)
     private String settingKey;
 

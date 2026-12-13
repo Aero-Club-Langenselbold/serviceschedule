@@ -90,7 +90,7 @@ Under **Bugs & Wünsche** every member reports bugs and feature requests:
 - Super administrators see the entries of everybody, change the status in the edit dialog and close or reject an entry together with a comment ("Kommentieren und schließen/abweisen"). They are notified about every new entry; the author is notified when the status changes.
 - Administrators of the club have no special rights here.
 
-The author is the participant whose e-mail matches the signed in user. Without a participant an entry has no author and only super administrators see it again.
+The author is the account that wrote the entry, shown with the name its member had then (without a member the account's name). Entries from before the accounts were stored belong to the account with the member's e-mail address.
 
 ## Help in the application
 

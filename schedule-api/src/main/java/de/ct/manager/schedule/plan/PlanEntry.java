@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.service.Service;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -25,7 +25,7 @@ import lombok.EqualsAndHashCode;
 @Table(name = "plan_entry")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class PlanEntry extends AbstractPersistentEntity {
+public class PlanEntry extends AbstractTenantEntity {
 
     @Column
     @NotNull

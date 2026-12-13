@@ -184,7 +184,9 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(request.getBody().isEditable()).isTrue();
         Assertions.assertThat(request.getBody().getCreatedAt()).isCloseTo(Instant.now(), Assertions.within(1, ChronoUnit.MINUTES));
 
-        // the author is the member of the signed in user (e-mail ignoring case), who finds it in their list
+        // the author is the signed in user, who finds it in their list, with the name of their member (e-mail ignoring case)
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT author_user_id, tenant_id FROM request"))
+                .containsEntry("AUTHOR_USER_ID", "1234").containsEntry("TENANT_ID", de.ct.manager.schedule.tenant.CurrentTenant.LANGENSELBOLD);
         ResponseEntity<List<Request>> response = restTemplate.exchange(
             createURLWithPort("request/") + "list",
             HttpMethod.GET,
@@ -193,7 +195,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(response.getBody()).hasSize(1);
-        Assertions.assertThat(response.getBody().getFirst().getAuthor().getId()).isEqualTo("4711");
+        Assertions.assertThat(response.getBody().getFirst().getAuthorName()).isEqualTo("Duck, Donald");
     }
 
     @Test
@@ -253,7 +255,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET participant_id = '4711' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'",
+    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'",
             executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testOwnersReadEditAndDeleteTheirOwnRequestsButNeverSetTheStatus() throws Exception {

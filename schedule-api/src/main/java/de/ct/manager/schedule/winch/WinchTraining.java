@@ -6,8 +6,8 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -27,7 +27,7 @@ import lombok.ToString;
 @Table(name = "winch_training", uniqueConstraints = @UniqueConstraint(columnNames = { "day_id", "instructor_id", "student_id" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchTraining extends AbstractPersistentEntity {
+public class WinchTraining extends AbstractTenantEntity {
 
     public static final int MAX_LAUNCHES = 999;
 

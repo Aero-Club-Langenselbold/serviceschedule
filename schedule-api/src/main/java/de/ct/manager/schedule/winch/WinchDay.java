@@ -9,8 +9,8 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.OptimisticLock;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,6 +19,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -28,12 +29,13 @@ import lombok.ToString;
  * day and the winch drivers: everybody who wrote something into it on that day.
  */
 @Entity
-@Table(name = "winch_day")
+@Table(name = "winch_day",
+        uniqueConstraints = @UniqueConstraint(name = "winch_day_date_unique", columnNames = { "tenant_id", "day_date" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchDay extends AbstractPersistentEntity {
+public class WinchDay extends AbstractTenantEntity {
 
-    @Column(name = "day_date", nullable = false, unique = true)
+    @Column(name = "day_date", nullable = false)
     private LocalDate date;
 
     @Column(length = 4000)

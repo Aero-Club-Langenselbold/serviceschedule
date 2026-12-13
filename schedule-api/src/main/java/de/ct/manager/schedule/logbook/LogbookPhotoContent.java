@@ -3,7 +3,7 @@ package de.ct.manager.schedule.logbook;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.util.PhotoUpload;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
@@ -21,7 +21,7 @@ import lombok.ToString;
 @Table(name = "maintenance_logbook_photo_content")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class LogbookPhotoContent extends AbstractPersistentEntity {
+public class LogbookPhotoContent extends AbstractTenantEntity {
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "photo_id", nullable = false, unique = true)

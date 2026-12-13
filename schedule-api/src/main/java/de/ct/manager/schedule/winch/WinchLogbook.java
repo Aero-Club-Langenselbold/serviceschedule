@@ -79,7 +79,7 @@ public class WinchLogbook {
 
     /** The equipment the winch book is linked to, or null. */
     public MaintenanceAircraft winch() {
-        return settingRepository.findById(WinchBookSetting.ID).map(WinchBookSetting::getDefectAircraft).orElse(null);
+        return settingRepository.findCurrent().map(WinchBookSetting::getDefectAircraft).orElse(null);
     }
 
     /** The id of the logbook entry of a day, null if there is none. */

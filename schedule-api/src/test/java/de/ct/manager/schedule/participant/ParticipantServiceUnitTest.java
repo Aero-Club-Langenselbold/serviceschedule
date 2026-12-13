@@ -27,7 +27,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import de.ct.manager.schedule.plan.PlanEntryRepository;
-import de.ct.manager.schedule.request.RequestRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
@@ -46,9 +45,6 @@ class ParticipantServiceUnitTest {
     PlanEntryRepository planEntryRepository;
 
     @Mock
-    RequestRepository requestRepository;
-
-    @Mock
     UserRepository userRepository;
 
     @Mock
@@ -58,7 +54,7 @@ class ParticipantServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository, requestRepository,
+        participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository,
                 userRepository, new MemberStatusService(memberStatusRepository),
                 new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
     }
@@ -125,9 +121,8 @@ class ParticipantServiceUnitTest {
         participantService.deleteParticipant("1");
         participantService.deleteParticipant("0");
 
-        // plan entries and requests keep the name, so does the linked user
+        // plan entries keep the name, so does the linked user
         Mockito.verify(planEntryRepository).detachParticipant(participant, "Duck, Donald");
-        Mockito.verify(requestRepository).detachAuthor(participant, "Duck, Donald");
         Assertions.assertThat(user.getDisplayName()).isEqualTo("Duck, Donald");
         Mockito.verify(userRepository).save(user);
         Mockito.verify(participantRepository, Mockito.times(1)).delete(participant);

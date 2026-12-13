@@ -5,8 +5,8 @@ import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -22,7 +22,7 @@ import lombok.ToString;
 @Table(name = "maintenance_task_checklist_item", uniqueConstraints = @UniqueConstraint(columnNames = { "task_id", "position" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceTaskChecklistItem extends AbstractPersistentEntity {
+public class MaintenanceTaskChecklistItem extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "task_id", nullable = false)

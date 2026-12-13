@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.winch;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
 import lombok.Data;
@@ -10,9 +11,9 @@ import lombok.EqualsAndHashCode;
 @MappedSuperclass
 @Data
 @EqualsAndHashCode(callSuper = true)
-public abstract class WinchOption extends AbstractPersistentEntity {
+public abstract class WinchOption extends AbstractTenantEntity {
 
-    @Column(length = 100, nullable = false, unique = true)
+    @Column(length = 100, nullable = false)
     private String name;
 
     @Column(nullable = false)

@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import de.ct.manager.schedule.plan.Plan;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "service_date")
 @Data
 @NoArgsConstructor
-public class ServiceDate extends AbstractPersistentEntity {
+public class ServiceDate extends AbstractTenantEntity {
     @Column
     @NotNull
     private LocalDate date;

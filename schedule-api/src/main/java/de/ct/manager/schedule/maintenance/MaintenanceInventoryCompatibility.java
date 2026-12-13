@@ -1,9 +1,10 @@
 package de.ct.manager.schedule.maintenance;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
@@ -23,7 +24,7 @@ import lombok.ToString;
         columnNames = { "item_id", "other_item_id" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class MaintenanceInventoryCompatibility extends AbstractPersistentEntity {
+public class MaintenanceInventoryCompatibility extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "item_id", nullable = false)

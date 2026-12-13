@@ -88,7 +88,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET participant_id = '4711' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAuthorsCanCommentTheirOwnRequestAndAreShownByName() throws Exception {
         ResponseEntity<String> response = addComment(OPEN_BUG, UserRole.ROLE_USER, "{\"content\":\"still broken\"}");
@@ -142,7 +142,7 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET participant_id = '4711' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "DELETE FROM auth_user_roles WHERE role_id = '00000000-0000-0000-0000-000000000006'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAuthorsCannotCloseTheirOwnRequestWithAComment() throws Exception {
         Assertions.assertThat(addComment(OPEN_BUG, UserRole.ROLE_USER, "{\"content\":\"done?\",\"status\":\"CLOSED\"}").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

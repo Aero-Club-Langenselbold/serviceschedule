@@ -6,7 +6,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.maintenance.InventoryCounting;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryItem;
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -25,7 +25,7 @@ import lombok.ToString;
 @Table(name = "winch_incident_material")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class WinchIncidentMaterial extends AbstractPersistentEntity {
+public class WinchIncidentMaterial extends AbstractTenantEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "incident_id", nullable = false)

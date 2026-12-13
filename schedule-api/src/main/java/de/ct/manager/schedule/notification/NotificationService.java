@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import de.ct.manager.schedule.notification.NotificationDtos.RequestRef;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.request.Request;
 import de.ct.manager.schedule.request.RequestStatus;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserPermission;
@@ -37,11 +39,14 @@ public class NotificationService {
     private final UserNotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final MaintenanceAccess access;
+    private final CurrentTenant currentTenant;
 
-    public NotificationService(UserNotificationRepository notificationRepository, UserRepository userRepository, MaintenanceAccess access) {
+    public NotificationService(UserNotificationRepository notificationRepository, UserRepository userRepository, MaintenanceAccess access,
+            CurrentTenant currentTenant) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.access = access;
+        this.currentTenant = currentTenant;
     }
 
     /** Tells the user that the defect was assigned to them; nobody is notified about their own action. */
@@ -53,6 +58,7 @@ public class NotificationService {
         UserNotification notification = new UserNotification();
         notification.setUser(assignee);
         notification.setType(NotificationType.DEFECT_ASSIGNED);
+        notification.setTenantId(currentTenant.id());
         notification.setDefect(defect);
         notification.setActor(actor);
         notificationRepository.save(notification);
@@ -76,6 +82,7 @@ public class NotificationService {
                     UserNotification notification = new UserNotification();
                     notification.setUser(user);
                     notification.setType(NotificationType.CHECKLIST_SUBMITTED);
+                    notification.setTenantId(currentTenant.id());
                     notification.setChecklist(checklist);
                     notification.setActor(actor);
                     notificationRepository.save(notification);
@@ -124,15 +131,13 @@ public class NotificationService {
     }
 
     /**
-     * Tells the author of a bug report or feature request (the user of the author's e-mail address) that its status was
-     * changed; nobody is notified about their own change, nothing happens without author or user.
+     * Tells the author of a bug report or feature request (their account) that its status was changed; nobody is
+     * notified about their own change, nothing happens without author or once the account is deleted.
      */
     @Transactional
     public void requestStatusChanged(Request request, RequestStatus status, User actor) {
-        if (request.getAuthor() == null || request.getAuthor().getEmail() == null) {
-            return;
-        }
-        userRepository.findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(request.getAuthor().getEmail())
+        Optional.ofNullable(request.getAuthorUser())
+                .filter(author -> !author.isDeleted())
                 .filter(author -> actor == null || !Objects.equals(actor.getId(), author.getId()))
                 .ifPresent(author -> {
                     UserNotification notification = new UserNotification();

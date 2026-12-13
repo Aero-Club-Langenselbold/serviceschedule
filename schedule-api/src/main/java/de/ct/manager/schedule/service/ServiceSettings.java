@@ -1,10 +1,11 @@
 package de.ct.manager.schedule.service;
 
+import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+
 import java.time.LocalTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
-import de.ct.manager.schedule.util.AbstractPersistentEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,7 +20,7 @@ import lombok.EqualsAndHashCode;
 @Table(name = "service_settings")
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class ServiceSettings extends AbstractPersistentEntity {
+public class ServiceSettings extends AbstractTenantEntity {
 
     @Column(length = 5)
     @NotNull
