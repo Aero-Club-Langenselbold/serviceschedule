@@ -1,6 +1,15 @@
 <template>
   <AppPage :title="$t('profile.title')" :description="settings?.username" :error-message="errorMessage" width="sm">
-    <section class="rounded-xl border border-default bg-default p-4" data-kiosk-section>
+    <UAlert
+      v-if="isSuperAdmin" class="mb-6" color="primary" variant="subtle" icon="i-lucide-shield-check"
+      :title="$t('platform.role.badge')" :description="$t('platform.role.description')" data-super-admin
+    />
+    <UAlert
+      v-else-if="settings?.platformRoleWithheld" class="mb-6" color="warning" variant="subtle" icon="i-lucide-shield-off"
+      :title="$t('platform.role.badge')" :description="$t('platform.role.withheld')" data-super-admin-withheld
+    />
+    <!-- the PIN belongs to a club -->
+    <section v-if="!isPlatformOnly" class="rounded-xl border border-default bg-default p-4" data-kiosk-section>
       <div class="flex items-start justify-between gap-3">
         <div>
           <h2 class="font-semibold text-highlighted">{{ $t('profile.kiosk.title') }}</h2>
@@ -36,7 +45,8 @@
 </template>
 
 <script lang="ts" setup>
-type UserSettings = { username: string, kioskPinSet: boolean }
+// platformRoleWithheld: the account is super administrator, this session is not (Vereinsflieger with several clubs)
+type UserSettings = { username: string, kioskPinSet: boolean, platformRoleWithheld?: boolean }
 
 /**
  * Personal settings, opened from the username in the header. The kiosk PIN is stored hashed like a password: it is
@@ -44,7 +54,7 @@ type UserSettings = { username: string, kioskPinSet: boolean }
  */
 const { t } = useI18n()
 const toast = useToast()
-const { isAdmin, isSuperAdmin, isImpersonating } = storeToRefs(useUserStore())
+const { isAdmin, isSuperAdmin, isPlatformOnly, isImpersonating } = storeToRefs(useUserStore())
 
 const settings = ref<UserSettings | null>(null)
 const errorMessage = ref<string | null>(null)

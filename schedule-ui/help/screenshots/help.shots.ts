@@ -50,6 +50,10 @@ const SHOTS: Shot[] = [
   { name: 'statistics', path: '/statistics?tab=operations', role: 'operations', height: 760 },
   { name: 'settings-club', path: '/settings?tab=club', role: 'admin', height: 680 },
   { name: 'settings-schedule', path: '/settings?tab=schedule', role: 'schedule', height: 640 },
+  { name: 'platform', path: '/platform', role: 'super', height: 560, data: (api) => {
+    api.state.clubs.push({ id: 't2', slug: 'alpenflieger', name: 'Alpenflieger', shortName: 'AF', vfLogin: false })
+    api.state.unadministeredClubs.push('t2')
+  } },
 ]
 
 const outline = (element: Element) => {

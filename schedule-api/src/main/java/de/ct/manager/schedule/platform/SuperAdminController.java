@@ -9,16 +9,19 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.platform.SuperAdminService.GrantRequest;
+import de.ct.manager.schedule.platform.SuperAdminService.SuperAdmin;
 import de.ct.manager.schedule.user.UserDetailsImpl;
-import de.ct.manager.schedule.user.UserService;
-import de.ct.manager.schedule.user.UserService.SuperAdmin;
+import jakarta.validation.Valid;
 
 /**
- * Super administrators grant and revoke their platform role (the page follows with the platform pages). The role is
+ * Super administrators grant and revoke their platform role. The role is
  * not above the administrators of the club: holding it gives no rights in the club.
  */
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -27,24 +30,29 @@ import de.ct.manager.schedule.user.UserService.SuperAdmin;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class SuperAdminController {
 
-    private final UserService userService;
+    private final SuperAdminService superAdmins;
 
-    public SuperAdminController(UserService userService) {
-        this.userService = userService;
+    public SuperAdminController(SuperAdminService superAdmins) {
+        this.superAdmins = superAdmins;
     }
 
     @GetMapping
     public ResponseEntity<List<SuperAdmin>> list() {
-        return ResponseEntity.ok(userService.getSuperAdmins());
+        return ResponseEntity.ok(superAdmins.list());
+    }
+
+    @PostMapping
+    public ResponseEntity<List<SuperAdmin>> grantTo(@Valid @RequestBody GrantRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(superAdmins.grantTo(request.username(), currentUser.getUsername()));
     }
 
     @PutMapping("/{userId}")
     public ResponseEntity<List<SuperAdmin>> grant(@PathVariable String userId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.grantSuperAdmin(userId, currentUser.getUsername()));
+        return ResponseEntity.ok(superAdmins.grant(userId, currentUser.getUsername()));
     }
 
     @DeleteMapping("/{userId}")
     public ResponseEntity<List<SuperAdmin>> revoke(@PathVariable String userId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.revokeSuperAdmin(userId, currentUser.getUsername()));
+        return ResponseEntity.ok(superAdmins.revoke(userId, currentUser.getUsername()));
     }
 }

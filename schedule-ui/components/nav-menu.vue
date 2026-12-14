@@ -46,7 +46,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation, switchClub } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, user, session } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -64,6 +64,12 @@ const leaveImpersonation = async () => {
 const menu = computed(() => {
   if (!isLoggedIn.value) {
     return []
+  }
+  const bugs = { label: t('nav.requests'), icon: 'i-lucide-bug', to: '/request/list', iconOnly: true }
+  const platform = { label: t('nav.platform'), icon: 'i-lucide-server-cog', to: '/platform', iconOnly: true }
+  // signed in without a club: none of its pages
+  if (isPlatformOnly.value) {
+    return [{ ...platform, iconOnly: false }, { ...bugs, iconOnly: false }]
   }
   // no entry for the home page: the club logo at the top left leads there
   const items: any[] = []
@@ -149,11 +155,14 @@ const menu = computed(() => {
   if (hasRole('ROLE_ADMIN')) {
     items.push({ label: t('nav.users'), icon: 'i-lucide-user-cog', to: '/users/list', iconOnly: true })
   }
-  items.push({ label: t('nav.requests'), icon: 'i-lucide-bug', to: '/request/list', iconOnly: true })
+  items.push(bugs)
   // platform (administrators), service plans (schedule administrators) and winch book (maintenance and operations
   // administrators)
   if (canSeeSettings.value) {
     items.push({ label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings', iconOnly: true })
+  }
+  if (isSuperAdmin.value) {
+    items.push(platform)
   }
   return items
 })
@@ -189,7 +198,9 @@ const changeClub = async (club: OwnClub) => {
 const { achievementsEnabled } = useAchievements()
 
 // The username opens the personal settings (kiosk PIN); the trophies follow while the feature is switched on.
+// Super administrators see their role here, nobody else does.
 const account = computed(() => [
+  ...(isSuperAdmin.value ? [[{ label: t('platform.role.badge'), type: 'label', icon: 'i-lucide-shield-check', class: 'text-primary' }]] : []),
   [
     { label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true },
     ...(achievementsEnabled.value ? [{ label: t('nav.achievements'), icon: 'i-lucide-trophy', to: '/achievements', 'data-achievements-link': true }] : [])

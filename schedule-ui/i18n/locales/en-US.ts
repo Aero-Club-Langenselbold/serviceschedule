@@ -325,6 +325,7 @@ export default defineI18nLocale(async locale => {
         clubSignIn: 'Needs its own login',
         clubError: 'The club could not be changed.',
         statistics: 'Statistics',
+        platform: 'Platform',
         achievements: 'My trophies',
         notifications: 'Notifications',
         about: 'About',
@@ -1773,6 +1774,93 @@ export default defineI18nLocale(async locale => {
           open: 'Print QR code',
           print: 'Print',
           hint: "Scanning always opens the checklist of the current day."
+        }
+      },
+      platform: {
+        title: 'Platform',
+        description: 'The clubs of this installation and who looks after them. You do not see any data of the clubs here.',
+        tabs: {
+          clubs: 'Clubs',
+          admins: 'Super admins',
+          log: 'Log'
+        },
+        role: {
+          badge: 'Super admin',
+          description: 'You look after the platform: clubs, super administrators and the bug list of all members. The role gives you no additional rights in the club.',
+          withheld: 'Your account holds this role, but not in this session. Log out and log in again with your admin access to use it.'
+        },
+        clubs: {
+          add: 'Add club',
+          rename: 'Rename',
+          renameTitle: 'Rename club',
+          slug: 'Short address',
+          slugHint: 'Identifies the club in addresses. It cannot be changed later.',
+          slugInvalid: 'Only lower case letters, digits and single hyphens in between.',
+          noWayBack: 'Once there is a second club, the application can no longer be reset to the version from before several clubs were introduced.',
+          notAdministered: 'No administrator yet',
+          status: {
+            ACTIVE: 'Active',
+            DISABLED: 'Disabled',
+            DELETION_PENDING: 'To be deleted'
+          },
+          creation: {
+            LOCKED: 'Further clubs have not been released on this server yet. Whoever runs the server can do so.',
+            ADMIN_SIGN_IN: 'You can only add and enable clubs if you logged in with your admin access.'
+          },
+          disable: 'Disable',
+          disableConfirm: 'Disable "{name}"? Nobody can log in any more then, not even you. The data is kept.',
+          enable: 'Enable',
+          created: 'The club has been added. Now invite its first administrator.',
+          renamed: 'The club has been renamed.',
+          disabled: '{name} is disabled.',
+          enabled: '{name} is active again.',
+          taken: 'The name or short address already belongs to another club.',
+          nameTaken: 'Another club already has this name.',
+          saveError: 'The club could not be saved.',
+          statusError: 'The club could not be disabled or enabled.',
+          loadError: 'The clubs could not be loaded.',
+          administrator: {
+            button: 'Invite administrator',
+            title: 'First administrator of {name}',
+            description: 'The person gets a link to set up their admin access. They add all further users themselves.',
+            hint: 'As long as no administrator has logged in, you can repeat the invitation, also for somebody else. The one before is void then.',
+            yourself: 'You are an administrator of this club now. Change to it through your user account at the top right.',
+            conflict: 'The invitation is not possible. Either the club already has an administrator, or the server lacks the key for admin accesses.'
+          }
+        },
+        admins: {
+          title: 'Super administrators',
+          description: 'They look after the platform. The role gives them no rights in the club.',
+          access: 'Admin access set up',
+          noAccess: 'No admin access',
+          you: 'You',
+          grant: 'Appoint',
+          grantHint: 'The person needs to have an account already.',
+          grantWarning: 'Super administrators can manage all clubs and reset every admin access. First make sure that the account really belongs to this person: club administrators can add accounts for e-mail addresses of others.',
+          granted: 'The person is a super administrator now.',
+          unknown: 'There is no account with this e-mail address.',
+          revoke: 'Revoke role',
+          revokeConfirm: 'Revoke the super administrator role of {name}?',
+          revoked: 'The role has been revoked.',
+          saveError: 'The role could not be changed.',
+          loadError: 'The super administrators could not be loaded.'
+        },
+        log: {
+          description: 'What super administrators changed on the platform.',
+          date: 'Time',
+          action: 'Action',
+          details: 'Details',
+          actor: 'Super administrator',
+          loadError: 'The log could not be loaded.',
+          actions: {
+            CLUB_CREATED: 'Club added',
+            CLUB_RENAMED: 'Club renamed',
+            CLUB_DISABLED: 'Club disabled',
+            CLUB_ENABLED: 'Club enabled',
+            ADMIN_INVITED: 'First administrator invited',
+            SUPER_ADMIN_GRANTED: 'Super administrator appointed',
+            SUPER_ADMIN_REVOKED: 'Super administrator revoked'
+          }
         }
       },
       profile: {

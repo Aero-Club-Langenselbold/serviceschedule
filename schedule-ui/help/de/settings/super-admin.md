@@ -1,6 +1,6 @@
 ---
 title: Super-Admins
-summary: Die Rolle für den Betrieb der ganzen Anwendung.
+summary: Die Rolle für den Betrieb der ganzen Anwendung und die Seite Plattform.
 section: settings
 order: 3
 audience: super
@@ -9,15 +9,51 @@ audience: super
 
 Super-Admins betreuen die Anwendung, nicht den Verein. Im Verein gibt die Rolle keine Rechte, dafür braucht es weiterhin {{t:users.roleNames.ROLE_ADMIN}} oder ein einzelnes Recht. Super-Admins
 
+- verwalten auf der Seite [{{t:nav.platform}}](/platform) die Vereine und die anderen Super-Admins
 - sehen alle Einträge unter [Bugs und Wünsche](help:start/requests#super) und setzen deren Status
 - werden über neue Einträge benachrichtigt
 - können einen [Admin-Zugang](help:login/admin#lost) zurücksetzen
-- ernennen weitere Super-Admins
 
-## Schutz der Rolle {#protection}
+Daten der Vereine, etwa ihre Mitglieder, zeigt die Plattform nicht.
 
-Super-Admins können nicht gelöscht werden, und niemand kann sich als sie ausgeben. Der letzte Super-Admin behält die Rolle. Am Kiosk-Tablet gilt sie nicht.
+Ob du die Rolle hast, siehst du in deinem Benutzerkonto oben rechts und unter [Meine Einstellungen](/profile). Andere sehen es nicht, auch nicht auf der Seite {{t:nav.users}}.
+
+> Nutzen mehrere Vereine die Anwendung, gilt die Rolle nach der Anmeldung über Vereinsflieger nicht. Richte dir deshalb einen [Admin-Zugang](help:login/admin#own) ein und melde dich damit an.
+
+## Vereine verwalten {#clubs}
+
+![Die Vereine auf der Plattform](platform.png)
+
+1. Tippe auf {{t:platform.clubs.add}}.
+2. Gib Name und Kurzname ein. Die {{t:platform.clubs.slug}} wird vorgeschlagen und lässt sich später nicht mehr ändern.
+3. Speichere und lade danach den [ersten Admin](help:settings/super-admin#first-admin) ein.
+
+Der neue Verein startet mit allen Modulen und den üblichen Vorgaben, aber ohne Mitglieder. Ist {{t:platform.clubs.add}} ausgegraut, steht der Grund darüber: Entweder sind weitere Vereine auf dem Server noch nicht freigegeben, oder du hast dich nicht über den Admin-Zugang angemeldet.
+
+> Überlege dir den zweiten Verein gut: Danach lässt sich die Anwendung nicht mehr auf den Stand vor der Einführung mehrerer Vereine zurücksetzen.
+
+Mit {{t:platform.clubs.rename}} änderst du Name und Kurzname. Mit {{t:platform.clubs.disable}} kommt niemand mehr in den Verein, seine Daten bleiben erhalten. {{t:platform.clubs.enable}} macht das rückgängig. Der letzte aktive Verein lässt sich nicht sperren.
+
+## Ersten Admin einladen {#first-admin}
+
+1. Tippe beim Verein auf {{t:platform.clubs.administrator.button}} und gib die E-Mail-Adresse ein.
+2. Tippe auf {{t:adminAccess.invitation.create}}.
+3. Gib den Link persönlich weiter. Er wird nur einmal angezeigt, E-Mails verschickt die Anwendung nicht.
+
+Über den Link richtet die Person ihren [Admin-Zugang](help:login/admin) ein. Solange sich noch kein Admin angemeldet hat, kannst du die Einladung wiederholen, auch für jemand anderen. Danach lädt der Verein weitere Admins selbst ein. Gibst du deine eigene Adresse ein, bist du sofort Admin dieses Vereins.
 
 ## Rolle vergeben {#grant}
 
-Eine Seite dafür gibt es noch nicht, deshalb erscheint die Rolle auch nicht auf der Seite {{t:nav.users}}. Vergeben wird sie bisher nur über die Schnittstelle des Servers. Wie das geht, weiß, wer die Anwendung betreibt.
+Auf dem Tab {{t:platform.tabs.admins}} ernennst du weitere Super-Admins mit ihrer E-Mail-Adresse. Sie müssen schon ein Konto haben.
+
+> Prüfe vorher, dass das Konto wirklich dieser Person gehört. Vereins-Admins können Konten für fremde E-Mail-Adressen anlegen.
+
+Steht bei jemandem {{t:platform.admins.noAccess}}, sollte die Person einen einrichten. Am besten haben mindestens zwei Super-Admins einen Admin-Zugang, damit einer dem anderen helfen kann.
+
+## Schutz der Rolle {#protection}
+
+Super-Admins können nicht gelöscht werden, und niemand kann sich als sie ausgeben. Mit {{t:platform.admins.revoke}} nimmst du anderen die Rolle, dir selbst nicht. So bleibt immer mindestens ein Super-Admin. Am Kiosk-Tablet gilt die Rolle nicht.
+
+## Protokoll {#log}
+
+Der Tab {{t:platform.tabs.log}} zeigt, wer wann einen Verein angelegt, umbenannt, gesperrt oder entsperrt, einen ersten Admin eingeladen oder die Rolle vergeben hat. Einträge lassen sich nicht löschen.

@@ -325,6 +325,7 @@ export default defineI18nLocale(async locale => {
         clubSignIn: 'Eigene Anmeldung nötig',
         clubError: 'Der Verein konnte nicht gewechselt werden.',
         statistics: 'Statistik',
+        platform: 'Plattform',
         achievements: 'Meine Trophäen',
         notifications: 'Benachrichtigungen',
         about: 'About',
@@ -1773,6 +1774,93 @@ export default defineI18nLocale(async locale => {
           open: 'QR-Code drucken',
           print: 'Drucken',
           hint: 'Scannen öffnet immer die Checkliste des aktuellen Tages.'
+        }
+      },
+      platform: {
+        title: 'Plattform',
+        description: 'Die Vereine dieser Installation und wer sie betreut. Daten der Vereine siehst du hier nicht.',
+        tabs: {
+          clubs: 'Vereine',
+          admins: 'Super-Admins',
+          log: 'Protokoll'
+        },
+        role: {
+          badge: 'Super-Admin',
+          description: 'Du betreust die Plattform: Vereine, Super-Admins und die Bugliste aller Mitglieder. Im Verein gibt dir die Rolle keine zusätzlichen Rechte.',
+          withheld: 'Dein Konto hat diese Rolle, aber nicht in dieser Sitzung. Melde dich ab und über den Admin-Zugang wieder an, um sie zu nutzen.'
+        },
+        clubs: {
+          add: 'Verein anlegen',
+          rename: 'Umbenennen',
+          renameTitle: 'Verein umbenennen',
+          slug: 'Kurzadresse',
+          slugHint: 'Kennzeichen des Vereins in Adressen. Es lässt sich später nicht ändern.',
+          slugInvalid: 'Nur Kleinbuchstaben, Ziffern und einzelne Bindestriche dazwischen.',
+          noWayBack: 'Sobald es einen zweiten Verein gibt, lässt sich die Anwendung nicht mehr auf den Stand vor der Einführung mehrerer Vereine zurücksetzen.',
+          notAdministered: 'Noch kein Admin',
+          status: {
+            ACTIVE: 'Aktiv',
+            DISABLED: 'Gesperrt',
+            DELETION_PENDING: 'Wird gelöscht'
+          },
+          creation: {
+            LOCKED: 'Weitere Vereine sind auf diesem Server noch nicht freigegeben. Freischalten kann sie, wer den Server betreibt.',
+            ADMIN_SIGN_IN: 'Vereine anlegen und entsperren kannst du nur, wenn du dich über den Admin-Zugang angemeldet hast.'
+          },
+          disable: 'Sperren',
+          disableConfirm: '„{name}“ sperren? Niemand kann sich dann mehr anmelden, auch du nicht. Die Daten bleiben erhalten.',
+          enable: 'Entsperren',
+          created: 'Der Verein ist angelegt. Lade jetzt den ersten Admin ein.',
+          renamed: 'Der Verein wurde umbenannt.',
+          disabled: '{name} ist gesperrt.',
+          enabled: '{name} ist wieder aktiv.',
+          taken: 'Name oder Kurzadresse gehören schon zu einem anderen Verein.',
+          nameTaken: 'Ein anderer Verein heißt schon so.',
+          saveError: 'Der Verein konnte nicht gespeichert werden.',
+          statusError: 'Der Verein konnte nicht gesperrt oder entsperrt werden.',
+          loadError: 'Die Vereine konnten nicht geladen werden.',
+          administrator: {
+            button: 'Admin einladen',
+            title: 'Erster Admin für {name}',
+            description: 'Die Person bekommt einen Link, über den sie ihren Admin-Zugang einrichtet. Alle weiteren Benutzer fügt sie selbst hinzu.',
+            hint: 'Solange sich noch kein Admin angemeldet hat, kannst du die Einladung wiederholen, auch für jemand anderen. Die vorige gilt dann nicht mehr.',
+            yourself: 'Du bist jetzt Admin dieses Vereins. Wechsle über dein Benutzerkonto oben rechts dorthin.',
+            conflict: 'Die Einladung ist nicht möglich. Entweder hat der Verein schon einen Admin, oder auf dem Server fehlt der Schlüssel für Admin-Zugänge.'
+          }
+        },
+        admins: {
+          title: 'Super-Admins',
+          description: 'Sie betreuen die Plattform. Im Verein gibt ihnen die Rolle keine Rechte.',
+          access: 'Admin-Zugang eingerichtet',
+          noAccess: 'Kein Admin-Zugang',
+          you: 'Du',
+          grant: 'Ernennen',
+          grantHint: 'Die Person muss schon ein Konto haben.',
+          grantWarning: 'Super-Admins können alle Vereine verwalten und jeden Admin-Zugang zurücksetzen. Prüfe vorher, dass das Konto wirklich dieser Person gehört: Vereins-Admins können Konten für fremde E-Mail-Adressen anlegen.',
+          granted: 'Die Person ist jetzt Super-Admin.',
+          unknown: 'Zu dieser E-Mail-Adresse gibt es kein Konto.',
+          revoke: 'Rolle entziehen',
+          revokeConfirm: '{name} die Rolle Super-Admin entziehen?',
+          revoked: 'Die Rolle wurde entzogen.',
+          saveError: 'Die Rolle konnte nicht geändert werden.',
+          loadError: 'Die Super-Admins konnten nicht geladen werden.'
+        },
+        log: {
+          description: 'Was Super-Admins auf der Plattform geändert haben.',
+          date: 'Zeitpunkt',
+          action: 'Aktion',
+          details: 'Einzelheiten',
+          actor: 'Super-Admin',
+          loadError: 'Das Protokoll konnte nicht geladen werden.',
+          actions: {
+            CLUB_CREATED: 'Verein angelegt',
+            CLUB_RENAMED: 'Verein umbenannt',
+            CLUB_DISABLED: 'Verein gesperrt',
+            CLUB_ENABLED: 'Verein entsperrt',
+            ADMIN_INVITED: 'Ersten Admin eingeladen',
+            SUPER_ADMIN_GRANTED: 'Super-Admin ernannt',
+            SUPER_ADMIN_REVOKED: 'Super-Admin entzogen'
+          }
         }
       },
       profile: {

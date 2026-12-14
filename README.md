@@ -82,7 +82,9 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 **Kiosk:** members who set a 6-digit PIN under their profile sign in on a shared tablet with e-mail and PIN (tab **Kiosk** on the login page); kiosk sessions only reach maintenance and operations.
 
-**Super administrators** run the platform (today: the bug list, later the clubs). Every administrator became one with migration `V3.44`. On an empty installation, set `app.bootstrapSuperAdmin=<e-mail>` (e.g. in `application-docker.properties`): the user with this e-mail gets the role at start as long as nobody holds it. Super administrators grant or revoke the role of others via `PUT`/`DELETE /api/v1/platform/super-admins/{userId}` (the last one keeps it). The role is never shown or assignable on the **Users** page and grants nothing within the club.
+**Super administrators** run the platform (menu entry **Plattform**: clubs, super administrators, log) and the bug list. They see their role in the account menu and under **Meine Einstellungen**. Every administrator became one with migration `V3.44`. On an empty installation, set `app.bootstrapSuperAdmin=<e-mail>` (e.g. in `application-docker.properties`): the user with this e-mail gets the role at start as long as nobody holds it. Super administrators grant or revoke the role of others on the tab **Super-Admins**. The role is never shown or assignable on the **Users** page and grants nothing within the club.
+
+**Several clubs** are still locked: once there is a second club, the version before the multi-club work (`pre-tenancy`) can no longer be restored. To try it on a copy of the database, start the API with `APP_SEVERALCLUBS=true` (property `app.severalClubs`), sign in with the admin access and use **Plattform › Verein anlegen**, then **Admin einladen**.
 
 ## Using the bug list
 

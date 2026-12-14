@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.tenant;
 
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -71,6 +73,42 @@ public class Tenants {
         return jdbcTemplate.query(TENANT + "t.status = 'ACTIVE' ORDER BY t.name", TO_TENANT);
     }
 
+    /** Check constraint of {@code tenant}. */
+    public enum Status {
+        ACTIVE, DISABLED, DELETION_PENDING
+    }
+
+    public record ManagedTenant(Tenant tenant, Status status) {
+    }
+
+    /** Every club by name, also the ones that are not active: for the platform. */
+    public List<ManagedTenant> all() {
+        Map<String, Status> status = new HashMap<>();
+        jdbcTemplate.query("SELECT id, status FROM tenant", row -> {
+            status.put(row.getString(1), Status.valueOf(row.getString(2)));
+        });
+        return jdbcTemplate.query(TENANT + "1 = 1 ORDER BY t.name", TO_TENANT).stream().filter(tenant -> status.containsKey(tenant.id()))
+                .map(tenant -> new ManagedTenant(tenant, status.get(tenant.id()))).toList();
+    }
+
+    public boolean isSlugTaken(String slug) {
+        return !jdbcTemplate.queryForList("SELECT id FROM tenant WHERE slug = ?", String.class, slug).isEmpty();
+    }
+
+    /** Only the club itself with the delivered branding; what it starts with: {@code PlatformClubService}. */
+    public void create(String id, String slug, String name, String shortName) {
+        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, ?, ?, ?)", id, slug, name, shortName);
+        requireBranding(id);
+    }
+
+    public void rename(String id, String name, String shortName) {
+        jdbcTemplate.update("UPDATE tenant SET name = ?, short_name = ?, version = version + 1 WHERE id = ?", name, shortName, id);
+    }
+
+    public void setStatus(String id, Status status) {
+        jdbcTemplate.update("UPDATE tenant SET status = ?, version = version + 1 WHERE id = ?", status.name(), id);
+    }
+
     /** Whether several clubs share the installation: then one club no longer vouches for an account everywhere. */
     public boolean isShared() {
         return activeIds().size() > 1;
@@ -81,7 +119,7 @@ public class Tenants {
     }
 
     public void saveProfile(String id, String name, String shortName, String primaryColor) {
-        jdbcTemplate.update("UPDATE tenant SET name = ?, short_name = ?, version = version + 1 WHERE id = ?", name, shortName, id);
+        rename(id, name, shortName);
         requireBranding(id);
         jdbcTemplate.update("UPDATE tenant_branding SET primary_color = ?, version = version + 1 WHERE tenant_id = ?", primaryColor, id);
     }

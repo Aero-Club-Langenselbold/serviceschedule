@@ -169,6 +169,11 @@ public class AdminAccessService {
         return JwtResponse.of(jwtUtils.generateJwtToken(details, LoginMethod.ADMIN), details, null);
     }
 
+    /** Whether the account has a usable admin access; only for super administrators about each other. */
+    public boolean hasAccess(User user) {
+        return secretOf(user).isPresent();
+    }
+
     // --- own access --------------------------------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
@@ -250,6 +255,19 @@ public class AdminAccessService {
      */
     @Transactional
     public InvitationResponse invite(String userId, UserDetailsImpl caller) {
+        return invite(userId, caller, true);
+    }
+
+    /**
+     * A link of a super administrator for the first administrator of the current club. An access they have from elsewhere
+     * stays: they sign in with it and the link ({@link #invitationOf}).
+     */
+    @Transactional
+    public InvitationResponse inviteFirstAdministrator(String userId, UserDetailsImpl caller) {
+        return invite(userId, caller, false);
+    }
+
+    private InvitationResponse invite(String userId, UserDetailsImpl caller, boolean mayReset) {
         User creator = findByUsername(caller.getUsername());
         User user = userRepository.findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -274,7 +292,7 @@ public class AdminAccessService {
         AdminInvitation invitation = new AdminInvitation();
         invitation.setUser(user);
         invitation.setCreatedBy(creator);
-        invitation.setPurpose(creator.isSuperAdmin() && secretOf(user).isPresent()
+        invitation.setPurpose(mayReset && creator.isSuperAdmin() && secretOf(user).isPresent()
                 ? AdminInvitation.Purpose.PASSWORD_RESET : AdminInvitation.Purpose.ADMIN_SETUP);
         invitation.setTenantId(invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP ? TenantContext.current() : null);
         invitation.setTokenHash(hash(token));

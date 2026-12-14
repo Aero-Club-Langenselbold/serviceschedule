@@ -27,3 +27,5 @@ Steht unter dem Verein „{{t:nav.clubSignIn}}“, melden sich seine Mitglieder 
 ## Admin-Zugang {#admin}
 
 Administratoren sehen hier zusätzlich {{t:adminAccess.title}}. Wie du ihn einrichtest, steht unter [Admin-Zugang](help:login/admin#own).
+
+Super-Admins sehen hier außerdem, dass sie [diese Rolle](help:settings/super-admin) haben.

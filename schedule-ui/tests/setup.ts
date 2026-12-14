@@ -443,6 +443,8 @@ mockNuxtImport('useAPI', () => {
                         roles: options.body.username === 'testadmin' ? ['ROLE_ADMIN']
                             : options.body.username === 'testsuperadmin' ? ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']
                             : options.body.username === 'testplatformadmin' ? ['ROLE_USER', 'ROLE_SUPER_ADMIN']
+                            // signed in without a club
+                            : options.body.username === 'testplatformonly' ? ['ROLE_SUPER_ADMIN']
                             : ['ROLE_USER'],
                         permissions: options.body.username === 'testdelegate'
                             ? ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE']
@@ -933,7 +935,14 @@ mockNuxtImport('useAPI', () => {
                 ? { data: {}, error: { value: Object.assign(new Error('wrong code'), { statusCode: 400 }) } }
                 : { data: { value: { id: '3', username: 'new@example.org', roles: ['ROLE_ADMIN'], permissions: [], token: 'setuptoken', type: 'Bearer' } }, error: {} }
         } else if (url === '/user/me/settings') {
-            return { data: { value: { username: 'testuser', kioskPinSet: false } }, error: {} }
+            return { data: { value: { username: 'testuser', kioskPinSet: false, platformRoleWithheld: !!(globalThis as any).__platformRoleWithheld } }, error: {} }
+        } else if (url.startsWith('/platform/')) {
+            // tests that need other answers set globalThis.__platform (key "<method> <url>": value or status code of a refusal)
+            const answer = (globalThis as any).__platform?.[`${options?.method} ${url}`]
+            if (typeof answer === 'number' || answer === undefined) {
+                return { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: answer ?? 404 }) } }
+            }
+            return { data: { value: answer }, error: {} }
         } else if (url === '/user/me/kiosk-pin') {
             return { data: { value: { username: 'testuser', kioskPinSet: options.method === 'PUT' } }, error: {} }
         } else if (url === '/operations/overview') {

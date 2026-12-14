@@ -339,6 +339,16 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU4_8_dropsTheLogOfThePlatform() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("4.8").migrate();
+        execute("INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name) "
+                + "VALUES ('log', now(), 'CLUB_RENAMED', 'u-admin', 'admin@club.de', '" + TestTenant.ID + "', 'Club')");
+        rollBackToReference();
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "

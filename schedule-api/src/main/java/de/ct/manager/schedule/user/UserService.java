@@ -122,8 +122,14 @@ public class UserService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
     }
 
+    /** Only for the account itself in its own session: nobody else in the club may learn about the platform role. */
+    @Transactional
+    public boolean isSuperAdmin(String username) {
+        return findByUsername(username).isSuperAdmin();
+    }
+
     private static UserSettings toSettings(User user, TenantMembership membership) {
-        return new UserSettings(user.getUsername(), membership != null && membership.getKioskPin() != null);
+        return new UserSettings(user.getUsername(), membership != null && membership.getKioskPin() != null, false);
     }
 
     public Page<UserOverview> getUsers(Pageable pageable, String search) {
@@ -271,6 +277,12 @@ public class UserService {
         String username = user.getUsername();
         remove(membership);
         log.info("User {} deleted user {}", deletedBy, username);
+    }
+
+    /** Takes an administrator back who was invited and never came, in the current club. */
+    @Transactional
+    public void withdraw(TenantMembership membership) {
+        remove(membership);
     }
 
     /**

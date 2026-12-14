@@ -31,10 +31,10 @@ const RARITY_STRIPES: Record<Rarity, string> = {
 
 export function useAchievements() {
   const { t, locale } = useI18n()
-  const { isLoggedIn } = storeToRefs(useUserStore())
+  const { isLoggedIn, isPlatformOnly } = storeToRefs(useUserStore())
 
-  /** Trophies are shown to signed in users. */
-  const achievementsEnabled = computed(() => isLoggedIn.value)
+  /** Trophies belong to a club: shown to everybody signed in to one. */
+  const achievementsEnabled = computed(() => isLoggedIn.value && !isPlatformOnly.value)
 
   const rarityColor = (rarity: Rarity) => RARITY_COLORS[rarity]
   const rarityMedal = (rarity: Rarity) => RARITY_MEDALS[rarity]

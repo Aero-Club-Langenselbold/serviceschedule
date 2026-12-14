@@ -19,7 +19,7 @@
 import type { Participant } from '~/types/participant'
 
 const userStore = useUserStore()
-const { user, canManageSchedule, canManageMembers, canManageAlarm, canUseWinch } = storeToRefs(userStore)
+const { user, canManageSchedule, canManageMembers, canManageAlarm, canUseWinch, isSuperAdmin } = storeToRefs(userStore)
 const { hasRole } = userStore
 const { t } = useI18n()
 const userData = ref<Participant | null>({
@@ -37,7 +37,8 @@ const userData = ref<Participant | null>({
 
 definePageMeta({
     help: 'start/home',
-    middleware: ['authenticated']
+    // without a club there is nothing here
+    middleware: ['authenticated', () => useUserStore().isPlatformOnly ? navigateTo('/platform', { replace: true }) : undefined]
 })
 
 const tiles = computed(() => [
@@ -61,6 +62,9 @@ const tiles = computed(() => [
   { label: t('nav.requests'), icon: 'i-lucide-bug', to: '/request/list' },
   ...(hasRole('ROLE_ADMIN') ? [
     { label: t('nav.users'), icon: 'i-lucide-user-cog', to: '/users/list' }
+  ] : []),
+  ...(isSuperAdmin.value ? [
+    { label: t('nav.platform'), icon: 'i-lucide-server-cog', to: '/platform' }
   ] : [])
 ])
 

@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.security.AuthTokenFilter;
+import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.user.UserSettings.KioskPinRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -34,8 +36,11 @@ public class UserController {
 
     private final UserService userService;
 
-    public UserController(UserService userService) {
+    private final JwtUtils jwtUtils;
+
+    public UserController(UserService userService, JwtUtils jwtUtils) {
         this.userService = userService;
+        this.jwtUtils = jwtUtils;
     }
 
     @GetMapping("/page")
@@ -96,20 +101,20 @@ public class UserController {
     /** The personal settings of the signed in user. */
     @GetMapping("/me/settings")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserSettings> getSettings(@AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.getSettings(currentUser.getUsername()));
+    public ResponseEntity<UserSettings> getSettings(@AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        return ResponseEntity.ok(withPlatformRole(userService.getSettings(currentUser.getUsername()), currentUser, http));
     }
 
     @PutMapping("/me/kiosk-pin")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserSettings> setKioskPin(@Valid @RequestBody KioskPinRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.setKioskPin(currentUser.getUsername(), request.pin()));
+    public ResponseEntity<UserSettings> setKioskPin(@Valid @RequestBody KioskPinRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        return ResponseEntity.ok(withPlatformRole(userService.setKioskPin(currentUser.getUsername(), request.pin()), currentUser, http));
     }
 
     @DeleteMapping("/me/kiosk-pin")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserSettings> deleteKioskPin(@AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(userService.deleteKioskPin(currentUser.getUsername()));
+    public ResponseEntity<UserSettings> deleteKioskPin(@AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        return ResponseEntity.ok(withPlatformRole(userService.deleteKioskPin(currentUser.getUsername()), currentUser, http));
     }
 
     // Open to any authenticated user: during an impersonation the caller holds the rights of the impersonated user.
@@ -117,5 +122,14 @@ public class UserController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<JwtResponse> stopImpersonation(HttpServletRequest request) {
         return ResponseEntity.ok(userService.stopImpersonation(AuthTokenFilter.parseJwt(request)));
+    }
+
+    private UserSettings withPlatformRole(UserSettings settings, UserDetailsImpl currentUser, HttpServletRequest http) {
+        String token = AuthTokenFilter.parseJwt(http);
+        boolean holdsIt = currentUser.getAuthorities().stream().anyMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));
+        // a session with the password of one club says nothing about whose account it is, and somebody working as the user is not told
+        boolean withheld = !holdsIt && jwtUtils.getLoginMethod(token) == LoginMethod.VF && jwtUtils.getImpersonatorFromJwtToken(token) == null
+                && userService.isSuperAdmin(currentUser.getUsername());
+        return new UserSettings(settings.username(), settings.kioskPinSet(), withheld);
     }
 }

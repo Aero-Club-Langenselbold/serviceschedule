@@ -27,3 +27,5 @@ If it says "{{t:nav.clubSignIn}}" below a club, its members log in through Verei
 ## Admin access {#admin}
 
 Administrators also see {{t:adminAccess.title}} here. How to set it up is described under [Admin access](help:login/admin#own).
+
+Super administrators also see here that they hold [this role](help:settings/super-admin).

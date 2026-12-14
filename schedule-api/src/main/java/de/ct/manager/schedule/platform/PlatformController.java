@@ -1,0 +1,86 @@
+package de.ct.manager.schedule.platform;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import de.ct.manager.schedule.platform.PlatformClubService.AdminInvited;
+import de.ct.manager.schedule.platform.PlatformClubService.AdminRequest;
+import de.ct.manager.schedule.platform.PlatformClubService.ClubNames;
+import de.ct.manager.schedule.platform.PlatformClubService.NewClub;
+import de.ct.manager.schedule.platform.PlatformClubService.PlatformClubs;
+import de.ct.manager.schedule.platform.PlatformClubService.StatusRequest;
+import de.ct.manager.schedule.security.AuthTokenFilter;
+import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.user.UserDetailsImpl;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+
+/** The clubs of the installation and the log of the platform, for super administrators. Shows no data of the clubs. */
+@CrossOrigin(origins = "*", maxAge = 3600)
+@RestController
+@RequestMapping("/platform")
+@PreAuthorize("hasRole('SUPER_ADMIN')")
+public class PlatformController {
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final PlatformClubService clubs;
+    private final PlatformAudit audit;
+    private final JwtUtils jwtUtils;
+
+    public PlatformController(PlatformClubService clubs, PlatformAudit audit, JwtUtils jwtUtils) {
+        this.clubs = clubs;
+        this.audit = audit;
+        this.jwtUtils = jwtUtils;
+    }
+
+    @GetMapping("/tenants")
+    public ResponseEntity<PlatformClubs> list(HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.list(loginMethod(http)));
+    }
+
+    @PostMapping("/tenants")
+    public ResponseEntity<PlatformClubs> create(@Valid @RequestBody NewClub request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.create(request, currentUser.getUsername(), loginMethod(http)));
+    }
+
+    @PutMapping("/tenants/{id}")
+    public ResponseEntity<PlatformClubs> rename(@PathVariable String id, @Valid @RequestBody ClubNames request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.rename(id, request, currentUser.getUsername(), loginMethod(http)));
+    }
+
+    @PutMapping("/tenants/{id}/status")
+    public ResponseEntity<PlatformClubs> setStatus(@PathVariable String id, @Valid @RequestBody StatusRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.setActive(id, request.active(), currentUser.getUsername(), loginMethod(http)));
+    }
+
+    @PostMapping("/tenants/{id}/administrator")
+    public ResponseEntity<AdminInvited> inviteAdministrator(@PathVariable String id, @Valid @RequestBody AdminRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.inviteAdministrator(id, request, currentUser, loginMethod(http)));
+    }
+
+    @GetMapping("/audit-log")
+    public ResponseEntity<Page<PlatformAudit.Entry>> auditLog(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(audit.entries(PageRequest.of(Math.max(0, page), Math.clamp(size, 1, MAX_PAGE_SIZE))));
+    }
+
+    private LoginMethod loginMethod(HttpServletRequest http) {
+        return jwtUtils.getLoginMethod(AuthTokenFilter.parseJwt(http));
+    }
+}

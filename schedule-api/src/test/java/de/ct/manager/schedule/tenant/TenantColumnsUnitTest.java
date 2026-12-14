@@ -36,8 +36,8 @@ class TenantColumnsUnitTest {
                 // shared by all clubs
                 "achievement_text", "country", "state", "holiday", "state_holiday", "request_comment");
             Assertions.assertThat(query(statement, TABLES + COLUMN + " AND c.is_nullable = 'YES')")).containsExactlyInAnyOrder(
-                // only note the club: entries of the bug list, its notifications (null), links about an account (null)
-                "request", "user_notification", "tenant_invitation");
+                // only note the club: entries of the bug list, its notifications (null), links about an account (null), the log of the platform
+                "request", "user_notification", "tenant_invitation", "platform_audit_log");
             Assertions.assertThat(query(statement, "SELECT module FROM tenant_module WHERE tenant_id = '" + TestTenant.ID + "'")).hasSize(10);
             statement.execute("SHUTDOWN");
         }

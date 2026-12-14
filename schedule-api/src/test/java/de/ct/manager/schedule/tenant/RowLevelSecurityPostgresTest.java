@@ -30,6 +30,7 @@ import de.ct.manager.schedule.platform.ModuleService.RevokedRight;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRole;
+import de.ct.manager.schedule.platform.ClubTemplate;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
 /**
@@ -44,7 +45,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
     private static final String PASSWORD = "it's \\ a %L password";
 
     /** Tables with a tenant_id on purpose without row level security, see V4.5__row_level_security.sql. */
-    private static final List<String> OPEN = List.of("tenant_branding", "tenant_module", "tenant_invitation", "request");
+    private static final List<String> OPEN = List.of("tenant_branding", "tenant_module", "tenant_invitation", "request", "platform_audit_log");
 
     // started by hand: the context of the super class needs it earlier and longer than @Container offers
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
@@ -53,6 +54,9 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         POSTGRES.start();
         Runtime.getRuntime().addShutdownHook(new Thread(POSTGRES::stop));
     }
+
+    @Autowired
+    private ClubTemplate clubTemplate;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -107,6 +111,33 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         return restTemplate.exchange(createURLWithPort(path), method, new HttpEntity<>(body, createHeadersWithToken(UserRole.ROLE_ADMIN)), String.class);
     }
 
+    /** The migrations gave the first club its defaults, the template gives them to every later one. */
+    @Test
+    void testANewClubStartsWithTheDefaultsOfTheFirstOne() {
+        String id = "template-club";
+        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, ?, 'Template club', 'Template')", id, id);
+        try {
+            try (var club = TenantContext.enter(id)) {
+                clubTemplate.apply();
+            }
+            for (String sql : List.of("SELECT name || position || active || retirement_key || launch_offset FROM winch_rope",
+                    "SELECT name || position || active FROM winch_incident_type",
+                    "SELECT t.name || q.position || q.question || q.answer_type || q.required FROM winch_incident_question q JOIN winch_incident_type t ON t.id = q.type_id",
+                    "SELECT text_key || template FROM winch_logbook_text", "SELECT name || add_to_schedule || default_available || position FROM member_status",
+                    "SELECT version::text FROM winch_book_setting",
+                    "SELECT setting_key || CASE WHEN setting_key = 'alarm_password' THEN '' ELSE setting_value END FROM common_settings "
+                            // everybody would know the answer: a club sets its own before it stores a key
+                            + "WHERE setting_key NOT LIKE 'security_feature_%'")) {
+                List<String> first = jdbcTemplate.queryForList(sql, String.class);
+                try (var club = TenantContext.enter(id)) {
+                    Assertions.assertThat(jdbcTemplate.queryForList(sql, String.class)).as(sql).isNotEmpty().containsExactlyInAnyOrderElementsOf(first);
+                }
+            }
+        } finally {
+            jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", id);
+        }
+    }
+
     @Test
     void testEveryTableOfAClubIsProtected() {
         List<String> unprotected = jdbcTemplate.queryForList("""
@@ -119,7 +150,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         List<String> otherDefault = jdbcTemplate.queryForList("""
                 SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id'
                 AND (column_default IS NULL OR column_default NOT LIKE 'current_setting(''app.tenant_id''%')""", String.class);
-        Assertions.assertThat(otherDefault).containsExactlyInAnyOrder("tenant_branding", "tenant_module", "tenant_invitation", "request", "user_notification");
+        Assertions.assertThat(otherDefault).containsExactlyInAnyOrder("tenant_branding", "tenant_module", "tenant_invitation", "request", "platform_audit_log", "user_notification");
     }
 
     @Test

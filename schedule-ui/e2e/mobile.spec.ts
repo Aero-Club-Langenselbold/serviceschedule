@@ -19,6 +19,9 @@ const pages: [Role, string][] = [
   ['admin', '/service/list'],
   ['admin', '/service/add'],
   ['admin', '/settings'],
+  ['super', '/platform'],
+  ['super', '/platform?tab=admins'],
+  ['super', '/platform?tab=log'],
   ['admin', '/alarm/list'],
   ['user', '/permission-denied'],
   ['user', '/help'],
@@ -49,7 +52,7 @@ test.describe('Darstellung', () => {
 
   test('das Admin-Menü passt auch auf die kleinste Desktop-Breite', async ({ page, loginAs }) => {
     await page.setViewportSize({ width: 1280, height: 768 })
-    await loginAs('admin')
+    await loginAs('owner')
     await page.goto('/')
     await expect(page.getByRole('banner').getByText('Alarmanlage', { exact: true })).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

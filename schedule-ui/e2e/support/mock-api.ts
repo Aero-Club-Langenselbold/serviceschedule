@@ -46,6 +46,8 @@ const ROLES: Record<string, string[]> = {
   'members@example.org': ['ROLE_USER'],
   // platform role only: grants nothing in the club, runs the bug list of every club
   'super@example.org': ['ROLE_USER', 'ROLE_SUPER_ADMIN'],
+  // both: every entry of the menu
+  'owner@example.org': ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN'],
 }
 
 // Only administrators and users exist; whatever a member administers is a right.
@@ -57,7 +59,7 @@ const PERMISSIONS: Record<string, string[]> = {
   'members@example.org': ['PERMISSION_MEMBER_MANAGE'],
 }
 
-export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members' | 'super'
+export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members' | 'super' | 'owner'
 
 export const sessionFor = (role: Role) => {
   const username = `${role}@example.org`
@@ -140,6 +142,17 @@ function createState() {
     // the clubs of the installation; with a second one the club has to be chosen. Every account belongs to all of them.
     clubs: [{ id: 't1', slug: 'verein', name: 'Segelflugverein', shortName: 'SFV', vfLogin: false }] as { id: string, slug: string, name: string, shortName: string, vfLogin: boolean, primaryColor?: string }[],
     currentClub: 't1',
+    // the platform: more clubs may be created, states other than active, clubs without administrator, who runs it, the log
+    clubCreation: 'ALLOWED' as 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN',
+    disabledClubs: [] as string[],
+    unadministeredClubs: [] as string[],
+    superAdmins: [
+      { id: 'u-super', username: 'super@example.org', name: 'super@example.org', adminAccess: true },
+      { id: 'u-ben', username: 'ben@example.org', name: 'Becker, Ben', adminAccess: false },
+    ],
+    platformLog: [
+      { id: 'l1', createdAt: time('2026-11-20', '10:00'), action: 'SUPER_ADMIN_GRANTED', actor: 'super@example.org', clubName: null, details: 'ben@example.org' },
+    ] as any[],
     adminAccess: false,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
@@ -368,6 +381,49 @@ export class MockApi {
     return route.fulfill({ status: answer === null ? 204 : 200, headers, json: answer === null ? undefined : answer })
   }
 
+  private platform(key: string, query: URLSearchParams, body: any): any {
+    const s = this.state
+    let m: RegExpMatchArray | null
+    const clubs = () => ({
+      creation: s.clubCreation,
+      clubs: s.clubs.map(({ id, slug, name, shortName }) => ({
+        id, slug, name, shortName, status: s.disabledClubs.includes(id) ? 'DISABLED' : 'ACTIVE', administered: !s.unadministeredClubs.includes(id),
+      })),
+    })
+    const log = (action: string, clubName: string | null, details: string | null) =>
+      s.platformLog.unshift({ id: `l${s.platformLog.length + 1}`, createdAt: '2026-12-14T10:00:00Z', action, actor: this.caller, clubName, details })
+    if (key === 'GET /platform/tenants') return clubs()
+    if (key === 'POST /platform/tenants') {
+      if (s.clubs.some(club => club.name === body.name || club.slug === body.slug)) return new HttpError(409)
+      s.clubs.push({ id: `t${s.clubs.length + 1}`, ...body, vfLogin: false })
+      s.unadministeredClubs.push(s.clubs.at(-1)!.id)
+      log('CLUB_CREATED', body.name, body.slug)
+      return clubs()
+    }
+    if ((m = key.match(/^PUT \/platform\/tenants\/([^/]+)$/))) {
+      Object.assign(s.clubs.find(club => club.id === m![1])!, body)
+      return clubs()
+    }
+    if ((m = key.match(/^PUT \/platform\/tenants\/([^/]+)\/status$/))) {
+      s.disabledClubs = s.disabledClubs.filter(id => id !== m![1]).concat(body.active ? [] : [m[1]!])
+      return clubs()
+    }
+    if (/^POST \/platform\/tenants\/[^/]+\/administrator$/.test(key)) return { clubs: clubs(), invitation: { token: 'first', expiresAt: '2026-12-17T10:00:00Z' } }
+    if (key === 'GET /platform/super-admins') return s.superAdmins
+    if (key === 'POST /platform/super-admins') {
+      const user = s.users.find(item => item.username === body.username)
+      if (!user) return new HttpError(404)
+      s.superAdmins.push({ id: user.id, username: user.username, name: user.fullname ?? user.username, adminAccess: false })
+      return s.superAdmins
+    }
+    if ((m = key.match(/^DELETE \/platform\/super-admins\/([^/]+)$/))) {
+      s.superAdmins = s.superAdmins.filter(admin => admin.id !== m![1])
+      return s.superAdmins
+    }
+    if (key === 'GET /platform/audit-log') return page_(s.platformLog, query)
+    return undefined
+  }
+
   private respond(method: string, path: string, query: URLSearchParams, body: any): any {
     const s = this.state
     const key = `${method} ${path}`
@@ -393,6 +449,11 @@ export class MockApi {
     // a club whose members sign in through Vereinsflieger is never opened by the session of another club
     if (key === 'GET /auth/tenants') {
       return s.clubs.map(({ vfLogin, ...item }) => ({ ...item, current: item.id === s.currentClub, open: item.id === s.currentClub || !vfLogin }))
+    }
+    // the platform, for super administrators only
+    if (path.startsWith('/platform/')) {
+      if (!ROLES[this.caller]?.includes('ROLE_SUPER_ADMIN')) return new HttpError(403)
+      return this.platform(key, query, body)
     }
     if ((m = key.match(/^POST \/auth\/switch-tenant\/([^/]+)$/))) {
       const target = s.clubs.find(item => item.id === m![1])
