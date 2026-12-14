@@ -27,6 +27,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import de.ct.manager.schedule.ScheduleApiApplication;
 import de.ct.manager.schedule.platform.ModuleService;
 import de.ct.manager.schedule.platform.ModuleService.RevokedRight;
+import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -71,6 +72,9 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
 
     @Autowired
     private Tenants tenants;
+
+    @Autowired
+    private JwtUtils jwtUtils;
 
     @Autowired
     private ModuleService moduleService;
@@ -170,6 +174,25 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
             tenants.forEachActive("Test", () -> seen.put(TenantContext.current(), jdbcTemplate.queryForObject("SELECT count(*) FROM maintenance_aircraft", Integer.class)));
         }
         Assertions.assertThat(seen).containsExactlyInAnyOrderEntriesOf(Map.of(TestTenant.ID, 0, OTHER, 1));
+    }
+
+    /** Every club only shows its own memberships, also to the account they belong to. */
+    @Test
+    void testTheOwnClubsAreFoundInEveryClubAndCanBeChangedBetween() throws SQLException {
+        asOwner("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, '" + OTHER + "', '5678')",
+                "INSERT INTO tenant_membership_role (membership_id, role, tenant_id) VALUES ('m-other', 'ROLE_USER', '" + OTHER + "')");
+        org.springframework.http.HttpHeaders headers = createHeadersWithToken(UserRole.ROLE_ADMIN);
+        headers.setBearerAuth(jwtUtils.generateJwtToken(new de.ct.manager.schedule.user.UserDetailsImpl("5678", "admin@test.de", "", List.of()), JwtUtils.LoginMethod.LOCAL));
+
+        String clubs = restTemplate.exchange(createURLWithPort("auth/tenants"), HttpMethod.GET, new HttpEntity<>(headers), String.class).getBody();
+        Assertions.assertThat(objectMapper.readTree(clubs).findValuesAsString("id")).containsExactly(TestTenant.ID, OTHER);
+
+        ResponseEntity<String> there = restTemplate.exchange(createURLWithPort("auth/switch-tenant/" + OTHER), HttpMethod.POST, new HttpEntity<>(headers), String.class);
+        Assertions.assertThat(there.getStatusCode()).as(there.getBody()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(objectMapper.readTree(there.getBody()).get("roles").toString()).isEqualTo("[\"ROLE_USER\"]");
+        headers.setBearerAuth(objectMapper.readTree(there.getBody()).get("token").asString());
+        Assertions.assertThat(restTemplate.exchange(createURLWithPort("maintenance/aircraft"), HttpMethod.GET, new HttpEntity<>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
     }
 
     @Test

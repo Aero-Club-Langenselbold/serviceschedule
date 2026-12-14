@@ -28,6 +28,7 @@ import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.ModuleAccess;
 import jakarta.transaction.Transactional;
@@ -197,8 +198,9 @@ public class UserService {
                 .orElseThrow(() -> new AccessDeniedException("Impersonator is no longer an administrator"));
         log.info("User {} stopped impersonating", impersonator);
 
-        UserDetailsImpl details = memberships.details(admin);
-        return JwtResponse.of(jwtUtils.generateJwtToken(details, jwtUtils.getLoginMethod(token)), details, null);
+        LoginMethod loginMethod = jwtUtils.getLoginMethod(token);
+        UserDetailsImpl details = memberships.details(admin, loginMethod);
+        return JwtResponse.of(jwtUtils.generateJwtToken(details, loginMethod), details, null);
     }
 
     /**

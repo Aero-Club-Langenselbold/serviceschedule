@@ -5,6 +5,7 @@
       <p class="mt-1 mb-6 text-sm text-muted">{{ $t('login.admin.description') }}</p>
       <form class="space-y-5" data-admin-login @submit.prevent="onSubmit">
         <Messages :error-message="errorMessage" :success-message="null" />
+        <ClubSelect v-if="several" v-model="club" :clubs="clubs" :extra="{ label: $t('login.admin.platform'), value: NO_CLUB }" />
         <UFormField :label="$t('login.kiosk.username')">
           <UInput v-model="username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" class="w-full" data-admin-username />
         </UFormField>
@@ -42,7 +43,14 @@ const totp = ref('')
 const working = ref(false)
 const errorMessage = ref<string | null>(null)
 
-const complete = computed(() => !!username.value.trim() && !!password.value && isTotp(totp.value))
+// the club to administer; super administrators also get in without one
+const NO_CLUB = 'none'
+const clubsStore = useClubsStore()
+const { clubs, several } = storeToRefs(clubsStore)
+await clubsStore.fetchClubs()
+const club = ref<string | undefined>(clubs.value.find(item => item.id === lastClub())?.id)
+
+const complete = computed(() => (!several.value || !!club.value) && !!username.value.trim() && !!password.value && isTotp(totp.value))
 
 const onSubmit = async () => {
   if (!complete.value || working.value) {
@@ -51,7 +59,7 @@ const onSubmit = async () => {
   working.value = true
   errorMessage.value = null
   try {
-    await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value) })
+    await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value) }, several.value && club.value !== NO_CLUB ? club.value : undefined)
     await navigateTo('/')
   } catch (error) {
     const reason = error instanceof AdminLoginError ? error.reason : 'unavailable'

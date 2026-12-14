@@ -229,3 +229,29 @@ it ('Offers the winch book in the operations menu to winch drivers only', async 
   // the checklists stay
   expect(items(navMenu)).toContain('/operations')
 })
+
+const accountItems = (navMenu: Awaited<ReturnType<typeof mountSuspended>>) => navMenu.findAllComponents({ name: 'UDropdownMenu' })
+  .flatMap(menu => (menu.props('items') as any[][]).flat()).filter(item => item['data-own-club'])
+
+it ('Offers to change the club to members of several clubs only', async () => {
+  await login({username: "testuser", password: "howwouldiknow"})
+  expect(accountItems(await mountSuspended(NavMenu))).toHaveLength(0)
+
+  const own = [{ id: 't1', name: 'Alpha Club', current: true, open: true }, { id: 't2', name: 'Beta Club', current: false, open: true }, { id: 't3', name: 'Gamma Club', current: false, open: false }]
+  ;(globalThis as any).__ownClubs = own
+  const navMenu = await mountSuspended(NavMenu)
+  await vi.waitFor(() => expect(accountItems(navMenu).map(item => item.label)).toEqual(['Alpha Club', 'Beta Club', 'Gamma Club']))
+  expect(accountItems(navMenu).map(item => item.disabled)).toEqual([true, false, false])
+  expect(accountItems(navMenu)[2].description).toBe('Needs its own login')
+
+  // refused: the session stays in the club
+  ;(globalThis as any).__switchFails = true
+  await accountItems(navMenu)[1].onSelect()
+  expect(useUserStore().session?.token).toBe('testtoken')
+
+  // a club with its own sign in ends the session
+  await accountItems(navMenu)[2].onSelect()
+  expect(useUserStore().isLoggedIn).toBe(false)
+  delete (globalThis as any).__switchFails
+  delete (globalThis as any).__ownClubs
+})

@@ -32,6 +32,9 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.authentication.LoginRequest;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -58,18 +61,20 @@ public class VFConnector {
     private MembershipService memberships;
     private ParticipantRepository participantRepository;
     private PasswordEncoder passwordEncoder;
+    private Tenants tenants;
     private CircuitBreaker circuitBreaker;
     private final ObjectMapper memberListMapper = new ObjectMapper();
 
     /**
-     * Vereinsflieger sessions of the app sign in by username (lower case), kept in memory so a later member import does
+     * Vereinsflieger sessions of the app sign in by club and username (lower case), kept in memory so a later member import does
      * not ask for the credentials again (the 2FA code cannot be reused). Only the access token is kept, never the
      * password. Vereinsflieger ends a session on its own; then the import asks for the credentials again.
      */
     private final Map<String, String> sessions = new ConcurrentHashMap<>();
 
     public VFConnector(RestTemplate restTemplate, @Value("${vf.api.url}") String apiUrl, VFApiKeyStore apiKeyStore, UserRepository userRepository, MembershipService memberships,
-            ParticipantRepository participantRepository, PasswordEncoder passwordEncoder) {
+            ParticipantRepository participantRepository, PasswordEncoder passwordEncoder, Tenants tenants) {
+        this.tenants = tenants;
         this.restTemplate = restTemplate;
         this.apiUrl = apiUrl;
         this.apiKeyStore = apiKeyStore;
@@ -189,7 +194,7 @@ public class VFConnector {
             // save user to db and return user authentication
             Optional<User> user = userRepository.findByUsername(userResponse.getEmail());
             Optional<Participant> participant = participantRepository.findFirstByEmailIgnoreCase(userResponse.getEmail());
-            boolean admin = user.filter(existing -> existing.isSuperAdmin() || memberships.isAdmin(existing)).isPresent();
+            boolean admin = user.filter(existing -> (existing.isSuperAdmin() && !tenants.isShared()) || memberships.isAdmin(existing)).isPresent();
             // Only members with a participant may use the app; administrators are let in anyway so nobody locks them out.
             if (participant.isEmpty() && !admin) {
                 log.warn("VF signin refused for user {}: no participant linked", userResponse.getEmail());
@@ -205,7 +210,7 @@ public class VFConnector {
                 // an account that is no member of this club yet (or any more) becomes one
                 memberships.join(account, name);
             }
-            Collection<? extends GrantedAuthority> authorities = memberships.details(account).getAuthorities();
+            Collection<? extends GrantedAuthority> authorities = memberships.details(account, LoginMethod.VF).getAuthorities();
             log.info("VF user {} authenticated with {}", userResponse.getEmail(), authorities);
 
             // keep the session for the member import (the sign in of an earlier login of the same user is replaced)
@@ -308,7 +313,7 @@ public class VFConnector {
     }
 
     private static String sessionKey(String username) {
-        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        return TenantContext.current() + ":" + (username == null ? "" : username.trim().toLowerCase(Locale.ROOT));
     }
 
     /** {@code user/list} with the given session; 401/403 (as HTTP status or in the body): {@link VFAccessDeniedException}. */

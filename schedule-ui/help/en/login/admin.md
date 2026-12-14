@@ -24,6 +24,8 @@ Use {{t:adminAccess.change}} to replace the password or the app later. You need 
 
 At the bottom of the login window, {{t:login.admin.link}} leads to the admin login. Enter your e-mail address, password and the code from the app. Every code works only once. After five failed attempts the login is locked for 15 minutes.
 
+If several clubs use the application, first choose the club you administer. {{t:login.admin.platform}} is for super administrators who do not want to open a club.
+
 ## A link for other administrators {#invitation}
 
 On the page {{t:nav.users}} you create a link for another administrator with {{t:adminAccess.invitation.button}}:
@@ -31,7 +33,7 @@ On the page {{t:nav.users}} you create a link for another administrator with {{t
 1. Tap {{t:adminAccess.invitation.create}}.
 2. Copy the link and pass it on personally in a secure way. It is shown only this once, the member area does not send e-mails.
 
-The link is valid for 72 hours and works once. Links created by administrators only set up a new access. Only the link of a super administrator can reset an existing one.
+The link is valid for 72 hours and works once. Links created by administrators only set up a new access. Only the link of a super administrator can reset an existing one. Anyone who belongs to several clubs also needs the link of a super administrator.
 
 > Whoever opens the link can set up the access. Do not post it in a group.
 

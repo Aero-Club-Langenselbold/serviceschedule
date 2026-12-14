@@ -24,6 +24,8 @@ Mit {{t:adminAccess.change}} tauschst du später das Passwort oder die App. Daf�
 
 Unten im Anmeldefenster führt {{t:login.admin.link}} zur Admin-Anmeldung. Gib E-Mail-Adresse, Passwort und den Code der App ein. Jeder Code gilt nur einmal. Nach fünf Fehlversuchen ist die Anmeldung 15 Minuten gesperrt.
 
+Nutzen mehrere Vereine die Anwendung, wählst du zuerst den Verein, den du verwaltest. {{t:login.admin.platform}} ist für Super-Admins, die keinen Verein öffnen wollen.
+
 ## Link für andere Administratoren {#invitation}
 
 Auf der Seite {{t:nav.users}} erzeugst du mit {{t:adminAccess.invitation.button}} einen Link für einen anderen Administrator:
@@ -31,7 +33,7 @@ Auf der Seite {{t:nav.users}} erzeugst du mit {{t:adminAccess.invitation.button}
 1. Tippe auf {{t:adminAccess.invitation.create}}.
 2. Kopiere den Link und gib ihn persönlich auf einem sicheren Weg weiter. Er wird nur dieses eine Mal angezeigt, der Mitgliederbereich verschickt keine E-Mails.
 
-Der Link gilt 72 Stunden und nur einmal. Links von Administratoren richten nur einen neuen Zugang ein. Einen vorhandenen Zugang zurücksetzen kann nur der Link eines Super-Admins.
+Der Link gilt 72 Stunden und nur einmal. Links von Administratoren richten nur einen neuen Zugang ein. Einen vorhandenen Zugang zurücksetzen kann nur der Link eines Super-Admins. Auch wer zu mehreren Vereinen gehört, braucht den Link eines Super-Admins.
 
 > Wer den Link öffnet, kann den Zugang einrichten. Schicke ihn nicht in eine Gruppe.
 

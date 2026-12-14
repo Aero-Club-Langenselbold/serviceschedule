@@ -91,6 +91,15 @@ export default defineI18nLocale(async locale => {
         forgot: 'Forgot password?',
         authSecret: 'Authentication Secret (if 2FA is enabled)',
         securityAnswer: 'Answer to the security question',
+        club: {
+          label: 'Club',
+          placeholder: 'Choose a club',
+          choose: 'You are a member of several clubs. Which one do you want to open? This device remembers your choice, you can change it later in your account menu.',
+          missing: 'First choose your club.',
+          back: 'Back',
+          withVereinsflieger: 'Log in with Vereinsflieger',
+          withPassword: 'Log in with your own password'
+        },
         modes: {
           regular: 'Regular',
           kiosk: 'Kiosk'
@@ -111,6 +120,7 @@ export default defineI18nLocale(async locale => {
           code: 'Code of the authenticator app',
           codeHint: 'Six digits. Every code works only once.',
           noAccess: 'No admin access yet? Set it up under "My settings" after a regular sign in or ask another administrator for a link. Lost your password or app: a super administrator can reset the access.',
+          platform: 'Without a club (super administrators only)',
           back: 'Back to the member sign in',
           invalid: 'Wrong e-mail address, password or code – or this account has no admin access.',
           locked: 'Too many failed attempts. Please try again in 15 minutes.',
@@ -294,6 +304,10 @@ export default defineI18nLocale(async locale => {
         passwordMismatch: 'Passwords do not match',
         success: 'Registration successful',
         error: 'Registration failed',
+        clubHint: 'Only clubs whose members log in without Vereinsflieger.',
+        refused: 'Registration failed. Check the e-mail address and the registration key.',
+        refusedKnown: 'If you are already registered in another club, enter the password you use there.',
+        closed: 'This club has no registration, its members log in through Vereinsflieger.'
       },
       nav: {
         login: 'Log in',
@@ -306,6 +320,9 @@ export default defineI18nLocale(async locale => {
         language: 'Choose language',
         profile: 'My settings',
         account: 'Account',
+        club: 'Club',
+        clubSignIn: 'Needs its own login',
+        clubError: 'The club could not be changed.',
         statistics: 'Statistics',
         achievements: 'My trophies',
         notifications: 'Notifications',

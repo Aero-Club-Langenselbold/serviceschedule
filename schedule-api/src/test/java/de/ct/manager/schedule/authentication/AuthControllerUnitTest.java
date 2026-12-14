@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.EnumSet;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.json.JsonCompareMode;
 
 import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractControllerUnitTest;
@@ -54,16 +58,18 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
         when(vfApiKeyStore.securityQuestion()).thenReturn(Optional.of("Lieblingsfarbe?"));
         when(vfApiKeyStore.securityAnswer()).thenReturn(Optional.of("Blau"));
 
+        when(tenants.modules(TestTenant.ID)).thenReturn(EnumSet.of(ClubModule.WINCH));
+
         // the security question belongs to the Vereinsflieger sign in
         when(vfApiKeyStore.isEnabled()).thenReturn(false);
         mockMvc.perform(get("/auth/login-options"))
             .andExpect(status().isOk())
-            .andExpect(content().json("{\"vfLogin\":false,\"securityQuestion\":null}", true));
+            .andExpect(content().json("{\"vfLogin\":false,\"securityQuestion\":null,\"modules\":[\"WINCH\"]}", JsonCompareMode.STRICT));
 
         when(vfApiKeyStore.isEnabled()).thenReturn(true);
         mockMvc.perform(get("/auth/login-options"))
             .andExpect(status().isOk())
-            .andExpect(content().json("{\"vfLogin\":true,\"securityQuestion\":\"Lieblingsfarbe?\"}", true));
+            .andExpect(content().json("{\"vfLogin\":true,\"securityQuestion\":\"Lieblingsfarbe?\",\"modules\":[\"WINCH\"]}", JsonCompareMode.STRICT));
     }
 
     @Test
@@ -149,7 +155,7 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
 
     @Test
     void testSignUpSuccess() throws Exception {
-        when(userRepository.existsByUsername(TEST_ADMIN)).thenReturn(false);
+        when(userRepository.findByUsername(TEST_ADMIN)).thenReturn(Optional.empty());
         when(participantRepository.findByEmail(TEST_ADMIN)).thenReturn(Optional.of(createTestParticipant("4711")));
         when(userRepository.save(any())).thenAnswer(saved -> saved.getArgument(0));
 
@@ -167,7 +173,7 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testRegistrationKeyError() throws Exception {
 
-        when(userRepository.existsByUsername(TEST_ADMIN)).thenReturn(false);
+        when(userRepository.findByUsername(TEST_ADMIN)).thenReturn(Optional.empty());
         when(participantRepository.findByEmail(TEST_ADMIN)).thenReturn(Optional.of(createTestParticipant("4712")));
 
         mockMvc.perform(
@@ -182,7 +188,8 @@ public class AuthControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testSignUpError() throws Exception {
 
-        when(userRepository.existsByUsername(TEST_ADMIN)).thenReturn(true);
+        mockValidAuthentication(UserRole.ROLE_ADMIN);
+        when(participantRepository.findByEmail(TEST_ADMIN)).thenReturn(Optional.of(createTestParticipant("4711")));
 
         mockMvc.perform(
             post("/auth/signup")

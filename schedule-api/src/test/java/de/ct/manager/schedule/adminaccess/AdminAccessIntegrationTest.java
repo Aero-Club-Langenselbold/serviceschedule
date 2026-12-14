@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRole;
@@ -87,6 +88,8 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         service.setClock(Clock.systemUTC());
         jdbcTemplate.update("DELETE FROM tenant_invitation");
         jdbcTemplate.update("DELETE FROM tenant_membership_role");
+        jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
+        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id = 'm-other'");
         jdbcTemplate.update("DELETE FROM auth_user WHERE id = ?", SECOND_ID);
         jdbcTemplate.update("UPDATE auth_user SET totp_secret = NULL, totp_last_step = NULL, super_admin = FALSE, password = ?", originalHash);
         grant(USER_ID, ROLE_USER);
@@ -262,6 +265,94 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(vfApiKeyStore.isUnreadable()).isTrue();
 
         expect(HttpStatus.OK, signIn(SECOND, PASSWORD, Totp.codeAt(secret, now)));
+    }
+
+    // --- several clubs -----------------------------------------------------------------------------------------------
+
+    private static final String OTHER = "other-club";
+
+    /** second@test.de is administrator of both clubs, admin@test.de of the first one. */
+    private void anotherClub() {
+        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, ?, ?)", OTHER, SECOND_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_ADMIN')");
+    }
+
+    private ResponseEntity<String> signIn(String username, String password, String code, String tenant) {
+        return call(HttpMethod.POST, "auth/admin/signin?tenant=" + tenant, null, Map.of("username", username, "password", password, "totp", code));
+    }
+
+    private String clubOf(JsonNode session) {
+        return jwtUtils.getTenantFromJwtToken(session.get("token").asText());
+    }
+
+    @Test
+    void testSignsInToTheChosenClubOnly() {
+        String secret = setUp(SECOND);
+        String adminSecret = setUp(ADMIN);
+        anotherClub();
+
+        Assertions.assertThat(clubOf(json(signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), OTHER)))).isEqualTo(OTHER);
+        nextCode();
+        Assertions.assertThat(clubOf(json(signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), TestTenant.ID)))).isEqualTo(TestTenant.ID);
+        nextCode();
+        // without a club only super administrators, who then have the platform
+        ResponseEntity<String> refused = signIn(SECOND, PASSWORD, Totp.codeAt(secret, now));
+        expect(HttpStatus.UNAUTHORIZED, refused);
+        Assertions.assertThat(signIn(ADMIN, PASSWORD, Totp.codeAt(adminSecret, now), OTHER).getBody()).isEqualTo(refused.getBody());
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
+        JsonNode platform = json(signIn(ADMIN, PASSWORD, Totp.codeAt(adminSecret, now)));
+        Assertions.assertThat(clubOf(platform)).isEmpty();
+        Assertions.assertThat(platform.get("roles")).extracting(JsonNode::asText).containsExactly(ROLE_SUPER_ADMIN);
+        expect(HttpStatus.OK, call(HttpMethod.GET, "platform/super-admins", platform.get("token").asText(), null));
+    }
+
+    @Test
+    void testALockOnlyCountsInItsClub() {
+        String secret = setUp(SECOND);
+        anotherClub();
+        for (int i = 0; i < AdminAccessService.MAX_FAILED_ATTEMPTS; i++) {
+            expect(HttpStatus.UNAUTHORIZED, signIn(SECOND, "wrong", "000000", OTHER));
+        }
+        expect(HttpStatus.TOO_MANY_REQUESTS, signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), OTHER));
+        expect(HttpStatus.OK, signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), TestTenant.ID));
+    }
+
+    @Test
+    void testALinkLeadsIntoItsClub() {
+        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
+        String link = invite(ADMIN, SECOND_ID);
+        JsonNode info = json(check(link));
+        Assertions.assertThat(info.get("changeable").asBoolean()).isTrue();
+        JsonNode session = json(complete(link, PASSWORD, info.get("enrolment")));
+        Assertions.assertThat(clubOf(session)).isEqualTo(TestTenant.ID);
+        Assertions.assertThat(session.get("roles")).extracting(JsonNode::asText).containsExactly(ROLE_ADMIN);
+    }
+
+    /** Otherwise the administrators of one club would get into the other ones through the account. */
+    @Test
+    void testNeitherALinkNorVereinsfliegerSetThePasswordOfAnAccountOtherClubsDependOn() {
+        anotherClub();
+        String link = invite(ADMIN, SECOND_ID);
+        Assertions.assertThat(json(check(link)).get("changeable").asBoolean()).isFalse();
+
+        String token = session(SECOND, LoginMethod.VF);
+        Assertions.assertThat(json(call(HttpMethod.GET, "user/me/admin-access", token, null)).get("passwordRequired").asBoolean()).isTrue();
+        JsonNode enrolment = json(call(HttpMethod.POST, "user/me/admin-access/enrolment", token, null));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.PUT, "user/me/admin-access", token, Map.of("password", PASSWORD, "enrolment", enrolment.get("enrolment").asText(),
+                "totp", Totp.codeAt(enrolment.get("secret").asText(), now))));
+
+        // a super administrator can
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
+        String reset = json(call(HttpMethod.POST, "user/" + SECOND_ID + "/admin-invitation", session(ADMIN, LoginMethod.ADMIN), null)).get("token").asText();
+        JsonNode info = json(check(reset));
+        Assertions.assertThat(info.get("changeable").asBoolean()).isTrue();
+        Assertions.assertThat(clubOf(json(complete(reset, PASSWORD, info.get("enrolment"))))).isEqualTo(TestTenant.ID);
+
+        // and reset it: such a link names no club
+        String second = json(call(HttpMethod.POST, "user/" + SECOND_ID + "/admin-invitation", session(ADMIN, LoginMethod.ADMIN), null)).get("token").asText();
+        nextCode();
+        Assertions.assertThat(clubOf(json(complete(second, PASSWORD, json(check(second)).get("enrolment"))))).isIn(TestTenant.ID, OTHER);
     }
 
     // --- own access --------------------------------------------------------------------------------------------------

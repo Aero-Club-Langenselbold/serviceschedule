@@ -400,6 +400,22 @@ mockNuxtImport('useAPI', () => {
             return { data: {}, error: { value: Object.assign(new Error('unavailable'), { statusCode: 503 }) } }
         } else if (url === '/auth/signin' && options.body.password === 'wrong') {
             return { data: {}, error: { value: Object.assign(new Error('unauthorized'), { statusCode: 401 }) } }
+        } else if (url === '/public/tenants') {
+            // a single club unless a test sets globalThis.__clubs (then also __ownClubs)
+            return { data: { value: (globalThis as any).__clubs ?? [{ id: 't1', slug: 'club', name: 'Testclub', shortName: 'TC', vfLogin: (globalThis as any).__vfLogin === true }] }, error: {} }
+        } else if (url === '/auth/tenants') {
+            return { data: { value: (globalThis as any).__ownClubs ?? [{ id: 't1', slug: 'club', name: 'Testclub', shortName: 'TC', current: true, open: true }] }, error: {} }
+        } else if (url.startsWith('/auth/switch-tenant/')) {
+            return (globalThis as any).__switchFails
+                ? { data: {}, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
+                : { data: { value: { id: '1', username: 'testuser', roles: ['ROLE_USER'], permissions: [], token: 'switchedtoken', type: 'Bearer' } }, error: {} }
+        } else if (url === '/tenant/current') {
+            return (globalThis as any).__modules
+                ? { data: { value: { id: 't1', slug: 'club', name: 'Testclub', shortName: 'TC', primaryColor: null, modules: (globalThis as any).__modules } }, error: {} }
+                : { data: {}, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
+        } else if (url === '/auth/signin' && options.body.username === 'several@example.org' && !options.query?.tenant) {
+            // an account of two clubs: nothing but the clubs to choose from
+            return { data: { value: { tenants: [{ id: 't1', name: 'Alpha Club', shortName: 'A' }, { id: 't2', name: 'Beta Club', shortName: 'B' }] } }, error: {} }
         } else if (url === '/auth/signin') {
             return {
                 data: {
@@ -683,6 +699,8 @@ mockNuxtImport('useAPI', () => {
                 },
                 error: {}
             }
+        } else if (url === '/auth/signup' && options.body.includes('refused@example.org')) {
+            return { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: 400 }) } }
         } else if (url === '/auth/signup') {
             return { data: { value: { message: 'Registration successful' } }, error: {} }
         } else if (url === '/settings/countries') {
@@ -705,8 +723,10 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: (globalThis as any).__serviceRangeDefaults ?? { minAssignments: 2, maxAssignments: 5 } }, error: {} }
         } else if (url === '/auth/login-options') {
             // Vereinsflieger sign in as soon as an API key is set, then with the security question; tests switch it with globalThis.__vfLogin
-            const vfLogin = (globalThis as any).__vfLogin === true
-            return { data: { value: { vfLogin, securityQuestion: vfLogin ? 'Test Question' : null } }, error: {} }
+            // with globalThis.__clubs the club of the query decides, without one nobody signs in through Vereinsflieger
+            const clubs = (globalThis as any).__clubs as { id: string, vfLogin: boolean }[] | undefined
+            const vfLogin = clubs ? clubs.find(club => club.id === options.query?.tenant)?.vfLogin === true : (globalThis as any).__vfLogin === true
+            return { data: { value: { vfLogin, securityQuestion: vfLogin ? 'Test Question' : null, modules: (globalThis as any).__modules ?? null } }, error: {} }
         } else if (url === '/settings/vf-api-key/security-question') {
             const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
             Object.assign(state, { securityQuestion: options.body.question, securityAnswer: options.body.answer })

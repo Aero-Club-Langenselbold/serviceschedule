@@ -137,7 +137,7 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
     void testWithoutKeyMembersSignInLocally() throws Exception {
         Assertions.assertThat(vfLogin()).isFalse();
         // the security question belongs to the Vereinsflieger sign in
-        Assertions.assertThat(exchange(HttpMethod.GET, "auth/login-options", null, null).getBody()).isEqualTo("{\"vfLogin\":false,\"securityQuestion\":null}");
+        Assertions.assertThat(exchange(HttpMethod.GET, "auth/login-options", null, null).getBody()).startsWith("{\"vfLogin\":false,\"securityQuestion\":null,\"modules\":[");
         JsonNode status = status();
         Assertions.assertThat(status.get("source").asText()).isEqualTo("NONE");
         Assertions.assertThat(status.get("encryptionAvailable").asBoolean()).isTrue();
@@ -176,7 +176,8 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         // publicly only that Vereinsflieger is used and the security question, never the answer
         ResponseEntity<String> options = exchange(HttpMethod.GET, "auth/login-options", null, null);
-        Assertions.assertThat(options.getBody()).isEqualTo("{\"vfLogin\":true,\"securityQuestion\":\"Lieblingsfarbe?\"}");
+        Assertions.assertThat(objectMapper.readTree(options.getBody()).propertyNames()).containsExactlyInAnyOrder("vfLogin", "securityQuestion", "modules");
+        Assertions.assertThat(options.getBody()).startsWith("{\"vfLogin\":true,\"securityQuestion\":\"Lieblingsfarbe?\",").doesNotContain("Blau");
     }
 
     @Test

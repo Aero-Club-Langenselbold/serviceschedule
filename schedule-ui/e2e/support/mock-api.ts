@@ -31,6 +31,8 @@ const LOGBOOK_TEXTS = [
   { key: 'ROPE_RETIRED_COMMENT', template: 'Grund: {comment}', required: ['comment'], optional: [], numbers: [] },
 ]
 
+const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
+
 export type RecordedRequest = { method: string, path: string, query: URLSearchParams, body: any }
 
 const ROLES: Record<string, string[]> = {
@@ -135,6 +137,9 @@ function createState() {
     availabilities: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
     vfLogin: false,
+    // the clubs of the installation; with a second one the club has to be chosen. Every account belongs to all of them.
+    clubs: [{ id: 't1', slug: 'verein', name: 'Segelflugverein', shortName: 'SFV', vfLogin: false }] as { id: string, slug: string, name: string, shortName: string, vfLogin: boolean }[],
+    currentClub: 't1',
     adminAccess: false,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
@@ -347,7 +352,7 @@ export class MockApi {
     this.kiosk = kiosk
     this.language = (request.headers()['accept-language'] ?? '').split(/[-,;]/)[0]!.trim().toLowerCase()
     // like the backend: kiosk sessions reach only maintenance, operations and their trophies
-    if (kiosk && !/^\/(maintenance|operations|achievements|auth)(\/|$)/.test(path)) {
+    if (kiosk && !/^\/(maintenance|operations|achievements|auth|tenant|public)(\/|$)/.test(path)) {
       return route.fulfill({ status: 403, headers, json: { error: 'Forbidden' } })
     }
     const answer = this.respond(request.method(), path, url.searchParams, body)
@@ -374,7 +379,25 @@ export class MockApi {
     }
 
     // the security question belongs to the Vereinsflieger sign in
-    if (key === 'GET /auth/login-options') return { vfLogin: s.vfLogin, securityQuestion: s.vfLogin ? s.vfApiKey.securityQuestion : null }
+    const club = s.clubs.find(item => item.id === query.get('tenant'))
+    if (key === 'GET /auth/login-options') {
+      const vfLogin = s.clubs.length > 1 ? !!club?.vfLogin : s.vfLogin
+      return { vfLogin, securityQuestion: vfLogin ? s.vfApiKey.securityQuestion : null, modules: s.clubs.length > 1 && !club ? null : CLUB_MODULES }
+    }
+    if (key === 'GET /public/tenants') return s.clubs.length > 1 ? s.clubs : [{ ...s.clubs[0], vfLogin: s.vfLogin }]
+    if (key === 'GET /tenant/current') return { ...s.clubs.find(item => item.id === s.currentClub), primaryColor: null, modules: CLUB_MODULES }
+    // a club whose members sign in through Vereinsflieger is never opened by the session of another club
+    if (key === 'GET /auth/tenants') {
+      return s.clubs.map(({ vfLogin, ...item }) => ({ ...item, current: item.id === s.currentClub, open: item.id === s.currentClub || !vfLogin }))
+    }
+    if ((m = key.match(/^POST \/auth\/switch-tenant\/([^/]+)$/))) {
+      const target = s.clubs.find(item => item.id === m![1])
+      if (!target) return new HttpError(404)
+      if (target.vfLogin) return new HttpError(409)
+      s.currentClub = target.id
+      const role = this.caller.split('@')[0] as Role
+      return { ...sessionFor(role).user, ...sessionFor(role).session }
+    }
     // write only like the backend: the test sign in fails for the password 'wrong'; without security question 428
     if (key === 'GET /settings/vf-api-key') return s.vfApiKey
     if (key === 'PUT /settings/vf-api-key/security-question') {
@@ -396,6 +419,11 @@ export class MockApi {
     if (key === 'POST /auth/signin') {
       const roles = ROLES[body.username]
       if (!roles || body.password === 'wrong') return new HttpError(401)
+      if (s.clubs.length > 1) {
+        const local = s.clubs.filter(item => !item.vfLogin)
+        if (!club && local.length > 1) return { tenants: local.map(({ id, name, shortName }) => ({ id, name, shortName })) }
+        s.currentClub = (club ?? local[0])!.id
+      }
       return { id: `u-${body.username}`, username: body.username, roles, token: 'token', type: 'Bearer' }
     }
     // kiosk: PIN 123456 for every known user except nobody (no PIN set), 999999 stands for a locked account

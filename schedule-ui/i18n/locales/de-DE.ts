@@ -91,6 +91,15 @@ export default defineI18nLocale(async locale => {
         forgot: 'Passwort vergessen?',
         authSecret: 'Sicherheitscode (bei aktivierter 2FA)',
         securityAnswer: 'Antwort auf Sicherheitsfrage',
+        club: {
+          label: 'Verein',
+          placeholder: 'Verein wählen',
+          choose: 'Du bist in mehreren Vereinen Mitglied. In welchen möchtest du? Dieses Gerät merkt sich die Wahl, wechseln kannst du später über dein Benutzerkonto.',
+          missing: 'Wähle zuerst deinen Verein.',
+          back: 'Zurück',
+          withVereinsflieger: 'Mit Vereinsflieger anmelden',
+          withPassword: 'Mit eigenem Passwort anmelden'
+        },
         modes: {
           regular: 'Regulär',
           kiosk: 'Kiosk'
@@ -111,6 +120,7 @@ export default defineI18nLocale(async locale => {
           code: 'Code der Authenticator-App',
           codeHint: 'Sechs Ziffern. Jeder Code gilt nur einmal.',
           noAccess: 'Noch kein Admin-Zugang? Richte ihn nach einer regulären Anmeldung unter „Meine Einstellungen“ ein oder lass dir von einem anderen Administrator einen Link geben. Passwort oder App verloren: Ein Super-Admin kann den Zugang zurücksetzen.',
+          platform: 'Ohne Verein (nur Super-Admins)',
           back: 'Zur Mitglieder-Anmeldung',
           invalid: 'E-Mail-Adresse, Passwort oder Code falsch – oder für dieses Konto gibt es keinen Admin-Zugang.',
           locked: 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.',
@@ -294,6 +304,10 @@ export default defineI18nLocale(async locale => {
         passwordMismatch: 'Passwörter stimmen nicht überein',
         success: 'Registrierung erfolgreich',
         error: 'Registrierung fehlgeschlagen',
+        clubHint: 'Nur Vereine, deren Mitglieder sich ohne Vereinsflieger anmelden.',
+        refused: 'Registrierung fehlgeschlagen. Prüfe E-Mail-Adresse und Registrierungsschlüssel.',
+        refusedKnown: 'Bist du schon in einem anderen Verein registriert, gib das Passwort an, das du dort verwendest.',
+        closed: 'Dieser Verein hat keine Registrierung, seine Mitglieder melden sich über Vereinsflieger an.'
       },
       nav: {
         login: 'Anmelden',
@@ -306,6 +320,9 @@ export default defineI18nLocale(async locale => {
         language: 'Sprache wählen',
         profile: 'Meine Einstellungen',
         account: 'Benutzerkonto',
+        club: 'Verein',
+        clubSignIn: 'Eigene Anmeldung nötig',
+        clubError: 'Der Verein konnte nicht gewechselt werden.',
         statistics: 'Statistik',
         achievements: 'Meine Trophäen',
         notifications: 'Benachrichtigungen',

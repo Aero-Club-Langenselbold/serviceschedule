@@ -38,6 +38,7 @@
 
 <script lang="ts" setup>
 import logo from '~/assets/logo.png'
+import type { OwnClub } from '~/stores/clubs'
 
 const route = useRoute()
 const { t, setLocale, locale } = useI18n()
@@ -45,8 +46,8 @@ const localeStore = useLocaleStore()
 const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
-const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, user } = storeToRefs(userStore)
+const { logout, hasRole, stopImpersonation, switchClub } = userStore
+const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, user, session } = storeToRefs(userStore)
 const toast = useToast()
 
 const leaveImpersonation = async () => {
@@ -164,6 +165,28 @@ const barMenu = computed(() => menu.value.map(({ iconOnly, ...item }) => iconOnl
   ? { ...item, title: item.label, ui: { linkLabel: 'sr-only' } }
   : item))
 
+const clubsStore = useClubsStore()
+const { own } = storeToRefs(clubsStore)
+// asked anew with every session (sign in, sign out, working as another user)
+watch(() => session.value?.token, () => clubsStore.fetchOwn(), { immediate: true })
+
+const changeClub = async (club: OwnClub) => {
+  if (!club.open) {
+    // the club has its own sign in (Vereinsflieger)
+    await logout()
+    await navigateTo({ path: '/login', query: { club: club.id } })
+    return
+  }
+  try {
+    await switchClub(club.id)
+  } catch {
+    toast.add({ title: t('nav.clubError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  // a full start, so that no page or store keeps anything of the former club
+  reloadNuxtApp({ path: '/', force: true })
+}
+
 const { achievementsEnabled } = useAchievements()
 
 // The username opens the personal settings (kiosk PIN); the trophies follow while the feature is switched on.
@@ -172,6 +195,18 @@ const account = computed(() => [
     { label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true },
     ...(achievementsEnabled.value ? [{ label: t('nav.achievements'), icon: 'i-lucide-trophy', to: '/achievements', 'data-achievements-link': true }] : [])
   ],
+  // only for members of several clubs
+  ...(own.value.length > 1 ? [[
+    { label: t('nav.club'), type: 'label' },
+    ...own.value.map(club => ({
+      label: club.name,
+      icon: club.current ? 'i-lucide-check' : 'i-lucide-building-2',
+      description: club.current || club.open ? undefined : t('nav.clubSignIn'),
+      disabled: club.current,
+      'data-own-club': club.id,
+      onSelect: () => changeClub(club)
+    }))
+  ]] : []),
   [{
     label: t('nav.logout'),
     icon: 'i-lucide-log-out',

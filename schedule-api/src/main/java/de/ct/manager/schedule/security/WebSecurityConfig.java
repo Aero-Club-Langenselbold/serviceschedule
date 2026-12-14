@@ -19,6 +19,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -30,6 +31,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.cors.CorsConfiguration;
@@ -145,7 +147,9 @@ public class WebSecurityConfig {
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth ->
-                auth.requestMatchers("/auth/**").permitAll()
+                // the own clubs of the signed in account: not for kiosk sessions, which keep the club of the tablet
+                auth.requestMatchers("/auth/tenants", "/auth/switch-tenant/**").access(regularSession())
+                    .requestMatchers("/auth/**", "/public/**").permitAll()
                     .requestMatchers("/swagger-ui/**").permitAll()
                     .requestMatchers("/api-docs/**").permitAll()
                     .requestMatchers("/actuator/**").permitAll()
@@ -154,9 +158,7 @@ public class WebSecurityConfig {
                     // kiosk sessions (shared tablet) reach only maintenance, operations, their own trophies and what their club uses, every other API is
                     // closed to them (granting trophies needs ROLE_ADMIN, which kiosk sessions never have)
                     .requestMatchers("/maintenance/**", "/operations/**", "/achievements/**", "/tenant/current").authenticated()
-                    .anyRequest().access(AuthorizationManagers.allOf(
-                        AuthenticatedAuthorizationManager.authenticated(),
-                        AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(UserDetailsImpl.KIOSK))))
+                    .anyRequest().access(regularSession())
             );
 
         http.authenticationProvider(authenticationProvider());
@@ -164,5 +166,11 @@ public class WebSecurityConfig {
         http.addFilterBefore(authenticationJwtTokenFilter(jwtUtils), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> regularSession() {
+        return AuthorizationManagers.allOf(
+                AuthenticatedAuthorizationManager.authenticated(),
+                AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(UserDetailsImpl.KIOSK)));
     }
 }

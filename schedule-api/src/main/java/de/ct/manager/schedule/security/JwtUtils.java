@@ -31,8 +31,8 @@ public class JwtUtils {
     private static final String TENANT_CLAIM = "tenant";
     private static final String LOGIN_METHOD_CLAIM = "loginMethod";
 
-    /** How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions have their own claim. */
-    public enum LoginMethod { LOCAL, VF, ADMIN }
+    /** How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions also have their own claim. */
+    public enum LoginMethod { LOCAL, VF, ADMIN, KIOSK }
 
     @Value("${app.jwtSecret}")
     private String jwtSecret;
@@ -88,6 +88,7 @@ public class JwtUtils {
                 .subject(user.getUsername())
                 .claim(TENANT_CLAIM, tenantClaim())
                 .claim(KIOSK_CLAIM, true)
+                .claim(LOGIN_METHOD_CLAIM, claimOf(LoginMethod.KIOSK))
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtKioskExpirationMs))
                 .signWith(getSecretKey())

@@ -58,11 +58,12 @@ test.describe('Registrierung', () => {
     expect(body).toMatchObject({ username: 'neu@example.org', password: 'Passwort1', registrationKey: 'KEY-1' })
   })
 
-  test('zeigt die Fehlermeldung des Servers', async ({ page, api }) => {
+  test('erklärt, was bei einer abgelehnten Registrierung zu prüfen ist', async ({ page, api }) => {
     api.fail('POST', /^\/auth\/signup$/, 400, { message: 'Schlüssel ungültig' })
     await page.goto('/register')
     await fillForm(page)
     await submit(page).click()
-    await expect(page.getByText('Schlüssel ungültig')).toBeVisible()
+    await expect(page.getByText('Prüfe E-Mail-Adresse und Registrierungsschlüssel.')).toBeVisible()
+    await expect(page.getByText('in einem anderen Verein')).toHaveCount(0)
   })
 })

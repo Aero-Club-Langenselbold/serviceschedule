@@ -2,7 +2,6 @@ package de.ct.manager.schedule.authentication;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Sign in through the kiosk mode with e-mail address and PIN. Works the same with and without the Vereinsflieger login,
- * the PIN is checked locally (users set it after a regular sign in). Users without PIN cannot sign in this way.
+ * the PIN is the one of the club and checked locally (users set it after a regular sign in). Users without PIN cannot sign in this way.
  * A PIN has only a million combinations, so a user is locked out of the kiosk sign in for a while after a few
  * failed attempts.
  */
@@ -46,7 +45,7 @@ public class KioskAuthService {
 
     public JwtResponse signIn(KioskLoginRequest request) {
         String username = request.username().trim();
-        String key = username.toLowerCase(Locale.ROOT);
+        String key = SignInAttempts.key(username);
         attempts.requireUnlocked(key, clock);
 
         User user = userRepository.findByUsername(username).orElse(null);

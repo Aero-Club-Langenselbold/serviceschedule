@@ -26,6 +26,15 @@ Der Verein entscheidet, wie sich die Mitglieder anmelden. Du erkennst es am Anme
 
 Ohne Vereinsflieger meldest du dich mit deiner E-Mail-Adresse und deinem Passwort an. Beim ersten Mal musst du dich [registrieren](help:login/register).
 
+## Wenn mehrere Vereine die Anwendung nutzen {#clubs}
+
+Nutzt nur dein Verein die Anwendung, wirst du nie nach dem Verein gefragt. Sonst gilt:
+
+- **Mit eigenem Passwort:** Melde dich an wie beschrieben. Bist du in mehreren Vereinen Mitglied, wählst du danach den Verein. Das Gerät merkt sich die Wahl und öffnet beim nächsten Mal gleich diesen Verein.
+- **Mit Vereinsflieger:** Tippe auf {{t:login.club.withVereinsflieger}} und wähle zuerst den Verein. Erst dann erscheint seine Sicherheitsfrage. Mit {{t:login.club.withPassword}} kommst du zurück.
+
+Wie du später wechselst, steht unter [Verein wechseln](help:start/profile#club).
+
 ## Wenn es nicht klappt {#problems}
 
 - **{{t:error.credentials}}:** Benutzername, Passwort, Antwort oder Code stimmen nicht. Der Code gilt nur kurz, warte im Zweifel auf den nächsten.

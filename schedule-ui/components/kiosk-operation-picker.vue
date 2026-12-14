@@ -3,7 +3,7 @@
   <div class="@container">
     <div role="radiogroup" :aria-label="$t('kiosk.operations.label')" class="grid gap-2 @lg:grid-cols-3" data-kiosk-operations>
       <button
-        v-for="item in KIOSK_OPERATIONS"
+        v-for="item in availableKioskOperations(modules)"
         :key="item.value"
         type="button"
         role="radio"
@@ -26,4 +26,6 @@
 <script lang="ts" setup>
 // Picks the operation of a kiosk tablet; the caller keeps it (useKioskOperation stores it in the cookie of the device).
 const model = defineModel<KioskOperation | null>({ default: null })
+// only the operations of the modules the club uses; all while they are unknown
+defineProps<{ modules?: string[] | null }>()
 </script>

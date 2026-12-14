@@ -3,12 +3,14 @@ package de.ct.manager.schedule.authentication;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -34,6 +36,14 @@ public class SignInAttempts {
         this.name = name;
         this.maxFailures = maxFailures;
         this.lockDuration = lockDuration;
+    }
+
+    /**
+     * The key of an account in the club of the request: a lock in one club must not tell (nor hinder) anybody in another
+     * one.
+     */
+    public static String key(String username) {
+        return TenantContext.current() + ":" + username.toLowerCase(Locale.ROOT);
     }
 
     public void requireUnlocked(String key, Clock clock) {

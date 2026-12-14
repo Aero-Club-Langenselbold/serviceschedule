@@ -26,6 +26,15 @@ The club decides how its members log in. The login window tells you: if there is
 
 Without Vereinsflieger you log in with your e-mail address and your password. The first time, you have to [register](help:login/register).
 
+## When several clubs use the application {#clubs}
+
+If only your club uses the application, you are never asked for the club. Otherwise:
+
+- **With your own password:** Log in as described. If you are a member of several clubs, you choose the club afterwards. The device remembers your choice and opens this club right away the next time.
+- **With Vereinsflieger:** Tap {{t:login.club.withVereinsflieger}} and choose the club first. Its security question only appears after that. {{t:login.club.withPassword}} takes you back.
+
+How to change later is described under [Changing the club](help:start/profile#club).
+
 ## If it does not work {#problems}
 
 - **{{t:error.credentials}}:** The user name, password, answer or code is wrong. A code is only valid for a short time, so wait for the next one if in doubt.

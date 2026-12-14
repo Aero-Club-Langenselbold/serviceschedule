@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.security;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -10,9 +11,12 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.NoMembershipException;
+import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,7 +28,10 @@ import lombok.extern.slf4j.Slf4j;
  * Signs the request in with its token and sets the club of the session ({@link TenantContext}) for the rest of the
  * request. Roles and rights are read anew each time from the membership in this club.
  * <p>
- * Who is not signed in has a club only on the way in ({@code /auth/**}), see {@link Tenants#onlyActive()}.
+ * On the way in ({@code /auth/**}) a session does not count: the club is the one the request names
+ * ({@link #CLUB_PARAMETER}), else the only one there is ({@link Tenants#onlyActive()}). A parameter and no field of the
+ * body, because the club has to be known before the Hibernate session opens. The own clubs of an account
+ * ({@code /auth/tenants}, {@code /auth/switch-tenant}) need a session like everything else.
  */
 @Slf4j
 public class AuthTokenFilter extends OncePerRequestFilter {
@@ -32,7 +39,11 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     /** Tells the user interface that the session is of no use any more, unlike a missing right. */
     static final String NO_ACCESS_CODE = "TENANT_ACCESS";
 
-    private static final String SIGN_IN_PATHS = "/auth/";
+    /** The id of the club to sign in to. */
+    public static final String CLUB_PARAMETER = "tenant";
+
+    private static final List<String> SIGN_IN_PATHS = List.of("/auth/", "/public/");
+    private static final List<String> SESSION_PATHS = List.of("/auth/tenants", "/auth/switch-tenant/");
 
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
@@ -51,16 +62,20 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain)
             throws ServletException, IOException {
-        boolean signIn = request.getServletPath().startsWith(SIGN_IN_PATHS);
+        String path = request.getServletPath();
+        if (SIGN_IN_PATHS.stream().anyMatch(path::startsWith) && SESSION_PATHS.stream().noneMatch(path::startsWith)) {
+            try (var club = TenantContext.enter(signInClub(request))) {
+                filterChain.doFilter(request, response);
+            }
+            return;
+        }
         Session session = null;
         try {
             session = sessionOf(parseJwt(request));
         } catch (NoMembershipException e) {
             log.info("Session refused: {}", e.getMessage());
-            if (!signIn) {
-                refuse(response);
-                return;
-            }
+            refuse(response);
+            return;
         } catch (Exception e) {
             log.error("Cannot set user authentication: {}", e.getMessage());
         }
@@ -73,20 +88,26 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             try (var club = TenantContext.enter(session.tenantId())) {
                 filterChain.doFilter(request, response);
             }
-        } else if (signIn) {
-            try (var club = TenantContext.enter(tenants.onlyActive().orElse(null))) {
-                filterChain.doFilter(request, response);
-            }
         } else {
             // the alarm system signs in with its passphrase, AlarmPassphraseFilter has set its club
             filterChain.doFilter(request, response);
         }
     }
 
+    /** A club that does not exist (any more) is none, nobody gets into it. */
+    private String signInClub(HttpServletRequest request) {
+        String wanted = request.getParameter(CLUB_PARAMETER);
+        if (StringUtils.hasText(wanted)) {
+            return tenants.isActive(wanted) ? wanted : null;
+        }
+        return tenants.onlyActive().orElse(null);
+    }
+
     /**
      * The session of a valid token, null without one. Tokens from before the clubs do not count, their users sign in
      * again. {@link NoMembershipException} if the membership ended or the club is not active; super administrators then
-     * still have the platform, but not through the kiosk or somebody working as them.
+     * still have the platform, but not through the kiosk, somebody working as them or the Vereinsflieger of a club that
+     * shares the installation ({@link MembershipService#details(User, LoginMethod)}).
      */
     private Session sessionOf(String jwt) {
         if (jwt == null || !jwtUtils.validateJwtToken(jwt)) {
@@ -102,8 +123,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         try (var club = TenantContext.enter(tenants.isActive(tenantId) ? tenantId : null)) {
             user = (UserDetailsImpl) userDetailsService.loadUserByUsername(jwtUtils.getUserNameFromJwtToken(jwt));
         }
+        boolean withoutPlatform = kiosk || impersonated || (jwtUtils.getLoginMethod(jwt) == LoginMethod.VF && tenants.isShared());
         if (user.isPlatformOnly()) {
-            if (kiosk || impersonated) {
+            if (withoutPlatform) {
                 throw new NoMembershipException(user.getUsername());
             }
             return new Session(user, null);
@@ -111,7 +133,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         if (kiosk) {
             // kiosk sessions keep only the rights of a plain member, whatever the user holds
             user = UserDetailsImpl.kiosk(user);
-        } else if (impersonated) {
+        } else if (withoutPlatform) {
             // working as another user never carries the platform role, even if the user got it meanwhile
             user = UserDetailsImpl.withoutSuperAdmin(user);
         }

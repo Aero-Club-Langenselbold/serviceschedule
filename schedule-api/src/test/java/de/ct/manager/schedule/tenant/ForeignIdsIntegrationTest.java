@@ -62,6 +62,9 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
             "GET /maintenance/winch/days/{date}", "PUT /maintenance/winch/days/{date}/remark", "POST /maintenance/winch/days/{date}/trainings",
             "POST /maintenance/winch/settings/{kind}", "PUT /maintenance/winch/settings/{kind}/order",
             "PUT /platform/super-admins/{userId}", "DELETE /platform/super-admins/{userId}",
+            // the own clubs of an account, ClubSignInIntegrationTest
+            "POST /auth/switch-tenant/{id}", "GET /public/tenants/{slug}/branding", "GET /public/tenants/{slug}/branding/logo",
+            "GET /public/tenants/{slug}/branding/favicon",
             "GET /request/fetch/{id}", "DELETE /request/delete/{id}", "PUT /request/{id}/status",
             "GET /request/{requestId}/comments", "POST /request/{requestId}/comments");
 

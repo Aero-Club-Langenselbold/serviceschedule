@@ -13,14 +13,19 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.Tenants;
+
 /** The accounts as members of the current club: who is one, their roles and rights there and their name. */
 @Service
 public class MembershipService {
 
     private final TenantMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final Tenants tenants;
 
-    public MembershipService(TenantMembershipRepository membershipRepository, UserRepository userRepository) {
+    public MembershipService(TenantMembershipRepository membershipRepository, UserRepository userRepository, Tenants tenants) {
+        this.tenants = tenants;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
     }
@@ -42,6 +47,17 @@ public class MembershipService {
     @Transactional(readOnly = true)
     public UserDetailsImpl details(User user) {
         return UserDetailsImpl.build(user, find(user).orElse(null));
+    }
+
+    /**
+     * The same for a session: the Vereinsflieger of a club only vouches for its own members. Its administrators decide who
+     * has which e-mail address there, so as soon as clubs share the installation such a session never holds the platform
+     * role; super administrators use the admin sign in.
+     */
+    @Transactional(readOnly = true)
+    public UserDetailsImpl details(User user, LoginMethod loginMethod) {
+        UserDetailsImpl details = details(user);
+        return loginMethod == LoginMethod.VF && tenants.isShared() ? UserDetailsImpl.withoutSuperAdmin(details) : details;
     }
 
     /** Creates an account that is a plain member of the current club. */

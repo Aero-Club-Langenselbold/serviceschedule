@@ -4,6 +4,7 @@
       <h1 class="mb-6 text-2xl font-semibold tracking-tight text-highlighted">{{ $t('register.title') }}</h1>
       <form class="space-y-5" @submit.prevent="onSubmit">
         <Messages :errorMessage="errorMessage" :successMessage="successMessage" />
+        <ClubSelect v-if="several" v-model="club" :clubs="localClubs" :help="$t('register.clubHint')" @update:model-value="checkPassword" />
         <UFormField :label="$t('register.username')">
           <UInput v-model="register.username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" class="w-full" @update:modelValue="checkPassword" />
         </UFormField>
@@ -47,6 +48,13 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+// clubs whose members sign in through Vereinsflieger have no registration
+const clubsStore = useClubsStore()
+const { clubs, several } = storeToRefs(clubsStore)
+await clubsStore.fetchClubs()
+const localClubs = computed(() => clubs.value.filter(item => !item.vfLogin))
+const club = ref<string | undefined>(localClubs.value.length === 1 ? localClubs.value[0]!.id : localClubs.value.find(item => item.id === lastClub())?.id)
+
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 const show = ref(false)
@@ -75,16 +83,19 @@ const checkPassword = () => {
   } else {
     passwordError.value = undefined
   }
-  registerEnabled.value = passwordError.value === undefined && register.value.username !== '' && register.value.password !== '' && register.value.registrationKey !== '' && register.value.confirmPassword !== ''
+  registerEnabled.value = passwordError.value === undefined && register.value.username !== '' && register.value.password !== '' && register.value.registrationKey !== '' && register.value.confirmPassword !== '' && (!several.value || !!club.value)
 }
 
 const onSubmit = async () => {
   try {
-    const { data: registerData, error: registerError } = await useAPI('/auth/signup', { method: 'POST', body: JSON.stringify(register.value) })
+    const { data: registerData, error: registerError } = await useAPI('/auth/signup', { method: 'POST', body: JSON.stringify(register.value), ...clubQuery(several.value ? club.value : null) })
 
     if (registerError.value && registerError.value?.statusCode !== 200) {
-      errorMessage.value = registerError.value?.data.message
+      // the backend does not tell what was wrong, the text names everything it may be
+      errorMessage.value = registerError.value.statusCode === 409 ? t('register.closed')
+        : several.value ? `${t('register.refused')} ${t('register.refusedKnown')}` : t('register.refused')
     } else {
+      errorMessage.value = null
       successMessage.value = t('register.success')
     }
 

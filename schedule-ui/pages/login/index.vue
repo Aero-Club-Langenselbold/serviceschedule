@@ -15,9 +15,10 @@
       <form v-if="mode === 'kiosk'" class="space-y-5" data-kiosk-login @submit.prevent="onKioskSubmit">
         <Messages :errorMessage="loginError" :successMessage="successMessage" />
         <p class="text-sm text-muted">{{ $t('login.kiosk.hint') }}</p>
+        <ClubSelect v-if="several" v-model="kioskClub" :clubs="clubs" size="xl" />
         <!-- the operation belongs to the device (cookie), not to the member: preselected on the next sign in -->
         <UFormField :label="$t('kiosk.operations.label')" :help="$t('kiosk.operations.hint')">
-          <KioskOperationPicker v-model="kioskOperation" />
+          <KioskOperationPicker v-model="kioskOperation" :modules="modules" />
         </UFormField>
         <UFormField :label="$t('login.kiosk.username')">
           <UInput v-model="kioskCredentials.username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" size="xl" class="w-full" data-kiosk-username />
@@ -37,8 +38,19 @@
         </UFormField>
         <UButton block size="xl" icon="i-lucide-tablet-smartphone" :label="$t('login.kiosk.submit')" type="submit" :loading="working" :disabled="!kioskComplete" />
       </form>
+      <!-- the password is right and the account belongs to several clubs -->
+      <div v-else-if="choices" class="space-y-5" data-club-choice>
+        <Messages :errorMessage="loginError" :successMessage="null" />
+        <p class="text-sm text-muted">{{ $t('login.club.choose') }}</p>
+        <UButton
+          v-for="club in choices" :key="club.id" block size="xl" color="neutral" variant="outline" icon="i-lucide-building-2" trailing-icon="i-lucide-chevron-right"
+          :label="club.name" :ui="{ label: 'grow text-left' }" :disabled="working" :data-club="club.id" @click="signIn(club.id)"
+        />
+        <UButton block variant="link" color="neutral" icon="i-lucide-arrow-left" :label="$t('login.club.back')" @click="leaveChoice" />
+      </div>
       <form v-else class="space-y-5" @submit.prevent="onSubmit">
         <Messages :errorMessage="loginError" :successMessage="successMessage" />
+        <ClubSelect v-if="several && throughVf" v-model="vfClub" :clubs="vfClubs" />
         <UFormField :label="$t('login.username')">
           <UInput v-model="credentials.username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" class="w-full" />
         </UFormField>
@@ -63,12 +75,12 @@
         <UFormField v-if="vfLogin" :label="$t('login.authSecret')">
           <UInput v-model="credentials.authSecret" type="text" inputmode="numeric" autocomplete="one-time-code" trailing-icon="i-lucide-key" class="w-full" />
         </UFormField>
-        <div v-if="!vfLogin" class="text-right text-sm">
+        <div v-if="!throughVf" class="text-right text-sm">
           <ULink to="#">{{ $t('login.forgot') }}</ULink>
         </div>
-        <UButton block size="lg" :label="$t('login.submit')" type="submit" :loading="working" />
+        <UButton block size="lg" :label="$t('login.submit')" type="submit" :loading="working" :disabled="several && throughVf && !vfClub" />
         <UButton
-          v-if="!vfLogin"
+          v-if="!throughVf"
           block
           size="lg"
           icon="i-lucide-user-plus"
@@ -76,6 +88,12 @@
           variant="outline"
           :label="$t('login.register')"
           to="/register"
+        />
+        <!-- clubs with and without Vereinsflieger share the installation -->
+        <UButton
+          v-if="several && vfClubs.length && localClubs.length"
+          block size="lg" color="neutral" variant="outline" :icon="throughVf ? 'i-lucide-key-round' : 'i-lucide-plane'"
+          :label="throughVf ? $t('login.club.withPassword') : $t('login.club.withVereinsflieger')" data-login-method @click="changeMethod"
         />
         <div class="border-t border-default pt-4 text-center text-sm">
           <ULink to="/login/admin" data-admin-login-link>{{ $t('login.admin.link') }}</ULink>
@@ -86,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { KioskLoginError, LoginError } from '~/stores/user'
+import { KioskLoginError, LoginError, type ClubChoice } from '~/stores/user'
 import type { LoginMode } from '~/composables/useKiosk'
 
 definePageMeta({
@@ -94,15 +112,39 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+const route = useRoute()
 const loginError = ref<string | null>(null)
 const userStore = useUserStore()
 const { login, loginKiosk } = userStore
 const { isLoggedIn } = storeToRefs(userStore)
-// Vereinsflieger sign in as soon as an API key is set (decided by the backend), then with security question and 2FA code
-const loginOptionsStore = useLoginOptionsStore()
-const { vfLogin, securityQuestion } = storeToRefs(loginOptionsStore)
 
-await loginOptionsStore.fetchLoginOptions()
+const clubsStore = useClubsStore()
+const { clubs, several } = storeToRefs(clubsStore)
+await clubsStore.fetchClubs()
+const vfClubs = computed(() => clubs.value.filter(club => club.vfLogin))
+const localClubs = computed(() => clubs.value.filter(club => !club.vfLogin))
+
+// the club to start with: the one changing to from another club (needs its own sign in), else the last one of the device
+const preferredClub = clubs.value.find(club => club.id === route.query.club) ?? clubs.value.find(club => club.id === lastClub())
+const vfClub = ref<string | undefined>(preferredClub?.vfLogin ? preferredClub.id : vfClubs.value.length === 1 ? vfClubs.value[0]!.id : undefined)
+const kioskClub = ref<string | undefined>(preferredClub?.id)
+
+// With one club the backend decides between Vereinsflieger (an API key is set) and local password. With several the
+// member does: the local sign in finds the clubs of the account, Vereinsflieger needs the club first.
+const method = ref<'local' | 'vf'>(preferredClub?.vfLogin || !localClubs.value.length ? 'vf' : 'local')
+
+const loginOptionsStore = useLoginOptionsStore()
+const { vfLogin, securityQuestion, modules } = storeToRefs(loginOptionsStore)
+const throughVf = computed(() => several.value ? method.value === 'vf' : vfLogin.value)
+
+const mode = ref<LoginMode>(storedLoginMode())
+/** The club whose options are shown; null: the only one, or with several the local sign in. */
+const optionsClub = computed(() => !several.value ? null
+  : mode.value === 'kiosk' ? kioskClub.value ?? null
+    : method.value === 'vf' ? vfClub.value ?? null : null)
+
+await loginOptionsStore.fetchLoginOptions(optionsClub.value)
+watch(optionsClub, club => loginOptionsStore.fetchLoginOptions(club))
 
 const credentials = reactive({
   username: ref<string | number>(''),
@@ -111,26 +153,52 @@ const credentials = reactive({
   securityAnswer: ref<string | number>('')
 })
 
+// only after the local sign in of an account with several clubs
+const choices = ref<ClubChoice[] | null>(null)
+
+const leaveChoice = () => {
+  choices.value = null
+  credentials.password = ''
+  loginError.value = null
+}
+
+const changeMethod = () => {
+  method.value = throughVf.value ? 'local' : 'vf'
+  loginError.value = null
+}
+
 const onSubmit = async () => {
+  if (several.value && throughVf.value && !vfClub.value) {
+    return
+  }
+  await signIn(several.value && throughVf.value ? vfClub.value : undefined)
+}
+
+/** Without a club several ones may come back to choose from; the last one of the device is taken right away. */
+const signIn = async (club?: string) => {
   working.value = true
-  await login(credentials)
-  .then(async () => {
-    if (isLoggedIn.value) {
+  loginError.value = null
+  try {
+    let found = await login(credentials, club)
+    const last = found?.find(choice => choice.id === lastClub())
+    if (last) {
+      found = await login(credentials, last.id)
+    }
+    if (found) {
+      choices.value = found
+    } else if (isLoggedIn.value) {
       await navigateTo('/')
     }
-  })
-  .catch((error) => {
-    // Log the error
+  } catch (error) {
     console.error('Login error:', error)
     const reason = error instanceof LoginError ? error.reason : 'invalid'
     loginError.value = reason === 'noParticipant' ? t('error.noParticipant') : reason === 'unavailable' ? t('error.signInUnavailable') : t('error.credentials')
-  })
+  }
   working.value = false
 }
 
 // Kiosk mode: e-mail address and PIN only, no password, security question or Vereinsflieger 2FA code; the PIN is
 // checked locally, so it works with and without the Vereinsflieger login.
-const mode = ref<LoginMode>(storedLoginMode())
 useHelpTopic(() => mode.value === 'kiosk' ? 'login/kiosk' : 'login/regular')
 watch(mode, (value) => {
   storeLoginMode(value)
@@ -146,14 +214,21 @@ const kioskCredentials = reactive({ username: '' })
 const pin = ref<(number | undefined)[]>([])
 const pinValue = computed(() => pin.value.map(digit => digit ?? '').join(''))
 const kioskOperation = useKioskOperation()
-const kioskComplete = computed(() => !!kioskOperation.value && !!kioskCredentials.username.trim() && /^\d{6}$/.test(pinValue.value))
-watch(kioskOperation, () => {
+// an operation the club does not use (any more) counts as not chosen
+const kioskOperationChosen = computed(() => !!kioskOperation.value && availableKioskOperations(modules.value).some(item => item.value === kioskOperation.value))
+const kioskClubChosen = computed(() => !several.value || !!kioskClub.value)
+const kioskComplete = computed(() => kioskClubChosen.value && kioskOperationChosen.value && !!kioskCredentials.username.trim() && /^\d{6}$/.test(pinValue.value))
+watch([kioskOperation, kioskClub], () => {
   loginError.value = null
 })
 
 const onKioskSubmit = async () => {
-  if (!kioskOperation.value) {
-    // the PIN submits itself when complete, so say what is missing
+  // the PIN submits itself when complete, so say what is missing
+  if (!kioskClubChosen.value) {
+    loginError.value = t('login.club.missing')
+    return
+  }
+  if (!kioskOperationChosen.value) {
     loginError.value = t('login.kiosk.chooseOperation')
     return
   }
@@ -162,7 +237,7 @@ const onKioskSubmit = async () => {
   }
   working.value = true
   try {
-    await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value })
+    await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value }, several.value ? kioskClub.value : undefined)
     // the start page of the operation: winch book, checklists or workshop schedule
     await navigateTo(kioskStartPath(kioskOperation.value, userStore.canUseWinch))
   } catch (error) {
@@ -177,5 +252,3 @@ const working = ref(false)
 const show = ref(false)
 const successMessage = ref<string | null>(null)
 </script>
-
-

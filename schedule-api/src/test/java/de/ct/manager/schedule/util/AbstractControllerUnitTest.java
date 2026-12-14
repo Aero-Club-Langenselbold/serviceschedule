@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
 
+import de.ct.manager.schedule.authentication.AccountClubs;
+import de.ct.manager.schedule.authentication.ClubSignInService;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
@@ -27,6 +29,7 @@ import de.ct.manager.schedule.security.WebSecurityConfig;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.InClub;
 import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.tenant.TestTenant;
@@ -40,6 +43,9 @@ import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 
 @Import({
+    AccountClubs.class,
+    ClubSignInService.class,
+    InClub.class,
     MembershipService.class,
     ModuleAccess.class,
     CurrentTenant.class,

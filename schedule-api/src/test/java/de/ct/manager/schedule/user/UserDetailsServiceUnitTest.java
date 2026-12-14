@@ -31,7 +31,7 @@ class UserDetailsServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        userDetailsService = new UserDetailsServiceImpl(userRepository, new MembershipService(membershipRepository, userRepository));
+        userDetailsService = new UserDetailsServiceImpl(userRepository, new MembershipService(membershipRepository, userRepository, org.mockito.Mockito.mock(de.ct.manager.schedule.tenant.Tenants.class)));
     }
 
     private TenantMembership member(UserRole... roles) {

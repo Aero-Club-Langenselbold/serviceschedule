@@ -68,6 +68,11 @@ const userStore = useUserStore()
 const { logout } = userStore
 const { user, canUseWinch } = storeToRefs(userStore)
 
+// the operations of the modules the club uses
+const clubsStore = useClubsStore()
+const { modules } = storeToRefs(clubsStore)
+onMounted(() => clubsStore.fetchModules())
+
 const operation = useKioskOperation()
 const current = computed(() => operation.value ? kioskOperation(operation.value) : null)
 const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value))
@@ -80,7 +85,7 @@ const chooseOperation = async (value: KioskOperation) => {
   await navigateTo(kioskStartPath(value, canUseWinch.value))
 }
 
-const operationItems = computed(() => [KIOSK_OPERATIONS.map(item => ({
+const operationItems = computed(() => [availableKioskOperations(modules.value).map(item => ({
   label: t(item.label),
   icon: item.icon,
   type: 'checkbox' as const,

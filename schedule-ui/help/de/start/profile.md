@@ -18,6 +18,12 @@ Damit meldest du dich am Tablet des Vereins [im Kiosk-Modus](help:login/kiosk) a
 
 > Nimm keine PIN, die andere leicht erraten, etwa dein Geburtsdatum.
 
+## Verein wechseln {#club}
+
+Bist du in mehreren Vereinen Mitglied, stehen sie im Benutzerkonto oben rechts unter {{t:nav.club}}. Tippe auf einen Verein, um ihn zu öffnen. Du siehst immer nur die Daten des geöffneten Vereins, und deine Rechte und deine PIN gelten je Verein.
+
+Steht unter dem Verein „{{t:nav.clubSignIn}}“, melden sich seine Mitglieder über Vereinsflieger an. Du wirst dann abgemeldet und [meldest dich dort neu an](help:login/regular#clubs). Hast du dich selbst über Vereinsflieger angemeldet, gilt das für jeden anderen Verein.
+
 ## Admin-Zugang {#admin}
 
 Administratoren sehen hier zusätzlich {{t:adminAccess.title}}. Wie du ihn einrichtest, steht unter [Admin-Zugang](help:login/admin#own).

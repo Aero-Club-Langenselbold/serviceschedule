@@ -20,4 +20,6 @@ Nur, wenn sich die Mitglieder deines Vereins ohne Vereinsflieger anmelden. Mit V
 
 Danach meldest du dich mit E-Mail-Adresse und Passwort [an](help:login/regular).
 
+Nutzen mehrere Vereine die Anwendung, wählst du oben auch den Verein. Hast du schon ein Konto in einem anderen Verein, gib hier dessen Passwort an. Du bekommst kein zweites Konto, sondern meldest dich in beiden Vereinen gleich an.
+
 > Klappt es nicht, passen meistens E-Mail-Adresse und Schlüssel nicht zusammen. Frage nach, welche Adresse in der Mitgliederliste steht.

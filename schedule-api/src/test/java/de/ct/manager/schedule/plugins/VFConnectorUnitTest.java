@@ -46,6 +46,8 @@ import de.ct.manager.schedule.plugins.vf.VFUserResponse;
 import de.ct.manager.schedule.security.JacksonConfig;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.TenantMembershipRepository;
@@ -74,6 +76,9 @@ public class VFConnectorUnitTest {
     @Mock
     private VFApiKeyStore apiKeyStore;
 
+    @Mock
+    private Tenants tenants;
+
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     private VFConnector vfConnector;
@@ -82,7 +87,8 @@ public class VFConnectorUnitTest {
     @BeforeEach
     void setUp() {
         when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
-        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, new MembershipService(membershipRepository, userRepository), participantRepository, passwordEncoder);
+        vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, new MembershipService(membershipRepository, userRepository, tenants), participantRepository,
+                passwordEncoder, tenants);
         tools.jackson.databind.json.JsonMapper.Builder builder = tools.jackson.databind.json.JsonMapper.builder();
         new JacksonConfig().scheduleJsonMapperCustomizer().customize(builder);
         objectMapper = builder.build();
@@ -229,6 +235,41 @@ public class VFConnectorUnitTest {
 
         assertEquals(VF_EMAIL, ((UserDetails) auth.getPrincipal()).getUsername());
         verify(userRepository, never()).save(any());
+    }
+
+    private java.util.List<String> signedInWith() {
+        return ((UserDetails) vfConnector.signIn(loginRequest()).getPrincipal()).getAuthorities().stream().map(authority -> authority.getAuthority()).toList();
+    }
+
+    @Test
+    void testWithSeveralClubsVereinsfliegerDoesNotVouchForSuperAdministrators() throws Exception {
+        mockVereinsfliegerSignIn();
+        User user = existingUser(UserRole.ROLE_USER);
+        user.setSuperAdmin(true);
+        when(userRepository.findByUsername(VF_EMAIL)).thenReturn(java.util.Optional.of(user));
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+
+        assertEquals(java.util.List.of("ROLE_USER", "ROLE_SUPER_ADMIN"), signedInWith());
+        when(tenants.isShared()).thenReturn(true);
+        assertEquals(java.util.List.of("ROLE_USER"), signedInWith());
+
+        // nor do they get in without a participant any more
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.empty());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class, () -> vfConnector.signIn(loginRequest())).getStatusCode());
+    }
+
+    @Test
+    void testTheVereinsfliegerSessionBelongsToTheClub() throws Exception {
+        mockVereinsfliegerSignIn();
+        when(userRepository.findByUsername(any())).thenReturn(java.util.Optional.empty());
+        when(participantRepository.findFirstByEmailIgnoreCase(VF_EMAIL)).thenReturn(java.util.Optional.of(participant()));
+        when(restTemplate.postForObject(eq(VF_API_URL + "/user/list"), any(), eq(String.class))).thenReturn("{}");
+        vfConnector.signIn(loginRequest());
+
+        assertTrue(vfConnector.listMembers(VF_EMAIL).isEmpty());
+        try (var club = TenantContext.enter("other-club")) {
+            assertThrows(VFSessionExpiredException.class, () -> vfConnector.listMembers(VF_EMAIL));
+        }
     }
 
     /** The appkey sent with the sign in at Vereinsflieger. */

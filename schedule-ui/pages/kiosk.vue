@@ -2,7 +2,7 @@
   <AppPage :title="$t('kiosk.title')" :description="$t('kiosk.description', { user: user?.username ?? '' })" width="lg">
     <div v-if="!operation" class="mb-6 space-y-3" data-kiosk-no-operation>
       <p class="text-sm text-muted">{{ $t('kiosk.operations.none') }}</p>
-      <KioskOperationPicker :model-value="operation" @update:model-value="choose" />
+      <KioskOperationPicker :model-value="operation" :modules="modules" @update:model-value="choose" />
     </div>
     <UAlert
       v-else-if="operation === 'winch' && !canUseWinch"
@@ -37,6 +37,7 @@ definePageMeta({
 })
 
 const { user, canUseWinch } = storeToRefs(useUserStore())
+const { modules } = storeToRefs(useClubsStore())
 const operation = useKioskOperation()
 const tiles = computed(() => kioskDestinations(operation.value, canUseWinch.value))
 

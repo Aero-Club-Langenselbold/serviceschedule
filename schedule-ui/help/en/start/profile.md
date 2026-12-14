@@ -18,6 +18,12 @@ With it you log in on the club's tablet [in kiosk mode](help:login/kiosk). The P
 
 > Do not choose a PIN others can easily guess, such as your birthday.
 
+## Changing the club {#club}
+
+If you are a member of several clubs, they are listed in the user account at the top right under {{t:nav.club}}. Tap a club to open it. You only ever see the data of the open club, and your rights and your PIN belong to one club each.
+
+If it says "{{t:nav.clubSignIn}}" below a club, its members log in through Vereinsflieger. You are then logged out and [log in there anew](help:login/regular#clubs). If you logged in through Vereinsflieger yourself, this applies to every other club.
+
 ## Admin access {#admin}
 
 Administrators also see {{t:adminAccess.title}} here. How to set it up is described under [Admin access](help:login/admin#own).

@@ -9,17 +9,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,11 +32,15 @@ import de.ct.manager.schedule.adminaccess.AdminAccessDtos.InvitationResponse;
 import de.ct.manager.schedule.adminaccess.AdminAccessDtos.SetupInfo;
 import de.ct.manager.schedule.adminaccess.AdminAccessDtos.SetupRequest;
 import de.ct.manager.schedule.adminaccess.AdminAccessDtos.SignInRequest;
+import de.ct.manager.schedule.authentication.AccountClubs;
+import de.ct.manager.schedule.authentication.AccountClubs.AccountClub;
 import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.authentication.SignInAttempts;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.InClub;
 import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -68,6 +74,10 @@ public class AdminAccessService {
     private final PasswordEncoder passwordEncoder;
     private final SecretCipher cipher;
     private final JwtUtils jwtUtils;
+    private final AccountClubs accountClubs;
+    private final InClub inClub;
+    private final Tenants tenants;
+    private final TransactionTemplate transaction;
     private final String issuer;
     /** Checked for accounts without access, so the answer takes as long as for a wrong password. */
     private final String unusableHash;
@@ -77,13 +87,18 @@ public class AdminAccessService {
     private Clock clock = Clock.systemUTC();
 
     public AdminAccessService(UserRepository userRepository, MembershipService memberships, AdminInvitationRepository invitationRepository, PasswordEncoder passwordEncoder,
-            SecretCipher cipher, JwtUtils jwtUtils, @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
+            SecretCipher cipher, JwtUtils jwtUtils, AccountClubs accountClubs, InClub inClub, Tenants tenants, PlatformTransactionManager transactionManager,
+            @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.invitationRepository = invitationRepository;
         this.passwordEncoder = passwordEncoder;
         this.cipher = cipher;
         this.jwtUtils = jwtUtils;
+        this.accountClubs = accountClubs;
+        this.inClub = inClub;
+        this.tenants = tenants;
+        this.transaction = new TransactionTemplate(transactionManager);
         this.issuer = issuer;
         this.unusableHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -91,7 +106,7 @@ public class AdminAccessService {
     // --- sign in -----------------------------------------------------------------------------------------------------
 
     /**
-     * Same answer ({@code 401}) for unknown accounts, accounts without access or administrator role, a wrong password and
+     * Administrators sign in to the club of the request, super administrators also without one. Same answer ({@code 401}) for unknown accounts, accounts without access or administrator role, a wrong password and
      * a wrong or used code; {@code 429} when locked, {@code 503} without encryption key (no code can be checked).
      */
     @Transactional
@@ -101,7 +116,7 @@ public class AdminAccessService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The admin sign in is not configured");
         }
         String username = request.username().trim();
-        String key = attemptsKey(username);
+        String key = SignInAttempts.key(username);
         attempts.requireUnlocked(key, clock);
         addressAttempts.requireUnlocked(address, clock);
 
@@ -144,7 +159,7 @@ public class AdminAccessService {
 
     private AccessStatus toStatus(User user, LoginMethod loginMethod) {
         boolean configured = secretOf(user).isPresent();
-        return new AccessStatus(isEligible(user), configured, !configured && needsPassword(loginMethod), cipher.isAvailable());
+        return new AccessStatus(isEligible(user), configured, !configured && needsPassword(user, loginMethod), cipher.isAvailable());
     }
 
     @Transactional(readOnly = true)
@@ -174,8 +189,8 @@ public class AdminAccessService {
         }
         NewSecret secret = newAuthenticator ? checkEnrolment(user, request.enrolment(), request.totp()) : null;
 
-        if (configured || needsPassword(loginMethod)) {
-            String key = attemptsKey(user.getUsername());
+        if (configured || needsPassword(user, loginMethod)) {
+            String key = SignInAttempts.key(user.getUsername());
             attempts.requireUnlocked(key, clock);
             String currentPassword = request.currentPassword() == null ? "" : request.currentPassword();
             boolean valid;
@@ -200,10 +215,11 @@ public class AdminAccessService {
 
     /**
      * Accounts created by the Vereinsflieger sign in have a random hash nobody knows the password for. It looks like any
-     * other, so only the way the user signed in tells.
+     * other, so only the way the user signed in tells. Where other clubs or the platform depend on the account, the
+     * Vereinsflieger of one club does not vouch for it: without a password only a link of a super administrator helps.
      */
-    private static boolean needsPassword(LoginMethod loginMethod) {
-        return loginMethod != LoginMethod.VF;
+    private boolean needsPassword(User user, LoginMethod loginMethod) {
+        return loginMethod != LoginMethod.VF || !accountClubs.isOnlyHere(user);
     }
 
     // --- links -------------------------------------------------------------------------------------------------------
@@ -250,8 +266,11 @@ public class AdminAccessService {
         return new InvitationResponse(token, invitation.getExpiresAt());
     }
 
-    @Transactional(readOnly = true)
     public SetupInfo checkSetup(String token) {
+        return inClubOf(token, () -> check(token));
+    }
+
+    private SetupInfo check(String token) {
         AdminInvitation invitation = findInvitation(token);
         boolean changeable = changesAccess(invitation);
         if (changeable) {
@@ -262,8 +281,24 @@ public class AdminAccessService {
     }
 
     /** Sets password and authenticator through a link, uses it up and signs in (the code just entered works only once). */
-    @Transactional
     public JwtResponse completeSetup(SetupRequest request) {
+        return inClubOf(request.token(), () -> complete(request));
+    }
+
+    /**
+     * The link tells the club, nobody is asked for it: the one it was created in, else the first one in which the account is
+     * administrator, or none (super administrators).
+     */
+    private <T> T inClubOf(String token, Supplier<T> work) {
+        AdminInvitation invitation = invitationRepository.findByTokenHash(hash(token.trim())).orElse(null);
+        String tenantId = invitation == null ? null : invitation.getTenantId();
+        if (invitation != null && tenantId == null) {
+            tenantId = accountClubs.of(invitation.getUser()).stream().filter(AccountClub::admin).map(club -> club.tenant().id()).findFirst().orElse(null);
+        }
+        return inClub.call(tenants.isActive(tenantId) ? tenantId : null, () -> transaction.execute(status -> work.get()));
+    }
+
+    private JwtResponse complete(SetupRequest request) {
         AdminInvitation invitation = findInvitation(request.token());
         if (!changesAccess(invitation)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This link does not change the access of the account");
@@ -276,7 +311,7 @@ public class AdminAccessService {
         invitation.setUsedAt(clock.instant());
         invitationRepository.saveAndFlush(invitation);
         apply(user, request.password(), secret);
-        attempts.clear(attemptsKey(user.getUsername()));
+        attempts.clear(SignInAttempts.key(user.getUsername()));
         log.info("User {} set up their admin access through a link of {}", user.getUsername(), invitation.getCreatedBy().getUsername());
         return session(user);
     }
@@ -290,15 +325,16 @@ public class AdminAccessService {
     }
 
     /**
-     * Whether the link may set the access. Otherwise an administrator could take over a super administrator or (once
-     * accounts are shared) an administrator of another club by using a link themselves.
+     * Whether the link may set the access. Otherwise an administrator could take over a super administrator or a member of
+     * another club (whose password it is, too) by using a link themselves.
      */
     private boolean changesAccess(AdminInvitation invitation) {
         User user = invitation.getUser();
         if (invitation.getCreatedBy().isSuperAdmin()) {
             return invitation.getPurpose() == AdminInvitation.Purpose.PASSWORD_RESET || secretOf(user).isEmpty();
         }
-        return invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP && !user.isSuperAdmin() && secretOf(user).isEmpty();
+        return invitation.getPurpose() == AdminInvitation.Purpose.ADMIN_SETUP && !user.isSuperAdmin() && secretOf(user).isEmpty()
+                && accountClubs.isOnlyHere(user);
     }
 
     // --- shared ------------------------------------------------------------------------------------------------------
@@ -383,10 +419,6 @@ public class AdminAccessService {
         if (!cipher.isAvailable()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No encryption key configured, no admin access can be set up");
         }
-    }
-
-    private static String attemptsKey(String username) {
-        return username.toLowerCase(Locale.ROOT);
     }
 
     private static String secretContext(User user) {

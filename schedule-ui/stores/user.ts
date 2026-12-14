@@ -15,6 +15,13 @@ interface Session {
     type: string
 }
 
+/** A club to choose after the local sign in of an account that belongs to several. */
+export interface ClubChoice {
+    id: string
+    name: string
+    shortName: string
+}
+
 export class KioskLoginError extends Error {
     constructor(readonly reason: 'invalid' | 'locked') {
         super(`Kiosk login failed: ${reason}`)
@@ -116,23 +123,43 @@ export const useUserStore = defineStore('user', () => {
             localStorage.setItem('user', JSON.stringify(user.value))
             localStorage.setItem('session', JSON.stringify(session.value))
         }
+        rememberClub(clubOfToken(data.token))
         await refreshWinchAccess()
     }
 
-    async function login(credentials: { username: string | number, password: string | number}) {
-        const response = await useAPI('/auth/signin', { method: 'POST', body: credentials })
+    /**
+     * Signs in to the club, or without one to the only one of the account. An account of several clubs is not signed in
+     * yet then: the clubs to choose from come back, the sign in is repeated with one of them.
+     */
+    async function login(credentials: { username: string | number, password: string | number}, club?: string): Promise<ClubChoice[] | null> {
+        const response = await useAPI<User & Session & { tenants?: ClubChoice[] }>('/auth/signin', { method: 'POST', body: credentials, ...clubQuery(club) })
 
         if (response.error?.value) {
             const status = response.error.value.statusCode
             throw new LoginError(status === 403 ? 'noParticipant' : status === 503 ? 'unavailable' : 'invalid')
+        }
+        if (response.data.value?.tenants) {
+            return response.data.value.tenants
+        }
+
+        await storeAuthentication(response.data.value as User & Session)
+        return null
+    }
+
+    /** Changes the club of the session, keeping the sign in; the caller starts the application anew, nothing of the former club may stay. */
+    async function switchClub(id: string) {
+        const response = await useAPI(`/auth/switch-tenant/${id}`, { method: 'POST' })
+
+        if (response.error?.value) {
+            throw new Error('Could not change the club')
         }
 
         await storeAuthentication(response.data.value as User & Session)
     }
 
     // Kiosk sign in with e-mail address and PIN. Throws KioskLoginError with 'locked' after too many failed attempts.
-    async function loginKiosk(credentials: { username: string, pin: string }) {
-        const response = await useAPI('/auth/kiosk/signin', { method: 'POST', body: credentials })
+    async function loginKiosk(credentials: { username: string, pin: string }, club?: string) {
+        const response = await useAPI('/auth/kiosk/signin', { method: 'POST', body: credentials, ...clubQuery(club) })
 
         if (response.error?.value) {
             throw new KioskLoginError(response.error.value.statusCode === 429 ? 'locked' : 'invalid')
@@ -142,8 +169,8 @@ export const useUserStore = defineStore('user', () => {
     }
 
     // Admin sign in: local password and one-time code, never through Vereinsflieger.
-    async function loginAdmin(credentials: { username: string, password: string, totp: string }) {
-        const response = await useAPI('/auth/admin/signin', { method: 'POST', body: credentials })
+    async function loginAdmin(credentials: { username: string, password: string, totp: string }, club?: string) {
+        const response = await useAPI('/auth/admin/signin', { method: 'POST', body: credentials, ...clubQuery(club) })
 
         if (response.error?.value) {
             const status = response.error.value.statusCode
@@ -212,5 +239,5 @@ export const useUserStore = defineStore('user', () => {
         winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, logout, validate }
 })

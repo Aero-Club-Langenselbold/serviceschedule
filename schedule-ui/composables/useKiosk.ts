@@ -93,15 +93,20 @@ export const KIOSK_OPERATIONS: readonly {
   value: KioskOperation, icon: string, label: string, hint: string, start: KioskDestination, destinations: readonly KioskDestination[],
   // the bar of areas in the kiosk header; the winch operation has none, the winch book links checklists, defects,
   // logbook and inventory itself and the logo leads back to it
-  areaMenu: boolean
+  areaMenu: boolean,
+  // the module of its start page: the operation is only offered to clubs that use it
+  module: string
 }[] = [
   { value: 'winch', icon: 'i-lucide-truck', label: 'kiosk.operations.winch', hint: 'kiosk.operations.winchHint', start: '/maintenance/winch',
-    destinations: ['/maintenance/winch', '/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: false },
+    destinations: ['/maintenance/winch', '/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: false, module: 'WINCH' },
   { value: 'flight', icon: 'i-lucide-plane-takeoff', label: 'kiosk.operations.flight', hint: 'kiosk.operations.flightHint', start: '/operations',
-    destinations: ['/operations', '/maintenance/defects', '/maintenance/logbook'], areaMenu: true },
+    destinations: ['/operations', '/maintenance/defects', '/maintenance/logbook'], areaMenu: true, module: 'CHECKLISTS' },
   { value: 'workshop', icon: 'i-lucide-wrench', label: 'kiosk.operations.workshop', hint: 'kiosk.operations.workshopHint', start: '/maintenance/schedule',
-    destinations: ['/maintenance/schedule', '/maintenance', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: true }
+    destinations: ['/maintenance/schedule', '/maintenance', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: true, module: 'MAINTENANCE' }
 ]
+
+/** The operations of a club by its modules; all while they are unknown. */
+export const availableKioskOperations = (modules: string[] | null | undefined) => KIOSK_OPERATIONS.filter(item => !modules || modules.includes(item.module))
 
 export const kioskOperation = (value: KioskOperation) => KIOSK_OPERATIONS.find(item => item.value === value)!
 

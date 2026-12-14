@@ -18,9 +18,13 @@ Lege deine sechsstellige PIN fest, solange du auf deinem eigenen Gerät angemeld
 2. Wähle den {{t:kiosk.operations.label}}, für den das Tablet genutzt wird. Auch das merkt sich das Gerät.
 3. Gib deine E-Mail-Adresse und deine PIN ein. Mit der letzten Ziffer meldet dich das Tablet an.
 
+Nutzen mehrere Vereine die Anwendung, wählst du vor dem Betrieb noch den Verein. Auch ihn merkt sich das Gerät. Die PIN gilt je Verein: Lege sie in jedem Verein fest, in dem du das Tablet nutzt.
+
 Ein Passwort oder ein Vereinsflieger-Code ist nicht nötig. Nach fünf Fehlversuchen ist die Kiosk-Anmeldung für dein Konto 15 Minuten gesperrt.
 
 ## Betrieb {#operation}
+
+Zur Wahl steht nur, was dein Verein nutzt:
 
 - {{t:kiosk.operations.winch}}: startet im Windenbuch. Windenfahrer erreichen von dort Checklisten, Mängel, Logbuch und Inventar.
 - {{t:kiosk.operations.flight}}: startet bei den Checklisten, dazu Mängelbuch und Logbuch.
