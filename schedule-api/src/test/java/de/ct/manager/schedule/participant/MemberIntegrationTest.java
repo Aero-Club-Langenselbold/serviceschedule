@@ -165,8 +165,47 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(byEmail(list, "anton@test.de").get("defaultAvailability").asText()).isEqualTo("UNAVAILABLE");
         Assertions.assertThat(byEmail(list, "eva@test.de").get("defaultAvailability").asText()).isEqualTo("UNAVAILABLE");
         // the members' own availability page reads it, too
-        Assertions.assertThat(json(call(HttpMethod.GET, "participant/fetchByMail/anna@test.de", UserRole.ROLE_USER, null))
+        member("m-6", "Max", "Test@test.com", "Aktiv", null, "m-sv1");
+        Assertions.assertThat(json(call(HttpMethod.GET, "participant/fetchByMail/Test@test.com", UserRole.ROLE_USER, null))
                 .get("defaultAvailability").asText()).isEqualTo("AVAILABLE");
+    }
+
+    /** Nobody reads the data of others or answers for them without a right, and the answer tells nothing about them. */
+    @Test
+    void testMembersOnlyReadAndAnswerForThemselves() {
+        member("m-1", "Anna", "anna@test.de", "Aktiv", null, "m-sv1");
+        member("m-6", "Max", "Test@test.com", "Aktiv", null, "m-sv1");
+        for (String email : List.of("anna@test.de", "nobody@test.de")) {
+            Assertions.assertThat(call(HttpMethod.GET, "participant/fetchByMail/" + email, UserRole.ROLE_USER, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+            Assertions.assertThat(call(HttpMethod.GET, "participant/fetchByMail/" + email, UserRole.ROLE_ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
+
+        jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('m-min', 0, 'min_participation_count', '0')");
+        jdbcTemplate.update("INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('m-pl', 0, 'Saison', '2099-03-01', '2099-10-31', true)");
+        jdbcTemplate.update("INSERT INTO plan_entry (id, version, plan_id, service_id, participant_id, start_time, end_time) "
+                + "VALUES ('m-pe', 0, 'm-pl', 'm-sv1', 'm-1', '2099-05-01 09:00:00', '2099-05-01 12:00:00')");
+        try {
+            java.util.function.Function<String, Map<String, Object>> answer = id -> Map.of("date", "2099-05-01", "participant", Map.of("id", id));
+            Assertions.assertThat(call(HttpMethod.POST, "plan/participantAvailability/save/m-pl", UserRole.ROLE_ADMIN, List.of(answer.apply("m-1"))).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+            for (List<Map<String, Object>> others : List.of(List.of(answer.apply("m-1")), List.of(answer.apply("m-6"), answer.apply("m-1")), List.of(answer.apply("unknown")))) {
+                Assertions.assertThat(call(HttpMethod.POST, "plan/participantAvailability/save/m-pl", UserRole.ROLE_USER, others).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+            }
+            Assertions.assertThat(call(HttpMethod.POST, "plan/participantAvailability/save/m-pl", UserRole.ROLE_USER, List.of(answer.apply("m-6"))).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+            Assertions.assertThat(jdbcTemplate.queryForList("SELECT participant_id FROM date_participant_availability", String.class)).containsExactlyInAnyOrder("m-1", "m-6");
+
+            // every member reads the plans: names, but neither the key to register with nor private data
+            for (String path : List.of("plan/fetch/m-pl", "plan/list", "plan/participantAvailability/fetch/m-pl")) {
+                String body = call(HttpMethod.GET, path, UserRole.ROLE_USER, null).getBody();
+                Assertions.assertThat(body).as(path).contains("Anna").doesNotContain("registrationKey", "dateOfBirth", "anna@test.de", "memberStatus");
+            }
+        } finally {
+            jdbcTemplate.update("DELETE FROM date_participant_availability");
+            jdbcTemplate.update("DELETE FROM plan_entry");
+            jdbcTemplate.update("DELETE FROM plan");
+            jdbcTemplate.update("DELETE FROM common_settings WHERE id = 'm-min'");
+        }
     }
 
     @Test

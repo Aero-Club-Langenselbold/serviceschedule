@@ -2,6 +2,8 @@ package de.ct.manager.schedule.service;
 
 import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +44,9 @@ public class ServiceService {
         }
         SavedEntities.checkId(service, serviceRepository, "Service");
         if (service.getSettings() != null && !service.getSettings().isEmpty()) {
+            List<ServiceSettings> settingsSent = new ArrayList<>(service.getSettings());
+            SavedEntities.checkPartIds(settingsSent, serviceRepository.findById(service.getId()).map(Service::getSettings).orElse(null));
+            service.setSettings(new HashSet<>(settingsSent)); // a set anew: the hash codes include the ids
             service.getSettings().forEach(settings -> settings.setService(service));
         }
 

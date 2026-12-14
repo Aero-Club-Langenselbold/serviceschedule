@@ -91,6 +91,17 @@ public class PlanService {
         if (plan.getServiceDates() != null) {
             requireServices(plan.getServiceDates().stream().map(ServiceDate::getService));
         }
+        Plan stored = planRepository.findById(plan.getId()).orElse(null);
+        if (plan.getEntries() != null && !plan.getEntries().isEmpty()) {
+            List<PlanEntry> entries = new ArrayList<>(plan.getEntries());
+            SavedEntities.checkPartIds(entries, stored == null ? null : stored.getEntries());
+            plan.setEntries(new HashSet<>(entries)); // a set anew: the hash codes include the ids
+        }
+        if (plan.getServiceDates() != null && !plan.getServiceDates().isEmpty()) {
+            List<ServiceDate> serviceDates = new ArrayList<>(plan.getServiceDates());
+            SavedEntities.checkPartIds(serviceDates, stored == null ? null : stored.getServiceDates());
+            plan.setServiceDates(new HashSet<>(serviceDates));
+        }
         return planRepository.save(plan);
     }
 
@@ -178,6 +189,12 @@ public class PlanService {
         serviceDateRepository.delete(serviceDateRepository.findById(id).orElseThrow(() -> notFound("Service date")));
     }
 
+    /** Whether the answers are all those of this member (linked by e-mail, ignoring case). */
+    public boolean areOwnAvailabilities(String username, List<DateParticipantAvailability> dpa) {
+        Set<String> ids = dpa.stream().map(da -> da.getParticipant() == null ? "" : da.getParticipant().getId()).collect(Collectors.toSet());
+        return participantRepository.findAllById(ids).stream().filter(participant -> username.equalsIgnoreCase(participant.getEmail())).count() == ids.size();
+    }
+
     @Transactional
     public void addDateParticipantAvailability(String planId, List<DateParticipantAvailability> dpa) {
         Plan plan = planRepository.findById(planId).orElse(null);
@@ -208,6 +225,9 @@ public class PlanService {
         Map<String, Service> services = serviceRepository.findAllById(serviceIds).stream()
             .collect(Collectors.toMap(Service::getId, service -> service));
         dpa.forEach(da -> {
+            // always a new row, whatever is sent: the former ones are deleted above
+            da.setId(UUID.randomUUID().toString());
+            da.setVersion(null);
             da.setPlan(plan);
             Participant participant = participants.get(da.getParticipant().getId());
             if (participant == null) {

@@ -1,6 +1,9 @@
 package de.ct.manager.schedule.util;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
@@ -25,5 +28,14 @@ public final class SavedEntities {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, name + " not found");
         }
         entity.setId(UUID.randomUUID().toString());
+    }
+
+    /**
+     * The same for parts saved along with their record: a new one (without version) gets an id of its own unless it names
+     * one of the {@code existing} parts of this record.
+     */
+    public static void checkPartIds(Collection<? extends AbstractPersistentEntity> parts, Collection<? extends AbstractPersistentEntity> existing) {
+        Set<String> known = existing == null ? Set.of() : existing.stream().map(AbstractPersistentEntity::getId).collect(Collectors.toSet());
+        parts.stream().filter(part -> part.getVersion() == null && !known.contains(part.getId())).forEach(part -> part.setId(UUID.randomUUID().toString()));
     }
 }

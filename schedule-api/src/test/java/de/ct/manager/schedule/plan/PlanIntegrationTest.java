@@ -317,9 +317,9 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
 
         // bug report: on April 5th, 2025 the same person was assigned to two different services at the same time
         Plan p = plan.getBody();
-        long uniqueEmailCount = p.getEntries().stream()
+        long uniqueMemberCount = p.getEntries().stream()
             .filter(entry -> entry.getDate().equals(LocalDate.of(2025, 4, 5)))
-            .map(entry -> entry.getParticipant().getEmail())
+            .map(entry -> entry.getParticipant().getId())
             .distinct()
             .count();
 
@@ -327,7 +327,7 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
             .filter(entry -> entry.getDate().equals(LocalDate.of(2025, 4, 5)))
             .count();
 
-        Assertions.assertThat(uniqueEmailCount).isEqualTo(entryCount);
+        Assertions.assertThat(uniqueMemberCount).isEqualTo(entryCount);
     }
 
     @Test
@@ -350,7 +350,7 @@ class PlanIntegrationTest extends AbstractIntegrationTest {
         Plan p = plan.getBody();
         Map<String, Map<String, Long>> countsPerKind = p.getEntries().stream()
             .collect(Collectors.groupingBy(entry -> entry.getService().getServicename(),
-                Collectors.groupingBy(entry -> entry.getParticipant().getEmail(), Collectors.counting())));
+                Collectors.groupingBy(entry -> entry.getParticipant().getId(), Collectors.counting())));
 
         Assertions.assertThat(countsPerKind).hasSize(5);
         countsPerKind.forEach((kind, counts) -> {

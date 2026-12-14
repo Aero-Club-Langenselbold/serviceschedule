@@ -63,8 +63,9 @@ public class ParticipantController {
         return ResponseEntity.ok(participantService.getParticipant(id));
     }
 
+    /** Members only ask for themselves; anything else is {@code 403}, whether there is such a member or not. */
     @GetMapping("/fetchByMail/{email:.+}")
-    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE') or (hasAuthority('ROLE_USER') and #email.equalsIgnoreCase(authentication.name))")
     public ResponseEntity<Participant> getParticipantByEmail(@PathVariable String email) {
         return ResponseEntity.ok(participantService.getParticipantByEmail(email));
     }

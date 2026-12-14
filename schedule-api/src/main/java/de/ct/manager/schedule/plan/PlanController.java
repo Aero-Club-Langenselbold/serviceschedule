@@ -143,8 +143,10 @@ public class PlanController {
         return ResponseEntity.ok().build();
     }
 
+    /** Members only answer for themselves ({@code 403} otherwise). */
     @PostMapping("/participantAvailability/save/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_SCHEDULE_MANAGE')")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE') or "
+            + "(hasAuthority('ROLE_USER') and @planService.areOwnAvailabilities(authentication.name, #participantAvailability))")
     public ResponseEntity<String> createOrUpdateParticipantAvailability(@PathVariable String id, @RequestBody List<DateParticipantAvailability> participantAvailability,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         String minValue = settingsService.getCommonSettingValue(SettingConstants.MIN_PARTICIPATION_COUNT);

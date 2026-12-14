@@ -3,6 +3,7 @@ package de.ct.manager.schedule.participant;
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import de.ct.manager.schedule.plan.Plan;
 import de.ct.manager.schedule.service.Service;
@@ -41,6 +42,8 @@ public class DateParticipantAvailability extends AbstractTenantEntity {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "participant_id")
     @OnDelete(action = OnDeleteAction.CASCADE)
+    // every member reads the plans, so nothing but the name and the services; with the key anybody could register as them
+    @JsonIgnoreProperties(value = { "registrationKey", "email", "dateOfBirth", "memberSince", "memberStatus", "availabilityOverride" }, allowSetters = true)
     private Participant participant;
 
     @JsonIgnore

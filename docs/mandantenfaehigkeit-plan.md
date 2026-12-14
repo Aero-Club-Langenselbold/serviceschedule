@@ -1,6 +1,6 @@
 # Aktionsplan: Mandantenfähigkeit (Vereine)
 
-Stand: 2026-12-14. Umgesetzt sind die Phasen 0 bis 6 (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)), der Rest ist Planung. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
+Stand: 2026-12-14. Umgesetzt sind die Phasen 0 bis 7 (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)), der Rest ist Planung. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
 
 Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benutzer, Einstellungen und Branding und kann nicht auf Daten anderer Vereine zugreifen.
 
@@ -557,6 +557,23 @@ Ein eigener PR am Anfang von Phase 6, ohne Migration. Er gehört hierher, weil d
 7. **Rollback:** Hoch- und Rückbau jeder Migration mit Daten auf Testcontainers-Postgres, Schemavergleich mit dem Bezugspunkt und Integrationstests des Bezugspunkts gegen die zurückgebaute Datenbank; jede Migration hat ein `U`-Skript (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)). Testcontainers kommt dafür schon mit dem ersten PR mit Migration, nicht erst mit RLS.
 8. Hilfe: `tests/help/help.spec.ts` und die e2e-Prüfungen aus [Hilfe](#hilfe-anleitung-in-der-app) bleiben grün; neue Seiten haben ein Thema.
 
+**Umgesetzt (2026-12-14), welcher Test was belegt:**
+
+| Punkt | Nachweis |
+| --- | --- |
+| 1 Zwei Vereine | `AbstractTwoClubsIntegrationTest` (beide mit Daten aller Module, ein Konto in beiden); `AbstractIntegrationTest` bleibt bei einem Verein, damit die übrigen Tests den Normalfall prüfen |
+| 2 Trennung | `ForeignIdsIntegrationTest` (IDs in Pfad, Body und Filtern; neue Verweise fallen jetzt von selbst auf), `ClubReadsIntegrationTest` (jeder GET-Endpunkt antwortet vor und nach dem Füllen des anderen Vereins gleich) |
+| 3 RLS | `RowLevelSecurityPostgresTest`, `ClubReadsPostgresTest` (dasselbe unter Postgres, dazu parallele Anfragen beider Vereine über wenige Verbindungen) |
+| 4 Rollen, Module, Mitgliederdaten | `MemberDataIntegrationTest`, `RequestIntegrationTest`, `ModulesIntegrationTest`, `AdminAccessIntegrationTest`, `ClubUsersIntegrationTest` |
+| 5 Anmeldung, Plattform | `ClubSignInIntegrationTest`, `PlatformIntegrationTest`, `ClubExportIntegrationTest` |
+| 6 Entities | `TenantEntitiesUnitTest`, `TenantColumnsUnitTest` |
+| 7 Rollback | `MigrationRollbackPostgresTest`, `RollbackScriptsUnitTest`, `scripts/rollback-check.sh` |
+| 8 Hilfe | `tests/help/` |
+
+Abweichung zu 7: Statt der Integrationstests des Bezugspunkts startet `rollback-check.sh` dessen JAR auf der zurückgebauten Datenbank und ruft die wichtigsten Seiten ab. Die Integrationstests legen ihr Schema selbst an (`create-drop`) und würden über die zurückgebaute Datenbank nichts aussagen; dass das Schema gleich ist, prüft der Dump-Vergleich.
+
+Es gibt keine CI im Repository: Die Tests laufen nur von Hand.
+
 ## Phase 8 – Umsetzungsreihenfolge (einzelne PRs)
 
 0. Rollback-Grundlage vor dem ersten PR mit Migration: Tag `pre-tenancy`, getaggte Images, Ordner `db/rollback`, Rückbauwerkzeug, Dump vor dem Deploy und der Rückbau-Test (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)). Jeder folgende PR mit Migration bringt sein Rückbauskript mit.
@@ -576,7 +593,13 @@ Ein eigener PR am Anfang von Phase 6, ohne Migration. Er gehört hierher, weil d
 
     `app.settingsEncryptionKey` ist Pflicht, da die Keys nur noch in den Einstellungen liegen.
 
-11. Abschluss: ausdrücklich entscheiden und eintragen, dann Rückbauskripte, Werkzeug und Test entfernen, überholte Spalten und Tabellen in einer eigenen Migration löschen, erst danach weitere Vereine in Produktion anlegen.
+11. **Doku „Erste Schritte“** (Anforderung vom 2026-12-14), zum Abschluss von Phase 8, auf Deutsch und Englisch. Kurz und bündig, Schritt für Schritt, für den Administrator eines frisch eingerichteten Vereins:
+    - Was ist nach der Einrichtung des Vereins zu tun (Einladungslink, Admin-Zugang, Vereinsname und Logo, Mitglieder importieren, Rechte vergeben)?
+    - Welche Funktionen sind die wesentlichsten?
+    - Was muss je Modul eingerichtet sein, damit es sauber läuft (z. B. Dienste und Mitgliedsstatus für die Dienstpläne, Dienst der Windenfahrer für das Windenbuch, Vorlagen für die Checklisten, Passwort der Alarmanlage)?
+    - Anmeldung über Vereinsflieger: Die Sicherheitsfrage ist Pflicht, weil die Anfragen an die Vereinsflieger-API limitiert sind. Eine falsche Antwort wird abgewiesen, bevor eine Anfrage hinausgeht.
+    - Regel in `CLAUDE.md`: Die Doku wird bei wesentlichen Änderungen im selben PR in beiden Sprachen angepasst, wie die Hilfe.
+12. Abschluss: ausdrücklich entscheiden und eintragen, dann Rückbauskripte, Werkzeug und Test entfernen, überholte Spalten und Tabellen in einer eigenen Migration löschen, erst danach weitere Vereine in Produktion anlegen.
 
 Vor der Migration in Produktion: Backup ziehen und Migration **und Rückbau** vorher an einer Kopie der Produktionsdaten testen.
 
@@ -619,3 +642,5 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase5`): Phase 5.3 Löschen mit Karenzzeit.** `V4.10` (Aktionen im Protokoll) mit Rückbauskript; die Spalten an `tenant` gibt es seit `V4.0`. `POST`/`DELETE /platform/tenants/{id}/deletion`, Job `ClubDeletionJob` (täglich 04:00). **Ergänzend:** (1) Löschen geht nur bei gesperrten Vereinen. Damit bleibt immer ein aktiver Verein übrig, und es braucht zwei bewusste Schritte. (2) Einplanen verlangt den Admin-Login und den eingetippten Vereinsnamen. (3) Die Frist ist 30 Tage (`app.clubDeletionGraceDays`). Nach dem Zurücknehmen ist der Verein wieder gesperrt. (4) Aus dem Protokoll gehen `CLUB_REQUEST` und `RIGHT_REVOKED`, und die E-Mail-Adressen der eingeladenen Admins werden geleert. Die übrigen Einträge behalten den Vereinsnamen. (5) Alles geschieht in einer Transaktion; schlägt etwas fehl, bleibt der Verein ganz erhalten, und der nächste Lauf versucht es erneut. **Geprüft auf Postgres:** Nach dem Löschen steht in keiner Vereinstabelle mehr eine Zeile des Vereins. **Bleibt bestehen:** Einträge der Bugliste samt Autorenname (wie beim Löschen eines Benutzers) und die Datenbank-Dumps unter `backups/`; diese muss der Betreiber selbst entfernen. | 5 (Punkt 3 erledigt), 5.4 (Export vor dem Löschen) |
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase5`): Phase 5.4 Datenexport, damit Phase 5 abgeschlossen.** Keine Migration. `GET /tenant/current/export` (`ClubExport`), Karte „Datenexport“ im Tab „Verein“. Das ZIP enthält eine JSON-Datei je Tabelle, Fotos, Logo, Favicon, eine Übersicht und eine Erklärung (de/en). **Abweichend bzw. ergänzend:** (1) Pfad unter `/tenant/current` wie die übrigen Endpunkte des Vereins. (2) Kein Hintergrundauftrag: Die Datei entsteht erst vollständig im temporären Verzeichnis und wird dann gesendet, höchstens eine je Verein gleichzeitig (`409`). Fotos werden einzeln gelesen, der Speicherbedarf bleibt klein. Reicht das nicht mehr (Zeitlimit eines Proxys), ist der Auftrag mit Link nachzurüsten. (3) Neue Tabellen sind automatisch dabei. Ein Test schlägt an, wenn eine neue Spalte nach einem Geheimnis aussieht. (4) Zusätzlich draußen bleiben Registrierungsschlüssel, unbekannte Einstellungen, die Rohdaten der Alarmanlage (Schlüsselnummern sind gekürzt), Benachrichtigungen und die Bugliste, die der Plattform gehört. (5) Gesperrte Vereine können nicht exportieren; darauf weisen die Dialoge zum Sperren und Löschen hin. | 5 (Punkt 4) |
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase6`): Phase 6 Umbenennung, Vereinsname und Hilfe nach Modulen.** Keine Migration. **Name:** ACL CMT steht je Schicht an einer Stelle (`util.AppName`, `schedule-ui/app-name.ts`); Fenstertitel „Seite · Verein · ACL CMT“, Produkt- und Vereinsname auf den Anmeldeseiten, Begrüßung und Fußzeile mit dem Verein, Swagger, Authenticator-App, `PRODID`. **Ausgaben:** PDF mit Logo, Verein, Plan und Zeitraum; ICS mit dem Verein als Kalendername. **Bugliste:** Autor und (bei mehreren Vereinen) Verein sehen nur Super-Admins. **Hilfe:** Themen kennen ihre Module und fehlen in Übersicht, Inhalt, Suche und Links, wenn der Verein keines davon nutzt. **Abweichend bzw. ergänzend:** (1) Die CSV bleibt im Inhalt unverändert, weil andere Programme sie einlesen; der Verein steht im Dateinamen. (2) Ins PDF kommen nur Logos als PNG oder JPEG. Die PDF-Bibliothek lädt beim Zeichnen eines SVG fremde Adressen nach, auch wenn man es ihr verbietet. (3) Ein „?“ oder die Adresse öffnet auch ausgelassene Hilfethemen. (4) Die Hilfetexte sagen „die Anwendung“ statt des Produktnamens, `help.spec.ts` verbietet „ACL“ dort weiterhin. (5) Offen bleibt, ob andere Vereine „ACL“ im Produktnamen sehen sollen. | 6 |
+| 2026-12-14 | **Umgesetzt (Branch `tenancy_phase7`): Phase 7 Tests und Absicherung.** Keine Migration. Neue Tests siehe [Phase 7](#phase-7--tests-und-absicherung). **Dabei gefunden und behoben:** (1) `/plan/list`, `/plan/fetch`, `/plan/participantAvailability/fetch` und `/participant/fetchByMail` lieferten jedem Mitglied den Registrierungsschlüssel, die E-Mail und das Geburtsdatum der anderen Mitglieder des eigenen Vereins; mit dem Schlüssel konnte man sich als noch nicht registriertes Mitglied anmelden. Pläne tragen nur noch Namen und Dienste, `fetchByMail` gibt es ohne Recht nur für die eigene Adresse. (2) Jedes Mitglied konnte die Verfügbarkeiten anderer überschreiben (jetzt `403`). (3) IDs von Planeinträgen, Dienstterminen, Verfügbarkeiten und Dienstzeiträumen eines anderen Vereins ergaben `409` statt der Antwort für unbekannte IDs (Daten waren nicht betroffen). |
+| 2026-12-14 | **Neu geplant: Doku „Erste Schritte“** für Administratoren neuer Vereine (de/en), zum Abschluss von Phase 8, mit Pflegeregel in `CLAUDE.md`. |

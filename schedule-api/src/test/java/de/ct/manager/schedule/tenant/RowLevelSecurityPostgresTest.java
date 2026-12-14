@@ -33,6 +33,7 @@ import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.platform.ClubDeletionJob;
 import de.ct.manager.schedule.platform.ClubTemplate;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
+import de.ct.manager.schedule.util.PostgresApplication;
 
 /**
  * The application on PostgreSQL as in production: with the migrated schema and its own role, for which the row level
@@ -42,34 +43,17 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
 
     private static final String OTHER = "other-club";
-    /** A password that has to be quoted. */
-    private static final String PASSWORD = "it's \\ a %L password";
-
     /** Tables with a tenant_id on purpose without row level security, see V4.5__row_level_security.sql. */
     private static final List<String> OPEN = List.of("tenant_branding", "tenant_module", "tenant_invitation", "request", "platform_audit_log");
 
-    // started by hand: the context of the super class needs it earlier and longer than @Container offers
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
-
-    static {
-        POSTGRES.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(POSTGRES::stop));
-    }
+    private static final PostgreSQLContainer POSTGRES = PostgresApplication.start();
 
     @Autowired
     private ClubTemplate clubTemplate;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.datasource.username", () -> "schedule_app");
-        registry.add("spring.datasource.password", () -> PASSWORD);
-        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.flyway.user", POSTGRES::getUsername);
-        registry.add("spring.flyway.password", POSTGRES::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
-        registry.add("spring.jpa.generate-ddl", () -> "false");
+        PostgresApplication.register(registry, POSTGRES);
     }
 
     @Autowired
@@ -311,7 +295,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         // the next one to use the connection has its club again
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tenant_membership", Integer.class)).isEqualTo(2);
 
-        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "schedule_app", PASSWORD);
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "schedule_app", PostgresApplication.PASSWORD);
                 Statement statement = connection.createStatement()) {
             Assertions.assertThatThrownBy(() -> statement.executeQuery("SELECT * FROM tenant_membership"))
                     .hasMessageContaining("app.tenant_id");

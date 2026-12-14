@@ -1,7 +1,10 @@
 package de.ct.manager.schedule.tenant;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,53 +12,43 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
-import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.HttpEntity;
+import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.MethodParameter;
+import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import tools.jackson.databind.JsonNode;
+
 import de.ct.manager.schedule.user.UserRole;
-import de.ct.manager.schedule.util.AbstractIntegrationTest;
-import de.ct.manager.schedule.util.ClubClock;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 
 /**
  * An id of another club behaves exactly like an unknown one, in the path and inside of the request body, and nothing is
  * changed by trying. Both clubs get the same data; the calls are those of an administrator of the first club. A new endpoint
- * with an id in its path has to be added to {@link #PATHS} (the test fails otherwise), one with ids in its body to
- * {@link #BODIES}.
+ * with an id in its path has to be added to {@link #PATHS} (the test fails otherwise), a reference in
+ * a request body or a query parameter to {@link #BODIES}, {@link #PARTS} or {@link #FILTERS} (a missing one fails as well).
  */
-class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
-
-    private static final String OTHER = "other-club";
-    private static final byte[] JPEG = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, 4, (byte) 0xFF, (byte) 0xD9 };
-
-    private static final String TASK = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"checklist\":[\"a\"]%s}";
-    private static final String DEFECT = "{\"title\":\"x\",\"priority\":\"LOW\"%s}";
-    private static final String ITEM = "{\"name\":\"x\",\"kind\":\"CONSUMABLE\",\"counting\":\"COUNT\",\"quantity\":1%s}";
-    private static final String LOGBOOK = "{\"aircraftId\":\"%s\",\"date\":\"2026-01-01\",\"kind\":\"REPAIR\",\"summary\":\"x\",\"performerIds\":[\"%s\"]%s}";
-    private static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\"}";
-    private static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
-    private static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
-    private static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
+class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
 
     /** Every endpoint with ids in its path: the kind of each id in order and the body. */
-    private static final Map<String, Path> PATHS = new LinkedHashMap<>();
+    static final Map<String, Path> PATHS = new LinkedHashMap<>();
     /** Endpoints whose variables are no ids of a club (or of the bug list and the platform, which have rules of their own). */
     private static final Set<String> NO_IDS = Set.of(
             "PUT /achievements/{key}/seen", "GET /participant/fetchByMail/{email:.+}", "GET /settings/states/{countryId}",
@@ -70,7 +63,7 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
             "GET /request/fetch/{id}", "DELETE /request/delete/{id}", "PUT /request/{id}/status",
             "GET /request/{requestId}/comments", "POST /request/{requestId}/comments");
 
-    private record Path(String[] kinds, String body) {
+    record Path(String[] kinds, String body) {
     }
 
     private static void path(String endpoint, String body, String... kinds) {
@@ -215,6 +208,11 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
             new String[] { "POST", "maintenance/logbook", LOGBOOK.formatted("<aircraft>", ">user<", "") },
             new String[] { "POST", "maintenance/logbook", LOGBOOK.formatted("<aircraft>", "5678", ",\"defectIds\":[\">defect<\"]") },
             new String[] { "POST", "maintenance/logbook", LOGBOOK.formatted("<aircraft>", "5678", ",\"materials\":[{\"itemId\":\">item<\",\"quantity\":1}]") },
+            new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted("<aircraft>", "5678", ",\"materials\":[{\"id\":\">logbookMaterial<\",\"quantity\":1}]") },
+            new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted(">aircraft<", "5678", "") },
+            new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted("<aircraft>", ">user<", "") },
+            new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted("<aircraft>", "5678", ",\"defectIds\":[\">defect<\"]") },
+            new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted("<aircraft>", "5678", ",\"materials\":[{\"itemId\":\">item<\",\"quantity\":1}]") },
             new String[] { "PUT", "maintenance/winch/settings/defect-aircraft", "{\"aircraftId\":\">aircraft<\"}" },
             new String[] { "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\">service<\"}" },
             new String[] { "PUT", "maintenance/winch/settings/ropes/order", "{\"ids\":[\">rope<\"]}" },
@@ -238,6 +236,8 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
             new String[] { "POST", "settings/common-settings", "[{\"id\":\">setting<\",\"version\":0,\"settingKey\":\"alarm_password\",\"settingValue\":\"x\"}]" },
             new String[] { "POST", "plan/save", "{\"id\":\">plan<\",\"version\":0,\"name\":\"x\",\"dateFrom\":\"2026-01-01\",\"dateUntil\":\"2026-02-01\"}" },
             new String[] { "POST", "plan/save", "{\"id\":\"\",\"name\":\"x\",\"dateFrom\":\"2026-01-01\",\"dateUntil\":\"2026-02-01\",\"entries\":[" + entry("<service>", ">student<") + "]}" },
+            new String[] { "POST", "plan/save", "{\"id\":\"\",\"name\":\"x\",\"dateFrom\":\"2026-01-01\",\"dateUntil\":\"2026-02-01\",\"entries\":[" + entry(">service<", "<student>") + "]}" },
+            new String[] { "POST", "plan/save", "{\"id\":\"\",\"name\":\"x\",\"dateFrom\":\"2026-01-01\",\"dateUntil\":\"2026-02-01\",\"serviceDates\":[" + serviceDate("\"id\":\"\"", ">service<") + "]}" },
             new String[] { "POST", "plan/updatePlanEntry/<plan>", "[" + entry(">service<", "<student>") + "]" },
             new String[] { "POST", "plan/updatePlanEntry/<plan>", "[" + entry("<service>", ">student<") + "]" },
             new String[] { "POST", "plan/serviceDates/save/<plan>", "[{\"id\":\"\",\"date\":\"2026-01-03\",\"startTime\":\"09:00:00\",\"endTime\":\"12:00:00\","
@@ -254,6 +254,35 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
             new String[] { "DELETE", "maintenance/defects/<defect>/materials/>defectMaterial<", null },
             new String[] { "PUT", "operations/checklists/<checklist>/items/>checklistItem<", "{\"result\":\"OK\"}" });
 
+    /** Ids of parts saved along with an own record: a foreign one is never touched nor taken over, the answer is the one for an unknown id. */
+    private static final List<String[]> PARTS = new ArrayList<>();
+
+    static {
+        for (String version : List.of("", "\"version\":0,")) {
+            String plan = "{\"id\":\"<plan>\",\"version\":0,\"name\":\"x\",\"dateFrom\":\"2026-01-01\",\"dateUntil\":\"2026-02-01\",%s}";
+            PARTS.add(new String[] { "POST", "plan/save", plan.formatted("\"entries\":[" + entry("<service>", "<student>").replaceFirst("\\{", "{" + version + "\"id\":\">entry<\",") + "]") });
+            PARTS.add(new String[] { "POST", "plan/save", plan.formatted("\"serviceDates\":[" + serviceDate(version + "\"id\":\">serviceDate<\"", "<service>") + "]") });
+            PARTS.add(new String[] { "POST", "plan/updatePlanEntry/<plan>", "[" + entry("<service>", "<student>").replaceFirst("\\{", "{" + version + "\"id\":\">entry<\",") + "]" });
+            PARTS.add(new String[] { "POST", "plan/serviceDates/save/<plan>", "[" + serviceDate(version + "\"id\":\">serviceDate<\"", "<service>") + "]" });
+            PARTS.add(new String[] { "POST", "plan/participantAvailability/save/<plan>", answer("<student>", "<service>").replaceFirst("\\{", "{" + version + "\"id\":\">answer<\",") });
+            PARTS.add(new String[] { "POST", "service/save", "{\"id\":\"<service>\",\"version\":0,\"servicename\":\"Winde\",\"settings\":[{" + version + "\"id\":\">range<\",\"rangeFrom\":\"05-01\","
+                    + "\"rangeTo\":\"06-30\",\"mandatoryAssignees\":2,\"saturdays\":true,\"startTime\":\"09:00\",\"endTime\":\"10:00\"}]}" });
+            PARTS.add(new String[] { "POST", "participant/save", "{\"id\":\"<student>\",\"version\":0,\"firstname\":\"A\",\"lastname\":\"B\",\"email\":\"student@test.com\",\"dateOfBirth\":\"1990-01-01\","
+                    + "\"participantServices\":[{\"id\":{\"participantId\":\">student<\",\"serviceId\":\">service<\"},\"service\":{\"id\":\"<service>\"},\"minAssignments\":0}]}" });
+            PARTS.add(new String[] { "PUT", "settings/schedule", "[{" + version + "\"id\":\">planSetting<\",\"settingKey\":\"min_participation_count\",\"settingValue\":\"7\"}]" });
+            PARTS.add(new String[] { "PUT", "maintenance/tasks/<task>", TASK.formatted(",\"workshopId\":\">slot<\"") });
+        }
+    }
+
+    /** Filters of lists: the answer is the one for an unknown id. */
+    private static final List<String> FILTERS = List.of("maintenance/defects?aircraftId=", "maintenance/workshop?aircraftId=", "maintenance/logbook?aircraftId=",
+            "maintenance/logbook?defectId=", "operations/checklists?aircraftId=");
+
+    private static String serviceDate(String fields, String service) {
+        return "{" + fields + ",\"date\":\"2026-01-03\",\"startTime\":\"09:00:00\",\"endTime\":\"12:00:00\",\"mandatoryAssignees\":1,"
+                + "\"service\":{\"id\":\"" + service + "\",\"version\":0,\"servicename\":\"x\"}}";
+    }
+
     private static String entry(String service, String participant) {
         return "{\"startTime\":\"2026-01-03T09:00:00\",\"endTime\":\"2026-01-03T12:00:00\",\"service\":{\"id\":\"" + service
                 + "\",\"version\":0,\"servicename\":\"x\"},\"participant\":{\"id\":\"" + participant + "\",\"version\":0,\"firstname\":\"A\",\"lastname\":\"B\"}}";
@@ -264,162 +293,7 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
-    @Autowired
     private RequestMappingHandlerMapping requestMappingHandlerMapping;
-    @Autowired
-    private ClubClock clock;
-
-    private final List<String> emptyBefore = new ArrayList<>();
-    private Map<String, String> own;
-    private Map<String, String> foreign;
-
-    // --- both clubs with the same data
-
-    @BeforeEach
-    void twoClubs() {
-        emptyBefore.clear();
-        emptyBefore.addAll(tables().stream().filter(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM \"" + table + "\"", Integer.class) == 0).toList());
-        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
-        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) SELECT ?, module FROM tenant_module WHERE tenant_id = ?", OTHER, TestTenant.ID);
-        // the administrator works in both clubs, two accounts are only members of one of them
-        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, ?, '5678')", OTHER);
-        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_ADMIN')");
-        own = fill(TestTenant.ID, "a");
-        foreign = fill(OTHER, "b");
-    }
-
-    @AfterEach
-    void cleanUp() {
-        jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY FALSE");
-        emptyBefore.forEach(table -> jdbcTemplate.update("DELETE FROM \"" + table + "\""));
-        jdbcTemplate.update("DELETE FROM winch_logbook_text WHERE tenant_id = ?", OTHER);
-        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id IN ('m-other', 'a-member', 'b-member')");
-        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member')");
-        jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
-        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", OTHER);
-        jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
-        jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
-    }
-
-    private List<String> tables() {
-        return jdbcTemplate.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'PUBLIC' AND table_type = 'BASE TABLE' ORDER BY table_name", String.class);
-    }
-
-    private Map<String, String> fill(String tenantId, String p) {
-        Map<String, String> ids = new HashMap<>();
-        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", p + "-user", p + "-user@test.com");
-        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES (?, 0, ?, ?)", p + "-member", tenantId, p + "-user");
-        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER')", p + "-member");
-        ids.put("user", p + "-user");
-        jdbcTemplate.update("INSERT INTO service (id, version, tenant_id, servicename, add_at_import, minimum_age) VALUES (?, 0, ?, 'Winde', false, 18)", p + "-service", tenantId);
-        ids.put("service", p + "-service");
-        for (String person : List.of("student", "instructor")) {
-            jdbcTemplate.update("INSERT INTO participant (id, version, tenant_id, firstname, lastname, email, date_of_birth) VALUES (?, 0, ?, 'Paul', 'Person', ?, '1990-01-01')",
-                    p + "-" + person, tenantId, person + "@test.com");
-            jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, tenant_id) VALUES (?, ?, ?)", p + "-" + person, p + "-service", tenantId);
-            ids.put(person, p + "-" + person);
-        }
-        jdbcTemplate.update("INSERT INTO plan (id, version, tenant_id, name, date_from, date_until, published) VALUES (?, 0, ?, 'Plan', '2026-01-01', '2026-06-30', true)", p + "-plan", tenantId);
-        ids.put("plan", p + "-plan");
-        jdbcTemplate.update("INSERT INTO service_date (id, version, tenant_id, plan_id, service_id, date, start_time, end_time, mandatory_assignees) "
-                + "VALUES (?, 0, ?, ?, ?, '2026-01-03', '09:00:00', '12:00:00', 1)", p + "-date", tenantId, p + "-plan", p + "-service");
-        ids.put("serviceDate", p + "-date");
-        jdbcTemplate.update("INSERT INTO common_settings (id, version, tenant_id, setting_key, setting_value) VALUES (?, 0, ?, 'min_participation_count', '0')", p + "-min", tenantId);
-        jdbcTemplate.update("INSERT INTO common_settings (id, version, tenant_id, setting_key, setting_value) VALUES (?, 0, ?, 'alarm_password', ?)", p + "-setting", tenantId, p);
-        ids.put("setting", p + "-setting");
-        jdbcTemplate.update("INSERT INTO user_notification (id, version, tenant_id, user_id, type, created_at) VALUES (?, 0, ?, '5678', 'CHECKLIST_SUBMITTED', CURRENT_TIMESTAMP)", p + "-note", tenantId);
-        ids.put("notification", p + "-note");
-
-        HttpHeaders admin;
-        try (var club = TenantContext.enter(tenantId)) {
-            admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
-        }
-        create(admin, "POST", "maintenance/aircraft", AIRCRAFT);
-        ids.put("aircraft", id("maintenance_aircraft", tenantId));
-        create(admin, "POST", "maintenance/inventory", ITEM.formatted("").replace("\"quantity\":1", "\"quantity\":50"));
-        ids.put("item", id("maintenance_inventory_item", tenantId));
-        create(admin, "POST", "maintenance/inventory", ITEM.formatted(""));
-        ids.put("otherItem", id("maintenance_inventory_item", tenantId, "id <> '" + ids.get("item") + "'"));
-        create(admin, "POST", "maintenance/templates", TEMPLATE);
-        ids.put("template", id("maintenance_template", tenantId));
-        create(admin, "POST", "maintenance/workshop", SLOT.formatted(ids.get("aircraft")).replace("2027", "2028"));
-        ids.put("slot", id("maintenance_workshop_slot", tenantId));
-        create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/defects", DEFECT.formatted(""));
-        String defect = id("maintenance_defect", tenantId);
-        ids.put("defect", defect);
-        create(admin, "POST", "maintenance/defects/" + defect + "/comments", "{\"content\":\"x\"}");
-        ids.put("defectComment", id("maintenance_defect_event", tenantId, "action = 'COMMENTED'"));
-        create(admin, "POST", "maintenance/defects/" + defect + "/materials", MATERIAL.formatted(ids.get("item")));
-        ids.put("defectMaterial", id("maintenance_material_usage", tenantId, "defect_id IS NOT NULL"));
-        create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/tasks", TASK.formatted(""));
-        String task = id("maintenance_task", tenantId);
-        ids.put("task", task);
-        ids.put("taskStep", id("maintenance_task_checklist_item", tenantId));
-        create(admin, "POST", "maintenance/tasks/" + task + "/notes", "{\"content\":\"x\"}");
-        ids.put("taskNote", id("maintenance_task_note", tenantId));
-        create(admin, "POST", "maintenance/tasks/" + task + "/materials", MATERIAL.formatted(ids.get("item")));
-        ids.put("taskMaterial", id("maintenance_material_usage", tenantId, "task_id IS NOT NULL"));
-        create(admin, "POST", "maintenance/logbook", LOGBOOK.formatted(ids.get("aircraft"), "5678", ""));
-        ids.put("logbookEntry", id("maintenance_logbook_entry", tenantId));
-        create(admin, "POST", "maintenance/logbook/" + ids.get("logbookEntry") + "/photos", "photo");
-        ids.put("logbookPhoto", id("maintenance_logbook_photo", tenantId));
-
-        create(admin, "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\"" + p + "-service\"}");
-        create(admin, "POST", "maintenance/winch/settings/ropes", "{\"name\":\"Seil 1\"}");
-        ids.put("rope", id("winch_rope", tenantId));
-        create(admin, "POST", "maintenance/winch/settings/incident-types", "{\"name\":\"Seilriss\"}");
-        ids.put("incidentType", id("winch_incident_type", tenantId));
-        create(admin, "PUT", "maintenance/winch/settings/incident-types/" + ids.get("incidentType") + "/questions", "{\"questions\":[{\"question\":\"x\",\"answerType\":\"TEXT\"}]}");
-        ids.put("question", id("winch_incident_question", tenantId));
-        create(admin, "POST", "maintenance/winch/incidents", "{\"ropeId\":\"" + ids.get("rope") + "\",\"typeId\":\"" + ids.get("incidentType") + "\"}");
-        ids.put("incident", id("winch_incident", tenantId));
-        create(admin, "POST", "maintenance/winch/ropes/" + ids.get("rope") + "/photos", "photo");
-        ids.put("winchPhoto", id("winch_photo", tenantId));
-        create(admin, "PUT", "winch-training/members/" + p + "-student/roles", "{\"instructor\":false,\"student\":true}");
-        create(admin, "PUT", "winch-training/members/" + p + "-instructor/roles", "{\"instructor\":true,\"student\":false}");
-        create(admin, "POST", "maintenance/winch/days/" + clock.today() + "/trainings",
-                "{\"studentId\":\"" + p + "-student\",\"instructorId\":\"" + p + "-instructor\",\"launches\":1}");
-        ids.put("training", id("winch_training", tenantId));
-        create(admin, "PUT", "operations/aircraft/" + ids.get("aircraft") + "/templates/START", "{\"items\":[\"x\"]}");
-        create(admin, "POST", "operations/aircraft/" + ids.get("aircraft") + "/checklists/START/today", null);
-        ids.put("checklist", id("operations_checklist", tenantId));
-        ids.put("checklistItem", id("operations_checklist_item", tenantId));
-        return ids;
-    }
-
-    private void create(HttpHeaders admin, String method, String path, String body) {
-        ResponseEntity<String> response = send(admin, method, path, body);
-        Assertions.assertThat(response.getStatusCode().is2xxSuccessful()).as(method + " " + path + ": " + response).isTrue();
-    }
-
-    private String id(String table, String tenantId) {
-        return id(table, tenantId, "1 = 1");
-    }
-
-    private String id(String table, String tenantId, String condition) {
-        return jdbcTemplate.queryForList("SELECT id FROM " + table + " WHERE tenant_id = ? AND " + condition, String.class, tenantId).getFirst();
-    }
-
-    private ResponseEntity<String> send(HttpHeaders admin, String method, String path, String body) {
-        HttpEntity<?> entity = new HttpEntity<>(body, admin);
-        if ("photo".equals(body)) {
-            HttpHeaders headers = new HttpHeaders();
-            headers.addAll(admin);
-            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-            LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
-            HttpHeaders part = new HttpHeaders();
-            part.setContentType(MediaType.IMAGE_JPEG);
-            form.add("file", new HttpEntity<>(new ByteArrayResource(JPEG) {
-                @Override
-                public String getFilename() {
-                    return "photo.jpg";
-                }
-            }, part));
-            entity = new HttpEntity<>(form, headers);
-        }
-        return restTemplate.exchange(createURLWithPort(path), HttpMethod.valueOf(method), entity, String.class);
-    }
 
     /** Every row of both clubs. */
     private Map<String, Set<String>> everything() {
@@ -494,6 +368,52 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
         softly.assertAll();
     }
 
+    @Test
+    void testIdsOfPartsNeverReachTheOtherClub() {
+        HttpHeaders admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
+        Map<String, Set<String>> before = rowsOfTheOtherClub();
+        SoftAssertions softly = new SoftAssertions();
+        for (String[] call : PARTS) {
+            String name = String.join(" ", call);
+            // the versions of the own records go up with every call
+            jdbcTemplate.update("UPDATE plan SET version = 0");
+            jdbcTemplate.update("UPDATE participant SET version = 0");
+            jdbcTemplate.update("UPDATE service SET version = 0");
+            ResponseEntity<String> response = send(admin, call[0], resolve(call[1], foreign), resolve(call[2], foreign));
+            jdbcTemplate.update("UPDATE plan SET version = 0");
+            jdbcTemplate.update("UPDATE participant SET version = 0");
+            jdbcTemplate.update("UPDATE service SET version = 0");
+            ResponseEntity<String> unknown = send(admin, call[0], resolve(call[1], null), resolve(call[2], null));
+            softly.assertThat(response.getStatusCode()).as(name + " " + response.getBody()).isEqualTo(unknown.getStatusCode());
+            softly.assertThat(response.getStatusCode().is5xxServerError()).as(name + " " + response.getBody()).isFalse();
+        }
+        rowsOfTheOtherClub().forEach((table, rows) -> softly.assertThat(rows).as("rows of " + table).isEqualTo(before.get(table)));
+        everything().forEach((table, rows) -> rows.stream().filter(row -> row.contains(TestTenant.ID)).forEach(row -> foreign.values()
+                .forEach(id -> softly.assertThat(row).as("row of " + table).doesNotContain(id + "|"))));
+        softly.assertAll();
+    }
+
+    private Map<String, Set<String>> rowsOfTheOtherClub() {
+        Map<String, Set<String>> rows = everything();
+        rows.replaceAll((table, content) -> content.stream().filter(row -> row.contains(OTHER)).map(row -> {
+            // only their versions are reset by this test
+            return Set.of("PLAN", "PARTICIPANT", "SERVICE").contains(table) ? row.replaceAll("\\|\\d+\\|", "|") : row;
+        }).collect(Collectors.toCollection(TreeSet::new)));
+        return rows;
+    }
+
+    @Test
+    void testFiltersWithIds() {
+        HttpHeaders admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
+        for (String filter : FILTERS) {
+            String kind = filter.endsWith("defectId=") ? "defect" : "aircraft";
+            ResponseEntity<String> response = send(admin, "GET", filter + foreign.get(kind), null);
+            ResponseEntity<String> unknown = send(admin, "GET", filter + UUID.randomUUID(), null);
+            Assertions.assertThat(response.getStatusCode()).as(filter).isEqualTo(unknown.getStatusCode());
+            Assertions.assertThat(response.getBody()).as(filter).isEqualTo(unknown.getBody());
+        }
+    }
+
     /** The same requests with ids of the own club work, so the ones above fail because of the foreign id and nothing else. */
     @Test
     void testTheSameRequestsWorkWithOwnIds() {
@@ -531,5 +451,105 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
         Set<String> covered = new TreeSet<>(PATHS.keySet());
         covered.addAll(NO_IDS);
         Assertions.assertThat(endpoints).containsExactlyInAnyOrderElementsOf(covered);
+    }
+
+    // --- references in requests
+
+    /** Fields that name no record of a club, or of the bug list (RequestIntegrationTest). */
+    private static final Set<String> NO_REFERENCES = Set.of(
+            // the chip of the alarm system
+            "GET /alarm/page ?rfidId", "POST /alarm/save rfidId",
+            "POST /request/save id",
+            // always refused, also with own ids
+            "POST /maintenance/logbook materials.id", "POST /operations/checklists/{id}/items/{itemId}/defect assigneeIds",
+            // public holidays, the same for all clubs; the row itself is always a new one
+            "POST /settings/selected-state country.id", "POST /settings/selected-state state.id", "POST /settings/selected-state id");
+
+    /**
+     * Every field that may name a record, found in the types of the request bodies and in the query parameters, has a call in
+     * {@link #BODIES}, {@link #PARTS} or {@link #FILTERS}: fields called {@code …Id(s)} and the {@code id} of entities sent as they are (those saved along with
+     * them, or only referred to).
+     */
+    @Test
+    void testEveryReferenceInARequestIsCovered() {
+        Set<String> references = new TreeSet<>();
+        Map<String, Pattern> endpoints = new TreeMap<>();
+        requestMappingHandlerMapping.getHandlerMethods().forEach((info, handler) -> {
+            if (!handler.getBeanType().getPackageName().startsWith("de.ct")) {
+                return;
+            }
+            for (String pattern : info.getPatternValues()) {
+                info.getMethodsCondition().getMethods().forEach(method -> {
+                    String endpoint = method + " " + pattern;
+                    endpoints.put(endpoint, Pattern.compile(method + " " + pattern.replaceAll("\\{[^}]+}", "[^/]+")));
+                    for (MethodParameter parameter : handler.getMethodParameters()) {
+                        parameter.initParameterNameDiscovery(new DefaultParameterNameDiscoverer());
+                        if (parameter.hasParameterAnnotation(RequestBody.class)) {
+                            collect(ResolvableType.forMethodParameter(parameter), "", new HashSet<>(), field -> references.add(endpoint + " " + field));
+                        } else if (parameter.hasParameterAnnotation(RequestParam.class) && isReference(parameter.getParameterName())) {
+                            references.add(endpoint + " ?" + parameter.getParameterName());
+                        }
+                    }
+                });
+            }
+        });
+
+        Set<String> covered = new TreeSet<>(NO_REFERENCES);
+        List<String[]> calls = new ArrayList<>(BODIES);
+        calls.addAll(PARTS);
+        FILTERS.forEach(filter -> calls.add(new String[] { "GET", filter, null }));
+        for (String[] call : calls) {
+            String[] url = call[1].split("\\?");
+            String path = call[0] + " /" + url[0].replaceAll("[<>]", "");
+            // a fixed segment wins over a variable
+            String endpoint = endpoints.entrySet().stream().filter(entry -> entry.getValue().matcher(path).matches()).map(Map.Entry::getKey)
+                    .min(Comparator.comparing(key -> key.chars().filter(c -> c == '{').count())).orElseThrow(() -> new AssertionError("No endpoint for " + path));
+            if (url.length > 1) {
+                covered.add(endpoint + " ?" + url[1].substring(0, url[1].indexOf('=')));
+            }
+            if (call[2] != null) {
+                foreignFields(objectMapper.readTree(call[2]), "", field -> covered.add(endpoint + " " + field));
+            }
+        }
+        references.removeAll(covered);
+        Assertions.assertThat(references).as("references without a call in BODIES, PARTS or FILTERS").isEmpty();
+    }
+
+    private static boolean isReference(String name) {
+        return name.equals("id") || name.equals("ids") || name.endsWith("Id") || name.endsWith("Ids");
+    }
+
+    private static void collect(ResolvableType type, String prefix, Set<Class<?>> above, Consumer<String> found) {
+        ResolvableType element = type.asCollection() == ResolvableType.NONE ? type : type.asCollection().getGeneric();
+        Class<?> raw = element.resolve(Object.class);
+        if (!raw.getPackageName().startsWith("de.ct") || raw.isEnum() || !above.add(raw)) {
+            return;
+        }
+        for (Class<?> level = raw; level != Object.class && level != null; level = level.getSuperclass()) {
+            for (Field field : level.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.isAnnotationPresent(JsonIgnore.class)) {
+                    continue;
+                }
+                ResolvableType fieldType = ResolvableType.forField(field, element);
+                ResolvableType fieldElement = fieldType.asCollection() == ResolvableType.NONE ? fieldType : fieldType.asCollection().getGeneric();
+                if (fieldElement.resolve() == String.class && isReference(field.getName())) {
+                    found.accept(prefix + field.getName());
+                } else if (field.isAnnotationPresent(ManyToOne.class) || field.isAnnotationPresent(OneToOne.class)) {
+                    found.accept(prefix + field.getName() + ".id"); // only referred to, its own fields are not saved
+                } else {
+                    collect(fieldType, prefix + field.getName() + ".", new HashSet<>(above), found);
+                }
+            }
+        }
+    }
+
+    private static void foreignFields(JsonNode node, String name, Consumer<String> found) {
+        if (node.isArray()) {
+            node.forEach(element -> foreignFields(element, name, found));
+        } else if (node.isObject()) {
+            node.forEachEntry((field, value) -> foreignFields(value, name.isEmpty() ? field : name + "." + field, found));
+        } else if (node.isString() && node.asString().startsWith(">")) {
+            found.accept(name);
+        }
     }
 }

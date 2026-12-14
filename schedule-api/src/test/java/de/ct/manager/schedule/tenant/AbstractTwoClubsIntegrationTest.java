@@ -1,0 +1,230 @@
+package de.ct.manager.schedule.tenant;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.util.LinkedMultiValueMap;
+
+import de.ct.manager.schedule.user.UserRole;
+import de.ct.manager.schedule.util.AbstractIntegrationTest;
+import de.ct.manager.schedule.util.ClubClock;
+
+/**
+ * Two clubs with the same data of every module: the first one ({@link TestTenant#ID}, ids in {@link #own}) and another one
+ * (ids in {@link #foreign}). The administrator works in both, {@code a-user} and {@code b-user} are members of one of them.
+ */
+abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
+
+    protected static final String OTHER = "other-club";
+    protected static final byte[] JPEG = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, 4, (byte) 0xFF, (byte) 0xD9 };
+
+    protected static final String TASK = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"checklist\":[\"a\"]%s}";
+    protected static final String DEFECT = "{\"title\":\"x\",\"priority\":\"LOW\"%s}";
+    protected static final String ITEM = "{\"name\":\"x\",\"kind\":\"CONSUMABLE\",\"counting\":\"COUNT\",\"quantity\":1%s}";
+    protected static final String LOGBOOK = "{\"aircraftId\":\"%s\",\"date\":\"2026-01-01\",\"kind\":\"REPAIR\",\"summary\":\"x\",\"performerIds\":[\"%s\"]%s}";
+    protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\"}";
+    protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
+    protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
+    protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
+
+    @Autowired
+    protected JdbcTemplate jdbcTemplate;
+    @Autowired
+    protected ClubClock clock;
+
+    protected final List<String> emptyBefore = new ArrayList<>();
+    protected Map<String, String> own;
+    protected Map<String, String> foreign;
+
+    // --- both clubs with the same data
+
+    @BeforeEach
+    void twoClubs() {
+        emptyBefore.clear();
+        emptyBefore.addAll(tables().stream().filter(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM \"" + table + "\"", Integer.class) == 0).toList());
+        jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
+        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) SELECT ?, module FROM tenant_module WHERE tenant_id = ?", OTHER, TestTenant.ID);
+        // the administrator works in both clubs, two accounts are only members of one of them
+        try (var club = TenantContext.enter(OTHER)) {
+            jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, ?, '5678')", OTHER);
+            jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_ADMIN')");
+        }
+        own = fill(TestTenant.ID, "a");
+        fillTheOtherClub();
+    }
+
+    /** Overridden where the other club is filled later. */
+    protected void fillTheOtherClub() {
+        foreign = fill(OTHER, "b");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY FALSE");
+        emptyBefore.forEach(table -> jdbcTemplate.update("DELETE FROM \"" + table + "\""));
+        jdbcTemplate.update("DELETE FROM winch_logbook_text WHERE tenant_id = ?", OTHER);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id IN ('m-other', 'a-member', 'b-member')");
+        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member')");
+        jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
+        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", OTHER);
+        jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
+        jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
+    }
+
+    protected List<String> tables() {
+        return jdbcTemplate.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'PUBLIC' AND table_type = 'BASE TABLE' ORDER BY table_name", String.class);
+    }
+
+    /** Data of every module; the ids start with {@code p}, the people have names only this club knows. */
+    protected Map<String, String> fill(String tenantId, String p) {
+        // the club of the connection, for the columns filled by default and the row level security of PostgreSQL
+        try (var club = TenantContext.enter(tenantId)) {
+            return fillCurrentClub(tenantId, p);
+        }
+    }
+
+    private Map<String, String> fillCurrentClub(String tenantId, String p) {
+        Map<String, String> ids = new HashMap<>();
+        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", p + "-user", p + "-user@test.com");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES (?, 0, ?, ?)", p + "-member", tenantId, p + "-user");
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER')", p + "-member");
+        ids.put("user", p + "-user");
+        jdbcTemplate.update("INSERT INTO service (id, version, tenant_id, servicename, add_at_import, minimum_age) VALUES (?, 0, ?, 'Winde', false, 18)", p + "-service", tenantId);
+        ids.put("service", p + "-service");
+        for (String person : List.of("student", "instructor")) {
+            jdbcTemplate.update("INSERT INTO participant (id, version, tenant_id, firstname, lastname, email, date_of_birth, registration_key) VALUES (?, 0, ?, 'Paul', ?, ?, '1990-01-01', ?)",
+                    p + "-" + person, tenantId, "Person-" + p, person + "@test.com", "key-of-" + p + "-" + person);
+            jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, tenant_id) VALUES (?, ?, ?)", p + "-" + person, p + "-service", tenantId);
+            ids.put(person, p + "-" + person);
+        }
+        jdbcTemplate.update("INSERT INTO plan (id, version, tenant_id, name, date_from, date_until, published) VALUES (?, 0, ?, 'Plan', '2026-01-01', '2026-06-30', true)", p + "-plan", tenantId);
+        ids.put("plan", p + "-plan");
+        jdbcTemplate.update("INSERT INTO service_date (id, version, tenant_id, plan_id, service_id, date, start_time, end_time, mandatory_assignees) "
+                + "VALUES (?, 0, ?, ?, ?, '2026-01-03', '09:00:00', '12:00:00', 1)", p + "-date", tenantId, p + "-plan", p + "-service");
+        ids.put("serviceDate", p + "-date");
+        jdbcTemplate.update("INSERT INTO common_settings (id, version, tenant_id, setting_key, setting_value) VALUES (?, 0, ?, 'min_participation_count', '0')", p + "-min", tenantId);
+        jdbcTemplate.update("INSERT INTO common_settings (id, version, tenant_id, setting_key, setting_value) VALUES (?, 0, ?, 'alarm_password', ?)", p + "-setting", tenantId, p);
+        ids.put("setting", p + "-setting");
+        ids.put("planSetting", p + "-min");
+        jdbcTemplate.update("INSERT INTO user_notification (id, version, tenant_id, user_id, type, created_at) VALUES (?, 0, ?, '5678', 'CHECKLIST_SUBMITTED', CURRENT_TIMESTAMP)", p + "-note", tenantId);
+        ids.put("notification", p + "-note");
+
+        jdbcTemplate.update("INSERT INTO plan_entry (id, version, tenant_id, plan_id, service_id, participant_id, start_time, end_time) "
+                + "VALUES (?, 0, ?, ?, ?, ?, '2026-01-03 09:00:00', '2026-01-03 12:00:00')", p + "-entry", tenantId, p + "-plan", p + "-service", p + "-student");
+        jdbcTemplate.update("INSERT INTO date_participant_availability (id, version, tenant_id, plan_id, participant_id, date) VALUES (?, 0, ?, ?, ?, '2026-01-03')",
+                p + "-answer", tenantId, p + "-plan", p + "-student");
+        ids.put("entry", p + "-entry");
+        ids.put("answer", p + "-answer");
+        jdbcTemplate.update("INSERT INTO service_settings (id, version, tenant_id, service_id, range_from, range_to, mandatory_assignees, saturdays, sundays, public_holidays, "
+                + "start_time, end_time) VALUES (?, 0, ?, ?, '04-01', '10-31', 1, true, false, false, '09:00:00', '12:00:00')", p + "-range", tenantId, p + "-service");
+        ids.put("range", p + "-range");
+        jdbcTemplate.update("INSERT INTO alarm (id, version, tenant_id, alarm_timestamp, system_timestamp, rfid_id, status, armed, disarmed, sabotage, fault, alarm, "
+                + "zone1, zone2, zone3, zone4, zone5, zone6, zone7, zone8) VALUES (?, 0, ?, '2026-01-03 09:00:00', '2026-01-03 09:00:00', ?, 0, true, false, false, false, "
+                + "true, true, false, false, false, false, false, false, false)", p + "-alarm", tenantId, "KEY-" + p);
+        jdbcTemplate.update("INSERT INTO request (id, version, tenant_id, headline, description, type, status, author_user_id, author_name, created_at) "
+                + "VALUES (?, 0, ?, ?, 'x', 'BUG', 'OPEN', ?, 'Paul', CURRENT_TIMESTAMP)", p + "-request", tenantId, "Wish " + p, p + "-user");
+
+        HttpHeaders admin;
+        try (var club = TenantContext.enter(tenantId)) {
+            admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
+        }
+        create(admin, "POST", "maintenance/aircraft", AIRCRAFT);
+        ids.put("aircraft", id("maintenance_aircraft", tenantId));
+        create(admin, "POST", "maintenance/inventory", ITEM.formatted("").replace("\"quantity\":1", "\"quantity\":50"));
+        ids.put("item", id("maintenance_inventory_item", tenantId));
+        create(admin, "POST", "maintenance/inventory", ITEM.formatted(""));
+        ids.put("otherItem", id("maintenance_inventory_item", tenantId, "id <> '" + ids.get("item") + "'"));
+        create(admin, "POST", "maintenance/templates", TEMPLATE);
+        ids.put("template", id("maintenance_template", tenantId));
+        create(admin, "POST", "maintenance/workshop", SLOT.formatted(ids.get("aircraft")).replace("2027", "2028"));
+        ids.put("slot", id("maintenance_workshop_slot", tenantId));
+        create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/defects", DEFECT.formatted(""));
+        String defect = id("maintenance_defect", tenantId);
+        ids.put("defect", defect);
+        create(admin, "POST", "maintenance/defects/" + defect + "/comments", "{\"content\":\"x\"}");
+        ids.put("defectComment", id("maintenance_defect_event", tenantId, "action = 'COMMENTED'"));
+        create(admin, "POST", "maintenance/defects/" + defect + "/materials", MATERIAL.formatted(ids.get("item")));
+        ids.put("defectMaterial", id("maintenance_material_usage", tenantId, "defect_id IS NOT NULL"));
+        create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/tasks", TASK.formatted(""));
+        String task = id("maintenance_task", tenantId);
+        ids.put("task", task);
+        ids.put("taskStep", id("maintenance_task_checklist_item", tenantId));
+        create(admin, "POST", "maintenance/tasks/" + task + "/notes", "{\"content\":\"x\"}");
+        ids.put("taskNote", id("maintenance_task_note", tenantId));
+        create(admin, "POST", "maintenance/tasks/" + task + "/materials", MATERIAL.formatted(ids.get("item")));
+        ids.put("taskMaterial", id("maintenance_material_usage", tenantId, "task_id IS NOT NULL"));
+        create(admin, "POST", "maintenance/logbook", LOGBOOK.formatted(ids.get("aircraft"), "5678", ",\"materials\":[" + MATERIAL.formatted(ids.get("item")) + "]"));
+        ids.put("logbookEntry", id("maintenance_logbook_entry", tenantId));
+        ids.put("logbookMaterial", id("maintenance_logbook_material", tenantId));
+        create(admin, "POST", "maintenance/logbook/" + ids.get("logbookEntry") + "/photos", "photo");
+        ids.put("logbookPhoto", id("maintenance_logbook_photo", tenantId));
+
+        create(admin, "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\"" + p + "-service\"}");
+        create(admin, "POST", "maintenance/winch/settings/ropes", "{\"name\":\"Seil 1\"}");
+        ids.put("rope", id("winch_rope", tenantId));
+        create(admin, "POST", "maintenance/winch/settings/incident-types", "{\"name\":\"Seilriss\"}");
+        ids.put("incidentType", id("winch_incident_type", tenantId));
+        create(admin, "PUT", "maintenance/winch/settings/incident-types/" + ids.get("incidentType") + "/questions", "{\"questions\":[{\"question\":\"x\",\"answerType\":\"TEXT\"}]}");
+        ids.put("question", id("winch_incident_question", tenantId));
+        create(admin, "POST", "maintenance/winch/incidents", "{\"ropeId\":\"" + ids.get("rope") + "\",\"typeId\":\"" + ids.get("incidentType") + "\"}");
+        ids.put("incident", id("winch_incident", tenantId));
+        create(admin, "POST", "maintenance/winch/ropes/" + ids.get("rope") + "/photos", "photo");
+        ids.put("winchPhoto", id("winch_photo", tenantId));
+        create(admin, "PUT", "winch-training/members/" + p + "-student/roles", "{\"instructor\":false,\"student\":true}");
+        create(admin, "PUT", "winch-training/members/" + p + "-instructor/roles", "{\"instructor\":true,\"student\":false}");
+        create(admin, "POST", "maintenance/winch/days/" + clock.today() + "/trainings",
+                "{\"studentId\":\"" + p + "-student\",\"instructorId\":\"" + p + "-instructor\",\"launches\":1}");
+        ids.put("training", id("winch_training", tenantId));
+        create(admin, "PUT", "operations/aircraft/" + ids.get("aircraft") + "/templates/START", "{\"items\":[\"x\"]}");
+        create(admin, "POST", "operations/aircraft/" + ids.get("aircraft") + "/checklists/START/today", null);
+        ids.put("checklist", id("operations_checklist", tenantId));
+        ids.put("checklistItem", id("operations_checklist_item", tenantId));
+        return ids;
+    }
+
+    protected void create(HttpHeaders admin, String method, String path, String body) {
+        ResponseEntity<String> response = send(admin, method, path, body);
+        Assertions.assertThat(response.getStatusCode().is2xxSuccessful()).as(method + " " + path + ": " + response).isTrue();
+    }
+
+    protected String id(String table, String tenantId) {
+        return id(table, tenantId, "1 = 1");
+    }
+
+    protected String id(String table, String tenantId, String condition) {
+        return jdbcTemplate.queryForList("SELECT id FROM " + table + " WHERE tenant_id = ? AND " + condition, String.class, tenantId).getFirst();
+    }
+
+    protected ResponseEntity<String> send(HttpHeaders admin, String method, String path, String body) {
+        HttpEntity<?> entity = new HttpEntity<>(body, admin);
+        if ("photo".equals(body)) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.addAll(admin);
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+            HttpHeaders part = new HttpHeaders();
+            part.setContentType(MediaType.IMAGE_JPEG);
+            form.add("file", new HttpEntity<>(new ByteArrayResource(JPEG) {
+                @Override
+                public String getFilename() {
+                    return "photo.jpg";
+                }
+            }, part));
+            entity = new HttpEntity<>(form, headers);
+        }
+        return restTemplate.exchange(createURLWithPort(path), HttpMethod.valueOf(method), entity, String.class);
+    }
+}
