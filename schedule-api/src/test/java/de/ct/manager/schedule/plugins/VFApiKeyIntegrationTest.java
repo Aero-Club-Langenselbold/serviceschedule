@@ -124,7 +124,7 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
         String former = cipher.encrypt(API_KEY, SettingConstants.VF_API_KEY);
         jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('former', 0, ?, ?)", SettingConstants.VF_API_KEY, former);
 
-        store.bindToClub();
+        store.atStart();
 
         Assertions.assertThat(storedValue()).startsWith("v2:");
         Assertions.assertThat(store.currentKey()).contains(API_KEY);

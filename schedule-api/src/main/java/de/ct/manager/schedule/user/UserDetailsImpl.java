@@ -62,6 +62,11 @@ public class UserDetailsImpl implements UserDetails {
                 .toList());
     }
 
+    /** A super administrator who is no member of the club: no rights in it, and no data of it either. */
+    public boolean isPlatformOnly() {
+        return !authorities.isEmpty() && authorities.stream().allMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));
+    }
+
     public boolean isKiosk() {
         return authorities.stream().anyMatch(authority -> KIOSK.equals(authority.getAuthority()));
     }

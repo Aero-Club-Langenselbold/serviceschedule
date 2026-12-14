@@ -24,7 +24,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.TestTenant;
 
 /**
  * Rollback during the tenancy work (docs/mandantenfaehigkeit-plan.md): from the reference point with data, migrate up,
@@ -170,7 +170,7 @@ class MigrationRollbackPostgresTest {
         Snapshot reference = migrateToReferenceWithData();
         flyway("4.1").migrate();
 
-        String club = CurrentTenant.LANGENSELBOLD;
+        String club = TestTenant.ID;
         Assertions.assertThat(query("SELECT DISTINCT tenant_id FROM participant")).containsExactly(club);
         Assertions.assertThat(query("SELECT DISTINCT tenant_id FROM plan_aud")).containsExactly(club);
         Assertions.assertThat(query("SELECT tenant_id FROM user_notification WHERE id = 'n-defect'")).containsExactly(club);
@@ -206,8 +206,8 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(query(author.formatted("r-removed"))).containsExactly("- Fort, Fritz");
         // new state: by an account with and one without member
         execute("INSERT INTO request (id, version, headline, description, author_user_id, author_name, tenant_id) VALUES "
-                        + "('r-new', 0, 'Neu', 'x', 'u-member', 'Member, Max', '" + CurrentTenant.LANGENSELBOLD + "'), "
-                        + "('r-new-local', 0, 'Neu', 'x', 'u-local', 'Lea Local', '" + CurrentTenant.LANGENSELBOLD + "')");
+                        + "('r-new', 0, 'Neu', 'x', 'u-member', 'Member, Max', '" + TestTenant.ID + "'), "
+                        + "('r-new-local', 0, 'Neu', 'x', 'u-local', 'Lea Local', '" + TestTenant.ID + "')");
 
         rollBackToReference();
 
@@ -290,7 +290,7 @@ class MigrationRollbackPostgresTest {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "
                 + "|| COALESCE((SELECT string_agg(role, ',' ORDER BY role) FROM tenant_membership_role WHERE membership_id = m.id), '-') || ' ' "
                 + "|| COALESCE((SELECT string_agg(permission, ',' ORDER BY permission) FROM tenant_membership_permission WHERE membership_id = m.id), '-') "
-                + "FROM tenant_membership m WHERE m.user_id = '" + userId + "' AND m.tenant_id = '" + CurrentTenant.LANGENSELBOLD + "'");
+                + "FROM tenant_membership m WHERE m.user_id = '" + userId + "' AND m.tenant_id = '" + TestTenant.ID + "'");
     }
 
     private String passwordOf(String userId) throws SQLException {

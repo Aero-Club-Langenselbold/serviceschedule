@@ -186,7 +186,7 @@ class RequestIntegrationTest extends AbstractIntegrationTest {
 
         // the author is the signed in user, who finds it in their list, with the name of their member (e-mail ignoring case)
         Assertions.assertThat(jdbcTemplate.queryForMap("SELECT author_user_id, tenant_id FROM request"))
-                .containsEntry("AUTHOR_USER_ID", "1234").containsEntry("TENANT_ID", de.ct.manager.schedule.tenant.CurrentTenant.LANGENSELBOLD);
+                .containsEntry("AUTHOR_USER_ID", "1234").containsEntry("TENANT_ID", de.ct.manager.schedule.tenant.TestTenant.ID);
         ResponseEntity<List<Request>> response = restTemplate.exchange(
             createURLWithPort("request/") + "list",
             HttpMethod.GET,

@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
-import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -46,9 +46,6 @@ class RequestServiceUnitTest {
 
     @Mock
     UserRepository userRepository;
-
-    @Mock
-    CurrentTenant currentTenant;
 
     @InjectMocks
     RequestService requestService;
@@ -112,7 +109,6 @@ class RequestServiceUnitTest {
         User account = new User();
         account.setId(OWNER.getId());
         when(userRepository.findByUsername("Anna@Club.de")).thenReturn(Optional.of(account));
-        when(currentTenant.id()).thenReturn("club");
         when(participantRepository.findFirstByEmailIgnoreCase("Anna@Club.de")).thenReturn(Optional.of(anna));
         when(requestRepository.save(any(Request.class))).thenAnswer(invocation -> invocation.getArgument(0));
         Request sent = new Request();
@@ -126,7 +122,7 @@ class RequestServiceUnitTest {
         Assertions.assertThat(saved.getStatus()).isEqualTo(RequestStatus.OPEN);
         Assertions.assertThat(saved.getAuthorUser()).isSameAs(account);
         Assertions.assertThat(saved.getAuthorName()).isEqualTo("Albers, Anna");
-        Assertions.assertThat(saved.getTenantId()).isEqualTo("club");
+        Assertions.assertThat(saved.getTenantId()).isEqualTo(TestTenant.ID);
         Assertions.assertThat(saved.isEditable()).isTrue();
         verify(notificationService).requestCreated(saved, account);
     }

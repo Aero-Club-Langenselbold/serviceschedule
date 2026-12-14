@@ -22,6 +22,7 @@ import de.ct.manager.schedule.settings.CommonSettings;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
 import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.util.SecretCipher;
 
 class VFApiKeyStoreUnitTest {
@@ -51,7 +52,7 @@ class VFApiKeyStoreUnitTest {
 
     @Test
     void testUsesTheStoredKey() {
-        stored(CIPHER.encryptForTenant("stored-key", CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY));
+        stored(CIPHER.encryptForTenant("stored-key", TestTenant.ID, SettingConstants.VF_API_KEY));
         VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
@@ -71,7 +72,7 @@ class VFApiKeyStoreUnitTest {
     @Test
     void testAnUnreadableStoredKeyKeepsVereinsfliegerOnButFailsTheSignIn() {
         // e.g. the encryption key was changed: no silent switch to local passwords
-        stored(OTHER_CIPHER.encryptForTenant("stored-key", CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY));
+        stored(OTHER_CIPHER.encryptForTenant("stored-key", TestTenant.ID, SettingConstants.VF_API_KEY));
         VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
@@ -91,7 +92,7 @@ class VFApiKeyStoreUnitTest {
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getSettingKey()).isEqualTo(SettingConstants.VF_API_KEY);
         assertThat(saved.getValue().getSettingValue()).doesNotContain("new-key");
-        assertThat(CIPHER.decryptForTenant(saved.getValue().getSettingValue(), CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY)).isEqualTo("new-key");
+        assertThat(CIPHER.decryptForTenant(saved.getValue().getSettingValue(), TestTenant.ID, SettingConstants.VF_API_KEY)).isEqualTo("new-key");
         // for the rollback
         assertThat(CIPHER.decrypt(saved.getValue().getLegacyValue(), SettingConstants.VF_API_KEY)).isEqualTo("new-key");
     }
@@ -110,7 +111,7 @@ class VFApiKeyStoreUnitTest {
         VFApiKeyStore store = store(CIPHER);
         assertThat(store.currentKey()).contains("stored-key");
 
-        store.bindToClub();
+        store.atStart();
 
         verify(repository).save(setting);
         assertThat(setting.getSettingValue()).startsWith("v2:");
@@ -118,7 +119,7 @@ class VFApiKeyStoreUnitTest {
         assertThat(store.currentKey()).contains("stored-key");
         // once
         String bound = setting.getSettingValue();
-        store.bindToClub();
+        store.atStart();
         assertThat(setting.getSettingValue()).isEqualTo(bound);
     }
 
@@ -128,7 +129,7 @@ class VFApiKeyStoreUnitTest {
         CommonSettings setting = new CommonSettings(SettingConstants.VF_API_KEY, former);
         when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.of(setting));
 
-        store(CIPHER).bindToClub();
+        store(CIPHER).atStart();
 
         verify(repository, never()).save(any());
         assertThat(setting.getSettingValue()).isEqualTo(former);

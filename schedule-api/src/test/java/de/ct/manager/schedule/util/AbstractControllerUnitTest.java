@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,6 +24,8 @@ import de.ct.manager.schedule.security.AuthEntryPointJwt;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.WebSecurityConfig;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
+import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.TenantMembershipRepository;
@@ -69,6 +72,15 @@ public abstract class AbstractControllerUnitTest {
 
     @MockitoBean
     protected VFApiKeyStore vfApiKeyStore;
+
+    @MockitoBean
+    protected Tenants tenants;
+
+    @BeforeEach
+    void mockTheClub() {
+        when(tenants.isActive(TestTenant.ID)).thenReturn(true);
+        when(tenants.onlyActive()).thenReturn(Optional.of(TestTenant.ID));
+    }
 
     public void mockValidAuthentication(UserRole role) {
         UserDto user = TestUtils.getUserForRole(role);

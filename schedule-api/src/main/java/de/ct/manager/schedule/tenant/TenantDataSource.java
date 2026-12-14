@@ -35,9 +35,8 @@ class TenantDataSource extends DelegatingDataSource {
 
     private Connection forCurrentTenant(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT set_config(?, ?, false)")) {
-            String tenantId = currentTenant.id();
             statement.setString(1, CurrentTenant.SESSION_VARIABLE);
-            statement.setString(2, tenantId == null ? "" : tenantId);
+            statement.setString(2, currentTenant.idOrNone());
             statement.execute();
             if (!connection.getAutoCommit()) {
                 // a rollback would bring back the club of the previous user of the connection

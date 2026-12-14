@@ -24,7 +24,10 @@ export default defineNuxtPlugin((nuxtApp) => {
         },
         async onResponseError({ request, response }) {
             // the admin sign in reports wrong credentials on its own page
-            if (response.status === 401 && !String(request).includes('/auth/admin/')) {
+            const signedOut = response.status === 401 && !String(request).includes('/auth/admin/')
+            // the membership ended or the club is disabled, unlike a 403 for a missing right
+            const noAccess = response.status === 403 && response._data?.code === 'TENANT_ACCESS'
+            if (signedOut || noAccess) {
                 await nuxtApp.runWithContext(() => navigateTo('/login'))
             }
         }

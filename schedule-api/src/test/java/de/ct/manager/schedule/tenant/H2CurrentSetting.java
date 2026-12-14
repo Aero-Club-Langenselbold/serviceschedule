@@ -10,6 +10,6 @@ public final class H2CurrentSetting {
         if (!CurrentTenant.SESSION_VARIABLE.equals(name)) {
             throw new IllegalArgumentException("unrecognized configuration parameter " + name);
         }
-        return CurrentTenant.LANGENSELBOLD;
+        return TestTenant.ID;
     }
 }

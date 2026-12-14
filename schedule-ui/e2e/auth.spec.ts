@@ -66,6 +66,18 @@ test.describe('Anmeldung', () => {
     await expectPath(page, '/login')
   })
 
+  test('leitet auf die Anmeldung um, wenn der Zugang zum Verein endet, aber nicht bei einem fehlenden Recht', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    api.fail('GET', /^\/plan\/list$/, 403)
+    await page.goto('/plan/list')
+    await page.waitForLoadState('networkidle')
+    await expectPath(page, '/plan/list')
+
+    api.fail('GET', /^\/service\/list$/, 403, { error: 'No access to the club', code: 'TENANT_ACCESS' })
+    await page.goto('/service/list')
+    await expectPath(page, '/login')
+  })
+
   test('fragt ohne Vereinsflieger-API-Key weder Sicherheitsfrage noch 2FA-Code ab', async ({ page }) => {
     await page.goto('/login')
     await expect(page.getByRole('link', { name: 'Registrieren' })).toBeVisible()

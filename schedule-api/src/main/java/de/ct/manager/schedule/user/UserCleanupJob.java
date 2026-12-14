@@ -3,6 +3,9 @@ package de.ct.manager.schedule.user;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -14,14 +17,18 @@ import lombok.extern.slf4j.Slf4j;
 public class UserCleanupJob {
 
     private final UserService userService;
+    private final Tenants tenants;
 
-    public UserCleanupJob(UserService userService) {
+    public UserCleanupJob(UserService userService, Tenants tenants) {
         this.userService = userService;
+        this.tenants = tenants;
     }
 
     @Scheduled(cron = "${schedule.user-cleanup.cron:0 30 3 * * *}", zone = "${schedule.calendar.timezone:Europe/Berlin}")
     public void deleteUsersWithoutParticipant() {
-        int deleted = userService.deleteUsersWithoutParticipant();
-        log.info("User cleanup finished: {} user(s) without participant deleted", deleted);
+        tenants.forEachActive("The user cleanup", () -> {
+            int deleted = userService.deleteUsersWithoutParticipant();
+            log.info("User cleanup finished for the club {}: {} user(s) without participant deleted", TenantContext.current(), deleted);
+        });
     }
 }

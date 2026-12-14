@@ -16,11 +16,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.ct.manager.schedule.tenant.TenantStartTask;
 import de.ct.manager.schedule.logbook.LogbookEntry;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.logbook.LogbookKind;
@@ -43,7 +42,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Component
 @Slf4j
-public class WinchLogbook {
+public class WinchLogbook implements TenantStartTask {
 
     private static final int MAX_SUMMARY = 200;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -144,9 +143,9 @@ public class WinchLogbook {
     }
 
     /** Days of the winch book without logbook entry (e.g. written before the logbook held them) get theirs at start. */
-    @EventListener(ApplicationReadyEvent.class)
+    @Override
     @Transactional
-    public void writeMissing() {
+    public void atStart() {
         if (winch() == null) {
             return;
         }

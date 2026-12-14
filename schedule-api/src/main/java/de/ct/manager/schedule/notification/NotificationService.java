@@ -153,15 +153,15 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public NotificationsResponse getNotifications(UserDetailsImpl currentUser) {
         User user = access.currentUser(currentUser);
-        List<UserNotification> notifications = notificationRepository.findAllByUserOrderByCreatedAtDescIdDesc(user, PageRequest.of(0, LIMIT));
+        List<UserNotification> notifications = notificationRepository.findLatest(user, currentTenant.idOrNone(), PageRequest.of(0, LIMIT));
         Names names = access.names(notifications.stream().map(UserNotification::getActor).toList());
-        return new NotificationsResponse(notificationRepository.countByUserAndReadAtIsNull(user),
+        return new NotificationsResponse(notificationRepository.countUnread(user, currentTenant.idOrNone()),
                 notifications.stream().map(notification -> toResponse(notification, names)).toList());
     }
 
     @Transactional
     public void markRead(String id, UserDetailsImpl currentUser) {
-        UserNotification notification = notificationRepository.findByIdAndUser(id, access.currentUser(currentUser))
+        UserNotification notification = notificationRepository.findOwn(id, access.currentUser(currentUser), currentTenant.idOrNone())
                 .orElseThrow(() -> MaintenanceAccess.notFound("Notification"));
         if (notification.getReadAt() == null) {
             notification.setReadAt(Instant.now());
@@ -171,7 +171,7 @@ public class NotificationService {
     @Transactional
     public void markAllRead(UserDetailsImpl currentUser) {
         Instant now = Instant.now();
-        notificationRepository.findAllByUserAndReadAtIsNull(access.currentUser(currentUser)).forEach(notification -> notification.setReadAt(now));
+        notificationRepository.findUnread(access.currentUser(currentUser), currentTenant.idOrNone()).forEach(notification -> notification.setReadAt(now));
     }
 
     private static NotificationResponse toResponse(UserNotification notification, Names names) {

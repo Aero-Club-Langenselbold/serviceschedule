@@ -64,6 +64,9 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private Tenants tenants;
+
     @BeforeEach
     void anotherClub() throws SQLException {
         asOwner("INSERT INTO tenant (id, slug, name, short_name) VALUES ('" + OTHER + "', 'other', 'Other club', 'Other')",
@@ -127,6 +130,29 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testARequestAndAJobWorkInTheirOwnClub() throws Exception {
+        asOwner("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, '" + OTHER + "', '5678')",
+                "INSERT INTO tenant_membership_role (membership_id, role, tenant_id) VALUES ('m-other', 'ROLE_ADMIN', '" + OTHER + "')");
+        org.springframework.http.HttpHeaders there;
+        try (var club = TenantContext.enter(OTHER)) {
+            there = createHeadersWithToken(UserRole.ROLE_ADMIN);
+        }
+        // the connections go back to the pool in between, so each request has to bring its club along
+        for (int i = 0; i < 3; i++) {
+            Assertions.assertThat(restTemplate.exchange(createURLWithPort("maintenance/aircraft"), HttpMethod.GET, new HttpEntity<>(there), String.class).getBody())
+                    .contains("\"foreign\"");
+            Assertions.assertThat(call(HttpMethod.GET, "maintenance/aircraft", null).getBody()).isEqualTo("[]");
+        }
+
+        Map<String, Integer> seen = new java.util.HashMap<>();
+        try (var none = TenantContext.enter(null)) {
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM maintenance_aircraft", Integer.class)).isZero();
+            tenants.forEachActive("Test", () -> seen.put(TenantContext.current(), jdbcTemplate.queryForObject("SELECT count(*) FROM maintenance_aircraft", Integer.class)));
+        }
+        Assertions.assertThat(seen).containsExactlyInAnyOrderEntriesOf(Map.of(TestTenant.ID, 0, OTHER, 1));
+    }
+
+    @Test
     void testWithoutAClubNothingIsFoundAndStatementsFailWhenItWasNeverSet() throws SQLException {
         jdbcTemplate.execute((Connection connection) -> {
             try (Statement statement = connection.createStatement()) {
@@ -158,7 +184,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
                 "quantity", 3, "stocks", List.of(Map.of("location", "Regal A", "quantity", 3))));
         Assertions.assertThat(item.getStatusCode().is2xxSuccessful()).as(item.getBody()).isTrue();
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT tenant_id FROM maintenance_inventory_stock", String.class))
-                .containsExactly(CurrentTenant.LANGENSELBOLD);
+                .containsExactly(TestTenant.ID);
 
         Assertions.assertThat(objectMapper.readTree(call(HttpMethod.GET, "maintenance/aircraft", null).getBody())).hasSize(1);
         Assertions.assertThat(call(HttpMethod.GET, "maintenance/inventory", null).getBody()).contains("Regal A");

@@ -26,7 +26,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         TenantMembership membership = memberships.find(user).orElse(null);
         if (membership == null && !user.isSuperAdmin()) {
-            throw new UsernameNotFoundException("User is no member of the club: " + username);
+            throw new NoMembershipException(username);
         }
         return UserDetailsImpl.build(user, membership);
     }

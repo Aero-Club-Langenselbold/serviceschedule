@@ -2,14 +2,13 @@ package de.ct.manager.schedule.plugins.vf;
 
 import java.util.Optional;
 
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.tenant.TenantStartTask;
 import de.ct.manager.schedule.settings.CommonSettings;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
@@ -27,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Component
 @Slf4j
-public class VFApiKeyStore {
+public class VFApiKeyStore implements TenantStartTask {
 
     public enum Source { DATABASE, NONE }
 
@@ -45,9 +44,9 @@ public class VFApiKeyStore {
      * Binds a key stored before the clubs (format v1) to its club. A key that cannot be read (other or missing encryption
      * key) stays as it is and is tried again at the next start.
      */
-    @EventListener(ApplicationReadyEvent.class)
+    @Override
     @Transactional
-    public void bindToClub() {
+    public void atStart() {
         commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY)
                 .filter(setting -> StringUtils.hasText(setting.getSettingValue()) && !SecretCipher.isBoundToTenant(setting.getSettingValue()))
                 .ifPresent(setting -> {

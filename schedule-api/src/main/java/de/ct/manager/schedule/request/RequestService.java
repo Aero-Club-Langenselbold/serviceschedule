@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
-import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -38,16 +38,14 @@ public class RequestService {
     private final NotificationService notificationService;
     private final UserRepository userRepository;
     private final MembershipService memberships;
-    private final CurrentTenant currentTenant;
 
     public RequestService(RequestRepository requestRepository, ParticipantRepository participantRepository, NotificationService notificationService,
-            UserRepository userRepository, MembershipService memberships, CurrentTenant currentTenant) {
+            UserRepository userRepository, MembershipService memberships) {
         this.requestRepository = requestRepository;
         this.participantRepository = participantRepository;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
         this.memberships = memberships;
-        this.currentTenant = currentTenant;
     }
 
     public static boolean isSuperAdmin(UserDetailsImpl user) {
@@ -105,7 +103,8 @@ public class RequestService {
         request.setAuthorUser(author);
         request.setAuthorName(participantRepository.findFirstByEmailIgnoreCase(user.getUsername()).map(Participant::getFullname)
                 .orElseGet(() -> author == null ? null : memberships.fallbackNames(List.of(author)).get(author.getId())));
-        request.setTenantId(currentTenant.id());
+        // none for a super administrator who is no member of a club
+        request.setTenantId(TenantContext.current());
         Request saved = requestRepository.save(request);
         notificationService.requestCreated(saved, author);
         return withRights(saved, user);

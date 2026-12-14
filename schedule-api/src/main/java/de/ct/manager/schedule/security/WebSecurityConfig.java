@@ -39,6 +39,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.servlet.DispatcherType;
 
@@ -53,13 +54,15 @@ public class WebSecurityConfig {
 
     private final UserDetailsService userDetailsService;
     private final CommonSettingsRepository commonSettingsRepository;
+    private final Tenants tenants;
 
     @Value("#{'${cors.allowed-origins}'.split(',')}")
     private List<String> allowedOrigins;
 
-    public WebSecurityConfig(UserDetailsService userDetailsService, CommonSettingsRepository commonSettingsRepository) {
+    public WebSecurityConfig(UserDetailsService userDetailsService, CommonSettingsRepository commonSettingsRepository, Tenants tenants) {
         this.userDetailsService = userDetailsService;
         this.commonSettingsRepository = commonSettingsRepository;
+        this.tenants = tenants;
     }
 
     @Bean
@@ -97,12 +100,12 @@ public class WebSecurityConfig {
 
     @Bean
     public AuthTokenFilter authenticationJwtTokenFilter(JwtUtils jwtUtils) {
-        return new AuthTokenFilter(jwtUtils, userDetailsService);
+        return new AuthTokenFilter(jwtUtils, userDetailsService, tenants);
     }
 
     @Bean
     public AlarmPassphraseFilter alarmPassphraseFilter() {
-        return new AlarmPassphraseFilter(commonSettingsRepository);
+        return new AlarmPassphraseFilter(commonSettingsRepository, tenants);
     }
 
     @Bean

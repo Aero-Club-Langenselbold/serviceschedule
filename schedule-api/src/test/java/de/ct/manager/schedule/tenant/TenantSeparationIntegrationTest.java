@@ -82,7 +82,7 @@ class TenantSeparationIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(created.getStatusCode().is2xxSuccessful()).as(created.getBody()).isTrue();
         Assertions.assertThat(created.getBody()).doesNotContain("tenantId");
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT tenant_id FROM maintenance_aircraft WHERE registration = 'D-1234'", String.class))
-                .containsExactlyInAnyOrder(OTHER, CurrentTenant.LANGENSELBOLD);
+                .containsExactlyInAnyOrder(OTHER, TestTenant.ID);
     }
 
     @Test

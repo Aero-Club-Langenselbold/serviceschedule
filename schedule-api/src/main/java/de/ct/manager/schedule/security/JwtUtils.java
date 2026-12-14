@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
+import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -21,11 +22,13 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 
+/** The tokens of the sessions. Each is for one club, the one it is created in ({@link TenantContext}). */
 @Component
 @Slf4j
 public class JwtUtils {
     private static final String IMPERSONATOR_CLAIM = "impersonator";
     private static final String KIOSK_CLAIM = "kiosk";
+    private static final String TENANT_CLAIM = "tenant";
     private static final String LOGIN_METHOD_CLAIM = "loginMethod";
 
     /** How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions have their own claim. */
@@ -54,6 +57,7 @@ public class JwtUtils {
     public String generateJwtToken(UserDetailsImpl userPrincipal, LoginMethod loginMethod) {
         return Jwts.builder()
                 .subject(userPrincipal.getUsername())
+                .claim(TENANT_CLAIM, tenantClaim())
                 .claim(LOGIN_METHOD_CLAIM, claimOf(loginMethod))
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtExpirationMs))
@@ -69,6 +73,7 @@ public class JwtUtils {
     public String generateImpersonationToken(UserDetailsImpl target, String impersonator, LoginMethod loginMethod) {
         return Jwts.builder()
                 .subject(target.getUsername())
+                .claim(TENANT_CLAIM, tenantClaim())
                 .claim(LOGIN_METHOD_CLAIM, claimOf(loginMethod))
                 .claim(IMPERSONATOR_CLAIM, impersonator)
                 .issuedAt(new Date())
@@ -81,6 +86,7 @@ public class JwtUtils {
     public String generateKioskToken(UserDetailsImpl user) {
         return Jwts.builder()
                 .subject(user.getUsername())
+                .claim(TENANT_CLAIM, tenantClaim())
                 .claim(KIOSK_CLAIM, true)
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtKioskExpirationMs))
@@ -94,6 +100,17 @@ public class JwtUtils {
 
     private Key getSecretKey() {
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+    }
+
+    /** Empty without a club (super administrators only), to tell these tokens from the ones of before the clubs. */
+    private static String tenantClaim() {
+        String tenantId = TenantContext.current();
+        return tenantId == null ? "" : tenantId;
+    }
+
+    /** The club the session was opened for, empty for none; null for tokens from before the clubs. */
+    public String getTenantFromJwtToken(String token) {
+        return parseClaims(token).get(TENANT_CLAIM, String.class);
     }
 
     public String getUserNameFromJwtToken(String token) {

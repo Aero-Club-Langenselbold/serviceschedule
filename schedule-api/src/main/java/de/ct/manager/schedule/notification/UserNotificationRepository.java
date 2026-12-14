@@ -14,16 +14,24 @@ import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.user.User;
 
+/**
+ * Notifications are a global table (the ones of the bug list have no club and are shown in every one), so Hibernate does not
+ * keep the clubs apart here: what a user reads names the club ({@code CurrentTenant#idOrNone()}).
+ */
 public interface UserNotificationRepository extends JpaRepository<UserNotification, String> {
 
     @EntityGraph(attributePaths = { "actor", "defect", "defect.aircraft", "checklist", "checklist.aircraft", "request" })
-    List<UserNotification> findAllByUserOrderByCreatedAtDescIdDesc(User user, Pageable pageable);
+    @Query("SELECT n FROM UserNotification n WHERE n.user = :user AND (n.tenantId IS NULL OR n.tenantId = :tenantId) ORDER BY n.createdAt DESC, n.id DESC")
+    List<UserNotification> findLatest(User user, String tenantId, Pageable pageable);
 
-    long countByUserAndReadAtIsNull(User user);
+    @Query("SELECT COUNT(n) FROM UserNotification n WHERE n.user = :user AND n.readAt IS NULL AND (n.tenantId IS NULL OR n.tenantId = :tenantId)")
+    long countUnread(User user, String tenantId);
 
-    Optional<UserNotification> findByIdAndUser(String id, User user);
+    @Query("SELECT n FROM UserNotification n WHERE n.id = :id AND n.user = :user AND (n.tenantId IS NULL OR n.tenantId = :tenantId)")
+    Optional<UserNotification> findOwn(String id, User user, String tenantId);
 
-    List<UserNotification> findAllByUserAndReadAtIsNull(User user);
+    @Query("SELECT n FROM UserNotification n WHERE n.user = :user AND n.readAt IS NULL AND (n.tenantId IS NULL OR n.tenantId = :tenantId)")
+    List<UserNotification> findUnread(User user, String tenantId);
 
     @Modifying
     @Query("DELETE FROM UserNotification n WHERE n.user = :user")

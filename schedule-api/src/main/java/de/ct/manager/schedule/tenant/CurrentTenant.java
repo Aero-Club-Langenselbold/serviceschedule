@@ -12,12 +12,11 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
  * tables that only note the club have to use {@link #id()} themselves. {@link TenantDataSource} passes it on to PostgreSQL,
  * whose row level security keeps the clubs apart once more.
  * <p>
- * So far there is exactly one club; phase 2 of docs/mandantenfaehigkeit-plan.md takes it from the signed in session.
+ * The club comes from the {@link TenantContext}.
  */
 public class CurrentTenant implements CurrentTenantIdentifierResolver<String>, HibernatePropertiesCustomizer {
 
-    /** The Aero-Club Langenselbold, the owner of all data from before the clubs; created by V4.0__tenant.sql. */
-    public static final String LANGENSELBOLD = "7e0a0000-0000-4000-8000-000000000001";
+    private static final String NONE = "";
 
     /** PostgreSQL session variable with the club, read by the row level security (V4.5__row_level_security.sql). */
     public static final String SESSION_VARIABLE = "app.tenant_id";
@@ -25,13 +24,27 @@ public class CurrentTenant implements CurrentTenantIdentifierResolver<String>, H
     /** Default of every tenant_id column: covers the statements that do not name the club. */
     public static final String COLUMN_DEFAULT = "current_setting('" + SESSION_VARIABLE + "')";
 
+    /** The club; an error without one, there is no club to fall back to. */
     public String id() {
-        return LANGENSELBOLD;
+        String id = TenantContext.current();
+        if (id == null) {
+            throw new IllegalStateException("No club is set, see TenantContext");
+        }
+        return id;
+    }
+
+    /**
+     * The club or {@link #NONE}, which is the id of none: no data of a club is found with it and none can be saved. For
+     * what also works without a club: global tables, sessions of the platform, the start of the application.
+     */
+    public String idOrNone() {
+        String id = TenantContext.current();
+        return id == null ? NONE : id;
     }
 
     @Override
     public String resolveCurrentTenantIdentifier() {
-        return id();
+        return idOrNone();
     }
 
     @Override
