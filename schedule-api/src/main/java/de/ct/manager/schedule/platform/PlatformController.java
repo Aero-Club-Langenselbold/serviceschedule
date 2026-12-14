@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import de.ct.manager.schedule.platform.PlatformClubService.AdminInvited;
 import de.ct.manager.schedule.platform.PlatformClubService.AdminRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.ClubNames;
 import de.ct.manager.schedule.platform.PlatformClubService.LostRight;
+import de.ct.manager.schedule.platform.PlatformClubService.DeletionRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.ModulesRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.NewClub;
 import de.ct.manager.schedule.platform.PlatformClubService.PlatformClubs;
@@ -74,6 +76,17 @@ public class PlatformController {
     public ResponseEntity<PlatformClubs> setStatus(@PathVariable String id, @Valid @RequestBody StatusRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
             HttpServletRequest http) {
         return ResponseEntity.ok(clubs.setActive(id, request.active(), currentUser.getUsername(), loginMethod(http)));
+    }
+
+    @PostMapping("/tenants/{id}/deletion")
+    public ResponseEntity<PlatformClubs> planDeletion(@PathVariable String id, @Valid @RequestBody DeletionRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.planDeletion(id, request, currentUser.getUsername(), loginMethod(http)));
+    }
+
+    @DeleteMapping("/tenants/{id}/deletion")
+    public ResponseEntity<PlatformClubs> cancelDeletion(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.cancelDeletion(id, currentUser.getUsername(), loginMethod(http)));
     }
 
     @PostMapping("/tenants/{id}/administrator")

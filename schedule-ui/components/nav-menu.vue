@@ -1,8 +1,8 @@
 <template>
-  <UHeader to="/" mode="slideover" class="print:hidden" :ui="{ root: 'bg-default/95', center: 'lg:hidden xl:flex', toggle: 'lg:inline-flex xl:hidden', content: 'lg:flex xl:hidden', overlay: 'lg:block xl:hidden' }">
+  <UHeader to="/" mode="slideover" class="print:hidden" :ui="{ root: 'bg-default/95', container: 'max-w-none', center: 'lg:hidden xl:flex', toggle: 'lg:inline-flex xl:hidden', content: 'lg:flex xl:hidden', overlay: 'lg:block xl:hidden' }">
     <template #title>
-      <!-- club logo, leads home -->
-      <ClubLogo class="h-10 w-auto sm:h-12" />
+      <!-- club logo, leads home; the width is limited so that a wide one leaves room for the menu -->
+      <ClubLogo class="h-10 w-auto max-w-36 object-contain object-left sm:h-12 xl:max-w-28 2xl:max-w-36" />
     </template>
 
     <UNavigationMenu v-if="menu.length" :items="barMenu" orientation="horizontal" content-orientation="vertical" :ui="{ linkLeadingIcon: 'size-4' }" />

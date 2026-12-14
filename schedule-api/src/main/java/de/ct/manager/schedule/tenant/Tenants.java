@@ -1,5 +1,8 @@
 package de.ct.manager.schedule.tenant;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -78,17 +81,21 @@ public class Tenants {
         ACTIVE, DISABLED, DELETION_PENDING
     }
 
-    public record ManagedTenant(Tenant tenant, Status status) {
+    /** {@code deletionDueAt}: only with {@link Status#DELETION_PENDING}. */
+    public record ManagedTenant(Tenant tenant, Status status, Instant deletionDueAt) {
     }
 
     /** Every club by name, also the ones that are not active: for the platform. */
     public List<ManagedTenant> all() {
         Map<String, Status> status = new HashMap<>();
-        jdbcTemplate.query("SELECT id, status FROM tenant", row -> {
+        Map<String, Instant> due = new HashMap<>();
+        jdbcTemplate.query("SELECT id, status, deletion_due_at FROM tenant", row -> {
             status.put(row.getString(1), Status.valueOf(row.getString(2)));
+            OffsetDateTime dueAt = row.getObject(3, OffsetDateTime.class);
+            due.put(row.getString(1), dueAt == null ? null : dueAt.toInstant());
         });
         return jdbcTemplate.query(TENANT + "1 = 1 ORDER BY t.name", TO_TENANT).stream().filter(tenant -> status.containsKey(tenant.id()))
-                .map(tenant -> new ManagedTenant(tenant, status.get(tenant.id()))).toList();
+                .map(tenant -> new ManagedTenant(tenant, status.get(tenant.id()), due.get(tenant.id()))).toList();
     }
 
     public boolean isSlugTaken(String slug) {
@@ -107,6 +114,30 @@ public class Tenants {
 
     public void setStatus(String id, Status status) {
         jdbcTemplate.update("UPDATE tenant SET status = ?, version = version + 1 WHERE id = ?", status.name(), id);
+    }
+
+    /** Only for a disabled club, {@code false} otherwise; {@link #setStatus} never touches the deletion. */
+    public boolean planDeletion(String id, Instant dueAt) {
+        return jdbcTemplate.update("UPDATE tenant SET status = 'DELETION_PENDING', deletion_due_at = ?, version = version + 1 WHERE id = ? AND status = 'DISABLED'",
+                atUtc(dueAt), id) > 0;
+    }
+
+    /** The club is disabled again as before; {@code false} if it was not about to be deleted (any more). */
+    public boolean cancelDeletion(String id) {
+        return jdbcTemplate.update("UPDATE tenant SET status = 'DISABLED', deletion_due_at = NULL, version = version + 1 WHERE id = ? AND status = 'DELETION_PENDING'", id) > 0;
+    }
+
+    public List<String> dueForDeletion(Instant now) {
+        return jdbcTemplate.queryForList("SELECT id FROM tenant WHERE status = 'DELETION_PENDING' AND deletion_due_at <= ? ORDER BY slug", String.class, atUtc(now));
+    }
+
+    /** Everything of the club goes with it ({@code ON DELETE CASCADE}); {@code false} if it is not due, e.g. cancelled meanwhile. */
+    public boolean delete(String id, Instant now) {
+        return jdbcTemplate.update("DELETE FROM tenant WHERE id = ? AND status = 'DELETION_PENDING' AND deletion_due_at <= ?", id, atUtc(now)) > 0;
+    }
+
+    private static OffsetDateTime atUtc(Instant instant) {
+        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
     /** Whether several clubs share the installation: then one club no longer vouches for an account everywhere. */

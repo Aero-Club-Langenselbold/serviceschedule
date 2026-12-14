@@ -34,6 +34,26 @@ test.describe('Plattform', () => {
     await expect(club).toContainText('Aktiv')
   })
 
+  test('plant die Löschung eines gesperrten Vereins und nimmt sie zurück', async ({ page, api, loginAs }) => {
+    api.state.clubs.push({ id: 't2', slug: 'alpen', name: 'Alpenflieger', shortName: 'AF', vfLogin: false })
+    api.state.disabledClubs.push('t2')
+    await loginAs('super')
+    await page.goto('/platform')
+    await expect(page.locator('[data-club="t1"]').getByRole('button', { name: 'Löschen' })).toHaveCount(0)
+    const club = page.locator('[data-club="t2"]')
+    await club.getByRole('button', { name: 'Löschen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('in 30 Tagen endgültig gelöscht')
+    await expect(dialog.getByRole('button', { name: 'Löschung einplanen' })).toBeDisabled()
+    await page.locator('[data-deletion-name]').fill('alpenflieger')
+    await dialog.getByRole('button', { name: 'Löschung einplanen' }).click()
+    await expect(club).toContainText('Wird ab 13.01.2027 gelöscht')
+    expect(api.sent('POST', '/platform/tenants/t2/deletion')[0]!.body).toEqual({ name: 'alpenflieger' })
+
+    await club.getByRole('button', { name: 'Löschung zurücknehmen' }).click()
+    await expect(club).toContainText('Gesperrt')
+  })
+
   test('ernennt Super-Admins und zeigt das Protokoll', async ({ page, loginAs }) => {
     await loginAs('super')
     await page.goto('/platform?tab=admins')

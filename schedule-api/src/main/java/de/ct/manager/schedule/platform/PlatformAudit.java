@@ -24,7 +24,9 @@ public class PlatformAudit {
     /** Translated by the user interface ({@code platform.log.actions.*}); check constraint in the migration. */
     public enum Action {
         CLUB_CREATED, CLUB_RENAMED, CLUB_DISABLED, CLUB_ENABLED, ADMIN_INVITED, SUPER_ADMIN_GRANTED, SUPER_ADMIN_REVOKED,
-        CLUB_ENTERED, CLUB_LEFT, MODULES_CHANGED,
+        CLUB_ENTERED, CLUB_LEFT, MODULES_CHANGED, CLUB_DELETION_PLANNED, CLUB_DELETION_CANCELLED,
+        /** By the job, in the name of whoever planned it. */
+        CLUB_DELETED,
         /** A single request while working as a club; {@code details}: the member they worked as. */
         CLUB_REQUEST,
         /** A member lost a right with a module; {@code details}: username and right. */
@@ -59,6 +61,18 @@ public class PlatformAudit {
     /** The path without its query: what somebody searched for is not noted. */
     public void recordRequest(String actor, String tenantId, String method, String path, String details) {
         insert(Action.CLUB_REQUEST, actor, tenantId, details, method, path.substring(0, Math.min(path.length(), PATH_LENGTH)));
+    }
+
+    /** Who planned the deletion of the club last. */
+    public String plannerOfDeletion(String tenantId) {
+        return jdbcTemplate.queryForList("SELECT actor_name FROM platform_audit_log WHERE tenant_id = ? AND action = 'CLUB_DELETION_PLANNED' ORDER BY created_at DESC LIMIT 1",
+                String.class, tenantId).stream().findFirst().orElse("-");
+    }
+
+    /** The club is deleted: of its entries only those stay that name none of its members. The single exception of append only. */
+    public void forgetMembersOf(String tenantId) {
+        jdbcTemplate.update("DELETE FROM platform_audit_log WHERE tenant_id = ? AND action IN (" + OF_THE_CLUB_ONLY + ")", tenantId);
+        jdbcTemplate.update("UPDATE platform_audit_log SET details = NULL WHERE tenant_id = ? AND action = 'ADMIN_INVITED'", tenantId);
     }
 
     /** For the platform, latest first. */

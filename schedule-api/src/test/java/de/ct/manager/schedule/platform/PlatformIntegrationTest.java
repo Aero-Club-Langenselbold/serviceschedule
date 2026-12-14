@@ -1,5 +1,7 @@
 package de.ct.manager.schedule.platform;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,8 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     private JwtUtils jwtUtils;
     @Autowired
     private Tenants tenants;
+    @Autowired
+    private ClubDeletionJob deletionJob;
 
     private String originalName;
 
@@ -68,7 +72,7 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM auth_user WHERE id NOT IN ('1234', '5678')");
         jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
         jdbcTemplate.update("DELETE FROM tenant WHERE id <> ?", TestTenant.ID);
-        jdbcTemplate.update("UPDATE tenant SET name = ?, status = 'ACTIVE' WHERE id = ?", originalName, TestTenant.ID);
+        jdbcTemplate.update("UPDATE tenant SET name = ?, status = 'ACTIVE', deletion_due_at = NULL WHERE id = ?", originalName, TestTenant.ID);
     }
 
     private ResponseEntity<String> call(HttpMethod method, String path, String token, Object body) {
@@ -277,6 +281,74 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         String impersonated = json(call(HttpMethod.POST, "user/1234/impersonate", admin(), null)).get("token").asString();
         jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = '1234'");
         Assertions.assertThat(json(call(HttpMethod.GET, path, impersonated, null)).get("platformRoleWithheld").asBoolean()).isFalse();
+    }
+
+    private ResponseEntity<String> planDeletion(String club, String name, String token) {
+        return call(HttpMethod.POST, "platform/tenants/" + club + "/deletion", token, Map.of("name", name));
+    }
+
+    private void disable(String club) {
+        json(call(HttpMethod.PUT, "platform/tenants/" + club + "/status", admin(), Map.of("active", false)));
+    }
+
+    @Test
+    void testADeletionIsPlannedForADisabledClubAndCanBeTakenBack() {
+        String id = create();
+        expect(HttpStatus.CONFLICT, planDeletion(id, "Second club", admin()));
+        disable(id);
+        expect(HttpStatus.BAD_REQUEST, planDeletion(id, "Another club", admin()));
+        expect(HttpStatus.BAD_REQUEST, planDeletion(id, " ", admin()));
+        expect(HttpStatus.CONFLICT, planDeletion(id, "Second club", token(SUPER, LoginMethod.LOCAL)));
+        expect(HttpStatus.NOT_FOUND, planDeletion("unknown", "Second club", admin()));
+        expect(HttpStatus.FORBIDDEN, planDeletion(id, "Second club", token(USER, LoginMethod.ADMIN)));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.DELETE, "platform/tenants/" + id + "/deletion", admin(), null));
+        Assertions.assertThat(json(call(HttpMethod.GET, "platform/tenants", token(SUPER, LoginMethod.LOCAL), null)).get("deletionGraceDays").isNull()).isTrue();
+
+        JsonNode planned = json(planDeletion(id, " second CLUB ", admin()));
+        Assertions.assertThat(planned.get("deletionGraceDays").asInt()).isEqualTo(30);
+        Assertions.assertThat(second(planned).get("status").asString()).isEqualTo("DELETION_PENDING");
+        Assertions.assertThat(Duration.between(Instant.now(), Instant.parse(second(planned).get("deletionDueAt").asString())).toHours()).isBetween(30 * 24 - 2L, 30 * 24L);
+        // nobody gets in, nothing else is possible and it is not due yet
+        expect(HttpStatus.CONFLICT, planDeletion(id, "Second club", admin()));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.PUT, "platform/tenants/" + id + "/status", admin(), Map.of("active", true)));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants/" + id + "/impersonate", admin(), null));
+        deletionJob.deleteDueClubs();
+
+        JsonNode back = second(json(call(HttpMethod.DELETE, "platform/tenants/" + id + "/deletion", admin(), null)));
+        Assertions.assertThat(back.get("status").asString()).isEqualTo("DISABLED");
+        Assertions.assertThat(back.get("deletionDueAt").isNull()).isTrue();
+        Assertions.assertThat(log()).containsExactly("CLUB_DELETION_CANCELLED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "CLUB_CREATED second-club");
+    }
+
+    @Test
+    void testTheJobDeletesTheClubAndTheAccountsOfNobodyElse() {
+        String id = create();
+        json(invite(id, "boss@second.de"));
+        // also a member of the first club
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id, pending) VALUES ('both', 0, ?, '1234', FALSE)", id);
+        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password, super_admin) VALUES ('super2', 0, 'super@second.de', 'x', TRUE)");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id, pending) VALUES ('platform', 0, ?, 'super2', FALSE)", id);
+        String worker = tokenOf(workAs(id, admin()));
+        json(call(HttpMethod.GET, "user/page", worker, null));
+        disable(id);
+        json(planDeletion(id, "Second club", admin()));
+        String boss = jdbcTemplate.queryForObject("SELECT id FROM auth_user WHERE username = 'boss@second.de'", String.class);
+
+        jdbcTemplate.update("UPDATE tenant SET deletion_due_at = CURRENT_TIMESTAMP - INTERVAL '1' HOUR WHERE id = ?", id);
+        deletionJob.deleteDueClubs();
+
+        Assertions.assertThat(tenants.allIds()).containsExactly(TestTenant.ID);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT username FROM auth_user WHERE id = ?", String.class, boss)).endsWith("@deleted.invalid");
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM auth_user WHERE id = ? AND deleted_at IS NOT NULL", Integer.class, boss)).isEqualTo(1);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT username FROM auth_user WHERE deleted_at IS NULL", String.class)).containsExactlyInAnyOrder(SUPER, USER, "super@second.de");
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant_invitation", Integer.class)).isZero();
+        // what the log tells about members is gone, the rest keeps the name of the club
+        Assertions.assertThat(log()).containsExactly("CLUB_DELETED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "CLUB_ENTERED ", "ADMIN_INVITED ", "CLUB_CREATED second-club");
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM platform_audit_log WHERE action = 'CLUB_REQUEST'", Integer.class)).isZero();
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT actor_name, tenant_name FROM platform_audit_log WHERE action = 'CLUB_DELETED'"))
+                .containsEntry("ACTOR_NAME", SUPER).containsEntry("TENANT_NAME", "Second club");
+        // name and short address are free again
+        create();
     }
 
     private JsonNode workAs(String club, String token) {

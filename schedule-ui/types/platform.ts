@@ -9,6 +9,8 @@ export interface PlatformClub {
   shortName: string
   status: 'ACTIVE' | 'DISABLED' | 'DELETION_PENDING'
   administered: boolean
+  /** only with DELETION_PENDING: from then on the club is deleted for good */
+  deletionDueAt: string | null
   modules: ClubModule[]
 }
 
@@ -22,6 +24,8 @@ export interface LostRight {
 export interface PlatformClubList {
   clubs: PlatformClub[]
   creation: 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN'
+  /** null: deletions are only planned after the admin sign in */
+  deletionGraceDays: number | null
 }
 
 /** invitation null: the caller is the administrator and has their access already. */

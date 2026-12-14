@@ -30,6 +30,7 @@ import de.ct.manager.schedule.platform.ModuleService.RevokedRight;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRole;
+import de.ct.manager.schedule.platform.ClubDeletionJob;
 import de.ct.manager.schedule.platform.ClubTemplate;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
@@ -82,6 +83,9 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
 
     @Autowired
     private ModuleService moduleService;
+
+    @Autowired
+    private ClubDeletionJob deletionJob;
 
     @BeforeEach
     void anotherClub() throws SQLException {
@@ -159,6 +163,34 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         for (String sql : List.of("ALTER TABLE participant DISABLE ROW LEVEL SECURITY", "DROP POLICY tenant_isolation ON participant",
                 "TRUNCATE participant CASCADE", "CREATE TABLE public.mine (id int)", "SELECT * FROM flyway_schema_history")) {
             Assertions.assertThatThrownBy(() -> jdbcTemplate.execute(sql)).as(sql).hasStackTraceContaining("ERROR: ");
+        }
+    }
+
+    /** With the rights of the application and the row level security in the way. */
+    @Test
+    void testTheJobDeletesAClubAndNothingOfTheOthers() throws Exception {
+        asOwner("INSERT INTO maintenance_task (id, version, tenant_id, aircraft_id, title, skill_level, status, created_at) VALUES ('t-foreign', 0, '" + OTHER
+                + "', 'foreign', 'Task', 'BEGINNER', 'OPEN', now())",
+                "INSERT INTO maintenance_aircraft (id, version, tenant_id, category, registration, aircraft_type, created_at) VALUES ('own', 0, '" + TestTenant.ID
+                        + "', 'AIRCRAFT', 'D-1234', 'ASK 21', now())",
+                "INSERT INTO auth_user (id, version, username, password) VALUES ('u-other', 0, 'member@other.de', 'x')",
+                "INSERT INTO tenant_membership (id, version, tenant_id, user_id, pending) VALUES ('m-other', 0, '" + OTHER + "', 'u-other', false), ('m-both', 0, '"
+                        + OTHER + "', '1234', false)",
+                "UPDATE tenant SET status = 'DELETION_PENDING', deletion_due_at = now() - interval '1 hour' WHERE id = '" + OTHER + "'");
+        try {
+            deletionJob.deleteDueClubs();
+
+            Assertions.assertThat(tenants.allIds()).containsExactly(TestTenant.ID);
+            try (var club = TenantContext.enter(OTHER)) {
+                for (String table : List.of("maintenance_aircraft", "maintenance_task", "tenant_membership")) {
+                    Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
+                }
+            }
+            Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM maintenance_aircraft", String.class)).containsExactly("own");
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT username FROM auth_user WHERE id = 'u-other'", String.class)).endsWith("@deleted.invalid");
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT username FROM auth_user WHERE id = '1234'", String.class)).isEqualTo("test@test.com");
+        } finally {
+            asOwner("DELETE FROM auth_user WHERE id = 'u-other'", "DELETE FROM platform_audit_log");
         }
     }
 

@@ -88,6 +88,44 @@ describe('clubs', () => {
     expect(calls().filter(call => call.url === '/platform/tenants/t2/status').at(-1)!.options.body).toEqual({ active: true })
   })
 
+  it('are deleted once disabled, with the name typed in, and taken back', async () => {
+    const disabled = { ...second, status: 'DISABLED' }
+    const list = { clubs: [first, disabled], creation: 'ALLOWED', deletionGraceDays: 30 }
+    const planned = { ...list, clubs: [first, { ...disabled, status: 'DELETION_PENDING', deletionDueAt: '2027-01-13T10:00:00Z' }] }
+    answers({ 'GET /platform/tenants': list, 'POST /platform/tenants/t2/deletion': 409, 'DELETE /platform/tenants/t2/deletion': list })
+    const page = await mount()
+    expect(page.find('[data-delete-club="t1"]').exists()).toBe(false)
+    await page.find('[data-delete-club="t2"]').trigger('click')
+    await vi.waitFor(() => expect(inBody('[data-deletion-form]')?.textContent).toContain('in 30 days'))
+    const confirm = () => inBody<HTMLButtonElement>('[data-deletion-confirm]')!
+    expect(confirm().disabled).toBe(true)
+    type('[data-deletion-name]', 'Alpha Club')
+    await flushPromises()
+    expect(confirm().disabled).toBe(true)
+    type('[data-deletion-name]', ' beta club ')
+    await flushPromises()
+    confirm().click()
+    await vi.waitFor(() => expect(inBody('[data-deletion-form]')?.textContent).toContain('could not be planned'))
+
+    answers({ 'POST /platform/tenants/t2/deletion': planned })
+    confirm().click()
+    await vi.waitFor(() => expect(page.find('[data-club="t2"] [data-deletion-due]').text()).toBe('To be deleted from 01/13/2027'))
+    expect(calls().filter(call => call.url === '/platform/tenants/t2/deletion').at(-1)!.options.body).toEqual({ name: 'beta club' })
+    // nothing else is offered meanwhile
+    expect(page.findAll('[data-club="t2"] button')).toHaveLength(1)
+    await page.find('[data-cancel-deletion="t2"]').trigger('click')
+    await flushPromises()
+    expect(page.find('[data-enable-club="t2"]').exists()).toBe(true)
+  })
+
+  it('are only deleted after the admin sign in', async () => {
+    answers({ 'GET /platform/tenants': { clubs: [first, { ...second, status: 'DISABLED' }], creation: 'ADMIN_SIGN_IN', deletionGraceDays: null } })
+    const page = await mount()
+    await page.find('[data-delete-club="t2"]').trigger('click')
+    await vi.waitFor(() => expect(inBody('[data-deletion-sign-in]')).not.toBeNull())
+    expect(inBody('[data-deletion-confirm]')).toBeNull()
+  })
+
   it('get their first administrator through a link shown once', async () => {
     const clubs = { clubs: [first, second], creation: 'ALLOWED' }
     answers({ 'GET /platform/tenants': clubs, 'POST /platform/tenants/t2/administrator': { clubs, invitation: { token: 'first-token', expiresAt: '2026-12-17T10:00:00Z' } } })

@@ -34,6 +34,18 @@ Der neue Verein startet mit allen Modulen und den üblichen Vorgaben, aber ohne 
 
 Mit {{t:platform.clubs.rename}} änderst du Name und Kurzname. Mit {{t:platform.clubs.disable}} kommt niemand mehr in den Verein, seine Daten bleiben erhalten. {{t:platform.clubs.enable}} macht das rückgängig. Der letzte aktive Verein lässt sich nicht sperren.
 
+## Verein löschen {#delete}
+
+Löschen kannst du nur einen gesperrten Verein und nur, wenn du dich über den [Admin-Zugang](help:login/admin) angemeldet hast.
+
+1. Sperre den Verein mit {{t:platform.clubs.disable}}.
+2. Tippe auf {{t:platform.deletion.button}} und gib zur Bestätigung den Namen des Vereins ein.
+3. Tippe auf {{t:platform.deletion.plan}}. In der Liste steht ab jetzt, wann der Verein gelöscht wird.
+
+Bis dahin kommt niemand hinein. Mit {{t:platform.deletion.cancel}} machst du es rückgängig, der Verein ist dann wieder gesperrt. Danach verschwinden alle seine Daten. Konten, die zu keinem anderen Verein gehören, werden unkenntlich gemacht. Nur Einträge der Bugliste bleiben stehen.
+
+> Nach Ablauf der Frist gibt es keinen Weg zurück.
+
 ## Ersten Admin einladen {#first-admin}
 
 1. Tippe beim Verein auf {{t:platform.clubs.administrator.button}} und gib die E-Mail-Adresse ein.
@@ -77,4 +89,4 @@ Super-Admins können nicht gelöscht werden, und niemand kann sich als sie ausge
 
 ## Protokoll {#log}
 
-Der Tab {{t:platform.tabs.log}} zeigt, wer wann einen Verein angelegt, umbenannt, gesperrt oder entsperrt, seine Module geändert, als Verein gearbeitet, einen ersten Admin eingeladen oder die Rolle vergeben hat. Die einzelnen Zugriffe beim Arbeiten als Verein stehen nur im [Protokoll des Vereins](help:settings/administration#log). Einträge lassen sich nicht löschen.
+Der Tab {{t:platform.tabs.log}} zeigt, wer wann einen Verein angelegt, umbenannt, gesperrt oder entsperrt, seine Module geändert, die Löschung eingeplant oder zurückgenommen, als Verein gearbeitet, einen ersten Admin eingeladen oder die Rolle vergeben hat. Die einzelnen Zugriffe beim Arbeiten als Verein stehen nur im [Protokoll des Vereins](help:settings/administration#log). Einträge lassen sich nicht löschen. Wird ein Verein gelöscht, verschwinden daraus nur die Angaben zu seinen Mitgliedern.

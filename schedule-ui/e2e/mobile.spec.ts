@@ -58,6 +58,17 @@ test.describe('Darstellung', () => {
     }
   })
 
+  test('die Plattform mit gesperrten und zu löschenden Vereinen läuft nicht über', async ({ page, api, loginAs }) => {
+    api.state.clubs.push(
+      { id: 't2', slug: 'alpen', name: 'Alpenflieger', shortName: 'AF', vfLogin: false }, { id: 't3', slug: 'see', name: 'Seeflieger', shortName: 'SF', vfLogin: false })
+    api.state.disabledClubs.push('t2')
+    api.state.deletionDue.t3 = '2027-01-13T10:00:00Z'
+    await loginAs('super')
+    await page.goto('/platform')
+    await expect(page.locator('[data-club="t3"]')).toContainText('Wird ab 13.01.2027 gelöscht')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  })
+
   test('Anmelde- und Registrierungsseite laufen nicht seitlich über', async ({ page }) => {
     for (const path of ['/login', '/register']) {
       await page.goto(path)
@@ -74,6 +85,21 @@ test.describe('Darstellung', () => {
     await expect(page.getByRole('banner').getByText('Alarmanlage', { exact: true })).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
+  })
+
+  test('das Menü lässt dem Logo auf jeder Desktop-Breite Platz', async ({ page, loginAs }) => {
+    await page.setViewportSize({ width: 1280, height: 768 })
+    await loginAs('owner')
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByText('Alarmanlage', { exact: true })).toBeVisible()
+    for (const width of [1280, 1440, 1536, 1920]) {
+      await page.setViewportSize({ width, height: 768 })
+      const gap = () => page.evaluate(() => {
+        const edge = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+        return edge('header nav').left - edge('[data-club-logo]').right
+      })
+      await expect.poll(gap, { message: `${width}px` }).toBeGreaterThan(0)
+    }
   })
 
   test('die Aktionen der Mitgliederliste bleiben ohne Scrollen sichtbar', async ({ page, loginAs }) => {

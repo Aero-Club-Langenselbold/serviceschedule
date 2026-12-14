@@ -34,6 +34,18 @@ The new club starts with all modules and the usual defaults, but without members
 
 {{t:platform.clubs.rename}} changes the name and the short name. With {{t:platform.clubs.disable}} nobody gets into the club any more, its data is kept. {{t:platform.clubs.enable}} reverts this. The last active club cannot be disabled.
 
+## Deleting a club {#delete}
+
+You can only delete a disabled club, and only if you logged in with your [admin access](help:login/admin).
+
+1. Disable the club with {{t:platform.clubs.disable}}.
+2. Tap {{t:platform.deletion.button}} and enter the name of the club to confirm.
+3. Tap {{t:platform.deletion.plan}}. From now on the list shows when the club will be deleted.
+
+Until then nobody gets in. {{t:platform.deletion.cancel}} reverts it, the club is disabled again then. After that all of its data disappears. Accounts that belong to no other club are made unrecognisable. Only entries of the bug list stay.
+
+> Once the period is over there is no way back.
+
 ## Inviting the first administrator {#first-admin}
 
 1. Tap {{t:platform.clubs.administrator.button}} next to the club and enter the e-mail address.
@@ -77,4 +89,4 @@ Super administrators cannot be deleted, and nobody can impersonate them. {{t:pla
 
 ## Log {#log}
 
-The tab {{t:platform.tabs.log}} shows who added, renamed, disabled or enabled a club, changed its modules, worked as a club, invited a first administrator or granted the role, and when. The single accesses while working as a club are only in the [log of the club](help:settings/administration#log). Entries cannot be deleted.
+The tab {{t:platform.tabs.log}} shows who added, renamed, disabled or enabled a club, changed its modules, planned its deletion or took it back, worked as a club, invited a first administrator or granted the role, and when. The single accesses while working as a club are only in the [log of the club](help:settings/administration#log). Entries cannot be deleted. When a club is deleted, only what they tell about its members disappears.

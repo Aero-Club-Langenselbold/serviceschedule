@@ -365,6 +365,55 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(before);
     }
 
+    @Test
+    void testU4_10_keepsTheEntriesTheFormerLogKnows() throws Exception {
+        migrateToReferenceWithData();
+        flyway("4.9").migrate();
+        execute("INSERT INTO platform_audit_log (id, created_at, action, actor_name) VALUES ('known', now(), 'CLUB_DISABLED', 'admin@club.de')");
+        Snapshot before = snapshot();
+        flyway("4.10").migrate();
+        for (String action : List.of("CLUB_DELETION_PLANNED", "CLUB_DELETION_CANCELLED", "CLUB_DELETED")) {
+            execute("INSERT INTO platform_audit_log (id, created_at, action, actor_name) VALUES ('" + action + "', now(), '" + action + "', 'admin@club.de')");
+        }
+        rollBackTo("4.9");
+        Assertions.assertThat(snapshot()).isEqualTo(before);
+    }
+
+    /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
+    @Test
+    void testDeletingAClubTakesEveryRowOfIt() throws Exception {
+        migrateToReferenceWithData();
+        flyway(null).migrate();
+        try (Connection connection = connect()) {
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("scripts/rollback/new-state-data.sql"));
+        }
+        String requests = query("SELECT count(*)::text FROM request").getFirst();
+        String accounts = query("SELECT count(*)::text FROM auth_user").getFirst();
+        // the winch book refers to its ropes and incident types with ON DELETE RESTRICT
+        String rope = query("SELECT id FROM winch_rope WHERE active LIMIT 1").getFirst();
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO winch_launch_count (id, version, day_id, rope_id, launches) VALUES ('wl-1', 0, 'wd-1', '" + rope + "', 3)");
+        execute(club + "INSERT INTO winch_rope_day (id, version, day_id, rope_id, remark) VALUES ('wr-1', 0, 'wd-1', '" + rope + "', 'Remark')");
+        execute(club + "INSERT INTO winch_incident (id, version, day_id, rope_id, type_id, created_at) VALUES ('wi-1', 0, 'wd-1', '" + rope
+                + "', (SELECT id FROM winch_incident_type LIMIT 1), now())");
+        execute(club + "INSERT INTO winch_photo (id, version, day_id, rope_id, content_type, size_bytes) VALUES ('wp-1', 0, 'wd-1', '" + rope + "', 'image/png', 1)");
+        execute("DELETE FROM tenant");
+
+        Assertions.assertThat(query("SELECT conrelid::regclass || ' ' || conname FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) "
+                + "WHERE c.contype = 'f' AND c.confrelid = 'tenant'::regclass AND c.confdeltype <> 'c'"))
+                .containsExactlyInAnyOrder("request fk_request_tenant", "platform_audit_log fk_platform_audit_log_tenant");
+        List<String> left = new ArrayList<>();
+        for (String table : query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id'")) {
+            if (!"0".equals(query("SELECT count(*)::text FROM " + table + " WHERE tenant_id IS NOT NULL").getFirst())) {
+                left.add(table);
+            }
+        }
+        Assertions.assertThat(left).isEmpty();
+        // the bug list and the accounts are not part of the club
+        Assertions.assertThat(query("SELECT count(*)::text FROM request")).containsExactly(requests);
+        Assertions.assertThat(query("SELECT count(*)::text FROM auth_user")).containsExactly(accounts);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "

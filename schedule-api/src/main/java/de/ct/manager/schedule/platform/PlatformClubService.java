@@ -1,5 +1,7 @@
 package de.ct.manager.schedule.platform;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -44,7 +46,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * The clubs as super administrators manage them: creating, renaming, disabling and inviting the first administrator.
+ * The clubs as super administrators manage them: creating, renaming, disabling, inviting the first administrator and
+ * planning their deletion ({@link ClubDeletionJob} carries it out).
  * Nothing about members, not even who administers a club: that is the matter of the club. Every work inside a club has its
  * own session ({@link InClub}), as the one of the request belongs to another club or none.
  */
@@ -64,10 +67,12 @@ public class PlatformClubService {
     private final AdminAccessService adminAccess;
     private final ModuleService modules;
     private final boolean severalClubs;
+    private final int deletionGraceDays;
 
     public PlatformClubService(Tenants tenants, ClubTemplate template, PlatformAudit audit, InClub inClub, PlatformTransactionManager transactionManager,
             UserRepository userRepository, TenantMembershipRepository membershipRepository, MembershipService memberships, MemberAccounts memberAccounts,
-            UserService userService, AdminAccessService adminAccess, ModuleService modules, @Value("${app.severalClubs:false}") boolean severalClubs) {
+            UserService userService, AdminAccessService adminAccess, ModuleService modules, @Value("${app.severalClubs:false}") boolean severalClubs,
+            @Value("${app.clubDeletionGraceDays:30}") int deletionGraceDays) {
         this.tenants = tenants;
         this.template = template;
         this.audit = audit;
@@ -81,10 +86,12 @@ public class PlatformClubService {
         this.adminAccess = adminAccess;
         this.modules = modules;
         this.severalClubs = severalClubs;
+        this.deletionGraceDays = deletionGraceDays;
     }
 
-    /** {@code administered}: an administrator has signed in to it, from then on they invite others themselves. */
-    public record PlatformClub(String id, String slug, String name, String shortName, Status status, boolean administered, Set<ClubModule> modules) {
+    /** {@code administered}: an administrator has signed in to it, from then on they invite others themselves; {@code deletionDueAt}: else {@code null}. */
+    public record PlatformClub(String id, String slug, String name, String shortName, Status status, boolean administered, Set<ClubModule> modules,
+            Instant deletionDueAt) {
     }
 
     /**
@@ -96,7 +103,8 @@ public class PlatformClubService {
         ALLOWED, LOCKED, ADMIN_SIGN_IN
     }
 
-    public record PlatformClubs(List<PlatformClub> clubs, Creation creation) {
+    /** {@code deletionGraceDays} {@code null}: deletions cannot be planned in this session, only after the admin sign in. */
+    public record PlatformClubs(List<PlatformClub> clubs, Creation creation, Integer deletionGraceDays) {
     }
 
     public record NewClub(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 30) String shortName,
@@ -107,6 +115,10 @@ public class PlatformClubService {
     }
 
     public record StatusRequest(@NotNull Boolean active) {
+    }
+
+    /** The name of the club typed in, so that nobody deletes the wrong one. */
+    public record DeletionRequest(@NotBlank @Size(max = 100) String name) {
     }
 
     public record AdminRequest(@NotBlank @Size(max = 50) @Email String username) {
@@ -126,8 +138,8 @@ public class PlatformClubService {
     public PlatformClubs list(LoginMethod loginMethod) {
         List<PlatformClub> clubs = tenants.all().stream().map(club -> new PlatformClub(club.tenant().id(), club.tenant().slug(), club.tenant().name(),
                 club.tenant().shortName(), club.status(), inClub.call(club.tenant().id(), this::isAdministered),
-                tenants.modules(club.tenant().id()))).toList();
-        return new PlatformClubs(clubs, creation(loginMethod));
+                tenants.modules(club.tenant().id()), club.deletionDueAt())).toList();
+        return new PlatformClubs(clubs, creation(loginMethod), loginMethod == LoginMethod.ADMIN ? deletionGraceDays : null);
     }
 
     private Creation creation(LoginMethod loginMethod) {
@@ -194,6 +206,39 @@ public class PlatformClubService {
         inClub(id, () -> {
             tenants.setStatus(id, active ? Status.ACTIVE : Status.DISABLED);
             audit.record(active ? Action.CLUB_ENABLED : Action.CLUB_DISABLED, caller, id, null);
+            return null;
+        });
+        return list(loginMethod);
+    }
+
+    /**
+     * The club goes for good once the grace period is over. Only a disabled one ({@code 409}), so there always is another
+     * active club, and only after the admin sign in, the strongest proof of who is there.
+     */
+    public PlatformClubs planDeletion(String id, DeletionRequest request, String caller, LoginMethod loginMethod) {
+        Tenant club = find(id).tenant();
+        requireAdminSignIn(loginMethod);
+        if (!club.name().equalsIgnoreCase(request.name().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not the name of the club");
+        }
+        inClub(id, () -> {
+            if (!tenants.planDeletion(id, Instant.now().plus(Duration.ofDays(deletionGraceDays)))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The club is not disabled");
+            }
+            audit.record(Action.CLUB_DELETION_PLANNED, caller, id, null);
+            return null;
+        });
+        return list(loginMethod);
+    }
+
+    /** The club is disabled again; {@code 409} if there was nothing to take back. */
+    public PlatformClubs cancelDeletion(String id, String caller, LoginMethod loginMethod) {
+        find(id);
+        inClub(id, () -> {
+            if (!tenants.cancelDeletion(id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The club is not about to be deleted");
+            }
+            audit.record(Action.CLUB_DELETION_CANCELLED, caller, id, null);
             return null;
         });
         return list(loginMethod);

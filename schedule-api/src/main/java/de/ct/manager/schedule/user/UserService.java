@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -351,6 +350,22 @@ public class UserService {
     }
 
     /**
+     * The club is about to be deleted with its memberships: the accounts of its members go like in {@link #remove}, unless
+     * they belong to another club or administer the platform. Returns how many.
+     */
+    @Transactional
+    public int anonymizeAccountsOnlyHere() {
+        List<User> leaving = membershipRepository.findAllByDeletedAtIsNull().stream().map(TenantMembership::getUser)
+                .filter(user -> !user.isSuperAdmin() && !accountClubs.belongsToAnotherClub(user)).toList();
+        leaving.forEach(user -> {
+            notificationRepository.deleteAllOfUserWithoutClub(user);
+            anonymize(user);
+        });
+        userRepository.flush();
+        return leaving.size();
+    }
+
+    /**
      * Accounts are never removed from the database, so whatever they recorded (checklists, winch book, maintenance,
      * comments …) keeps its author, with the name of the membership. The row loses everything personal and can no longer
      * sign in.
@@ -358,7 +373,7 @@ public class UserService {
     private void anonymize(User user) {
         // 32 hex characters + domain fit the 50 characters of the column; .invalid can never be a real address
         user.setUsername(user.getId().replace("-", "") + "@deleted.invalid");
-        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setPassword(MembershipService.unusablePassword());
         user.setTotpSecret(null);
         user.setTotpLastStep(null);
         invitationRepository.deleteAllOfUser(user);

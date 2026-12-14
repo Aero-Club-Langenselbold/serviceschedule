@@ -54,3 +54,8 @@ INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_nam
 -- V4.9: what a super administrator did inside the club
 INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name, details, method, path) VALUES
     ('log-request', now(), 'CLUB_REQUEST', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold', NULL, 'GET', '/user/page');
+
+-- V4.10: a deletion planned and taken back
+INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name) VALUES
+    ('log-planned', now(), 'CLUB_DELETION_PLANNED', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold'),
+    ('log-cancelled', now(), 'CLUB_DELETION_CANCELLED', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold');

@@ -158,6 +158,7 @@ function createState() {
     // the platform: more clubs may be created, states other than active, clubs without administrator, who runs it, the log
     clubCreation: 'ALLOWED' as 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN',
     disabledClubs: [] as string[],
+    deletionDue: {} as Record<string, string>,
     unadministeredClubs: [] as string[],
     superAdmins: [
       { id: 'u-super', username: 'super@example.org', name: 'super@example.org', adminAccess: true },
@@ -402,8 +403,9 @@ export class MockApi {
     let m: RegExpMatchArray | null
     const clubs = () => ({
       creation: s.clubCreation,
+      deletionGraceDays: 30,
       clubs: s.clubs.map(({ id, slug, name, shortName }) => ({
-        id, slug, name, shortName, status: s.disabledClubs.includes(id) ? 'DISABLED' : 'ACTIVE', administered: !s.unadministeredClubs.includes(id), modules: s.modules,
+        id, slug, name, shortName, status: s.deletionDue[id] ? 'DELETION_PENDING' : s.disabledClubs.includes(id) ? 'DISABLED' : 'ACTIVE', deletionDueAt: s.deletionDue[id] ?? null, administered: !s.unadministeredClubs.includes(id), modules: s.modules,
       })),
     })
     const log = (action: string, clubName: string | null, details: string | null) =>
@@ -422,6 +424,11 @@ export class MockApi {
     }
     if ((m = key.match(/^PUT \/platform\/tenants\/([^/]+)\/status$/))) {
       s.disabledClubs = s.disabledClubs.filter(id => id !== m![1]).concat(body.active ? [] : [m[1]!])
+      return clubs()
+    }
+    if ((m = key.match(/^(POST|DELETE) \/platform\/tenants\/([^/]+)\/deletion$/))) {
+      if (m[1] === 'POST') s.deletionDue[m[2]!] = '2027-01-13T10:00:00Z'
+      else delete s.deletionDue[m[2]!]
       return clubs()
     }
     if (/^POST \/platform\/tenants\/[^/]+\/administrator$/.test(key)) return { clubs: clubs(), invitation: { token: 'first', expiresAt: '2026-12-17T10:00:00Z' } }

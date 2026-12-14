@@ -86,6 +86,8 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 **Helping a club:** the platform shows no data of the clubs. With **Plattform › Als Verein arbeiten** a super administrator gets the rights of its administrator for up to an hour (`app.jwtImpersonationExpirationMs`). Every access is logged, the administrators of the club read the log under **Einstellungen › Verein › Protokoll**.
 
+**Deleting a club:** only a disabled one, after the admin sign in and with its name typed in (**Plattform › Löschen**). It is deleted by the nightly job (`schedule.club-deletion.cron`, default 04:00, `-` switches it off) once `app.clubDeletionGraceDays` (default 30) are over, until then it can be taken back. All of its data goes, and the accounts that belong to no other club are anonymised. Database dumps (`backups/`) still contain the club, remove them yourself.
+
 **Several clubs** are still locked: once there is a second club, the version before the multi-club work (`pre-tenancy`) can no longer be restored. To try it on a copy of the database, start the API with `APP_SEVERALCLUBS=true` (property `app.severalClubs`), sign in with the admin access and use **Plattform › Verein anlegen**, then **Admin einladen**.
 
 ## Using the bug list
