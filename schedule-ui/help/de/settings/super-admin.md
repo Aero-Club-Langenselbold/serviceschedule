@@ -2,7 +2,7 @@
 title: Super-Admins
 summary: Die Rolle für den Betrieb der ganzen Anwendung und die Seite Plattform.
 section: settings
-order: 3
+order: 4
 audience: super
 ---
 ## Was Super-Admins dürfen {#rights}
@@ -53,7 +53,7 @@ Bis dahin kommt niemand hinein. Mit {{t:platform.deletion.cancel}} machst du es 
 2. Tippe auf {{t:adminAccess.invitation.create}}.
 3. Gib den Link persönlich weiter. Er wird nur einmal angezeigt, E-Mails verschickt die Anwendung nicht.
 
-Über den Link richtet die Person ihren [Admin-Zugang](help:login/admin) ein. Solange sich noch kein Admin angemeldet hat, kannst du die Einladung wiederholen, auch für jemand anderen. Danach lädt der Verein weitere Admins selbst ein. Gibst du deine eigene Adresse ein, bist du sofort Admin dieses Vereins.
+Über den Link richtet die Person ihren [Admin-Zugang](help:login/admin) ein. Wie es danach weitergeht, steht für sie unter [Erste Schritte für neue Vereine](help:settings/getting-started). Solange sich noch kein Admin angemeldet hat, kannst du die Einladung wiederholen, auch für jemand anderen. Danach lädt der Verein weitere Admins selbst ein. Gibst du deine eigene Adresse ein, bist du sofort Admin dieses Vereins.
 
 ## Module schalten {#modules}
 

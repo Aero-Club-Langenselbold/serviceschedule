@@ -16,6 +16,8 @@ Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts 
 
 Weitere Einträge erscheinen, wenn dir ein Administrator [Rechte](help:members/users#permissions) gibt.
 
+> Du bist Administrator eines neuen Vereins? Beginne mit [Erste Schritte für neue Vereine](help:settings/getting-started).
+
 ## Rechts oben {#account}
 
 - Das Fragezeichen öffnet die Hilfe zur aktuellen Seite.

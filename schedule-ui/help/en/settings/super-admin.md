@@ -2,7 +2,7 @@
 title: Super administrators
 summary: The role for running the whole application and the page Platform.
 section: settings
-order: 3
+order: 4
 audience: super
 ---
 ## What super administrators may do {#rights}
@@ -53,7 +53,7 @@ Until then nobody gets in. {{t:platform.deletion.cancel}} reverts it, the club i
 2. Tap {{t:adminAccess.invitation.create}}.
 3. Pass the link on in person. It is shown only once, the application sends no e-mails.
 
-The person sets up their [admin access](help:login/admin) through the link. As long as no administrator has logged in, you can repeat the invitation, also for somebody else. After that the club invites further administrators itself. If you enter your own address, you are an administrator of this club at once.
+The person sets up their [admin access](help:login/admin) through the link. What to do next is described for them in [Getting started with a new club](help:settings/getting-started). As long as no administrator has logged in, you can repeat the invitation, also for somebody else. After that the club invites further administrators itself. If you enter your own address, you are an administrator of this club at once.
 
 ## Switching modules {#modules}
 

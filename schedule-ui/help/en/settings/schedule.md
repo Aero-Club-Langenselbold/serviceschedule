@@ -2,7 +2,7 @@
 title: Service plan administration
 summary: Public holidays, minimum numbers and what a member status means for the service plan.
 section: settings
-order: 2
+order: 3
 audience: schedule
 modules: SCHEDULE
 ---

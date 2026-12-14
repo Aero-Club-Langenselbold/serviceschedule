@@ -2,9 +2,11 @@
 title: Verein
 summary: Name, Farbe und Logo, Anmeldung über Vereinsflieger, Administratoren und Alarmanlage.
 section: settings
-order: 1
+order: 2
 audience: admin
 ---
+Richtest du deinen Verein gerade erst ein? [Erste Schritte für neue Vereine](help:settings/getting-started) führt dich der Reihe nach durch alles.
+
 ![Die Einstellungen des Vereins](settings-club.png)
 
 ## Name, Farbe und Logo {#club}
@@ -25,13 +27,13 @@ Unter {{t:settings.club.modules}} siehst du, welche Bereiche dein Verein nutzt. 
 Sobald ein API-Key hinterlegt ist, melden sich alle Mitglieder mit ihrem Vereinsflieger-Konto an. Ohne Key gelten lokale Passwörter.
 
 1. Richte zuerst deinen [Admin-Zugang](help:login/admin#own) ein. Damit kommst du immer hinein, auch wenn mit Vereinsflieger etwas nicht klappt.
-2. Lege die Sicherheitsfrage mit Antwort fest und gib beides im Verein bekannt. Sie hält Fremde davon ab, Passwörter zu erraten.
+2. Lege die Sicherheitsfrage mit Antwort fest und gib beides im Verein bekannt. Sie ist Pflicht, weil Vereinsflieger nur begrenzt viele Anfragen zulässt: Bei einer falschen Antwort geht keine Anfrage hinaus, und Fremde können keine Passwörter durchprobieren.
 3. Gib den API-Key ein und dazu deine eigenen Vereinsflieger-Zugangsdaten für eine Testanmeldung. Die E-Mail-Adresse dort muss dein Benutzername hier sein.
 4. Tippe auf {{t:settings.vf.save}}. Gespeichert wird nur, wenn der Test klappt.
 
 Der Key wird verschlüsselt gespeichert und nie wieder angezeigt.
 
-> Wichtig: Nur Mitglieder aus der [Mitgliederliste](help:members/list) kommen hinein. Importiere sie, bevor du umstellst.
+> Wichtig: Nur Mitglieder aus der [Mitgliederliste](help:members/list) kommen hinein. Importiere sie vorher aus einer CSV-Datei oder gleich danach aus Vereinsflieger.
 
 ## Key entfernen {#remove}
 

@@ -16,6 +16,8 @@ The areas are in the menu at the top, on a phone behind the menu icon at the top
 
 More entries appear when an administrator gives you [rights](help:members/users#permissions).
 
+> Are you the administrator of a new club? Begin with [Getting started with a new club](help:settings/getting-started).
+
 ## At the top right {#account}
 
 - The question mark opens the help for the current page.

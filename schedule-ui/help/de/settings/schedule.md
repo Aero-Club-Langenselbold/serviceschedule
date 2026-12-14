@@ -2,7 +2,7 @@
 title: Dienstplan-Administration
 summary: Feiertage, Mindestzahlen und was ein Mitgliedsstatus für den Dienstplan bedeutet.
 section: settings
-order: 2
+order: 3
 audience: schedule
 modules: SCHEDULE
 ---

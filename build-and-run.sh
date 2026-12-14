@@ -65,6 +65,10 @@ ensure_podman_socket() {
 check_config() {
     [[ -f .env ]] || die ".env is missing, it has to define CORS_ALLOWEDORIGINS (e.g. http://localhost:8081)."
     [[ -f "$DOCKER_PROPERTIES" ]] || die "$DOCKER_PROPERTIES is missing (not in git)."
+    # the new API would refuse to start with it, after the former one is stopped; kept builds have their own copy
+    if [[ "$build" == true && -z "$start_ref" ]] && grep -qE '^[[:space:]]*spring\.datasource\.username[[:space:]]*[=:][[:space:]]*schedule[[:space:]]*$' "$DOCKER_PROPERTIES"; then
+        die "remove spring.datasource.username=schedule from $DOCKER_PROPERTIES: the API signs in as schedule_app (README, Deploying)."
+    fi
 }
 
 # --- builds ---------------------------------------------------------------------------------------------------------

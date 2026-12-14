@@ -2,9 +2,11 @@
 title: Club
 summary: Name, colour and logo, login through Vereinsflieger, administrators and alarm system.
 section: settings
-order: 1
+order: 2
 audience: admin
 ---
+Are you just setting up your club? [Getting started with a new club](help:settings/getting-started) takes you through everything step by step.
+
 ![The settings of the club](settings-club.png)
 
 ## Name, colour and logo {#club}
@@ -25,13 +27,13 @@ Name and colour apply after {{t:settings.save}}, pictures as soon as you choose 
 As soon as an API key is stored, all members log in with their Vereinsflieger account. Without a key, local passwords apply.
 
 1. First set up your [admin access](help:login/admin#own). It always lets you in, even if something goes wrong with Vereinsflieger.
-2. Set the security question and its answer and tell the club members both. It keeps strangers from guessing passwords.
+2. Set the security question and its answer and tell the club members both. It is mandatory because Vereinsflieger only allows a limited number of requests: after a wrong answer no request is sent, and strangers cannot try out passwords.
 3. Enter the API key and your own Vereinsflieger login details for a test login. The e-mail address there has to be your user name here.
 4. Tap {{t:settings.vf.save}}. The key is only saved if the test succeeds.
 
 The key is stored encrypted and never shown again.
 
-> Important: only members in the [member list](help:members/list) get in. Import them before you switch.
+> Important: only members in the [member list](help:members/list) get in. Import them from a CSV file before, or from Vereinsflieger right after.
 
 ## Removing the key {#remove}
 

@@ -124,6 +124,7 @@ cd schedule-api && ./mvnw test      # backend: unit and integration tests agains
 # tests against a real PostgreSQL (Testcontainers, e.g. the rollback test); with Podman:
 DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
 bash schedule-api/scripts/rollback-check.sh   # migrate up and roll back, then start the old version against it (Podman)
+                                              # --dump <file>: the same with a dump of production, see Deploying
 cd schedule-ui && pnpm test         # frontend: Vitest, API mocked
 cd schedule-ui && pnpm test:e2e     # E2E: Playwright against a production build, API mocked
                                     # (once: pnpm exec playwright install chromium webkit)
@@ -165,6 +166,28 @@ With Docker instead of Podman: build backend and UI as above, then run `docker c
 The application uses two database roles: Flyway signs in as the owner `schedule` (`spring.flyway.user`), everything else as `schedule_app` (`spring.datasource.username`), for which PostgreSQL keeps the data of the clubs apart (row level security). The role is created at the start with the password `spring.datasource.password`; by default that is also the password of the owner, a separate one for the owner goes into `spring.flyway.password`. Do not set `spring.datasource.username=schedule`: the owner is a superuser and would see every club, so the application refuses to start.
 
 The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2__maintenance.sql` for the maintenance module) run automatically the next time the API starts.
+
+## Deploying multi-club support
+
+The first deployment of multi-club support changes nearly every table, so rehearse it with the data of production:
+
+1. **Rehearse with a fresh dump** (`pg_dump` in plain format, `.sql` or `.sql.gz`). Put it in the root directory, where git ignores it: it holds personal data. Delete it afterwards.
+   ```bash
+   SETTINGS_ENCRYPTION_KEY=<app.settingsEncryptionKey of production> \
+     bash schedule-api/scripts/rollback-check.sh --dump <dump.sql>
+   ```
+   In a container of its own, the script migrates the dump up, opens the main pages, compares the number of rows, rolls everything back, compares every row and starts the former version on it. It prints tables and numbers only. The key is optional; with it the stored Vereinsflieger API key is checked too. The running database is never touched.
+2. **Check `application-docker.properties`:**
+   - `spring.datasource.username` must not be `schedule` (remove the line). `build-and-run.sh` refuses to build otherwise. The second database role `schedule_app` is created by itself (see above).
+   - `app.settingsEncryptionKey` is mandatory: API keys and admin accesses are stored encrypted with it. Keep it with the database backups.
+   - `app.bootstrapSuperAdmin` is only needed for empty installations. Leave it empty otherwise (`app.bootstrapSuperAdmin=`), as `application.properties` holds an example address.
+   - Leave `app.severalClubs` unset until the multi-club work is declared finished.
+3. **Deploy** with `./build-and-run.sh`. It dumps the database to `backups/` before migrating.
+4. **Afterwards** everybody has to sign in once more. All former administrators are super administrators now. At least two of them should set up their admin access right away (**Meine Einstellungen › Admin-Zugang**).
+
+If something goes wrong, go back as described in the next section.
+
+**Further clubs:** a super administrator creates the club under **Plattform** and invites its first administrator. For them the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`), which covers everything from the invitation link to the settings of each module.
 
 ## Going back to the version before multi-club support (temporary)
 
