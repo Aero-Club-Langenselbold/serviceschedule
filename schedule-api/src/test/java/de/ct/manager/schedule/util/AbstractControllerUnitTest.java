@@ -77,6 +77,9 @@ public abstract class AbstractControllerUnitTest {
     protected ParticipantRepository participantRepository;
 
     @MockitoBean
+    protected de.ct.manager.schedule.user.MemberAccounts memberAccounts;
+
+    @MockitoBean
     protected AuthenticationManager authenticationManager;
 
     @MockitoBean

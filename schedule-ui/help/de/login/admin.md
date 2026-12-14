@@ -41,6 +41,8 @@ Der Link gilt 72 Stunden und nur einmal. Links von Administratoren richten nur e
 
 Öffne den Link, lege dein Passwort fest, scanne den QR-Code und gib den Code aus der App ein. Mit {{t:login.setup.submit}} bist du gleich angemeldet. Meldet die Seite, dass der Link ungültig ist, lass dir einen neuen geben.
 
+Hast du schon einen Admin-Zugang in einem anderen Verein, behältst du Passwort und App. Tippe auf {{t:login.setup.toLogin}} und melde dich damit an. Erst danach öffnet dein Zugang auch diesen Verein.
+
 ## Passwort oder App verloren {#lost}
 
 Ein Super-Admin kann deinen Zugang über einen Link zurücksetzen. Solange die normale Anmeldung funktioniert, kommst du auch damit hinein.

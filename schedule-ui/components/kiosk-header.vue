@@ -3,7 +3,7 @@
     <!-- wraps on phones instead of letting the controls overlap -->
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 pt-3 sm:px-6" :class="{ 'pb-3': !areaMenu }">
       <NuxtLink :to="homePath" class="shrink-0" :aria-label="$t('kiosk.home')" data-kiosk-home>
-        <img :src="logo" :alt="$t('app.logoAlt')" class="h-12 w-auto" data-club-logo>
+        <ClubLogo class="h-12 w-auto" />
       </NuxtLink>
       <UBadge color="primary" variant="subtle" size="lg" icon="i-lucide-tablet-smartphone" :label="$t('kiosk.badge')" class="max-sm:hidden" />
       <!-- the operation of this device (cookie): changing it opens its start page -->
@@ -57,8 +57,6 @@
 </template>
 
 <script lang="ts" setup>
-import logo from '~/assets/logo.png'
-
 // Header of the kiosk mode (shared tablet): the operation of the device, the areas of it and a prominent sign out.
 // No bug list, notifications or personal settings.
 const route = useRoute()
@@ -69,9 +67,7 @@ const { logout } = userStore
 const { user, canUseWinch } = storeToRefs(userStore)
 
 // the operations of the modules the club uses
-const clubsStore = useClubsStore()
-const { modules } = storeToRefs(clubsStore)
-onMounted(() => clubsStore.fetchModules())
+const { modules } = storeToRefs(useClubsStore())
 
 const operation = useKioskOperation()
 const current = computed(() => operation.value ? kioskOperation(operation.value) : null)

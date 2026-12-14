@@ -33,7 +33,7 @@ describe('admin sign in', () => {
     // neither Vereinsflieger nor the security question is involved
     expect(calls().some(call => call.url === '/auth/login-options' || call.url === '/auth/signin')).toBe(false)
     expect(useUserStore().isAdmin).toBe(true)
-    expect(mockNavigateTo).toHaveBeenCalledWith('/')
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: false })
   })
 
   it.each([
@@ -105,10 +105,26 @@ describe('setup through a link', () => {
   it.each([
     ['gone', 'invalid', 'invalid, expired or was already used'],
     [null, 'invalid', 'invalid, expired or was already used'],
-    ['existing', 'unchangeable', 'does not change anything']
+    ['existing', 'unchangeable', 'does not change your password or app']
   ])('shows why a link (%s) cannot be used', async (token, state, message) => {
     const page = await openLink(token)
     expect(page.find(`[data-setup-state="${state}"]`).text()).toContain(message)
     expect(page.find('form').exists()).toBe(false)
+  })
+
+  it('leads an existing access with the link to the sign in', async () => {
+    const page = await openLink('existing')
+    expect(page.find('a[data-setup-login]').attributes('href')).toBe('/login/admin?club=club-2#token=existing')
+    expect((await openLink('gone')).find('a[data-setup-login]').attributes('href')).toBe('/login/admin')
+
+    const login = await mountSuspended(AdminLogin, { route: '/login/admin#token=existing' })
+    expect(login.find('[data-admin-link]').text()).toContain('opens the club')
+    await login.find('input[data-admin-username]').setValue('new@example.org')
+    await login.find('input[data-admin-password]').setValue(PASSWORD)
+    await login.find('input[data-admin-code]').setValue('123456')
+    await login.find('form').trigger('submit')
+    await flushPromises()
+    expect(calls().find(call => call.url === '/auth/admin/signin')!.options.body).toEqual({ username: 'new@example.org', password: PASSWORD, totp: '123456', invitation: 'existing' })
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 })

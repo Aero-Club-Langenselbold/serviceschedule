@@ -15,4 +15,6 @@ public class UserOverview {
     private String fullname;
     private List<String> roles;
     private List<String> permissions;
+    /** Added by the club, not signed in yet. */
+    private boolean pending;
 }

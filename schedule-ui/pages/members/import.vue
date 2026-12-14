@@ -98,7 +98,10 @@
 
     <div v-if="imported">
       <div v-if="pendingCount > 0" class="mb-4 flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center sm:justify-between" data-accept-all-box>
-        <p class="text-sm">{{ $t('participants.acceptAll.summary', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
+        <div class="space-y-1 text-sm">
+          <p>{{ $t('participants.acceptAll.summary', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
+          <p v-if="usersMissing.length" data-users-missing>{{ $t('participants.acceptAll.usersMissing', { count: usersMissing.length }, usersMissing.length) }}</p>
+        </div>
         <UModal v-model:open="acceptAllOpen" :title="$t('participants.acceptAll.title')">
           <template #actions>
             <HelpButton topic="members/import#accept" dialog />
@@ -108,6 +111,7 @@
           </UButton>
           <template #body>
             <p class="mb-4 text-sm">{{ $t('participants.acceptAll.confirm', { created: diff?.newParticipants.length ?? 0, updated: diff?.updatedParticipants.length ?? 0 }) }}</p>
+            <p class="mb-4 text-sm">{{ $t('participants.acceptAll.users') }}</p>
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <UButton :label="$t('common.cancel')" color="neutral" variant="outline" @click="acceptAllOpen = false" />
               <UButton :label="$t('participants.acceptAll.title')" icon="i-lucide-check-check" data-accept-all-confirm @click="acceptAll" />
@@ -202,10 +206,11 @@ const toAcceptRequest = (participant: Participant) => ({
   serviceIds: participant.participantServices?.map(ps => ps.service.id) ?? []
 })
 
-const accept = async (participants: Participant[]) => {
-  const { data, error } = await useAPI<{ created: number, updated: number }>('/participant/import/accept', {
+/** userEmails: members without changes who only get their user. */
+const accept = async (participants: Participant[], userEmails: string[] = []) => {
+  const { data, error } = await useAPI<{ created: number, updated: number, usersCreated: number }>('/participant/import/accept', {
     method: 'POST',
-    body: { participants: participants.map(toAcceptRequest) }
+    body: { participants: participants.map(toAcceptRequest), userEmails }
   })
   if (error.value || !data.value) {
     toast.add({ title: t('participants.importFailure'), icon: 'i-lucide-circle-x', color: 'error' })
@@ -247,8 +252,9 @@ const acceptSkipped = async () => {
   }
 }
 
-// new and changed participants of the import that are not taken over yet
-const pendingCount = computed(() => (diff.value?.newParticipants.length ?? 0) + (diff.value?.updatedParticipants.length ?? 0))
+// new and changed participants of the import that are not taken over yet, and the unchanged ones who are no user
+const usersMissing = computed(() => diff.value?.usersMissing ?? [])
+const pendingCount = computed(() => usersMissing.value.length + (diff.value?.newParticipants.length ?? 0) + (diff.value?.updatedParticipants.length ?? 0))
 const unchangedCount = computed(() => diff.value?.unchangedParticipants.length ?? 0)
 const acceptAllOpen = ref(false)
 const acceptingAll = ref(false)
@@ -262,9 +268,10 @@ const acceptAll = async () => {
   acceptingAll.value = true
   try {
     const pending = [...diff.value.newParticipants, ...diff.value.updatedParticipants]
-    const result = await accept(pending)
+    const result = await accept(pending, usersMissing.value)
     if (!result) return
     markAccepted(pending)
+    diff.value.usersMissing = []
     toast.add({ title: t('participants.acceptAll.success', result), icon: 'i-lucide-circle-check', color: 'primary' })
   } finally {
     acceptingAll.value = false

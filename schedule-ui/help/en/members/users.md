@@ -1,6 +1,6 @@
 ---
 title: Users, roles and rights
-summary: Who has logged in and who may manage what.
+summary: Who may use the application and who manages what.
 section: members
 order: 3
 audience: admin
@@ -10,6 +10,15 @@ audience: admin
 ## Users and members {#difference}
 
 A user is an account somebody logs in with. A member is listed in the [member list](help:members/list). The two belong together if the e-mail address is the same.
+
+With the [import](help:members/import#accept) every member automatically gets a user. {{t:users.pending}} means that they have never used the application. They log in through Vereinsflieger or [register](help:login/register) with their key.
+
+## Adding a user {#add}
+
+{{t:users.add.title}} adds somebody before they log in for the first time:
+
+- **Member:** the e-mail address has to be in the member list.
+- **Administrator:** choose {{t:users.add.asAdmin}}. They do not have to be in the member list. Create a [link](help:login/admin#invitation) for their admin access afterwards.
 
 ## Granting rights {#permissions}
 
@@ -22,6 +31,8 @@ All changes apply immediately. {{t:users.roleNames.ROLE_ADMIN}} may do everythin
 - {{t:users.permissionNames.PERMISSION_ALARM_MANAGE}}: event log of the alarm system
 
 You cannot take the administrator role away from yourself.
+
+> Without Vereinsflieger you can only grant rights once the member has registered.
 
 ## Seeing it as somebody else {#impersonate}
 
@@ -37,6 +48,6 @@ The window shows which trophies a user has and what each one is for. You can gra
 
 ## Deleting a user {#delete}
 
-The account is made anonymous and the person can no longer log in. Their entries in checklists, winch book and maintenance keep their name. Administrators and your own account cannot be deleted.
+They no longer belong to the club and cannot log in here any more. Their account is made anonymous if they do not need it anywhere else in the application. Their entries in checklists, winch book and maintenance keep their name. Administrators and your own account cannot be deleted.
 
-> Accounts without an entry in the member list are deleted automatically every night, except those of administrators.
+> Users without an entry in the member list are deleted automatically every night, except those of administrators.

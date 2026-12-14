@@ -151,7 +151,7 @@ it ('Shows the club logo instead of the app name and leads home', async () => {
   const logo = navMenu.find('[data-club-logo]')
   expect(logo.exists()).toBe(true)
   expect(logo.attributes('src')).toContain('logo')
-  expect(logo.attributes('alt')).toContain('Aero-Club Langenselbold')
+  expect(logo.attributes('alt')).toContain('home')
   expect(navMenu.find('a[href="/"] [data-club-logo]').exists()).toBe(true)
 })
 

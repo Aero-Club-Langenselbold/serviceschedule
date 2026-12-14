@@ -1,6 +1,6 @@
 ---
 title: Benutzer, Rollen und Rechte
-summary: Wer sich angemeldet hat und wer was verwalten darf.
+summary: Wer die Anwendung nutzen darf und wer was verwaltet.
 section: members
 order: 3
 audience: admin
@@ -10,6 +10,15 @@ audience: admin
 ## Benutzer und Mitglieder {#difference}
 
 Ein Benutzer ist ein Konto, mit dem sich jemand anmeldet. Ein Mitglied steht in der [Mitgliederliste](help:members/list). Beide gehören zusammen, wenn die E-Mail-Adresse gleich ist.
+
+Beim [Import](help:members/import#accept) bekommt jedes Mitglied automatisch einen Benutzer. {{t:users.pending}} heißt: Die Person hat die Anwendung noch nie benutzt. Sie meldet sich über Vereinsflieger an oder [registriert](help:login/register) sich mit ihrem Schlüssel.
+
+## Benutzer hinzufügen {#add}
+
+Mit {{t:users.add.title}} legst du jemanden an, bevor er sich das erste Mal anmeldet:
+
+- **Mitglied:** Die E-Mail-Adresse muss in der Mitgliederliste stehen.
+- **Administrator:** Wähle {{t:users.add.asAdmin}}. Die Person muss nicht in der Mitgliederliste stehen. Erzeuge ihr danach einen [Link](help:login/admin#invitation) für den Admin-Zugang.
 
 ## Rechte vergeben {#permissions}
 
@@ -22,6 +31,8 @@ Alle Änderungen gelten sofort. {{t:users.roleNames.ROLE_ADMIN}} darf alles im V
 - {{t:users.permissionNames.PERMISSION_ALARM_MANAGE}}: Ereignisprotokoll der Alarmanlage
 
 Den eigenen Administrator-Status kannst du nicht entziehen.
+
+> Ohne Vereinsflieger kannst du Rechte erst vergeben, wenn sich das Mitglied registriert hat.
 
 ## Als jemand anderes ansehen {#impersonate}
 
@@ -37,6 +48,6 @@ Das Fenster zeigt, welche Trophäen ein Benutzer hat und wofür es jede gibt. Du
 
 ## Benutzer löschen {#delete}
 
-Das Konto wird unkenntlich gemacht, und die Person kann sich nicht mehr anmelden. Ihre Einträge in Checklisten, Windenbuch und Wartung bleiben mit ihrem Namen erhalten. Administratoren und das eigene Konto lassen sich nicht löschen.
+Die Person gehört danach nicht mehr zum Verein und kann sich hier nicht mehr anmelden. Ihr Konto wird unkenntlich gemacht, wenn sie es nirgends sonst in der Anwendung braucht. Ihre Einträge in Checklisten, Windenbuch und Wartung bleiben mit ihrem Namen erhalten. Administratoren und das eigene Konto lassen sich nicht löschen.
 
-> Konten ohne Eintrag in der Mitgliederliste werden jede Nacht automatisch gelöscht, ausgenommen die von Administratoren.
+> Benutzer ohne Eintrag in der Mitgliederliste werden jede Nacht automatisch gelöscht, ausgenommen die von Administratoren.

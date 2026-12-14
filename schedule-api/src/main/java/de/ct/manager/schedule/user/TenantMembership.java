@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -60,6 +61,20 @@ public class TenantMembership extends AbstractTenantEntity {
     @Enumerated(EnumType.STRING)
     private Set<UserPermission> permissions = new HashSet<>();
 
+    /**
+     * BCrypt hash of a password that only opens this club: of somebody who joined with an account of another club without
+     * its password (a hash of no password for who came through Vereinsflieger). {@code null}: the password of the account
+     * counts.
+     */
+    @Column(name = "password", length = 128)
+    @ToString.Exclude
+    private String password;
+
+    /** The club added the member (import, users page), who has not signed in yet; see {@link MemberAccounts}. */
+    @Column(name = "pending", nullable = false)
+    @ColumnDefault("false")
+    private boolean pending;
+
     @Column(name = "kiosk_pin", length = 128)
     @ToString.Exclude
     private String kioskPin;
@@ -81,6 +96,15 @@ public class TenantMembership extends AbstractTenantEntity {
 
     public boolean isActive() {
         return deletedAt == null;
+    }
+
+    /**
+     * Whether password and admin access of the account open this club. Not before the member proved both: that they are the
+     * one the club means (key, link) and that the account is theirs. Somebody else may have made it, with an administrator
+     * of another club who knows its password. Super administrators vouch for themselves.
+     */
+    public boolean isOpenToAccount() {
+        return isActive() && (user.isSuperAdmin() || (!pending && password == null));
     }
 
     public boolean isAdmin() {

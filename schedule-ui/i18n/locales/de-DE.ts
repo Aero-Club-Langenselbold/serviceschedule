@@ -120,6 +120,7 @@ export default defineI18nLocale(async locale => {
           code: 'Code der Authenticator-App',
           codeHint: 'Sechs Ziffern. Jeder Code gilt nur einmal.',
           noAccess: 'Noch kein Admin-Zugang? Richte ihn nach einer regulären Anmeldung unter „Meine Einstellungen“ ein oder lass dir von einem anderen Administrator einen Link geben. Passwort oder App verloren: Ein Super-Admin kann den Zugang zurücksetzen.',
+          withLink: 'Melde dich mit deinem vorhandenen Admin-Zugang an. Dein Link öffnet dir damit den Verein.',
           platform: 'Ohne Verein (nur Super-Admins)',
           back: 'Zur Mitglieder-Anmeldung',
           invalid: 'E-Mail-Adresse, Passwort oder Code falsch – oder für dieses Konto gibt es keinen Admin-Zugang.',
@@ -133,7 +134,7 @@ export default defineI18nLocale(async locale => {
           resetDescription: 'Lege ein neues Passwort fest und verbinde deine Authenticator-App neu. Passwort und App von bisher gelten danach nicht mehr.',
           submit: 'Speichern und anmelden',
           invalid: 'Dieser Link ist ungültig, abgelaufen oder wurde schon benutzt. Lass dir einen neuen geben.',
-          unchangeable: 'Dieser Link ändert an diesem Konto nichts. Wenn du schon einen Admin-Zugang hast, melde dich damit an. Sonst richte ihn nach einer regulären Anmeldung unter „Meine Einstellungen“ ein oder wende dich an einen Super-Admin.',
+          unchangeable: 'Dieser Link ändert dein Passwort und deine App nicht. Wenn du schon einen Admin-Zugang hast, melde dich jetzt damit an, der Link öffnet dir dann den Verein. Sonst richte einen nach einer regulären Anmeldung unter „Meine Einstellungen“ ein oder wende dich an einen Super-Admin.',
           error: 'Der Link konnte nicht geprüft werden. Bitte versuche es später erneut.',
           toLogin: 'Zur Admin-Anmeldung'
         }
@@ -306,7 +307,7 @@ export default defineI18nLocale(async locale => {
         error: 'Registrierung fehlgeschlagen',
         clubHint: 'Nur Vereine, deren Mitglieder sich ohne Vereinsflieger anmelden.',
         refused: 'Registrierung fehlgeschlagen. Prüfe E-Mail-Adresse und Registrierungsschlüssel.',
-        refusedKnown: 'Bist du schon in einem anderen Verein registriert, gib das Passwort an, das du dort verwendest.',
+        knownHint: 'Schon in einem anderen Verein registriert? Mit dem Passwort von dort meldest du dich in beiden an. Ein anderes Passwort gilt nur für diesen Verein.',
         closed: 'Dieser Verein hat keine Registrierung, seine Mitglieder melden sich über Vereinsflieger an.'
       },
       nav: {
@@ -366,7 +367,8 @@ export default defineI18nLocale(async locale => {
         }
       },
       app: {
-        logoAlt: 'Aero-Club Langenselbold – zur Startseite',
+        logoAlt: '{club} – zur Startseite',
+        club: 'Verein',
         dateLocale: 'de-DE',
         name: 'Mitgliederbereich V1.0',
         shortName: 'Mitgliederbereich',
@@ -513,8 +515,10 @@ export default defineI18nLocale(async locale => {
           title: 'Alle übernehmen',
           button: 'Alle übernehmen ({count})',
           summary: '{created} neue und {updated} geänderte Mitglieder sind noch nicht übernommen.',
+          usersMissing: '{count} Mitglied ohne Änderungen hat noch keinen Benutzer. | {count} Mitglieder ohne Änderungen haben noch keinen Benutzer.',
+          users: 'Jedes Mitglied, das noch keinen Benutzer hat, bekommt einen.',
           confirm: '{created} neue Mitglieder werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Eintrittsdatum, Mitgliedsstatus und Dienste – auch von Hand geänderte Dienste werden ersetzt). Im Import fehlende Mitglieder bleiben erhalten.',
-          success: '{created} Mitglieder angelegt, {updated} aktualisiert'
+          success: '{created} Mitglieder angelegt, {updated} aktualisiert, {usersCreated} Benutzer angelegt'
         },
         registrationKeyCopied: 'Der Registrierungsschlüssel wurde in die Zwischenablage kopiert.',
         diff: {
@@ -691,7 +695,7 @@ export default defineI18nLocale(async locale => {
       settings: {
         title: 'Einstellungen',
         tabs: {
-          admin: 'Administration',
+          club: 'Verein',
           schedule: 'Dienstplan-Administration',
           winch: 'Windenbuch'
         },
@@ -723,7 +727,39 @@ export default defineI18nLocale(async locale => {
           invalid: 'Jeder Status braucht einen Namen (höchstens 50 Zeichen), und jeder Name darf nur einmal vorkommen.',
           empty: 'Noch keine Status eingestellt.'
         },
-        noAdminSettings: 'Hier gibt es derzeit keine Einstellungen.',
+        commonTitle: 'Alarmanlage',
+        club: {
+          title: 'Verein',
+          description: 'So zeigt sich der Verein seinen Mitgliedern, auch auf der Anmeldeseite.',
+          name: 'Name',
+          shortName: 'Kurzname',
+          shortNameHint: 'Höchstens 30 Zeichen, für schmale Stellen wie das Menü.',
+          color: 'Farbe',
+          colors: {
+            red: 'Rot', orange: 'Orange', green: 'Grün', emerald: 'Smaragd', teal: 'Petrol', cyan: 'Cyan', sky: 'Himmelblau', blue: 'Blau',
+            indigo: 'Indigo', violet: 'Violett', purple: 'Lila', fuchsia: 'Fuchsia', pink: 'Pink', rose: 'Rosenrot'
+          },
+          logo: 'Logo',
+          logoHint: 'Steht oben links. PNG, JPEG, WebP oder SVG bis 1 MB.',
+          logoRefused: 'Das Logo muss ein PNG-, JPEG-, WebP- oder SVG-Bild bis 1 MB sein.',
+          favicon: 'Browser-Symbol',
+          faviconHint: 'Steht im Tab des Browsers. Quadratisches PNG, SVG oder ICO bis 256 KB.',
+          faviconRefused: 'Das Browser-Symbol muss ein PNG-, SVG- oder ICO-Bild bis 256 KB sein.',
+          upload: 'Bild wählen',
+          removePicture: 'Entfernen',
+          nameTaken: 'Ein anderer Verein heißt schon so.',
+          modules: 'Module',
+          modulesHint: 'Das nutzt dein Verein. Ändern können es nur die Betreiber der Anwendung.',
+          moduleNames: {
+            SCHEDULE: 'Dienstpläne', MAINTENANCE: 'Wartung', DEFECTS: 'Mängelbuch', LOGBOOK: 'Logbuch', INVENTORY: 'Inventar', CHECKLISTS: 'Checklisten',
+            WINCH: 'Windenbuch', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
+          }
+        },
+        admins: {
+          title: 'Administratoren',
+          description: 'Mit einem Admin-Zugang (Passwort und Authenticator-App) kommen sie immer hinein, auch ohne Vereinsflieger. Andere Administratoren richten ihren über einen Link ein.',
+          own: 'Eigener Zugang'
+        },
         vf: {
           title: 'Vereinsflieger',
           description: 'Mit API-Key melden sich die Mitglieder mit ihrem Vereinsflieger-Konto an (mit Sicherheitsfrage und 2FA-Code), ohne mit einem lokalen Passwort und Registrierung. Der Key wird verschlüsselt gespeichert und nie wieder angezeigt.',
@@ -1774,7 +1810,7 @@ export default defineI18nLocale(async locale => {
       },
       users: {
         title: 'Benutzer',
-        description: 'Registrierte Benutzer, ihre Rollen und Rechte.',
+        description: 'Wer die Anwendung nutzen darf, mit Rollen und Rechten.',
         filter: 'Benutzer suchen',
         username: 'Benutzername',
         fullname: 'Teilnehmer',
@@ -1786,13 +1822,31 @@ export default defineI18nLocale(async locale => {
         stopImpersonationError: 'Impersonierung konnte nicht beendet werden. Bitte melde dich erneut an.',
         permissionSuccess: 'Rechte aktualisiert',
         permissionError: 'Rechte konnten nicht geändert werden',
+        permissionPending: 'Rechte kannst du erst vergeben, wenn sich das Mitglied registriert hat',
+        pending: 'Noch nicht angemeldet',
+        pendingHint: 'Vom Verein angelegt, die Person hat sich noch nie angemeldet',
+        add: {
+          title: 'Benutzer hinzufügen',
+          adminTitle: 'Administrator hinzufügen',
+          email: 'E-Mail-Adresse',
+          memberHint: 'So, wie sie in der Mitgliederliste steht.',
+          adminHint: 'Muss nicht in der Mitgliederliste stehen. Den Zugang richtet die Person über einen Link ein, den du ihr danach schickst.',
+          asAdmin: 'Als Administrator',
+          submit: 'Hinzufügen',
+          added: 'Benutzer hinzugefügt',
+          adminAdded: 'Administrator hinzugefügt. Schicke jetzt den Link für den Admin-Zugang',
+          exists: 'Diese E-Mail-Adresse gehört schon zu einem Benutzer.',
+          noMember: 'Diese E-Mail-Adresse steht nicht in der Mitgliederliste.',
+          invalid: 'Das ist keine gültige E-Mail-Adresse.',
+          error: 'Der Benutzer konnte nicht hinzugefügt werden.'
+        },
         loadError: 'Benutzer konnten nicht geladen werden',
         impliedByRole: 'Administratoren haben alle Rechte',
         roleSuccess: 'Rollen aktualisiert',
         roleError: 'Rollen konnten nicht geändert werden',
         ownAdminRole: 'Den eigenen Administrator-Status kannst du nicht entziehen',
         delete: 'Löschen',
-        deleteConfirm: 'Benutzer {username} löschen? Die Person kann sich danach nicht mehr anmelden, ihre Einträge (Checklisten, Windenbuch, Wartung …) bleiben mit ihrem Namen erhalten.',
+        deleteConfirm: 'Benutzer {username} löschen? Die Person kann sich danach nicht mehr in diesem Verein anmelden, ihre Einträge (Checklisten, Windenbuch, Wartung …) bleiben mit ihrem Namen erhalten.',
         deleteSuccess: 'Benutzer gelöscht',
         deleteError: 'Benutzer konnte nicht gelöscht werden',
         notDeletable: 'Administratoren und das eigene Konto können nicht gelöscht werden',

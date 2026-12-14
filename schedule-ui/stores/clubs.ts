@@ -1,11 +1,24 @@
 import { defineStore } from 'pinia'
 
-/** An active club as everybody may see it (`GET /public/tenants`); vfLogin: its members sign in through Vereinsflieger. */
-export interface PublicClub {
+/** How a club presents itself; brandingVersion changes with it, so the cached pictures are loaded anew. */
+export interface ClubBranding {
   id: string
   slug: string
   name: string
   shortName: string
+  primaryColor: string | null
+  logo: boolean
+  favicon: boolean
+  brandingVersion: number
+}
+
+/** The club of the session (`GET /tenant/current`); modules: what it uses. */
+export interface ClubProfile extends ClubBranding {
+  modules: string[]
+}
+
+/** An active club as everybody may see it (`GET /public/tenants`); vfLogin: its members sign in through Vereinsflieger. */
+export interface PublicClub extends ClubBranding {
   vfLogin: boolean
 }
 
@@ -26,8 +39,15 @@ export interface OwnClub {
 export const useClubsStore = defineStore('clubs', () => {
   const clubs = ref<PublicClub[]>([])
   const own = ref<OwnClub[]>([])
-  // what the club of the session uses; null while unknown
-  const modules = ref<string[] | null>(null)
+  // the club of the session; null while unknown and without one
+  const profile = ref<ClubProfile | null>(null)
+  const modules = computed(() => profile.value?.modules ?? null)
+  // the club chosen on a page before the sign in
+  const chosen = ref<string | null>(null)
+
+  /** Whose colour and pictures are shown: the club of the session, before the sign in the only or the chosen one. */
+  const branding = computed<ClubBranding | null>(() => useUserStore().isLoggedIn ? profile.value
+    : clubs.value.length === 1 ? clubs.value[0]! : clubs.value.find(club => club.id === chosen.value) ?? null)
 
   const several = computed(() => clubs.value.length > 1)
   const current = computed(() => own.value.find(club => club.current) ?? null)
@@ -51,10 +71,20 @@ export const useClubsStore = defineStore('clubs', () => {
     own.value = !error.value && Array.isArray(data.value) ? data.value : []
   }
 
-  async function fetchModules() {
-    const { data, error } = await useAPI<{ modules: string[] }>('/tenant/current', { method: 'GET' })
-    modules.value = !error.value && Array.isArray(data.value?.modules) ? data.value.modules : null
+  /** Until the answer is there the one of the last time is shown, so the colours do not change at every start. */
+  async function fetchProfile() {
+    const club = clubOfToken(useUserStore().session?.token)
+    if (profile.value?.id !== club) {
+      profile.value = rememberedProfile(club)
+    }
+    const { data, error } = await useAPI<ClubProfile>('/tenant/current', { method: 'GET' })
+    setProfile(!error.value && data.value ? data.value : null)
   }
 
-  return { clubs, own, modules, several, current, fetchClubs, fetchOwn, fetchModules }
+  function setProfile(value: ClubProfile | null) {
+    profile.value = value
+    rememberProfile(value)
+  }
+
+  return { clubs, own, profile, modules, chosen, branding, several, current, fetchClubs, fetchOwn, fetchProfile, setProfile }
 })

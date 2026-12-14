@@ -2,6 +2,7 @@ package de.ct.manager.schedule.user;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,14 +23,17 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.adminaccess.AdminInvitationRepository;
+import de.ct.manager.schedule.authentication.AccountClubs;
 import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.achievement.UserAchievementRepository;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.tenant.ModuleAccess;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -49,10 +53,16 @@ public class UserService {
     private final AchievementService achievements;
     private final AdminInvitationRepository invitationRepository;
     private final ModuleAccess modules;
+    private final AccountClubs accountClubs;
+    private final CurrentTenant currentTenant;
+    private final VFApiKeyStore vfApiKeyStore;
+    private final MemberAccounts memberAccounts;
 
     public UserService(UserRepository userRepository, MembershipService memberships, TenantMembershipRepository membershipRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
             PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements,
-            AdminInvitationRepository invitationRepository, ModuleAccess modules) {
+            AdminInvitationRepository invitationRepository, ModuleAccess modules, AccountClubs accountClubs, CurrentTenant currentTenant, VFApiKeyStore vfApiKeyStore,
+            MemberAccounts memberAccounts) {
+        this.memberAccounts = memberAccounts;
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.membershipRepository = membershipRepository;
@@ -64,6 +74,9 @@ public class UserService {
         this.achievements = achievements;
         this.invitationRepository = invitationRepository;
         this.modules = modules;
+        this.accountClubs = accountClubs;
+        this.currentTenant = currentTenant;
+        this.vfApiKeyStore = vfApiKeyStore;
     }
 
     @Transactional
@@ -128,6 +141,38 @@ public class UserService {
         return users.map(user -> toOverview(membershipsByUser.get(user.getId()), participants.get(user.getUsername())));
     }
 
+    /** The administrators of the club, by username. */
+    public List<UserOverview> getAdmins() {
+        List<User> users = userRepository.findMembersWithRole(UserRole.ROLE_ADMIN);
+        Map<String, Participant> participants = participantRepository.findAllByEmailIn(users.stream().map(User::getUsername).toList()).stream()
+                .collect(Collectors.toMap(Participant::getEmail, Function.identity(), (first, second) -> first));
+        return membershipRepository.findAllByUser_IdIn(users.stream().map(User::getId).toList()).stream()
+                .map(membership -> toOverview(membership, participants.get(membership.getUser().getUsername())))
+                .sorted(Comparator.comparing(UserOverview::getUsername)).toList();
+    }
+
+    /**
+     * Adds a member or an administrator by e-mail address, before they signed in for the first time
+     * ({@link MemberAccounts#add}; {@code 409} who is one already). Members have to be in the member list ({@code 400}; the
+     * others would be removed at night) and sign in through Vereinsflieger or register with their key. Administrators
+     * need neither, they set up their access with a link ({@code AdminAccessService#invite}).
+     */
+    @Transactional
+    public UserOverview addUser(AddUserRequest request, String addedBy) {
+        Optional<Participant> participant = linkedParticipant(request.username().trim());
+        if (participant.isEmpty() && !request.admin()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not in the member list");
+        }
+        String username = participant.map(Participant::getEmail).orElse(request.username().trim());
+        TenantMembership membership = memberAccounts.add(username, participant.map(Participant::getFullname).orElse(null))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Already a user of the club"));
+        if (request.admin()) {
+            membership.getRoles().add(UserRole.ROLE_ADMIN);
+        }
+        log.info("User {} added {}{}", addedBy, username, request.admin() ? " as administrator" : "");
+        return toOverview(membershipRepository.save(membership), participant.orElse(null));
+    }
+
     /** The rights of the modules the club uses. */
     public List<UserPermission> getGrantablePermissions() {
         Set<ClubModule> active = modules.active();
@@ -139,6 +184,10 @@ public class UserService {
         TenantMembership membership = findMember(id);
         if (!getGrantablePermissions().containsAll(permissions)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The club does not use the module of the right");
+        }
+        // whoever registers proves it with a key the administrators of the members can read: not for an account with rights
+        if (membership.isPending() && !permissions.isEmpty() && !vfApiKeyStore.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The member has to register first");
         }
         membership.setPermissions(new HashSet<>(permissions));
         TenantMembership saved = membershipRepository.save(membership);
@@ -204,8 +253,9 @@ public class UserService {
     }
 
     /**
-     * Deletes a user on the users page. Administrators cannot delete themselves nor other administrators (take the
-     * role away first). A user with a participant may be deleted too; with the Vereinsflieger login they get a new
+     * Deletes a user on the users page: they are no member of the club any more, see {@link #remove}. Administrators cannot
+     * delete themselves nor other administrators (take the role away first). That somebody is a super administrator is not
+     * told: they leave the club like everybody else and keep the platform. A user with a participant may be deleted too; with the Vereinsflieger login they get a new
      * account on their next sign in.
      */
     @Transactional
@@ -215,7 +265,7 @@ public class UserService {
         if (user.getUsername().equals(deletedBy)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete yourself");
         }
-        if (membership.isAdmin() || user.isSuperAdmin()) {
+        if (membership.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot delete an administrator");
         }
         String username = user.getUsername();
@@ -225,7 +275,7 @@ public class UserService {
 
     /**
      * Removes the users whose participant no longer exists (participants with status INACTIVE still count).
-     * Administrators and super administrators are kept, so the app cannot lose its last one. Users that keep their participant get
+     * Administrators are kept, so the club cannot lose its last one; super administrators as well. Users that keep their participant get
      * the current participant name as display name, which their records show once they are gone.
      *
      * @return the number of deleted users
@@ -257,17 +307,23 @@ public class UserService {
     }
 
     /**
-     * Ends the membership and, as there is only one club so far, the account with it. Accounts that belong to other clubs
-     * too have to stay once there are some (phase 4 of docs/mandantenfaehigkeit-plan.md).
+     * Ends the membership with everything personal in this club. The account only goes with the last one: somebody who
+     * belongs to another club (also one that is disabled) or administers the platform keeps it. Nobody is told which of
+     * both happened.
      */
     private void remove(TenantMembership membership) {
         User user = membership.getUser();
+        boolean keepAccount = user.isSuperAdmin() || accountClubs.belongsToAnotherClub(user);
         linkedParticipant(user.getUsername()).ifPresent(participant -> membership.setDisplayName(participant.getFullname()));
-        notificationRepository.deleteAllOfUser(user);
+        notificationRepository.deleteAllOfUser(user, currentTenant.id());
+        invitationRepository.deleteOpenOfUserIn(user, currentTenant.id());
         // trophies are personal; removing them keeps the rarity based on the users that are left
         achievementRepository.deleteAllOfUser(user);
         memberships.end(membership);
-        anonymize(user);
+        if (!keepAccount) {
+            notificationRepository.deleteAllOfUserWithoutClub(user);
+            anonymize(user);
+        }
     }
 
     /**
@@ -310,7 +366,7 @@ public class UserService {
                 .map(user -> new SuperAdmin(user.getId(), user.getUsername(),
                         participants.containsKey(user.getUsername()) ? participants.get(user.getUsername()).getFullname()
                                 : fallbackNames.getOrDefault(user.getId(), user.getUsername())))
-                .sorted(java.util.Comparator.comparing(SuperAdmin::username))
+                .sorted(Comparator.comparing(SuperAdmin::username))
                 .toList();
     }
 
@@ -381,6 +437,7 @@ public class UserService {
                 user.getUsername(),
                 participant != null ? participant.getFullname() : null,
                 membership.getRoles().stream().map(UserRole::name).sorted().toList(),
-                membership.getPermissions().stream().map(UserPermission::name).sorted().toList());
+                membership.getPermissions().stream().map(UserPermission::name).sorted().toList(),
+                membership.isPending());
     }
 }

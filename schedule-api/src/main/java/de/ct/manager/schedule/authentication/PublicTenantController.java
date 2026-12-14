@@ -39,7 +39,7 @@ public class PublicTenantController {
     }
 
     /** {@code vfLogin}: its members sign in through Vereinsflieger. */
-    public record PublicTenant(String id, String slug, String name, String shortName, boolean vfLogin) {
+    public record PublicTenant(String id, String slug, String name, String shortName, String primaryColor, boolean logo, boolean favicon, int brandingVersion, boolean vfLogin) {
     }
 
     public record Branding(String name, String shortName, String primaryColor, boolean logo, boolean favicon) {
@@ -49,7 +49,8 @@ public class PublicTenantController {
     @GetMapping
     public ResponseEntity<List<PublicTenant>> list(@RequestParam(required = false) Boolean vf) {
         return ResponseEntity.ok(tenants.active().stream()
-                .map(tenant -> new PublicTenant(tenant.id(), tenant.slug(), tenant.name(), tenant.shortName(), inClub.call(tenant.id(), vfApiKeyStore::isEnabled)))
+                .map(tenant -> new PublicTenant(tenant.id(), tenant.slug(), tenant.name(), tenant.shortName(), tenant.primaryColor(), tenant.logo(),
+                        tenant.favicon(), tenant.brandingVersion(), inClub.call(tenant.id(), vfApiKeyStore::isEnabled)))
                 .filter(tenant -> vf == null || vf == tenant.vfLogin())
                 .toList());
     }

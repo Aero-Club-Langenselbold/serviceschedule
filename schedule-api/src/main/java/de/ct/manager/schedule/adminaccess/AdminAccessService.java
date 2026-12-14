@@ -42,6 +42,7 @@ import de.ct.manager.schedule.tenant.InClub;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.MembershipService;
+import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -106,8 +107,9 @@ public class AdminAccessService {
     // --- sign in -----------------------------------------------------------------------------------------------------
 
     /**
-     * Administrators sign in to the club of the request, super administrators also without one. Same answer ({@code 401}) for unknown accounts, accounts without access or administrator role, a wrong password and
-     * a wrong or used code; {@code 429} when locked, {@code 503} without encryption key (no code can be checked).
+     * Administrators sign in to the club of the request, super administrators also without one. Same answer
+     * ({@code 401}) for unknown accounts, accounts without access or administrator role, a wrong password, a wrong or used
+     * code and a club that does not trust the account yet (see {@link #invitationOf}); {@code 429} when locked, {@code 503} without encryption key (no code can be checked).
      */
     @Transactional
     public JwtResponse signIn(SignInRequest request, String address) {
@@ -121,12 +123,19 @@ public class AdminAccessService {
         addressAttempts.requireUnlocked(address, clock);
 
         User user = userRepository.findFirstByUsernameIgnoreCaseAndDeletedAtIsNull(username).orElse(null);
-        if (verify(user, request.password(), request.totp()).isEmpty()) {
+        Optional<AdminInvitation> invitation = invitationOf(user, request.invitation());
+        boolean open = invitation.isPresent() || (user != null && memberships.find(user).map(TenantMembership::isOpenToAccount).orElse(true));
+        if (verify(user, request.password(), request.totp()).isEmpty() || !open) {
             attempts.recordFailure(key, clock);
             addressAttempts.recordFailure(address, clock);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
         attempts.clear(key);
+        invitation.ifPresent(used -> {
+            used.setUsedAt(clock.instant());
+            invitationRepository.save(used);
+            memberships.trustAccount(user);
+        });
         log.info("User {} signed in through the admin sign in", user.getUsername());
         return session(user);
     }
@@ -143,6 +152,16 @@ public class AdminAccessService {
             return OptionalLong.empty();
         }
         return step;
+    }
+
+    /**
+     * A link of the current club for this account. Who has an access from elsewhere does not change it with the link, but
+     * shows with both that the account is meant: from then on it opens the club.
+     */
+    private Optional<AdminInvitation> invitationOf(User user, String token) {
+        return user == null || token == null || token.isBlank() ? Optional.empty()
+                : openInvitation(token).filter(invitation -> invitation.getUser().getId().equals(user.getId())
+                        && invitation.getTenantId() != null && invitation.getTenantId().equals(TenantContext.current()));
     }
 
     private JwtResponse session(User user) {
@@ -277,7 +296,7 @@ public class AdminAccessService {
             requireCipher();
         }
         return new SetupInfo(invitation.getUser().getUsername(), invitation.getPurpose() == AdminInvitation.Purpose.PASSWORD_RESET,
-                changeable, changeable ? newEnrolment(invitation.getUser()) : null);
+                changeable, changeable ? newEnrolment(invitation.getUser()) : null, invitation.getTenantId());
     }
 
     /** Sets password and authenticator through a link, uses it up and signs in (the code just entered works only once). */
@@ -318,10 +337,13 @@ public class AdminAccessService {
 
     /** An open link whose account and creator still hold the roles it was created with; anything else is {@code 404}. */
     private AdminInvitation findInvitation(String token) {
+        return openInvitation(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "The link is invalid or expired"));
+    }
+
+    private Optional<AdminInvitation> openInvitation(String token) {
         return invitationRepository.findByTokenHash(hash(token.trim()))
                 .filter(invitation -> invitation.getUsedAt() == null && invitation.getExpiresAt().isAfter(clock.instant()))
-                .filter(invitation -> isEligible(invitation.getUser()) && invitation.getCreatedBy() != null && isEligible(invitation.getCreatedBy()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "The link is invalid or expired"));
+                .filter(invitation -> isEligible(invitation.getUser()) && invitation.getCreatedBy() != null && isEligible(invitation.getCreatedBy()));
     }
 
     /**
@@ -383,6 +405,7 @@ public class AdminAccessService {
         userRepository.saveAndFlush(user);
         // links created before must not change the access that was just set
         invitationRepository.deleteOpenOfUser(user);
+        memberships.trustAccount(user);
     }
 
     /** The TOTP secret; empty without one and when it cannot be read (encryption key changed): no access then. */

@@ -22,6 +22,8 @@ Aus Vereinsflieger werden Funktionen dem Dienst mit gleichem Namen zugeordnet. D
 
 Übernimm einzelne Zeilen oder mit {{t:participants.acceptAll.title}} alle neuen und geänderten auf einmal.
 
+Jedes übernommene Mitglied wird auch [Benutzer](help:members/users), falls es noch keiner ist. Mitglieder ohne Änderungen, denen nur der Benutzer fehlt, sind bei {{t:participants.acceptAll.title}} dabei. Niemand bekommt dadurch eine Nachricht oder besondere Rechte.
+
 > Beim Übernehmen werden die Dienste eines Mitglieds durch die des Imports ersetzt, auch wenn du sie von Hand geändert hattest. Die Anzahl je Dienst bleibt bei Diensten erhalten, die das Mitglied schon hatte.
 
 Mitglieder, die im Import fehlen, werden nie gemeinsam gelöscht. Entferne sie bei Bedarf einzeln.

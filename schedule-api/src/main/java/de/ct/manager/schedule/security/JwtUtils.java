@@ -31,8 +31,11 @@ public class JwtUtils {
     private static final String TENANT_CLAIM = "tenant";
     private static final String LOGIN_METHOD_CLAIM = "loginMethod";
 
-    /** How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions also have their own claim. */
-    public enum LoginMethod { LOCAL, VF, ADMIN, KIOSK }
+    /**
+     * How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions also have their own claim.
+     * {@code CLUB}: with a password that only opens one club.
+     */
+    public enum LoginMethod { LOCAL, CLUB, VF, ADMIN, KIOSK }
 
     @Value("${app.jwtSecret}")
     private String jwtSecret;

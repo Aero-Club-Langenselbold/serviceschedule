@@ -12,7 +12,7 @@ public final class AdminAccessDtos {
     }
 
     public record SignInRequest(@NotBlank @Size(max = 100) String username, @NotBlank @Size(max = 200) String password,
-            @NotBlank @Size(max = 10) String totp) {
+            @NotBlank @Size(max = 10) String totp, @Size(max = 200) String invitation) {
     }
 
     /**
@@ -26,7 +26,7 @@ public final class AdminAccessDtos {
     }
 
     /** {@code changeable} false: the link does not change the access of the account ({@code enrolment} is null then). */
-    public record SetupInfo(String username, boolean reset, boolean changeable, Enrolment enrolment) {
+    public record SetupInfo(String username, boolean reset, boolean changeable, Enrolment enrolment, String tenantId) {
     }
 
     public record SetupRequest(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 200) String password,

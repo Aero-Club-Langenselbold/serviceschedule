@@ -123,7 +123,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         try (var club = TenantContext.enter(tenants.isActive(tenantId) ? tenantId : null)) {
             user = (UserDetailsImpl) userDetailsService.loadUserByUsername(jwtUtils.getUserNameFromJwtToken(jwt));
         }
-        boolean withoutPlatform = kiosk || impersonated || (jwtUtils.getLoginMethod(jwt) == LoginMethod.VF && tenants.isShared());
+        boolean withoutPlatform = kiosk || impersonated || isOfOneClub(jwtUtils.getLoginMethod(jwt));
         if (user.isPlatformOnly()) {
             if (withoutPlatform) {
                 throw new NoMembershipException(user.getUsername());
@@ -138,6 +138,11 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             user = UserDetailsImpl.withoutSuperAdmin(user);
         }
         return new Session(user, tenantId);
+    }
+
+    /** Like {@link MembershipService#isPlatformWithheld(LoginMethod)}. */
+    private boolean isOfOneClub(LoginMethod loginMethod) {
+        return loginMethod == LoginMethod.CLUB || (loginMethod == LoginMethod.VF && tenants.isShared());
     }
 
     private static void refuse(HttpServletResponse response) throws IOException {

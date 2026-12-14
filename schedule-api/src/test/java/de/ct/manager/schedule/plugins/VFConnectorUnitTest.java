@@ -87,6 +87,7 @@ public class VFConnectorUnitTest {
     @BeforeEach
     void setUp() {
         when(apiKeyStore.currentKey()).thenReturn(java.util.Optional.of("4711"));
+        org.mockito.Mockito.lenient().when(membershipRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         vfConnector = new VFConnector(restTemplate, VF_API_URL, apiKeyStore, userRepository, new MembershipService(membershipRepository, userRepository, tenants), participantRepository,
                 passwordEncoder, tenants);
         tools.jackson.databind.json.JsonMapper.Builder builder = tools.jackson.databind.json.JsonMapper.builder();
@@ -220,7 +221,9 @@ public class VFConnectorUnitTest {
         assertEquals(java.util.List.of("ROLE_USER"), auth.getPrincipal() instanceof UserDetails details
                 ? details.getAuthorities().stream().map(authority -> authority.getAuthority()).toList() : null);
         assertTrue(membership.isActive());
-        verify(membershipRepository).save(membership);
+        // the password of the account, from before, does not open the club again
+        assertFalse(membership.isOpenToAccount());
+        verify(membershipRepository, org.mockito.Mockito.atLeastOnce()).save(membership);
         verify(userRepository, never()).save(any());
     }
 

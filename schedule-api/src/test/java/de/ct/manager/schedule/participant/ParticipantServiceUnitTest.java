@@ -60,7 +60,9 @@ class ParticipantServiceUnitTest {
     void setUp() {
         participantService = new ParticipantService(participantRepository, serviceRepository, planEntryRepository,
                 userRepository, memberships, new MemberStatusService(memberStatusRepository),
-                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
+                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class),
+                        org.mockito.Mockito.mock(de.ct.manager.schedule.tenant.ModuleAccess.class)),
+                org.mockito.Mockito.mock(de.ct.manager.schedule.user.MemberAccounts.class));
     }
 
     @Test

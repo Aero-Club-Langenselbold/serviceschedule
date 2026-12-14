@@ -409,9 +409,25 @@ mockNuxtImport('useAPI', () => {
             return (globalThis as any).__switchFails
                 ? { data: {}, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
                 : { data: { value: { id: '1', username: 'testuser', roles: ['ROLE_USER'], permissions: [], token: 'switchedtoken', type: 'Bearer' } }, error: {} }
+        } else if (url.startsWith('/tenant/current/')) {
+            // like the backend: only pictures
+            const picture = url.split('/').pop()!
+            const file = options.body?.get('file') as File | undefined
+            if (file && !file.type.startsWith('image/')) {
+                return { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: 400 }) } }
+            }
+            const profile = (globalThis as any).__profile
+            Object.assign(profile, { [picture]: options.method === 'PUT', brandingVersion: profile.brandingVersion + 1 })
+            return { data: { value: { ...profile } }, error: {} }
+        } else if (url === '/tenant/current' && (globalThis as any).__profile) {
+            const profile = (globalThis as any).__profile
+            if (options.body?.name === 'Other club') {
+                return { data: {}, error: { value: Object.assign(new Error('taken'), { statusCode: 409 }) } }
+            }
+            return { data: { value: { ...Object.assign(profile, options.body) } }, error: {} }
         } else if (url === '/tenant/current') {
             return (globalThis as any).__modules
-                ? { data: { value: { id: 't1', slug: 'club', name: 'Testclub', shortName: 'TC', primaryColor: null, modules: (globalThis as any).__modules } }, error: {} }
+                ? { data: { value: { id: 't1', slug: 'club', name: 'Testclub', shortName: 'TC', primaryColor: null, logo: false, favicon: false, brandingVersion: 0, modules: (globalThis as any).__modules } }, error: {} }
                 : { data: {}, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
         } else if (url === '/auth/signin' && options.body.username === 'several@example.org' && !options.query?.tenant) {
             // an account of two clubs: nothing but the clubs to choose from
@@ -471,6 +487,16 @@ mockNuxtImport('useAPI', () => {
                 data: { value: { id: '1', username: 'testadmin', roles: ['ROLE_ADMIN'], permissions: [], impersonator: null, token: 'admintoken', type: 'Bearer' } },
                 error: {}
             }
+        } else if (url === '/user/admins') {
+            return { data: { value: [
+                { id: 'u0', username: 'testadmin', fullname: null, roles: ['ROLE_ADMIN'], permissions: [], pending: false },
+                { id: 'u9', username: 'boss@example.org', fullname: 'Boss, Bea', roles: ['ROLE_ADMIN'], permissions: [], pending: true }
+            ] }, error: {} }
+        } else if (url === '/user' && options.method === 'POST') {
+            const status = options.body.username === 'anna@example.org' ? 409 : options.body.username === 'nobody@example.org' && !options.body.admin ? 400 : null
+            return status
+                ? { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: status }) } }
+                : { data: { value: { id: 'u-new', username: options.body.username, fullname: null, roles: options.body.admin ? ['ROLE_ADMIN', 'ROLE_USER'] : ['ROLE_USER'], permissions: [], pending: true } }, error: {} }
         } else if (url.startsWith('/user/page')) {
             return {
                 data: { value: { content: [
@@ -651,7 +677,7 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/plan/participantAvailability/save/')) {
             return { data: { value: null }, error: {} }
         } else if (url === '/participant/import/accept') {
-            return { data: { value: { created: options.body.participants.length, updated: 0 } }, error: {} }
+            return { data: { value: { created: options.body.participants.length, updated: 0, usersCreated: options.body.participants.length + options.body.userEmails.length } }, error: {} }
         } else if (url === '/participant/import/vereinsflieger') {
             // like the backend: the sign in fails for the password 'wrong', an account without the right 'noright' gets 403
             // without credentials the session of the sign in is used; __vfSessionExpired simulates an ended one
@@ -666,7 +692,7 @@ mockNuxtImport('useAPI', () => {
             const mickey = { ...daisy, id: 'p2', firstname: 'Mickey', lastname: 'Mouse', email: 'mickey@test.de' }
             const goofy = { ...daisy, id: 'p3', firstname: 'Goofy', lastname: 'Goof', email: 'goofy@test.de', memberStatus: 'Passiv' }
             return { data: { value: {
-                newParticipants: [daisy], updatedParticipants: [donald], unchangedParticipants: [mickey], missingParticipants: [goofy],
+                newParticipants: [daisy], updatedParticipants: [donald], unchangedParticipants: [mickey], missingParticipants: [goofy], usersMissing: (globalThis as any).__usersMissing ?? [],
                 changes: [{ email: 'donald@test.de', existing: { ...donald, memberStatus: 'Passiv', participantServices: [] }, fields: ['memberStatus', 'services'] }],
                 skippedMembers: [
                     { name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv', participant: null },
@@ -899,7 +925,7 @@ mockNuxtImport('useAPI', () => {
             switch (options.body.token) {
                 case 'setup': return { data: { value: { username: 'new@example.org', reset: false, changeable: true, enrolment } }, error: {} }
                 case 'reset': return { data: { value: { username: 'new@example.org', reset: true, changeable: true, enrolment } }, error: {} }
-                case 'existing': return { data: { value: { username: 'new@example.org', reset: false, changeable: false, enrolment: null } }, error: {} }
+                case 'existing': return { data: { value: { username: 'new@example.org', reset: false, changeable: false, enrolment: null, tenantId: 'club-2' } }, error: {} }
                 default: return { data: {}, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
             }
         } else if (url === '/auth/admin/setup') {

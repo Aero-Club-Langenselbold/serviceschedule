@@ -121,6 +121,6 @@ public class ParticipantController {
     @PostMapping("/import/accept")
     @PreAuthorize("hasAnyAuthority('PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
     public ResponseEntity<ImportAcceptResult> acceptImport(@Valid @RequestBody ImportAcceptRequest request) {
-        return ResponseEntity.ok(participantService.acceptImport(request.participants()));
+        return ResponseEntity.ok(participantService.acceptImport(request.participants(), request.userEmails() == null ? List.of() : request.userEmails()));
     }
 }

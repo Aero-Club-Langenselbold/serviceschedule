@@ -306,6 +306,39 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU4_7_whoNeverSignedInCanRegisterInTheOldVersion() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        String[] added = { "INSERT INTO auth_user (id, version, username, password) VALUES ('u-pending', 0, 'pending@club.de', 'x'), ('u-boss', 0, 'boss@club.de', 'x')",
+                "SET app.tenant_id = '" + TestTenant.ID + "'",
+                "INSERT INTO tenant_membership (id, version, user_id, display_name, pending) VALUES ('m-pending', 0, 'u-pending', 'Paula Pending', true), ('m-boss', 0, 'u-boss', 'Bo Boss', true)",
+                "INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-pending', 'ROLE_USER'), ('m-boss', 'ROLE_ADMIN')",
+                "UPDATE tenant_membership SET password = 'club' WHERE user_id = 'u-member'" };
+        String[] removed = { "DELETE FROM auth_user WHERE id IN ('u-pending', 'u-boss')" };
+
+        flyway("4.7").migrate();
+        execute(added);
+        rollBackToReference();
+        // the old code refuses to register an existing account; administrators have their link
+        Assertions.assertThat(query("SELECT username || CASE WHEN deleted_at IS NULL THEN '' ELSE ' gone' END FROM auth_user WHERE id IN ('u-pending', 'u-boss') ORDER BY id"))
+                .containsExactly("boss@club.de", "upending@deleted.invalid gone");
+        Assertions.assertThat(rolesOf("u-pending")).isEmpty();
+        execute(removed);
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+
+        // with Vereinsflieger they sign in to it as it is
+        flyway("4.7").migrate();
+        execute(added);
+        execute("SET app.tenant_id = '" + TestTenant.ID + "'",
+                "INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_value) VALUES ('s-key', 0, 'vf_api_key', 'v2:bound', 'v1:former')");
+        rollBackToReference();
+        Assertions.assertThat(query("SELECT username FROM auth_user WHERE id = 'u-pending' AND deleted_at IS NULL")).containsExactly("pending@club.de");
+        Assertions.assertThat(rolesOf("u-pending")).containsExactly("ROLE_USER");
+        execute(removed);
+        execute("DELETE FROM common_settings WHERE id = 's-key'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "

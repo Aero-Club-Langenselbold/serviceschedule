@@ -41,6 +41,8 @@ The link is valid for 72 hours and works once. Links created by administrators o
 
 Open the link, choose your password, scan the QR code and enter the code from the app. {{t:login.setup.submit}} logs you in right away. If the page says the link is invalid, ask for a new one.
 
+If you already have an admin access in another club, you keep your password and app. Tap {{t:login.setup.toLogin}} and log in with them. Only then does your access open this club as well.
+
 ## Lost your password or app {#lost}
 
 A super administrator can reset your access with a link. As long as the normal login works, you can also get in that way.

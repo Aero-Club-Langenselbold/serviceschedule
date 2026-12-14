@@ -17,6 +17,8 @@ public class ParticipantDiff {
     private List<Participant> missingParticipants = new ArrayList<>();
     /** For every changed participant: the stored member and the fields the import changes. */
     private List<ParticipantChange> changes = new ArrayList<>();
+    /** E-mail addresses of unchanged members who are no user yet. */
+    private List<String> usersMissing = new ArrayList<>();
     /** Members of the source that cannot become participants (Vereinsflieger import only). */
     private List<SkippedMember> skippedMembers = new ArrayList<>();
     /** Functions of the source and the service each one is mapped to (Vereinsflieger import only). */

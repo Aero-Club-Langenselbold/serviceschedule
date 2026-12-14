@@ -2,7 +2,7 @@
   <UHeader to="/" mode="slideover" class="print:hidden" :ui="{ root: 'bg-default/95', center: 'lg:hidden xl:flex', toggle: 'lg:inline-flex xl:hidden', content: 'lg:flex xl:hidden', overlay: 'lg:block xl:hidden' }">
     <template #title>
       <!-- club logo, leads home -->
-      <img :src="logo" :alt="$t('app.logoAlt')" class="h-10 w-auto sm:h-12" data-club-logo>
+      <ClubLogo class="h-10 w-auto sm:h-12" />
     </template>
 
     <UNavigationMenu v-if="menu.length" :items="barMenu" orientation="horizontal" content-orientation="vertical" :ui="{ linkLeadingIcon: 'size-4' }" />
@@ -37,7 +37,6 @@
 </template>
 
 <script lang="ts" setup>
-import logo from '~/assets/logo.png'
 import type { OwnClub } from '~/stores/clubs'
 
 const route = useRoute()

@@ -20,7 +20,7 @@
           :color="state === 'unchangeable' ? 'info' : 'error'" variant="subtle" :icon="state === 'unchangeable' ? 'i-lucide-info' : 'i-lucide-circle-alert'"
           :description="state === 'noEncryption' ? $t('adminAccess.noEncryption') : $t(`login.setup.${state}`)" :data-setup-state="state"
         />
-        <UButton block variant="outline" color="neutral" icon="i-lucide-log-in" :label="$t('login.setup.toLogin')" to="/login/admin" />
+        <UButton block variant="outline" color="neutral" icon="i-lucide-log-in" :label="$t('login.setup.toLogin')" :to="toLogin" data-setup-login />
       </div>
     </UCard>
   </div>
@@ -51,6 +51,11 @@ const working = ref(false)
 const errorMessage = ref<string | null>(null)
 
 const complete = computed(() => !!password.value && isTotp(totp.value))
+
+// an access from another club does not open this one until its owner signs in with the link
+const toLogin = computed(() => state.value === 'unchangeable'
+  ? { path: '/login/admin', query: info.value?.tenantId ? { club: info.value.tenantId } : {}, hash: `#token=${token}` }
+  : { path: '/login/admin' })
 
 const load = async () => {
   if (!token) {

@@ -1,5 +1,8 @@
 <template>
   <AppPage :title="$t('users.title')" :description="$t('users.description')" :error-message="errorMessage" width="full">
+    <template #actions>
+      <UserAdd @added="fetchData" />
+    </template>
     <UInput v-model="filterValue" icon="i-lucide-search" class="mb-4 w-full sm:max-w-sm" :placeholder="$t('users.filter')" :aria-label="$t('users.filter')" @update:model-value="fetchDataDebounced" />
     <DataTable :data="listData?.content" :columns="columns" />
     <div class="mt-4 flex justify-center">
@@ -52,7 +55,7 @@ const togglePermission = async (row: UserOverview, permission: string, granted: 
   savingUsers[row.id] = false
 
   if (error.value) {
-    toast.add({ title: t('users.permissionError'), icon: 'i-lucide-bomb', color: 'error' })
+    toast.add({ title: t(error.value.statusCode === 409 ? 'users.permissionPending' : 'users.permissionError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
   row.permissions = (data.value as UserOverview).permissions
@@ -84,7 +87,7 @@ const isDeletable = (row: UserOverview) => !row.roles.includes('ROLE_ADMIN') && 
 // Links for the admin access (password and authenticator app) go to other administrators, the own one is in the profile.
 const isInvitable = (row: UserOverview) => row.roles.includes('ROLE_ADMIN') && row.username !== user.value?.username
 
-// The user is anonymised in the backend: whatever they recorded keeps their name, they can no longer sign in.
+// The user leaves the club: whatever they recorded keeps their name, they can no longer sign in to it.
 const deleteUser = async (row: UserOverview) => {
   savingUsers[row.id] = true
   const { error } = await useAPI(`/user/${row.id}`, { method: 'DELETE' })
@@ -114,7 +117,13 @@ const columns = computed<TableColumn<UserOverview>[]>(() => [
   {
     accessorKey: 'username',
     header: t('users.username'),
-    meta: { cardTitle: true, class: { td: 'font-medium text-highlighted max-md:break-all' } }
+    meta: { cardTitle: true, class: { td: 'font-medium text-highlighted max-md:break-all' } },
+    cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
+      h('span', row.original.username),
+      row.original.pending
+        ? h(UBadge, { variant: 'subtle', color: 'warning', title: t('users.pendingHint'), 'data-pending': row.original.id }, () => t('users.pending'))
+        : null
+    ])
   }, {
     accessorKey: 'fullname',
     header: t('users.fullname'),

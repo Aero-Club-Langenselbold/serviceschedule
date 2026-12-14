@@ -30,6 +30,7 @@
             </li>
           </ul>
         </div>
+        <p v-if="several" class="text-sm text-muted" data-register-known>{{ $t('register.knownHint') }}</p>
         <UFormField :label="$t('register.confirmPassword')" :error="passwordError">
           <UInput v-model="register.confirmPassword" autocomplete="new-password" :type="show ? 'text' : 'password'" class="w-full" @update:modelValue="checkPassword" />
         </UFormField>
@@ -54,6 +55,7 @@ const { clubs, several } = storeToRefs(clubsStore)
 await clubsStore.fetchClubs()
 const localClubs = computed(() => clubs.value.filter(item => !item.vfLogin))
 const club = ref<string | undefined>(localClubs.value.length === 1 ? localClubs.value[0]!.id : localClubs.value.find(item => item.id === lastClub())?.id)
+watch(club, value => { clubsStore.chosen = value ?? null }, { immediate: true })
 
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -93,7 +95,7 @@ const onSubmit = async () => {
     if (registerError.value && registerError.value?.statusCode !== 200) {
       // the backend does not tell what was wrong, the text names everything it may be
       errorMessage.value = registerError.value.statusCode === 409 ? t('register.closed')
-        : several.value ? `${t('register.refused')} ${t('register.refusedKnown')}` : t('register.refused')
+        : t('register.refused')
     } else {
       errorMessage.value = null
       successMessage.value = t('register.success')

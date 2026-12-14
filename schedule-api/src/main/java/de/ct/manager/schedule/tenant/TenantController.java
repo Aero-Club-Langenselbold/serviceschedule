@@ -2,38 +2,89 @@ package de.ct.manager.schedule.tenant;
 
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MultipartFile;
 
-/** The club of the session as the user interface needs it, for every member (also kiosk sessions). */
+import de.ct.manager.schedule.tenant.ClubProfile.ProfileRequest;
+import de.ct.manager.schedule.tenant.Tenants.PictureKind;
+import de.ct.manager.schedule.tenant.Tenants.Tenant;
+import de.ct.manager.schedule.user.UserDetailsImpl;
+import jakarta.validation.Valid;
+
+/**
+ * The club of the session as the user interface needs it, for every member (also kiosk sessions); its administrators
+ * change how it presents itself. The pictures themselves are public ({@code PublicTenantController}).
+ */
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
-@RequestMapping("/tenant")
+@RequestMapping("/tenant/current")
 public class TenantController {
 
     private final Tenants tenants;
-    private final CurrentTenant currentTenant;
+    private final ClubProfile profile;
 
-    public TenantController(Tenants tenants, CurrentTenant currentTenant) {
+    public TenantController(Tenants tenants, ClubProfile profile) {
         this.tenants = tenants;
-        this.currentTenant = currentTenant;
+        this.profile = profile;
     }
 
-    public record TenantResponse(String id, String slug, String name, String shortName, String primaryColor, Set<ClubModule> modules) {
+    /** {@code brandingVersion} changes with every change of the branding, for the addresses of the cached pictures. */
+    public record TenantResponse(String id, String slug, String name, String shortName, String primaryColor, boolean logo, boolean favicon, int brandingVersion,
+            Set<ClubModule> modules) {
     }
 
     /** {@code 404} for a session of the platform, which has no club. */
-    @GetMapping("/current")
+    @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TenantResponse> getCurrent() {
-        return ResponseEntity.ok(tenants.find(currentTenant.idOrNone())
-                .map(tenant -> new TenantResponse(tenant.id(), tenant.slug(), tenant.name(), tenant.shortName(), tenant.primaryColor(), tenants.modules(tenant.id())))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No club")));
+        Tenant tenant = profile.current();
+        return ResponseEntity.ok(new TenantResponse(tenant.id(), tenant.slug(), tenant.name(), tenant.shortName(), tenant.primaryColor(), tenant.logo(), tenant.favicon(),
+                tenant.brandingVersion(), tenants.modules(tenant.id())));
+    }
+
+    @PutMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TenantResponse> save(@Valid @RequestBody ProfileRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        profile.save(request, currentUser.getUsername());
+        return getCurrent();
+    }
+
+    @PutMapping(path = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TenantResponse> saveLogo(@RequestParam("file") MultipartFile file, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        profile.savePicture(PictureKind.LOGO, file, currentUser.getUsername());
+        return getCurrent();
+    }
+
+    @DeleteMapping("/logo")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TenantResponse> removeLogo(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        profile.removePicture(PictureKind.LOGO, currentUser.getUsername());
+        return getCurrent();
+    }
+
+    @PutMapping(path = "/favicon", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TenantResponse> saveFavicon(@RequestParam("file") MultipartFile file, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        profile.savePicture(PictureKind.FAVICON, file, currentUser.getUsername());
+        return getCurrent();
+    }
+
+    @DeleteMapping("/favicon")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TenantResponse> removeFavicon(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        profile.removePicture(PictureKind.FAVICON, currentUser.getUsername());
+        return getCurrent();
     }
 }

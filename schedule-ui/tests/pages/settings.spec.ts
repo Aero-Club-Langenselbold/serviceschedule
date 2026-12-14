@@ -11,10 +11,11 @@ const mountAs = async (username: string, route = '/settings') => {
 
 const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role="tab"]').map(tab => tab.text())
 
-it ('Shows administrators every tab and starts with the administration', async () => {
+it ('Shows administrators every tab and starts with the club', async () => {
   const page = await mountAs('testadmin')
-  expect(tabs(page)).toEqual(['Administration', 'Service plan administration', 'Winch book'])
-  expect(page.find('[data-admin-settings]').exists()).toBe(true)
+  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book'])
+  expect(page.find('[data-club-settings]').exists()).toBe(true)
+  await vi.waitFor(() => expect(page.find('[data-admin-settings]').exists()).toBe(true))
   expect(page.find('[data-winch-settings]').exists()).toBe(false)
 })
 

@@ -112,6 +112,7 @@ it ('Takes over all new and changed participants with one click', async () => {
     { firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] },
     { firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', dateOfBirth: '1940-01-01', memberSince: '1950-01-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] }
   ])
+  expect(sent.options.body.userEmails).toEqual([])
   // taken over: no longer listed as changes, only the member missing in the import is left
   expect(page.findAll('[data-row-kind]').map(badge => badge.attributes('data-row-kind'))).toEqual(['missing'])
   expect(page.find('[data-unchanged-toggle]').text()).toContain('Show unchanged members (3)')
@@ -191,4 +192,22 @@ it ('Says so when the import contains no changes', async () => {
 
   await vi.waitFor(() => expect(page.find('[data-no-changes]').exists()).toBe(true))
   expect(calls().some(call => call.url === '/participant/delete/p3' && call.options.method === 'DELETE')).toBe(true)
+})
+
+it ('Gives members without changes their user, too', async () => {
+  (globalThis as any).__usersMissing = ['dagobert@test.de']
+  try {
+    const page = await mountImport(true)
+    await page.find('[data-vf-import]').trigger('submit')
+    await vi.waitFor(() => expect(page.find('[data-users-missing]').exists()).toBe(true))
+    expect(page.find('[data-users-missing]').text()).toBe('1 member without changes has no user yet.')
+    expect(page.find('[data-accept-all]').text()).toContain('Accept all (3)')
+    await page.find('[data-accept-all]').trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('[data-accept-all-confirm]')).not.toBeNull())
+    ;(document.querySelector('[data-accept-all-confirm]') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(page.find('[data-accept-all-box]').exists()).toBe(false))
+    expect(calls().filter(call => call.url === '/participant/import/accept').pop()!.options.body.userEmails).toEqual(['dagobert@test.de'])
+  } finally {
+    delete (globalThis as any).__usersMissing
+  }
 })

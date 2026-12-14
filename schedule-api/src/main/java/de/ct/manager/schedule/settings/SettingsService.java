@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.util.SavedEntities;
 
 @Service
@@ -20,10 +23,12 @@ public class SettingsService {
 
     private final SettingsRepository settingsRepository;
     private final CommonSettingsRepository commonSettingsRepository;
+    private final ModuleAccess modules;
 
-    public SettingsService(SettingsRepository settingsRepository, CommonSettingsRepository commonSettingsRepository) {
+    public SettingsService(SettingsRepository settingsRepository, CommonSettingsRepository commonSettingsRepository, ModuleAccess modules) {
         this.settingsRepository = settingsRepository;
         this.commonSettingsRepository = commonSettingsRepository;
+        this.modules = modules;
     }
 
     public SelectedState getSelectedState() {
@@ -63,9 +68,16 @@ public class SettingsService {
         }
     }
 
-    /** The common settings of administrators: all but the ones of the service plans ({@link SettingConstants#SCHEDULE_KEYS}). */
+    /**
+     * The common settings of administrators: all but the ones of the service plans ({@link SettingConstants#SCHEDULE_KEYS}).
+     * The password of the alarm system belongs to its module; with it, it is listed also before it was saved once.
+     */
     public List<CommonSettings> getAllCommonSettings() {
-        return commonSettingsRepository.findAll(Sort.by("settingKey").descending()).stream()
+        boolean alarm = modules.isActive(ClubModule.ALARM);
+        List<CommonSettings> stored = commonSettingsRepository.findAll(Sort.by("settingKey").descending());
+        boolean missing = alarm && stored.stream().noneMatch(setting -> SettingConstants.ALARM_PASSWORD.equals(setting.getSettingKey()));
+        return Stream.concat(stored.stream(), missing ? Stream.of(new CommonSettings(SettingConstants.ALARM_PASSWORD, "")) : Stream.empty())
+                .filter(commonSetting -> alarm || !SettingConstants.ALARM_PASSWORD.equals(commonSetting.getSettingKey()))
                 .filter(commonSetting -> !SettingConstants.SCHEDULE_KEYS.contains(commonSetting.getSettingKey()))
                 .filter(commonSetting -> !SettingConstants.INTERNAL_KEYS.contains(commonSetting.getSettingKey()))
                 .toList();

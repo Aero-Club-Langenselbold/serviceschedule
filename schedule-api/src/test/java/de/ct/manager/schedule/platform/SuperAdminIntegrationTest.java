@@ -43,6 +43,9 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER'), (?, 'ROLE_ADMIN')",
                 USER_ID, ADMIN_ID);
         jdbcTemplate.update("UPDATE auth_user SET deleted_at = NULL, super_admin = FALSE WHERE id IN (?, ?)", USER_ID, ADMIN_ID);
+        jdbcTemplate.update("UPDATE tenant_membership SET deleted_at = NULL WHERE id = ?", USER_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", USER_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_USER')", USER_ID);
     }
 
     private ResponseEntity<String> call(HttpMethod method, String path, HttpHeaders headers, String body) {
@@ -144,12 +147,16 @@ class SuperAdminIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testSuperAdminsCannotBeDeletedNorImpersonated() {
+    void testSuperAdminsCannotBeImpersonatedAndKeepTheirAccountWhenTheyLeaveTheClub() {
         makeUserSuperAdmin();
         HttpHeaders admin = createHeadersWithToken(UserRole.ROLE_ADMIN);
 
         Assertions.assertThat(call(HttpMethod.POST, "user/" + USER_ID + "/impersonate", admin, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        Assertions.assertThat(call(HttpMethod.DELETE, "user/" + USER_ID, admin, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        // the administrator of the club is not told: like every other member they are gone from the users page
+        Assertions.assertThat(call(HttpMethod.DELETE, "user/" + USER_ID, admin, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        Assertions.assertThat(json(call(HttpMethod.GET, "user/page?search=test@test.com", admin, null)).get("content")).isEmpty();
+        Assertions.assertThat(json(call(HttpMethod.GET, "platform/super-admins", admin, null)).findValuesAsString("id")).contains(USER_ID);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT username FROM auth_user WHERE id = ?", String.class, USER_ID)).isEqualTo("test@test.com");
     }
 
     @Test

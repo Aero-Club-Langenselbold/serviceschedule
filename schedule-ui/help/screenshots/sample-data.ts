@@ -58,6 +58,7 @@ function fill(state: MockApi['state']) {
   entries.push({ ...entries[0], id: 'e4', participant: maria }, { ...entries[2], id: 'e5', participant: anna })
 
   Object.assign(state.users.find(user => user.id === 'u-user'), { fullname: 'Muster, Maria' })
+  Object.assign(state.users.find(user => user.id === 'u-ben'), { pending: true })
   state.aircraft[0].workshop = visits()[1]
   state.defects.forEach((defect: any) => {
     defect.assignees = defect.assignees.map(() => MARIA)

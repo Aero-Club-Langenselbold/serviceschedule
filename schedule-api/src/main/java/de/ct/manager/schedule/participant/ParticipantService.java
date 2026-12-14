@@ -27,6 +27,7 @@ import de.ct.manager.schedule.plan.PlanEntryRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
 import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.settings.SettingsService;
+import de.ct.manager.schedule.user.MemberAccounts;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.util.SavedEntities;
@@ -43,10 +44,12 @@ public class ParticipantService {
     private final MembershipService memberships;
     private final MemberStatusService memberStatusService;
     private final SettingsService settingsService;
+    private final MemberAccounts memberAccounts;
 
     public ParticipantService(ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             PlanEntryRepository planEntryRepository, UserRepository userRepository, MembershipService memberships,
-            MemberStatusService memberStatusService, SettingsService settingsService) {
+            MemberStatusService memberStatusService, SettingsService settingsService, MemberAccounts memberAccounts) {
+        this.memberAccounts = memberAccounts;
         this.settingsService = settingsService;
         this.participantRepository = participantRepository;
         this.serviceRepository = serviceRepository;
@@ -275,6 +278,7 @@ public class ParticipantService {
         existing.stream()
             .filter(participant -> !importedEmails.contains(participant.getEmail()))
             .forEach(participantDiff.getMissingParticipants()::add);
+        participantDiff.setUsersMissing(memberAccounts.missing(participantDiff.getUnchangedParticipants()));
 
         return participantDiff;
     }
@@ -284,9 +288,12 @@ public class ParticipantService {
      * e-mail) keep id, override of the default answer, availabilities and the range of services they keep; their services are replaced by the ones of the import. New services get the default range of the schedule
      * settings (2–5 per plan unless changed). A member status or entry date the import does not know ({@code null}) stays. Members left without
      * services lose their override (see {@link #createOrUpdateParticipant}). Unknown service ids are {@code 400}.
+     * Every one also becomes a user, and so do the existing participants of {@code userEmails} (unknown ones {@code 400}).
      */
     @Transactional
-    public ImportAcceptResult acceptImport(List<ImportedParticipant> imported) {
+    public ImportAcceptResult acceptImport(List<ImportedParticipant> imported, List<String> userEmails) {
+        List<Participant> members = new ArrayList<>(userEmails.stream().map(email -> participantRepository.findByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown participant"))).toList());
         int created = 0;
         int updated = 0;
         ServiceRangeDefaults range = settingsService.serviceRangeDefaults();
@@ -327,9 +334,10 @@ public class ParticipantService {
             if (!participant.isOnSchedule()) {
                 participant.setAvailabilityOverride(null);
             }
-            participantRepository.save(participant);
+            members.add(participantRepository.save(participant));
         }
-        log.info("Import taken over: {} participants created, {} updated", created, updated);
-        return new ImportAcceptResult(created, updated);
+        int usersCreated = memberAccounts.addMissing(members);
+        log.info("Import taken over: {} participants created, {} updated, {} users created", created, updated, usersCreated);
+        return new ImportAcceptResult(created, updated, usersCreated);
     }
 }

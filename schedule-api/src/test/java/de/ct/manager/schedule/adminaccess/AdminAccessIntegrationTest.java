@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -353,6 +354,52 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         String second = json(call(HttpMethod.POST, "user/" + SECOND_ID + "/admin-invitation", session(ADMIN, LoginMethod.ADMIN), null)).get("token").asText();
         nextCode();
         Assertions.assertThat(clubOf(json(complete(second, PASSWORD, json(check(second)).get("enrolment"))))).isIn(TestTenant.ID, OTHER);
+    }
+
+    /** Whoever made the account first, maybe in another club, must not get into the club that adds its owner later. */
+    @Test
+    void testAnAccessFromElsewhereOpensTheClubOnlyWithItsLink() {
+        String secret = setUp(SECOND);
+        anotherClub();
+        jdbcTemplate.update("UPDATE tenant_membership SET pending = TRUE WHERE id = 'm-other'");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other-admin', 0, ?, ?)", OTHER, ADMIN_ID);
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other-admin', 'ROLE_ADMIN')");
+
+        ResponseEntity<String> refused = signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), OTHER);
+        expect(HttpStatus.UNAUTHORIZED, refused);
+        Assertions.assertThat(refused.getBody()).isEqualTo(signIn(SECOND, "wrong", "000000", OTHER).getBody());
+        nextCode();
+        // came through Vereinsflieger: the same
+        jdbcTemplate.update("UPDATE tenant_membership SET pending = FALSE, password = 'unusable' WHERE id = 'm-other'");
+        expect(HttpStatus.UNAUTHORIZED, signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), OTHER));
+        nextCode();
+
+        // a link of another club or for somebody else does not help
+        String elsewhere = invite(ADMIN, SECOND_ID);
+        expect(HttpStatus.UNAUTHORIZED, signInWithLink(PASSWORD, secret, elsewhere));
+        nextCode();
+        String link;
+        try (var club = TenantContext.enter(OTHER)) {
+            expect(HttpStatus.UNAUTHORIZED, signInWithLink(PASSWORD, secret, invite(SECOND, ADMIN_ID)));
+            nextCode();
+            service.resetAttempts();
+            link = invite(ADMIN, SECOND_ID);
+        }
+        JsonNode info = json(check(link));
+        Assertions.assertThat(info.get("changeable").asBoolean()).isFalse();
+        Assertions.assertThat(info.get("tenantId").asText()).isEqualTo(OTHER);
+
+        // the link alone neither, and it stays for the right password
+        expect(HttpStatus.UNAUTHORIZED, signInWithLink("wrong", secret, link));
+        Assertions.assertThat(clubOf(json(signInWithLink(PASSWORD, secret, link)))).isEqualTo(OTHER);
+        nextCode();
+        expect(HttpStatus.NOT_FOUND, check(link));
+        // from now on without
+        expect(HttpStatus.OK, signIn(SECOND, PASSWORD, Totp.codeAt(secret, now), OTHER));
+    }
+
+    private ResponseEntity<String> signInWithLink(String password, String secret, String link) {
+        return call(HttpMethod.POST, "auth/admin/signin?tenant=" + OTHER, null, Map.of("username", SECOND, "password", password, "totp", Totp.codeAt(secret, now), "invitation", link));
     }
 
     // --- own access --------------------------------------------------------------------------------------------------

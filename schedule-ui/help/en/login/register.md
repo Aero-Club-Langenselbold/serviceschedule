@@ -20,6 +20,6 @@ Only if the members of your club log in without Vereinsflieger. With Vereinsflie
 
 After that you [log in](help:login/regular) with your e-mail address and password.
 
-If several clubs use the application, you also choose the club at the top. If you already have an account in another club, enter its password here. You do not get a second account, you log in to both clubs the same way.
+If several clubs use the application, you also choose the club at the top. If you are already registered in another club, it is best to use the password from there: you then log in to both clubs the same way and can change between them. A different password only works for this club.
 
 > If it does not work, the e-mail address and the key usually do not belong together. Ask which address is in the member list.

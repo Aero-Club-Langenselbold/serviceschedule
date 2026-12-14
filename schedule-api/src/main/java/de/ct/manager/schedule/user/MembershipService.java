@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.user;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -19,6 +20,10 @@ import de.ct.manager.schedule.tenant.Tenants;
 /** The accounts as members of the current club: who is one, their roles and rights there and their name. */
 @Service
 public class MembershipService {
+
+    private static final String BCRYPT_ALPHABET = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    private static final int BCRYPT_LENGTH = 53;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final TenantMembershipRepository membershipRepository;
     private final UserRepository userRepository;
@@ -57,7 +62,12 @@ public class MembershipService {
     @Transactional(readOnly = true)
     public UserDetailsImpl details(User user, LoginMethod loginMethod) {
         UserDetailsImpl details = details(user);
-        return loginMethod == LoginMethod.VF && tenants.isShared() ? UserDetailsImpl.withoutSuperAdmin(details) : details;
+        return isPlatformWithheld(loginMethod) ? UserDetailsImpl.withoutSuperAdmin(details) : details;
+    }
+
+    /** Whether the sign in only proves something to one club (see {@link #details(User, LoginMethod)}). */
+    public boolean isPlatformWithheld(LoginMethod loginMethod) {
+        return loginMethod == LoginMethod.CLUB || (loginMethod == LoginMethod.VF && tenants.isShared());
     }
 
     /** Creates an account that is a plain member of the current club. */
@@ -87,14 +97,50 @@ public class MembershipService {
         return membershipRepository.save(membership);
     }
 
-    /** Ends the membership: roles, rights and kiosk PIN go, the name stays for the records of the former member. */
+    /** Ends the membership: roles, rights, password and kiosk PIN go, the name stays for the records of the former member. */
     @Transactional
     public void end(TenantMembership membership) {
         membership.setKioskPin(null);
+        membership.setPassword(null);
+        membership.setPending(false);
         membership.getRoles().clear();
         membership.getPermissions().clear();
         membership.setDeletedAt(Instant.now());
         membershipRepository.save(membership);
+    }
+
+    /** The member arrived and the account is theirs: from now on it opens the club ({@link TenantMembership#isOpenToAccount()}). */
+    @Transactional
+    public void trustAccount(User user) {
+        find(user).filter(membership -> membership.isPending() || membership.getPassword() != null).ifPresent(membership -> {
+            membership.setPending(false);
+            membership.setPassword(null);
+            membershipRepository.save(membership);
+        });
+    }
+
+    /**
+     * The Vereinsflieger of the club signed the member in. The first time this says nothing about who knows the password
+     * of an account that was there before, so it does not open the club until the member sets up an access here.
+     */
+    @Transactional
+    public void arriveThroughVereinsflieger(User user, String displayName) {
+        boolean first = find(user).filter(membership -> !membership.isPending()).isEmpty();
+        TenantMembership membership = join(user, displayName);
+        if (first) {
+            membership.setPending(false);
+            membership.setPassword(unusablePassword());
+            membershipRepository.save(membership);
+        }
+    }
+
+    /** Looks like a BCrypt hash, but of no password: hashing one for every member of an import would take minutes. */
+    static String unusablePassword() {
+        StringBuilder hash = new StringBuilder("$2a$10$");
+        for (int i = 0; i < BCRYPT_LENGTH; i++) {
+            hash.append(BCRYPT_ALPHABET.charAt(RANDOM.nextInt(BCRYPT_ALPHABET.length())));
+        }
+        return hash.toString();
     }
 
     /** Keeps the name of the member; without effect for accounts that are no member. */

@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.authentication;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.InClub;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.user.MembershipService;
+import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -59,8 +61,8 @@ public class ClubSignInService {
         User user = request.getUsername() == null ? null : userRepository.findByUsername(request.getUsername()).filter(account -> !account.isDeleted()).orElse(null);
         String password = request.getPassword() == null ? "" : request.getPassword();
         boolean passwordMatches = encoder.matches(password, user == null ? unusableHash : user.getPassword());
-        List<AccountClub> clubs = passwordMatches && user != null
-                ? accountClubs.of(user).stream().filter(club -> club.opensTo(LoginMethod.LOCAL)).toList() : List.of();
+        List<AccountClub> local = accountClubs.of(user).stream().filter(club -> !club.vfLogin()).toList();
+        List<AccountClub> clubs = passwordMatches ? local.stream().filter(club -> club.opensTo(LoginMethod.LOCAL)).toList() : openedByClubPassword(local, password);
         if (clubs.isEmpty()) {
             throw new BadCredentialsException("Bad credentials");
         }
@@ -68,7 +70,39 @@ public class ClubSignInService {
             return JwtResponse.choose(clubs.stream().map(AccountClub::tenant)
                     .map(tenant -> new JwtResponse.Choice(tenant.id(), tenant.name(), tenant.shortName())).toList());
         }
-        return open(user, clubs.getFirst().tenant().id(), LoginMethod.LOCAL);
+        return open(user, clubs.getFirst().tenant().id(), passwordMatches ? LoginMethod.LOCAL : LoginMethod.CLUB);
+    }
+
+    /** The clubs with a password of their own that fits. Without any, one check is made all the same: it takes as long. */
+    private List<AccountClub> openedByClubPassword(List<AccountClub> clubs, String password) {
+        List<AccountClub> withPassword = clubs.stream().filter(club -> club.clubPassword() != null).toList();
+        if (withPassword.isEmpty()) {
+            encoder.matches(password, unusableHash);
+        }
+        return withPassword.stream().filter(club -> encoder.matches(password, club.clubPassword())).toList();
+    }
+
+    /**
+     * The sign in to the current club with the password that only opens this one ({@link TenantMembership#getPassword()}),
+     * after the one of the account did not fit; empty if it does not fit either.
+     */
+    @Transactional(readOnly = true)
+    public Optional<JwtResponse> signInWithClubPassword(LoginRequest request) {
+        User user = request.getUsername() == null ? null : userRepository.findByUsername(request.getUsername()).orElse(null);
+        String hash = memberships.find(user).map(TenantMembership::getPassword).orElse(null);
+        String password = request.getPassword() == null ? "" : request.getPassword();
+        if (!encoder.matches(password, hash == null ? unusableHash : hash) || hash == null) {
+            return Optional.empty();
+        }
+        UserDetailsImpl details = memberships.details(user, LoginMethod.CLUB);
+        return Optional.of(JwtResponse.of(jwtUtils.generateJwtToken(details, LoginMethod.CLUB), details, null));
+    }
+
+    /** Whether the password of the account, which was right, opens the current club. */
+    @Transactional(readOnly = true)
+    public boolean isOpenToAccount(String username) {
+        User user = userRepository.findByUsername(username).orElse(null);
+        return memberships.find(user).map(TenantMembership::isOpenToAccount).orElseGet(() -> user != null && user.isSuperAdmin());
     }
 
     private JwtResponse open(User user, String tenantId, LoginMethod loginMethod) {
@@ -82,10 +116,15 @@ public class ClubSignInService {
     public record OwnClub(String id, String slug, String name, String shortName, boolean current, boolean open) {
     }
 
-    /** The clubs of the signed in account. */
+    /**
+     * The clubs of the signed in account. A sign in that only proves something to the current one does not learn about the
+     * others, and no one about a club that does not trust the account yet.
+     */
     public List<OwnClub> ownClubs(String username, LoginMethod loginMethod) {
         String current = TenantContext.current();
+        boolean byAccount = loginMethod == LoginMethod.LOCAL || loginMethod == LoginMethod.ADMIN;
         return accountClubs.of(userRepository.findByUsername(username).orElse(null)).stream()
+                .filter(club -> club.tenant().id().equals(current) || (byAccount && club.byAccount()))
                 .map(club -> new OwnClub(club.tenant().id(), club.tenant().slug(), club.tenant().name(), club.tenant().shortName(),
                         club.tenant().id().equals(current), club.tenant().id().equals(current) || club.opensTo(loginMethod)))
                 .toList();
@@ -94,6 +133,8 @@ public class ClubSignInService {
     /** A session in another own club; {@code 404} for any other club, {@code 409} if it needs its own sign in. */
     public JwtResponse switchTo(String tenantId, String username, LoginMethod loginMethod) {
         User user = userRepository.findByUsername(username).orElse(null);
+        ownClubs(username, loginMethod).stream().filter(own -> own.id().equals(tenantId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found"));
         AccountClub club = accountClubs.of(user).stream().filter(own -> own.tenant().id().equals(tenantId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found"));
         if (!club.opensTo(loginMethod)) {
@@ -104,8 +145,10 @@ public class ClubSignInService {
     }
 
     /**
-     * Registers with the key the club gave the member. Somebody with an account (of another club) becomes a member with it
-     * and has to know its password, which stays. Every refusal is the same: it must not tell whether the account exists.
+     * Registers with the key the club gave the member. Somebody with an account (of another club) becomes a member with it:
+     * with its password, or else with one that only opens this club, as the key says nothing about who owns the account.
+     * The answer is the same for an e-mail address without account. Who already is a member cannot register again, unless
+     * the club only added them ({@link TenantMembership#isPending()}) without any right: those get their password here.
      */
     @Transactional
     public boolean register(SignupRequest request) {
@@ -114,14 +157,26 @@ public class ClubSignInService {
             return false;
         }
         User user = userRepository.findByUsername(request.getUsername()).orElse(null);
-        if (user == null) {
-            memberships.createAccount(request.getUsername(), encoder.encode(request.getPassword()), null);
-            return true;
-        }
-        if (memberships.find(user).isPresent() || !encoder.matches(request.getPassword(), user.getPassword())) {
+        TenantMembership member = memberships.find(user).orElse(null);
+        // the key is no secret of the member: administrators of the members could otherwise take over an account with rights
+        if (member != null && (!member.isPending() || member.isAdmin() || !member.getPermissions().isEmpty())) {
             return false;
         }
-        memberships.join(user, null);
+        // both in any case, so that the answer takes as long
+        String hash = encoder.encode(request.getPassword());
+        boolean passwordMatches = encoder.matches(request.getPassword(), user == null ? unusableHash : user.getPassword());
+        if (user == null) {
+            memberships.createAccount(request.getUsername(), hash, null);
+            return true;
+        }
+        TenantMembership membership = memberships.join(user, null);
+        membership.setPending(false);
+        if (!passwordMatches && member != null && !user.isSuperAdmin() && user.getTotpSecret() == null && accountClubs.isOnlyHere(user)) {
+            // made by this club and never used: the password becomes the one of the account
+            user.setPassword(hash);
+        } else {
+            membership.setPassword(passwordMatches ? null : hash);
+        }
         return true;
     }
 }

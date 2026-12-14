@@ -5,6 +5,7 @@
       <p class="mt-1 mb-6 text-sm text-muted">{{ $t('login.admin.description') }}</p>
       <form class="space-y-5" data-admin-login @submit.prevent="onSubmit">
         <Messages :error-message="errorMessage" :success-message="null" />
+        <UAlert v-if="invitation" color="info" variant="subtle" icon="i-lucide-info" :description="$t('login.admin.withLink')" data-admin-link />
         <ClubSelect v-if="several" v-model="club" :clubs="clubs" :extra="{ label: $t('login.admin.platform'), value: NO_CLUB }" />
         <UFormField :label="$t('login.kiosk.username')">
           <UInput v-model="username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" class="w-full" data-admin-username />
@@ -36,6 +37,9 @@ definePageMeta({
  */
 const { t } = useI18n()
 const { loginAdmin } = useUserStore()
+const route = useRoute()
+// from /login/setup: the link of a club the account did not belong to so far
+const invitation = adminSetupToken(route.hash)
 
 const username = ref('')
 const password = ref('')
@@ -48,7 +52,8 @@ const NO_CLUB = 'none'
 const clubsStore = useClubsStore()
 const { clubs, several } = storeToRefs(clubsStore)
 await clubsStore.fetchClubs()
-const club = ref<string | undefined>(clubs.value.find(item => item.id === lastClub())?.id)
+const club = ref<string | undefined>(clubs.value.find(item => item.id === (route.query.club ?? lastClub()))?.id)
+watch(club, value => { clubsStore.chosen = value ?? null }, { immediate: true })
 
 const complete = computed(() => (!several.value || !!club.value) && !!username.value.trim() && !!password.value && isTotp(totp.value))
 
@@ -59,8 +64,9 @@ const onSubmit = async () => {
   working.value = true
   errorMessage.value = null
   try {
-    await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value) }, several.value && club.value !== NO_CLUB ? club.value : undefined)
-    await navigateTo('/')
+    await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value), ...(invitation ? { invitation } : {}) }, several.value && club.value !== NO_CLUB ? club.value : undefined)
+    // the used link does not stay in the history
+    await navigateTo('/', { replace: !!invitation })
   } catch (error) {
     const reason = error instanceof AdminLoginError ? error.reason : 'unavailable'
     errorMessage.value = t(`login.admin.${reason}`)

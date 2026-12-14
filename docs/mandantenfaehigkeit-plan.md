@@ -1,6 +1,6 @@
 # Aktionsplan: Mandantenfähigkeit (Vereine)
 
-Stand: 2026-12-14. Umgesetzt sind die Phasen 0 bis 3 (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)), der Rest ist Planung. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
+Stand: 2026-12-14. Umgesetzt sind die Phasen 0 bis 4 (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)), der Rest ist Planung. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
 
 Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benutzer, Einstellungen und Branding und kann nicht auf Daten anderer Vereine zugreifen.
 
@@ -125,6 +125,7 @@ Grundsatz: Wer kein Super-Admin ist, kann auf **keinem** Weg Mitglieder- oder Ko
 - Passwort und TOTP zurücksetzen dürfen nur der Kontoinhaber selbst (angemeldet, mit aktuellem Passwort und TOTP) und Super-Admins.
 - „Löschen“ entfernt die Mitgliedschaft. Ob das Konto danach anonymisiert wird (keine weitere Mitgliedschaft), entscheidet das Backend ohne Rückmeldung an den Vereins-Admin.
 - `UserCleanupJob` betrachtet je Verein nur dessen Mitgliedschaften.
+- **Ein Konto öffnet einen Verein erst, wenn beides belegt ist** (seit Phase 4): dass der Verein diese Person meint (Schlüssel, Link) und dass ihr das Konto gehört (Passwort). Sonst könnte ein Vereins-Admin ein Konto unter einer fremden E-Mail anlegen und käme später in den Verein, der diese Person aufnimmt. Regel: `TenantMembership#isOpenToAccount`.
 
 **Impersonation und Vereinswechsel**
 
@@ -416,7 +417,7 @@ Aufteilung in Teilschritte (Branch `tenancy_phase2`):
 
 ## Phase 3 – Anmeldung, Vereinswechsel, Kiosk
 
-*Umgesetzt auf dem Branch `tenancy_phase3`, Abweichungen siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan).* Offen aus dieser Liste: der Claim `superAdminImpersonator` (Punkt 1, kommt mit der Impersonation in Phase 5) und die Anzeige von Logo und Favicon auf der Login-Seite (Punkt 7, kommt mit dem Branding in Phase 6; die Endpunkte gibt es).
+*Umgesetzt auf dem Branch `tenancy_phase3`, Abweichungen siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan).* Offen aus dieser Liste: der Claim `superAdminImpersonator` (Punkt 1, kommt mit der Impersonation in Phase 5) und die Anzeige von Logo und Favicon auf der Login-Seite (Punkt 7, umgesetzt in Phase 4).
 
 1. **JWT-Claims:** `sub` (Benutzer), `tenant`, Kiosk-Claim wie heute, `loginMethod` (`local`/`vf`/`admin`/`kiosk`).
    - Der bestehende Claim `impersonator` (Admin arbeitet als Benutzer) bleibt.
@@ -435,10 +436,12 @@ Aufteilung in Teilschritte (Branch `tenancy_phase2`):
 
 ## Phase 4 – Vereinsbezogene Einstellungen und Benutzer
 
-Aus Phase 3 gehört dazu:
+*Umgesetzt auf dem Branch `tenancy_phase4`, Abweichungen siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan).* Offen aus dieser Liste: der optionale Hinweis auf Ungelesenes in anderen Vereinen (Punkt 4, vorerst nicht gebaut) und die Vorgaben für neue Vereine (kommen mit der Vereinsanlage in Phase 5).
 
-- **Beitritt mit reinem VF-Konto:** Wer sein Konto über Vereinsflieger bekommen hat, kennt kein lokales Passwort und kann einem Verein ohne Key deshalb nicht per Registrierung beitreten. „Hinzufügen“ auf der Benutzerseite braucht dafür einen Weg.
-- **Löschen anonymisiert noch das ganze Konto**, auch wenn es zu einem weiteren Verein gehört (Punkt 2). Muss vor dem zweiten Verein behoben sein.
+Aus Phase 3 übernommen und gelöst:
+
+- **Beitritt mit reinem VF-Konto:** Die Registrierung mit dem Schlüssel des Vereins geht auch ohne das Passwort des Kontos. Das dabei gewählte Passwort öffnet dann nur diesen Verein (`tenant_membership.password`, Anmeldeart `club`).
+- **Löschen anonymisiert nur noch Konten ohne weitere Mitgliedschaft** und ohne Super-Admin-Rolle.
 
 1. **Einstellungen je Verein:**
    - `common_settings`, Bundesland, Mitgliedsstatus, Windenbuch-Einstellungen und Logbuchtexte, VF-Key.
@@ -455,6 +458,11 @@ Aus Phase 3 gehört dazu:
 4. **Benachrichtigungen:** Die Glocke zeigt den aktiven Verein und die Plattform-Benachrichtigungen (`tenant_id IS NULL`), optional einen Hinweis auf Ungelesenes in anderen Vereinen.
 5. **Alarm:** `alarm_password` ist eine Vereinseinstellung. `AlarmPassphraseFilter` sucht den Verein mit aktivem Modul `ALARM` und passender Passphrase und setzt dessen Kontext; das Gerät muss nicht umgestellt werden.
 6. **Trophäen:** Vergabe, Seltenheit, Punkte und Rangliste je Verein, Kategorien nach aktiven Modulen.
+7. **Benutzer beim Import anlegen** (Anforderung vom 2026-12-14): Der Mitgliederimport (CSV und Vereinsflieger) legt für jedes übernommene Mitglied ohne Benutzer einen an.
+   - Das gilt auch für unveränderte Mitglieder, die noch keinen Benutzer haben. Der Import zeigt ihre Zahl und legt sie mit „Alle übernehmen“ oder einzeln an.
+   - Solche Benutzer gelten als „noch nicht angemeldet“ (`tenant_membership.pending`). Sie haben kein nutzbares Passwort, zählen nicht für die Trophäen und bekommen keine E-Mail.
+   - Gibt es das Konto schon in einem anderen Verein, entsteht still nur die Mitgliedschaft. Die Antwort ist dieselbe.
+   - Solange jemand wartet, öffnet kein Zugang von anderswo den Verein, sondern nur etwas vom Verein selbst: Registrierungsschlüssel, Einmal-Link oder dessen Vereinsflieger.
 
 ## Phase 5 – Super-Admin
 
@@ -480,7 +488,7 @@ Aus Phase 3 gehört dazu:
 
 - `stores/user.ts`: `memberships`, `activeTenant`, `switchTenant`, `isSuperAdmin`; alle `can*` zusätzlich an das Modul gebunden. Ein neuer `tenant`-Store hält Branding und Module (blendet z. B. Trophäen aus, heute `useAchievements().achievementsEnabled`).
 - Login-Seite: VF-Vereinsauswahl, Vereinsauswahl nach dem Login, Vereinswahl im Kiosk-Tab, Link zum Admin-Login. Neue Seiten `/login/admin` und `/login/setup`.
-- Branding zur Laufzeit:
+- Branding zur Laufzeit (Logo, Primärfarbe und Favicon sind seit Phase 4 umgesetzt; offen sind Seitentitel und Backend-Ausgaben):
   - `nav-menu.vue`, `kiosk-header.vue` und die Login-Seite laden das Logo vom API statt aus `assets/logo.png`.
   - Primärfarbe über `useAppConfig().ui.colors.primary`, Favicon über `useHead`.
   - Seitentitel mit Vereinsname.
@@ -587,3 +595,4 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase2`): Phase 2.2 fremde IDs, Namen in Kommentaren, Datumsfilter.** Maßstab: Eine ID eines anderen Vereins verhält sich genau wie eine unbekannte, und der Versuch ändert nichts. IDs im Pfad ergeben `404`; Verweise im Request-Body behalten die Antwort für unbekannte Werte, meist `400` (abweichend vom geplanten `404`). `V4.6` (`request_comment.author_name`) mit Rückbauskript. Absicherung: `ForeignIdsIntegrationTest` (zwei Vereine, alle Endpunkte mit ID im Pfad, ein neuer ohne Eintrag lässt den Test scheitern; Verweise im Request-Body sind von Hand aufgezählt). **Dabei behoben:** Unbekannte Pläne, Dienste und Mitglieder ergaben `500` oder ein leeres `200`, jetzt `404`. Planeinträge nahmen Mitglieder eines anderen Vereins an. Der Einmal-Link für Admins verriet mit `400`, dass ein Konto in einem anderen Verein existiert. Beim Speichern der Diensttermine wurden Termine gelöscht, bevor ein unbekannter Dienst auffiel. Checklisten-Archiv und Logbuch-Liste funktionieren auf Postgres. Plangenerierung: nur die Fehlermeldung für einen unbekannten Plan geändert. **Offen:** Super-Admins ohne Mitgliedsdaten und ohne gespeicherten Namen stehen in neuen Kommentaren mit ihrer E-Mail-Adresse, auch für Mitglieder anderer Vereine lesbar; ohne Mitgliedschaft haben sie keinen Namen. | 2 (Punkte 5, 8 und 9 erledigt), 5 (Name der Super-Admins in der Bugliste) |
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase2`): Phase 2.3 Module, damit Phase 2 abgeschlossen.** Nur Backend, keine Migration (`tenant_module` gibt es seit `V4.0`). `ClubModule`, `@RequiresModule` mit `ModuleInterceptor` (`404` vor jeder Rechteprüfung, an Controller und Methode zugleich möglich), `ModuleAccess`, `ModuleService#setModules` mit Rechteentzug und `GET /tenant/current` (Name, Farbe, Module; auch im Kiosk). Rechte kennen ihre Module (`UserPermission`): nur vergebbar, solange eines aktiv ist. **Beim Schalten:** Ungelesene Benachrichtigungen des Moduls werden gelöscht. Mit dem Logbuch werden auch Einträge nachgetragen und aufgefrischt, deren Windenbuchtage sich ohne Logbuch geändert haben (`writeMissing` allein hätte sie veraltet gelassen). **Abweichend bzw. ergänzend:** `MaintenanceAccess#canManage*` prüft keine Module, weil jeder Endpunkt, der es nutzt, schon durch sein Modul geschlossen ist. Trophäen hängen einzeln an Modulen, nicht an der Kategorie (die Kategorie „Wartung“ umfasst vier Module). Neue Verweise auf ein abgeschaltetes Modul ergeben `400`, bestehende bleiben beim Speichern erhalten; gebuchtes Material geht beim Löschen weiter ins Lager zurück. Dienste gibt es mit `SCHEDULE` oder `WINCH` (Windenfahrerdienst). Super-Admins ohne Verein bekommen an Modul-Endpunkten `404`. **Schon wirksam:** Betriebsadmins dürfen Geräte anlegen, ändern und löschen (wie geplant, bisher nur über die API). **Offen:** Das Protokoll entzogener Rechte steht bis Phase 5 nur im Anwendungslog. | 2 (Punkt 6 erledigt), 5 (Schalten, Protokoll), 6 (Ausblenden) |
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase3`): Phase 3 Anmeldung, Vereinswechsel, Kiosk.** Keine Migration. Alle Anmeldungen unter `/auth/**` nehmen den Verein als Parameter `?tenant=<id>`, gesetzt im `AuthTokenFilter`; ohne Angabe gilt der einzige aktive Verein. Neu: `GET /public/tenants`, `/public/tenants/{slug}/branding`, `GET /auth/tenants`, `POST /auth/switch-tenant/{id}`; UI `stores/clubs.ts`, Vereinswahl auf allen Anmeldeseiten, Wechsel im Kontomenü, Kiosk-Betriebe nach Modulen. Mit einem Verein bleibt alles wie bisher. **Abweichend:** (1) Keine RLS-Policy mit `app.user_id`: Eigene Vereine werden gefunden, indem jeder aktive Verein in eigener Sitzung gefragt wird (`AccountClubs`, `InClub`), die Policies bleiben streng. (2) Die Vereinsauswahl liefert der lokale Login selbst (`tenants` ohne Token), `GET /auth/tenants` dient nur dem Wechsel. (3) Eine VF-Sitzung öffnet nie einen anderen Verein und trägt bei mehreren Vereinen keine Plattformrolle, weil der Key einem Verein gehört. Ein Verein mit Key verlangt seine eigene Anmeldung, außer für seine Admins mit Admin-Login. (4) Links von Vereins-Admins ändern kein Konto, das auch zu einem anderen Verein gehört. **Bleibende Risiken:** Wer einen gültigen Registrierungsschlüssel kennt, kann am Fehlschlag mit fremdem Passwort auf ein bestehendes Konto schließen. Ein Vereins-Admin kann ein Konto unter einer fremden E-Mail anlegen, bevor der Inhaber es tut. | 3, 4, 5 |
+| 2026-12-14 | **Umgesetzt (Branch `tenancy_phase4`): Phase 4 Einstellungen und Benutzer je Verein.** `V4.7` (`tenant_membership.password`, `pending`) mit Rückbauskript. **Verein:** Tab „Verein“ mit Name, Farbe, Logo, Favicon, Vereinsflieger, Admin-Zugängen und Modulen (nur lesend); `PUT /tenant/current`, `PUT`/`DELETE /tenant/current/logo` und `/favicon`. **Benutzer:** „Hinzufügen“ per E-Mail (`POST /user`, nur für Mitglieder der Mitgliederliste), Löschen beendet die Mitgliedschaft und anonymisiert nur Konten ohne weiteren Verein. **Neu aufgenommen:** Benutzer beim Import (Punkt 7). **Vorgezogen aus Phase 6:** Anzeige von Logo, Farbe und Favicon. **Abweichend:** Die Anmeldung mit dem Passwort eines anderen Vereins gilt nur dort, wo das Konto belegt ist. Eigene Vereine zeigt nur eine lokale oder Admin-Sitzung; VF- und Vereinspasswort-Sitzungen sehen nur den aktuellen. Wer schon anderswo einen Admin-Zugang hat, meldet sich einmal damit über den Einmal-Link des neuen Vereins an. Rechte für noch nicht angemeldete Benutzer sind nur in Vereinen mit VF-Key möglich, sonst erst nach der Registrierung (der Schlüssel ist den Mitglieder-Admins bekannt). **Damit entschärft:** das in Phase 3 notierte Risiko eines Kontos unter fremder E-Mail; es öffnet keinen anderen Verein mehr. **Bleibende Risiken:** Wer einen gültigen Registrierungsschlüssel und die E-Mail kennt, kann sich als dieses Mitglied registrieren. Wem ein anderer das Konto angelegt hat, der nutzt in seinem Verein ein eigenes Passwort; das Passwort des Kontos kann nur ein Super-Admin per Link neu setzen. **Hinweis:** Importierte Mitglieder stehen sofort in Auswahllisten (Mängel, Logbuch), auch ohne je angemeldet gewesen zu sein. | 3 (Punkt 7), 4, 5 (Vorgaben für neue Vereine), 6 (Branding) |

@@ -48,6 +48,7 @@ const SHOTS: Shot[] = [
   { name: 'winch-training', path: '/winch-training', role: 'operations', height: 640 },
   { name: 'alarm', path: '/alarm/list', role: 'alarm', height: 400 },
   { name: 'statistics', path: '/statistics?tab=operations', role: 'operations', height: 760 },
+  { name: 'settings-club', path: '/settings?tab=club', role: 'admin', height: 680 },
   { name: 'settings-schedule', path: '/settings?tab=schedule', role: 'schedule', height: 640 },
 ]
 

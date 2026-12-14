@@ -172,4 +172,33 @@ describe('Users Page', () => {
         expect(wrapper.find('[data-achievements-user="u2"]').exists()).toBe(true)
         expect(wrapper.find('[data-achievements-user="u1"]').text()).toBe('Trophies')
     })
+
+    const addUser = async (wrapper: Awaited<ReturnType<typeof mountPage>>, email: string, admin = false) => {
+        if (!document.querySelector('[data-add-user-email]')) {
+            await wrapper.find('[data-add-user]').trigger('click')
+            await vi.waitFor(() => expect(document.querySelector('[data-add-user-email]')).not.toBeNull())
+        }
+        const field = document.querySelector('[data-add-user-email]') as HTMLElement
+        const input = (field.matches('input') ? field : field.querySelector('input')) as HTMLInputElement
+        input.value = email
+        input.dispatchEvent(new Event('input'))
+        if (admin) (document.querySelector('[data-add-user-admin]') as HTMLElement).click()
+        await flushPromises()
+        document.querySelector('#user-add')!.dispatchEvent(new Event('submit', { cancelable: true }))
+        await flushPromises()
+    }
+    const sent = () => ((globalThis as any).__apiCalls as { url: string, options: any }[]).filter(call => call.url === '/user' && call.options.method === 'POST').map(call => call.options.body)
+
+    it('adds members of the member list and administrators', async () => {
+        const wrapper = await mountPage()
+        await addUser(wrapper, 'nobody@example.org')
+        expect(document.body.textContent).toContain('This e-mail address is not in the member list')
+        await addUser(wrapper, 'anna@example.org')
+        expect(document.body.textContent).toContain('already belongs to a user')
+        await addUser(wrapper, 'boss@example.org', true)
+        expect(sent()).toEqual([
+            { username: 'nobody@example.org', admin: false }, { username: 'anna@example.org', admin: false }, { username: 'boss@example.org', admin: true }
+        ])
+        await vi.waitFor(() => expect(document.querySelector('[data-add-user-email]')).toBeNull())
+    })
 })

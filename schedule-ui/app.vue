@@ -13,4 +13,6 @@ const { getUserLocale, validate } = localeStore
 
 await validate()
 setLocale(getUserLocale())
+
+useClubBranding()
 </script>

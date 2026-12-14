@@ -39,8 +39,13 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     void deleteUnreadByTypes(Collection<NotificationType> types, String tenantId);
 
     @Modifying
-    @Query("DELETE FROM UserNotification n WHERE n.user = :user")
-    void deleteAllOfUser(User user);
+    @Query("DELETE FROM UserNotification n WHERE n.user = :user AND n.tenantId = :tenantId")
+    void deleteAllOfUser(User user, String tenantId);
+
+    /** The ones of the bug list, for an account that goes. */
+    @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.user = :user AND n.tenantId IS NULL")
+    void deleteAllOfUserWithoutClub(User user);
 
     @Modifying
     @Query("DELETE FROM UserNotification n WHERE n.defect = :defect AND n.user = :user AND n.readAt IS NULL")

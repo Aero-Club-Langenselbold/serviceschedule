@@ -64,7 +64,9 @@ class VFMemberImportServiceUnitTest {
         ParticipantService participantService = new ParticipantService(participantRepository, serviceRepository,
                 org.mockito.Mockito.mock(PlanEntryRepository.class),
                 org.mockito.Mockito.mock(UserRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.user.MembershipService.class), memberStatusService,
-                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class)));
+                new de.ct.manager.schedule.settings.SettingsService(org.mockito.Mockito.mock(de.ct.manager.schedule.settings.SettingsRepository.class), org.mockito.Mockito.mock(de.ct.manager.schedule.settings.CommonSettingsRepository.class),
+                        org.mockito.Mockito.mock(de.ct.manager.schedule.tenant.ModuleAccess.class)),
+                org.mockito.Mockito.mock(de.ct.manager.schedule.user.MemberAccounts.class));
         importService = new VFMemberImportService(connector, apiKeyStore, participantService, participantRepository, serviceRepository,
                 memberStatusService, new ClubClock("Europe/Berlin"));
         // as the schedule administrators configured them: "Fördernd" is not on the plans, "Ehrenmitglied" is unknown

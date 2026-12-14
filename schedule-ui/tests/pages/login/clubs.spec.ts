@@ -152,6 +152,8 @@ describe('registration', () => {
     useClubs(ALPHA, BETA, GAMMA)
     const page = await mountSuspended(Register, { route: '/register' })
     expect(clubNames(page)).toEqual(['Alpha Club', 'Beta Club'])
+    // for everybody, not only after a refusal: nothing tells whether there is an account
+    expect(page.find('[data-register-known]').text()).toContain('Already registered in another club')
     const vm = page.vm as any
     Object.assign(vm.register, { username: 'refused@example.org', password: 'Secret123', confirmPassword: 'Secret123', registrationKey: 'KEY' })
     vm.checkPassword()
@@ -161,6 +163,6 @@ describe('registration', () => {
     await page.find('form').trigger('submit')
     await flushPromises()
     expect(calls('/auth/signup')[0]!.options.query).toEqual({ tenant: 't2' })
-    expect(page.text()).toContain('already registered in another club')
+    expect(page.text()).toContain('Check the e-mail address and the registration key')
   })
 })

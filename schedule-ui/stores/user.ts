@@ -169,7 +169,7 @@ export const useUserStore = defineStore('user', () => {
     }
 
     // Admin sign in: local password and one-time code, never through Vereinsflieger.
-    async function loginAdmin(credentials: { username: string, password: string, totp: string }, club?: string) {
+    async function loginAdmin(credentials: { username: string, password: string, totp: string, invitation?: string }, club?: string) {
         const response = await useAPI('/auth/admin/signin', { method: 'POST', body: credentials, ...clubQuery(club) })
 
         if (response.error?.value) {

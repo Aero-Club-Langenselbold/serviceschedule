@@ -34,6 +34,8 @@ type ParticipantDiff = {
     unchangedParticipants: Participant[]
     missingParticipants: Participant[]
     changes: ParticipantChange[]
+    // e-mail addresses of unchanged members who are no user yet
+    usersMissing?: string[]
     // Vereinsflieger import only (empty for the CSV import)
     skippedMembers?: SkippedMember[]
     attributeMappings?: AttributeMapping[]

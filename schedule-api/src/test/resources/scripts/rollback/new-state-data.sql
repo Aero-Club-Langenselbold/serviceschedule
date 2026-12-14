@@ -39,3 +39,10 @@ INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_val
 -- V4.6: a comment with the name of its author
 INSERT INTO request_comment (id, version, request_id, author_id, author_name, content, created_at) VALUES
     ('c-new', 0, 'r-new', 'u-member', 'Member, Max', 'Text', now());
+
+-- V4.7: a password that only opens the club
+UPDATE tenant_membership SET password = 'club-hash' WHERE id = 'm-new';
+-- … and a member the club added who never signed in
+INSERT INTO auth_user (id, version, username, password) VALUES ('u-pending', 0, 'pending@club.de', 'x');
+INSERT INTO tenant_membership (id, version, user_id, display_name, pending) VALUES ('m-pending', 0, 'u-pending', 'Paula Pending', true);
+INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-pending', 'ROLE_USER');

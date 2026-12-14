@@ -4,6 +4,8 @@ type UserOverview = {
     fullname: string | null
     roles: string[]
     permissions: string[]
+    /** added by the club, not signed in yet */
+    pending: boolean
 }
 
 export type { UserOverview }

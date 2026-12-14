@@ -93,7 +93,9 @@ public class SettingsController {
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Iterable<LocalDate>> calculateHolidayDates(@PathVariable String planId) {
         Plan plan = planService.getPlan(planId);
-        List<Holiday> holidays = settingsService.getSelectedState().getState().getHolidays();
+        // a club that has not chosen its state yet has no holidays
+        SelectedState selectedState = settingsService.getSelectedState();
+        List<Holiday> holidays = selectedState == null ? List.of() : selectedState.getState().getHolidays();
 
         return ResponseEntity.ok(settingsService.calculateHolidayDates(holidays, plan.getDateFrom(), plan.getDateUntil()));
     }

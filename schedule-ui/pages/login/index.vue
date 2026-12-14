@@ -144,7 +144,11 @@ const optionsClub = computed(() => !several.value ? null
     : method.value === 'vf' ? vfClub.value ?? null : null)
 
 await loginOptionsStore.fetchLoginOptions(optionsClub.value)
-watch(optionsClub, club => loginOptionsStore.fetchLoginOptions(club))
+watch(optionsClub, (club) => {
+  clubsStore.chosen = club
+  loginOptionsStore.fetchLoginOptions(club)
+})
+clubsStore.chosen = optionsClub.value
 
 const credentials = reactive({
   username: ref<string | number>(''),

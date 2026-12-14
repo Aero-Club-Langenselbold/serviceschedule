@@ -44,6 +44,18 @@ public class UserController {
         return ResponseEntity.ok(userService.getUsers(pageable, search));
     }
 
+    @GetMapping("/admins")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserOverview>> getAdmins() {
+        return ResponseEntity.ok(userService.getAdmins());
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserOverview> addUser(@Valid @RequestBody AddUserRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(userService.addUser(request, currentUser.getUsername()));
+    }
+
     @GetMapping("/permissions")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<UserPermission>> getPermissions() {

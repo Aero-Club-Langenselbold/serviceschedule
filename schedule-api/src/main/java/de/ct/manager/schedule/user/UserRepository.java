@@ -44,10 +44,18 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query("SELECT u " + MEMBERS + " AND u.id = :id")
     Optional<User> findMember(String id);
 
-    @Query("SELECT u.id " + MEMBERS)
+    @Query("SELECT COUNT(u) > 0 " + MEMBERS + " AND LOWER(u.username) = LOWER(:username)")
+    boolean existsMember(String username);
+
+    /** The user the club added under this e-mail address (ignoring case) and who has not signed in yet. */
+    @Query("SELECT u " + MEMBERS_WHERE + " AND m.pending = TRUE) AND LOWER(u.username) = LOWER(:username)")
+    Optional<User> findPendingMember(String username);
+
+    /** Without the ones who never signed in, they are no competitors for trophies. */
+    @Query("SELECT u.id " + MEMBERS_WHERE + " AND m.pending = FALSE)")
     List<String> findMemberIds();
 
-    @Query("SELECT COUNT(u) " + MEMBERS)
+    @Query("SELECT COUNT(u) " + MEMBERS_WHERE + " AND m.pending = FALSE)")
     long countMembers();
 
     /** Members granted the role in the current club. */

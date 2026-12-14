@@ -138,7 +138,7 @@ function createState() {
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
     vfLogin: false,
     // the clubs of the installation; with a second one the club has to be chosen. Every account belongs to all of them.
-    clubs: [{ id: 't1', slug: 'verein', name: 'Segelflugverein', shortName: 'SFV', vfLogin: false }] as { id: string, slug: string, name: string, shortName: string, vfLogin: boolean }[],
+    clubs: [{ id: 't1', slug: 'verein', name: 'Segelflugverein', shortName: 'SFV', vfLogin: false }] as { id: string, slug: string, name: string, shortName: string, vfLogin: boolean, primaryColor?: string }[],
     currentClub: 't1',
     adminAccess: false,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
@@ -385,7 +385,11 @@ export class MockApi {
       return { vfLogin, securityQuestion: vfLogin ? s.vfApiKey.securityQuestion : null, modules: s.clubs.length > 1 && !club ? null : CLUB_MODULES }
     }
     if (key === 'GET /public/tenants') return s.clubs.length > 1 ? s.clubs : [{ ...s.clubs[0], vfLogin: s.vfLogin }]
-    if (key === 'GET /tenant/current') return { ...s.clubs.find(item => item.id === s.currentClub), primaryColor: null, modules: CLUB_MODULES }
+    if (key === 'GET /tenant/current') return { primaryColor: 'teal', logo: false, favicon: false, brandingVersion: 0, ...s.clubs.find(item => item.id === s.currentClub), modules: CLUB_MODULES }
+    if (key === 'PUT /tenant/current') {
+      const target = Object.assign(s.clubs.find(item => item.id === s.currentClub)!, body)
+      return { logo: false, favicon: false, brandingVersion: 1, ...target, modules: CLUB_MODULES }
+    }
     // a club whose members sign in through Vereinsflieger is never opened by the session of another club
     if (key === 'GET /auth/tenants') {
       return s.clubs.map(({ vfLogin, ...item }) => ({ ...item, current: item.id === s.currentClub, open: item.id === s.currentClub || !vfLogin }))
@@ -522,7 +526,7 @@ export class MockApi {
           created++
         }
       }
-      return { created, updated }
+      return { created, updated, usersCreated: created + (body.userEmails?.length ?? 0) }
     }
     if (key === 'GET /settings/member-statuses') {
       const configured = s.memberStatuses.map(status => ({ ...status, configured: true,
@@ -663,6 +667,16 @@ export class MockApi {
     }
 
     // users
+    if (key === 'GET /user/admins') return s.users.filter(u => u.roles.includes('ROLE_ADMIN'))
+    if (key === 'POST /user') {
+      if (s.users.some(u => u.username === body.username)) return new HttpError(409)
+      const member = s.participants.find(p => p.email === body.username)
+      if (!member && !body.admin) return new HttpError(400)
+      const added = { id: `u${Date.now()}`, username: body.username, fullname: member ? `${member.lastname}, ${member.firstname}` : null,
+        roles: body.admin ? ['ROLE_ADMIN', 'ROLE_USER'] : ['ROLE_USER'], permissions: [], pending: true }
+      s.users.push(added)
+      return added
+    }
     if (key === 'GET /user/permissions') return ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE']
     if (key === 'GET /user/page') {
       const search = (query.get('search') ?? '').toLowerCase()

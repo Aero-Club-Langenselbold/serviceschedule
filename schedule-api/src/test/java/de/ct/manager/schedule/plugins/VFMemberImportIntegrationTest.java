@@ -121,7 +121,7 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of("participants", participants), createHeadersWithToken(UserRole.ROLE_ADMIN)), String.class);
 
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(response.getBody()).isEqualTo("{\"created\":1,\"updated\":1}");
+        Assertions.assertThat(response.getBody()).isEqualTo("{\"created\":1,\"updated\":1,\"usersCreated\":2}");
         Assertions.assertThat(jdbcTemplate.queryForMap("SELECT lastname, member_since FROM participant WHERE id = '4711'"))
                 .containsEntry("LASTNAME", "Duck-Neu")
                 .containsEntry("MEMBER_SINCE", java.sql.Date.valueOf("1950-01-01"));

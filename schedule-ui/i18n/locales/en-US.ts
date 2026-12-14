@@ -120,6 +120,7 @@ export default defineI18nLocale(async locale => {
           code: 'Code of the authenticator app',
           codeHint: 'Six digits. Every code works only once.',
           noAccess: 'No admin access yet? Set it up under "My settings" after a regular sign in or ask another administrator for a link. Lost your password or app: a super administrator can reset the access.',
+          withLink: 'Sign in with your existing admin access. Your link then opens the club for you.',
           platform: 'Without a club (super administrators only)',
           back: 'Back to the member sign in',
           invalid: 'Wrong e-mail address, password or code – or this account has no admin access.',
@@ -133,7 +134,7 @@ export default defineI18nLocale(async locale => {
           resetDescription: 'Choose a new password and connect your authenticator app again. The previous password and app stop working afterwards.',
           submit: 'Save and sign in',
           invalid: 'This link is invalid, expired or was already used. Please ask for a new one.',
-          unchangeable: 'This link does not change anything for this account. If you already have an admin access, sign in with it. Otherwise set it up under "My settings" after a regular sign in or contact a super administrator.',
+          unchangeable: 'This link does not change your password or app. If you already have an admin access, sign in with it now, the link then opens the club for you. Otherwise set one up under "My settings" after a regular sign in or contact a super administrator.',
           error: 'The link could not be checked. Please try again later.',
           toLogin: 'To the administrator sign in'
         }
@@ -306,7 +307,7 @@ export default defineI18nLocale(async locale => {
         error: 'Registration failed',
         clubHint: 'Only clubs whose members log in without Vereinsflieger.',
         refused: 'Registration failed. Check the e-mail address and the registration key.',
-        refusedKnown: 'If you are already registered in another club, enter the password you use there.',
+        knownHint: 'Already registered in another club? With the password from there you log in to both. A different password only works for this club.',
         closed: 'This club has no registration, its members log in through Vereinsflieger.'
       },
       nav: {
@@ -366,7 +367,8 @@ export default defineI18nLocale(async locale => {
         }
       },
       app: {
-        logoAlt: 'Aero-Club Langenselbold – home',
+        logoAlt: '{club} – home',
+        club: 'Club',
         dateLocale: 'en-US',
         name: 'Member Area V1.0',
         shortName: 'Member Area',
@@ -513,8 +515,10 @@ export default defineI18nLocale(async locale => {
           title: 'Accept all',
           button: 'Accept all ({count})',
           summary: '{created} new and {updated} changed members are not taken over yet.',
+          usersMissing: '{count} member without changes has no user yet. | {count} members without changes have no user yet.',
+          users: 'Every member who has no user yet gets one.',
           confirm: '{created} new members are created and {updated} existing ones updated (name, date of birth, entry date, member status and services – services changed by hand are replaced, too). Members missing in the import are kept.',
-          success: '{created} members created, {updated} updated'
+          success: '{created} members created, {updated} updated, {usersCreated} users created'
         },
         registrationKeyCopied: 'The registration key has been copied to the clipboard.',
         diff: {
@@ -691,7 +695,7 @@ export default defineI18nLocale(async locale => {
       settings: {
         title: 'Settings',
         tabs: {
-          admin: 'Administration',
+          club: 'Club',
           schedule: 'Service plan administration',
           winch: 'Winch book'
         },
@@ -723,7 +727,39 @@ export default defineI18nLocale(async locale => {
           invalid: 'Every status needs a name (at most 50 characters), and every name may appear only once.',
           empty: 'No status set up yet.'
         },
-        noAdminSettings: 'There are no settings here at the moment.',
+        commonTitle: 'Alarm system',
+        club: {
+          title: 'Club',
+          description: 'How the club presents itself to its members, also on the login page.',
+          name: 'Name',
+          shortName: 'Short name',
+          shortNameHint: 'At most 30 characters, for narrow places such as the menu.',
+          color: 'Colour',
+          colors: {
+            red: 'Red', orange: 'Orange', green: 'Green', emerald: 'Emerald', teal: 'Teal', cyan: 'Cyan', sky: 'Sky blue', blue: 'Blue',
+            indigo: 'Indigo', violet: 'Violet', purple: 'Purple', fuchsia: 'Fuchsia', pink: 'Pink', rose: 'Rose'
+          },
+          logo: 'Logo',
+          logoHint: 'At the top left. PNG, JPEG, WebP or SVG up to 1 MB.',
+          logoRefused: 'The logo has to be a PNG, JPEG, WebP or SVG picture up to 1 MB.',
+          favicon: 'Browser icon',
+          faviconHint: 'In the tab of the browser. Square PNG, SVG or ICO up to 256 KB.',
+          faviconRefused: 'The browser icon has to be a PNG, SVG or ICO picture up to 256 KB.',
+          upload: 'Choose picture',
+          removePicture: 'Remove',
+          nameTaken: 'Another club already has this name.',
+          modules: 'Modules',
+          modulesHint: 'What your club uses. Only the operators of the application can change it.',
+          moduleNames: {
+            SCHEDULE: 'Service plans', MAINTENANCE: 'Maintenance', DEFECTS: 'Defect book', LOGBOOK: 'Logbook', INVENTORY: 'Inventory', CHECKLISTS: 'Checklists',
+            WINCH: 'Winch book', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
+          }
+        },
+        admins: {
+          title: 'Administrators',
+          description: 'With an admin access (password and authenticator app) they always get in, also without Vereinsflieger. Other administrators set theirs up with a link.',
+          own: 'Own access'
+        },
         vf: {
           title: 'Vereinsflieger',
           description: 'With an API key, members sign in with their Vereinsflieger account (with security question and 2FA code); without one, with a local password and registration. The key is stored encrypted and never shown again.',
@@ -1774,7 +1810,7 @@ export default defineI18nLocale(async locale => {
       },
       users: {
         title: 'Users',
-        description: 'Registered users with their roles and rights.',
+        description: 'Who may use the application, with roles and rights.',
         filter: 'Search users',
         username: 'Username',
         fullname: 'Participant',
@@ -1786,13 +1822,31 @@ export default defineI18nLocale(async locale => {
         stopImpersonationError: 'Could not stop impersonating. Please log in again.',
         permissionSuccess: 'Rights updated',
         permissionError: 'Could not change the rights',
+        permissionPending: 'You can only grant rights once the member has registered',
+        pending: 'Not signed in yet',
+        pendingHint: 'Added by the club, this person has never signed in',
+        add: {
+          title: 'Add user',
+          adminTitle: 'Add administrator',
+          email: 'E-mail address',
+          memberHint: 'As it is in the member list.',
+          adminHint: 'Does not have to be in the member list. They set up their access with a link you send them afterwards.',
+          asAdmin: 'As administrator',
+          submit: 'Add',
+          added: 'User added',
+          adminAdded: 'Administrator added. Now send the link for the admin access',
+          exists: 'This e-mail address already belongs to a user.',
+          noMember: 'This e-mail address is not in the member list.',
+          invalid: 'This is not a valid e-mail address.',
+          error: 'The user could not be added.'
+        },
         loadError: 'Could not load the users',
         impliedByRole: 'Administrators hold every right',
         roleSuccess: 'Roles updated',
         roleError: 'Roles could not be changed',
         ownAdminRole: 'You cannot revoke your own administrator role',
         delete: 'Delete',
-        deleteConfirm: 'Delete user {username}? They can no longer sign in, their entries (checklists, winch book, maintenance …) are kept with their name.',
+        deleteConfirm: 'Delete user {username}? They can no longer sign in to this club, their entries (checklists, winch book, maintenance …) are kept with their name.',
         deleteSuccess: 'User deleted',
         deleteError: 'User could not be deleted',
         notDeletable: 'Administrators and your own account cannot be deleted',

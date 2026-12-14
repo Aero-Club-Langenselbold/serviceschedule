@@ -9,6 +9,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
@@ -103,8 +104,15 @@ public class AuthController {
             authentication = vfConnector.signIn(loginRequest);
         } else {
             loginMethod = LoginMethod.LOCAL;
-            authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
+            try {
+                authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
+                if (!clubSignIn.isOpenToAccount(loginRequest.getUsername())) {
+                    throw new BadCredentialsException("Bad credentials");
+                }
+            } catch (AuthenticationException e) {
+                return ResponseEntity.ok(clubSignIn.signInWithClubPassword(loginRequest).orElseThrow(() -> e));
+            }
         }
 
         SecurityContextHolder.getContext().setAuthentication(authentication);

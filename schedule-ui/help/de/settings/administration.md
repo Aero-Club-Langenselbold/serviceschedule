@@ -1,10 +1,25 @@
 ---
-title: Administration
-summary: Die Anmeldung über Vereinsflieger und allgemeine Einstellungen.
+title: Verein
+summary: Name, Farbe und Logo, Anmeldung über Vereinsflieger, Administratoren und Alarmanlage.
 section: settings
 order: 1
 audience: admin
 ---
+![Die Einstellungen des Vereins](settings-club.png)
+
+## Name, Farbe und Logo {#club}
+
+So sehen Mitglieder deinen Verein, auch schon auf der Anmeldeseite:
+
+- {{t:settings.club.name}} und {{t:settings.club.shortName}}: Der Kurzname steht dort, wo wenig Platz ist.
+- {{t:settings.club.color}}: färbt Knöpfe, Links und Hervorhebungen. Du wählst aus Farben, auf denen Text gut lesbar bleibt.
+- {{t:settings.club.logo}}: steht oben links. Am besten passt ein querformatiges Bild mit durchsichtigem Hintergrund.
+- {{t:settings.club.favicon}}: steht im Tab des Browsers. Nimm ein einfaches, quadratisches Bild.
+
+Name und Farbe gelten nach {{t:settings.save}}, Bilder sofort nach dem Auswählen. {{t:settings.club.removePicture}} stellt das mitgelieferte Bild wieder her.
+
+Unter {{t:settings.club.modules}} siehst du, welche Bereiche dein Verein nutzt. Ändern können das nur die Betreiber der Anwendung.
+
 ## Anmeldung über Vereinsflieger {#vereinsflieger}
 
 Sobald ein API-Key hinterlegt ist, melden sich alle Mitglieder mit ihrem Vereinsflieger-Konto an. Ohne Key gelten lokale Passwörter.
@@ -22,6 +37,14 @@ Der Key wird verschlüsselt gespeichert und nie wieder angezeigt.
 
 Nach {{t:settings.vf.remove}} gelten wieder lokale Passwörter. Mitglieder, die sich nur über Vereinsflieger angemeldet haben, haben keines und kommen bis auf Weiteres nicht hinein. Administratoren nutzen ihren Admin-Zugang.
 
-## Allgemeine Einstellungen {#common}
+## Administratoren {#admins}
 
-Darüber stehen weitere Werte der Anwendung, etwa das Passwort, mit dem die Alarmanlage ihre Meldungen schickt. Ändere es nur zusammen mit der Anlage.
+Hier stehen alle Administratoren des Vereins. Für jeden anderen erzeugst du einen [Link](help:login/admin#invitation), mit dem er seinen Admin-Zugang einrichtet. Deinen eigenen findest du in den [persönlichen Einstellungen](help:start/profile).
+
+Mit {{t:users.add.adminTitle}} machst du jemanden neu zum Administrator. Die Person muss nicht in der Mitgliederliste stehen. Schicke ihr danach den Link.
+
+> Sorge dafür, dass mindestens zwei Administratoren einen eingerichteten Zugang haben.
+
+## Alarmanlage {#common}
+
+Mit diesem Passwort schickt die Alarmanlage ihre Meldungen. Ändere es nur zusammen mit der Anlage.

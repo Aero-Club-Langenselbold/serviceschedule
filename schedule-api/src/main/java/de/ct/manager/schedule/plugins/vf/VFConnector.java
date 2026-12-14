@@ -192,7 +192,9 @@ public class VFConnector {
 
         if (userResponse != null && userResponse.getEmail() != null) {
             // save user to db and return user authentication
-            Optional<User> user = userRepository.findByUsername(userResponse.getEmail());
+            // somebody the club added may be in the member list with another spelling of the address
+            Optional<User> user = userRepository.findByUsername(userResponse.getEmail())
+                    .or(() -> userRepository.findPendingMember(userResponse.getEmail()));
             Optional<Participant> participant = participantRepository.findFirstByEmailIgnoreCase(userResponse.getEmail());
             boolean admin = user.filter(existing -> (existing.isSuperAdmin() && !tenants.isShared()) || memberships.isAdmin(existing)).isPresent();
             // Only members with a participant may use the app; administrators are let in anyway so nobody locks them out.
@@ -206,18 +208,18 @@ public class VFConnector {
                 // no local password: a hash nobody knows the password for
                 return memberships.createAccount(userResponse.getEmail(), passwordEncoder.encode(UUID.randomUUID().toString()), name);
             });
-            if (participant.isPresent()) {
+            if (participant.isPresent() || memberships.find(account).isPresent()) {
                 // an account that is no member of this club yet (or any more) becomes one
-                memberships.join(account, name);
+                memberships.arriveThroughVereinsflieger(account, name);
             }
             Collection<? extends GrantedAuthority> authorities = memberships.details(account, LoginMethod.VF).getAuthorities();
             log.info("VF user {} authenticated with {}", userResponse.getEmail(), authorities);
 
             // keep the session for the member import (the sign in of an earlier login of the same user is replaced)
-            sessions.put(sessionKey(userResponse.getEmail()), accesstoken);
+            sessions.put(sessionKey(account.getUsername()), accesstoken);
 
             UserDetails userDetails = new UserDetailsImpl(userResponse.getUid(),
-                userResponse.getEmail(),
+                account.getUsername(),
                 password,
                 authorities
             );

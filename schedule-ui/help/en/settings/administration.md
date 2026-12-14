@@ -1,10 +1,25 @@
 ---
-title: Administration
-summary: Logging in through Vereinsflieger and general settings.
+title: Club
+summary: Name, colour and logo, login through Vereinsflieger, administrators and alarm system.
 section: settings
 order: 1
 audience: admin
 ---
+![The settings of the club](settings-club.png)
+
+## Name, colour and logo {#club}
+
+This is how members see your club, already on the login page:
+
+- {{t:settings.club.name}} and {{t:settings.club.shortName}}: the short name is used where there is little space.
+- {{t:settings.club.color}}: colours buttons, links and highlights. You choose from colours that keep text easy to read.
+- {{t:settings.club.logo}}: at the top left. A wide picture with a transparent background fits best.
+- {{t:settings.club.favicon}}: in the tab of the browser. Use a simple, square picture.
+
+Name and colour apply after {{t:settings.save}}, pictures as soon as you choose them. {{t:settings.club.removePicture}} brings back the delivered picture.
+
+{{t:settings.club.modules}} shows which areas your club uses. Only the operators of the application can change that.
+
 ## Login through Vereinsflieger {#vereinsflieger}
 
 As soon as an API key is stored, all members log in with their Vereinsflieger account. Without a key, local passwords apply.
@@ -22,6 +37,14 @@ The key is stored encrypted and never shown again.
 
 After {{t:settings.vf.remove}} local passwords apply again. Members who have only logged in through Vereinsflieger have none and cannot get in for the time being. Administrators use their admin access.
 
-## General settings {#common}
+## Administrators {#admins}
 
-Above it there are further values of the application, such as the password the alarm system uses to send its messages. Only change it together with the alarm system.
+Here you find all administrators of the club. For everybody else you create a [link](help:login/admin#invitation) that lets them set up their admin access. Your own one is in the [personal settings](help:start/profile).
+
+{{t:users.add.adminTitle}} makes somebody a new administrator. They do not have to be in the member list. Send them the link afterwards.
+
+> Make sure that at least two administrators have set up their access.
+
+## Alarm system {#common}
+
+The alarm system uses this password to send its messages. Only change it together with the alarm system.

@@ -32,6 +32,11 @@ public class Tenants {
         return id != null && !jdbcTemplate.queryForList(ACTIVE + " AND id = ?", String.class, id).isEmpty();
     }
 
+    /** Also the disabled clubs and the ones about to be deleted. */
+    public List<String> allIds() {
+        return jdbcTemplate.queryForList("SELECT id FROM tenant ORDER BY slug", String.class);
+    }
+
     public List<String> activeIds() {
         return jdbcTemplate.queryForList(ACTIVE + " ORDER BY slug", String.class);
     }
@@ -41,14 +46,17 @@ public class Tenants {
         return jdbcTemplate.queryForList(ACTIVE + " AND id IN (SELECT tenant_id FROM tenant_module WHERE module = ?) ORDER BY slug", String.class, module.name());
     }
 
-    /** A club as it presents itself to everybody; {@code logo} and {@code favicon}: whether it has its own ({@link #picture}). */
-    public record Tenant(String id, String slug, String name, String shortName, String primaryColor, boolean logo, boolean favicon) {
+    /**
+     * A club as it presents itself to everybody; {@code logo} and {@code favicon}: whether it has its own ({@link #picture}),
+     * {@code brandingVersion} counts the changes of the branding.
+     */
+    public record Tenant(String id, String slug, String name, String shortName, String primaryColor, boolean logo, boolean favicon, int brandingVersion) {
     }
 
-    private static final String TENANT = "SELECT t.id, t.slug, t.name, t.short_name, b.primary_color, b.logo_content_type, b.favicon_content_type "
+    private static final String TENANT = "SELECT t.id, t.slug, t.name, t.short_name, b.primary_color, b.logo_content_type, b.favicon_content_type, b.version "
             + "FROM tenant t LEFT JOIN tenant_branding b ON b.tenant_id = t.id WHERE ";
     private static final RowMapper<Tenant> TO_TENANT = (row, number) -> new Tenant(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
-            row.getString(5), row.getString(6) != null, row.getString(7) != null);
+            row.getString(5), row.getString(6) != null, row.getString(7) != null, row.getInt(8));
 
     public Optional<Tenant> find(String id) {
         return jdbcTemplate.query(TENANT + "t.id = ?", TO_TENANT, id).stream().findFirst();
@@ -66,6 +74,27 @@ public class Tenants {
     /** Whether several clubs share the installation: then one club no longer vouches for an account everywhere. */
     public boolean isShared() {
         return activeIds().size() > 1;
+    }
+
+    public boolean isNameTaken(String name, String exceptId) {
+        return !jdbcTemplate.queryForList("SELECT id FROM tenant WHERE LOWER(name) = LOWER(?) AND id <> ?", String.class, name, exceptId).isEmpty();
+    }
+
+    public void saveProfile(String id, String name, String shortName, String primaryColor) {
+        jdbcTemplate.update("UPDATE tenant SET name = ?, short_name = ?, version = version + 1 WHERE id = ?", name, shortName, id);
+        requireBranding(id);
+        jdbcTemplate.update("UPDATE tenant_branding SET primary_color = ?, version = version + 1 WHERE tenant_id = ?", primaryColor, id);
+    }
+
+    /** {@code content} {@code null}: back to the delivered picture. */
+    public void savePicture(String id, PictureKind kind, byte[] content, String contentType) {
+        requireBranding(id);
+        jdbcTemplate.update("UPDATE tenant_branding SET " + kind.column + " = ?, " + kind.column + "_content_type = ?, version = version + 1 WHERE tenant_id = ?",
+                content, contentType, id);
+    }
+
+    private void requireBranding(String id) {
+        jdbcTemplate.update("INSERT INTO tenant_branding (tenant_id) SELECT id FROM tenant WHERE id = ? AND NOT EXISTS (SELECT 1 FROM tenant_branding WHERE tenant_id = ?)", id, id);
     }
 
     public enum PictureKind {

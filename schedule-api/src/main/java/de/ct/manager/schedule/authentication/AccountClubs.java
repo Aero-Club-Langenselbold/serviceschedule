@@ -35,19 +35,24 @@ public class AccountClubs {
         this.vfApiKeyStore = vfApiKeyStore;
     }
 
-    /** An active club of the account: administrator there, and whether its members sign in through Vereinsflieger. */
-    public record AccountClub(Tenant tenant, boolean admin, boolean vfLogin) {
+    /**
+     * An active club of the account: administrator there, whether its members sign in through Vereinsflieger, and the hash
+     * of the password that only opens this club, if there is one. {@code byAccount}: the account opens it
+     * ({@link TenantMembership#isOpenToAccount()}); otherwise nobody signed in with the account may learn about the club.
+     */
+    public record AccountClub(Tenant tenant, boolean admin, boolean vfLogin, boolean byAccount, String clubPassword) {
 
         /**
          * Whether a session gets in without signing in anew. A password opens the clubs that use passwords. Vereinsflieger
          * only vouches for the members of the club whose key was used, so it opens no other one, and the members of a club
-         * with a key always come through it; the admin sign in also opens those, for its administrators.
+         * with a key always come through it; the admin sign in also opens those, for its administrators. A password of one
+         * club opens no other.
          */
         public boolean opensTo(LoginMethod loginMethod) {
             return switch (loginMethod) {
-                case LOCAL -> !vfLogin;
-                case ADMIN -> !vfLogin || admin;
-                case VF, KIOSK -> false;
+                case LOCAL -> byAccount && !vfLogin;
+                case ADMIN -> byAccount && (!vfLogin || admin);
+                case CLUB, VF, KIOSK -> false;
                 case null -> false;
             };
         }
@@ -61,7 +66,7 @@ public class AccountClubs {
 
     private Optional<AccountClub> clubOf(Tenant tenant, String userId) {
         return membershipRepository.findByUser_Id(userId).filter(TenantMembership::isActive)
-                .map(membership -> new AccountClub(tenant, membership.isAdmin(), vfApiKeyStore.isEnabled()));
+                .map(membership -> new AccountClub(tenant, membership.isAdmin(), vfApiKeyStore.isEnabled(), membership.isOpenToAccount(), membership.getPassword()));
     }
 
     /**
@@ -69,6 +74,12 @@ public class AccountClubs {
      * Otherwise its administrators could reach those through the account.
      */
     public boolean isOnlyHere(User user) {
-        return !tenants.isShared() || (!user.isSuperAdmin() && of(user).stream().allMatch(club -> club.tenant().id().equals(TenantContext.current())));
+        return tenants.allIds().size() == 1 || (!(tenants.isShared() && user.isSuperAdmin()) && !belongsToAnotherClub(user));
+    }
+
+    /** Also a club that is disabled at the moment: its members keep their accounts. */
+    public boolean belongsToAnotherClub(User user) {
+        return tenants.allIds().stream().filter(id -> !id.equals(TenantContext.current()))
+                .anyMatch(id -> inClub.call(id, () -> membershipRepository.findByUser_Id(user.getId()).filter(TenantMembership::isActive).isPresent()));
     }
 }

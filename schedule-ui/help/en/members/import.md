@@ -22,6 +22,8 @@ Functions from Vereinsflieger are matched with the service of the same name. The
 
 Accept single rows or all new and changed ones at once with {{t:participants.acceptAll.title}}.
 
+Every accepted member also becomes a [user](help:members/users) if they are not one yet. Members without changes who only lack the user are included in {{t:participants.acceptAll.title}}. Nobody gets a message or special rights because of it.
+
 > Accepting replaces the services of a member with those of the import, even if you had changed them by hand. The number per service is kept for services the member already had.
 
 Members missing in the import are never deleted together. Remove them one by one if needed.

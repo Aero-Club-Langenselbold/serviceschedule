@@ -25,6 +25,21 @@ test.describe('Benutzerübersicht', () => {
     await expect(row(page, 'admin@example.org')).toContainText('Administrator')
   })
 
+  test('fügt einen Administrator hinzu, der den Link für den Admin-Zugang bekommt', async ({ page, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/users/list')
+    await page.getByRole('button', { name: 'Benutzer hinzufügen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('input[type="email"]').fill('neu@example.org')
+    await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click()
+    await expect(dialog.getByText('steht nicht in der Mitgliederliste')).toBeVisible()
+    await dialog.getByRole('checkbox', { name: 'Als Administrator' }).click()
+    await dialog.getByRole('button', { name: 'Hinzufügen', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(row(page, 'neu@example.org')).toContainText('Noch nicht angemeldet')
+    await expect(page.locator('[data-admin-invitation]')).toBeVisible()
+  })
+
   test('sucht nach Benutzern', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/users/list')

@@ -15,6 +15,25 @@ test.describe('Einstellungen', () => {
     await expect(page.locator('[data-setting="min_participation_count"]')).toHaveValue('3')
   })
 
+  test('ändert Name und Farbe des Vereins', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/settings?tab=admin')
+    await expect(page.locator('[data-club-input="name"]')).toHaveValue('Segelflugverein')
+    const button = page.locator('[data-club-form] button[type="submit"]')
+    const before = await button.evaluate(element => getComputedStyle(element).backgroundColor)
+
+    await page.locator('[data-club-input="name"]').fill('Flugverein Neustadt')
+    await page.getByTitle('Himmelblau').click()
+    await button.click()
+    await expect(page.getByText('Einstellungen erfolgreich gespeichert')).toBeVisible()
+    expect(api.state.clubs[0]).toMatchObject({ name: 'Flugverein Neustadt', primaryColor: 'sky' })
+    // the application takes the colour at once and after loading it anew
+    await expect.poll(() => button.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(before)
+    await page.reload()
+    await expect(page.locator('[data-club-color="sky"]')).toBeChecked()
+    await expect.poll(() => button.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(before)
+  })
+
   test('speichert Änderungen', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings?tab=schedule')

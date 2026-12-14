@@ -25,6 +25,9 @@ class SettingsServiceUnitTest {
     @Mock
     CommonSettingsRepository commonSettingsRepository;
 
+    @Mock
+    de.ct.manager.schedule.tenant.ModuleAccess modules;
+
     @InjectMocks
     SettingsService settingsService;
 
