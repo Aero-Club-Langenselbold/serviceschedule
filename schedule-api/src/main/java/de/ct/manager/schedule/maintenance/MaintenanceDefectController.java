@@ -25,6 +25,8 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectStatusRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialQuantityRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.MaterialUsageRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
@@ -32,6 +34,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance")
+@RequiresModule(ClubModule.DEFECTS)
 @PreAuthorize("isAuthenticated()")
 public class MaintenanceDefectController {
 
@@ -104,17 +107,20 @@ public class MaintenanceDefectController {
     }
 
     @PostMapping("/defects/{id}/materials")
+    @RequiresModule(ClubModule.INVENTORY)
     public ResponseEntity<DefectDetail> addMaterial(@PathVariable String id, @Valid @RequestBody MaterialUsageRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(defectService.addMaterial(id, request.itemId(), request.quantity(), currentUser));
     }
 
     @PutMapping("/defects/{id}/materials/{materialId}")
+    @RequiresModule(ClubModule.INVENTORY)
     public ResponseEntity<DefectDetail> changeMaterial(@PathVariable String id, @PathVariable String materialId, @Valid @RequestBody MaterialQuantityRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(defectService.changeMaterial(id, materialId, request.quantity(), currentUser));
     }
 
     @DeleteMapping("/defects/{id}/materials/{materialId}")
+    @RequiresModule(ClubModule.INVENTORY)
     public ResponseEntity<DefectDetail> removeMaterial(@PathVariable String id, @PathVariable String materialId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(defectService.removeMaterial(id, materialId, currentUser));
     }

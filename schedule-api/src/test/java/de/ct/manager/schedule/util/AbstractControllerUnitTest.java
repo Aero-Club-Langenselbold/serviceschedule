@@ -3,6 +3,7 @@ package de.ct.manager.schedule.util;
 import static de.ct.manager.schedule.util.TestUtils.createAuthorities;
 import static org.mockito.Mockito.when;
 
+import java.util.EnumSet;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,9 @@ import de.ct.manager.schedule.security.AuthEntryPointJwt;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.WebSecurityConfig;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.MembershipService;
@@ -37,6 +41,8 @@ import de.ct.manager.schedule.user.UserRole;
 
 @Import({
     MembershipService.class,
+    ModuleAccess.class,
+    CurrentTenant.class,
     WebSecurityConfig.class,
     JwtUtils.class,
     AuthEntryPointJwt.class,
@@ -79,6 +85,7 @@ public abstract class AbstractControllerUnitTest {
     @BeforeEach
     void mockTheClub() {
         when(tenants.isActive(TestTenant.ID)).thenReturn(true);
+        when(tenants.modules(TestTenant.ID)).thenReturn(EnumSet.allOf(ClubModule.class));
         when(tenants.onlyActive()).thenReturn(Optional.of(TestTenant.ID));
     }
 

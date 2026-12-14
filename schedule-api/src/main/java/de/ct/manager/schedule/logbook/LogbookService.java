@@ -44,6 +44,8 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryItem;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryItemRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceInventoryService;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -82,11 +84,13 @@ public class LogbookService {
     private final MaintenanceAccess access;
     private final ClubClock clock;
     private final AchievementService achievements;
+    private final ModuleAccess modules;
 
     public LogbookService(LogbookEntryRepository entryRepository, LogbookPhotoRepository photoRepository, LogbookPhotoContentRepository contentRepository,
             MaintenanceAircraftRepository aircraftRepository, MaintenanceDefectRepository defectRepository, MaintenanceInventoryItemRepository itemRepository,
             MaintenanceDefectService defectService, MaintenanceInventoryService inventoryService, UserRepository userRepository, MembershipService memberships, MaintenanceAccess access,
-            ClubClock clock, AchievementService achievements) {
+            ClubClock clock, AchievementService achievements,
+            ModuleAccess modules) {
         this.entryRepository = entryRepository;
         this.photoRepository = photoRepository;
         this.contentRepository = contentRepository;
@@ -100,6 +104,7 @@ public class LogbookService {
         this.access = access;
         this.clock = clock;
         this.achievements = achievements;
+        this.modules = modules;
     }
 
     public LocalDate today() {
@@ -262,6 +267,9 @@ public class LogbookService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Defects must belong to the aircraft of the entry");
         }
         Set<String> before = ids(entry.getDefects());
+        if (markDone && !wanted.isEmpty() || !before.containsAll(defectIds)) {
+            modules.requireForReference(ClubModule.DEFECTS);
+        }
         Set<String> after = wanted.stream().map(MaintenanceDefect::getId).collect(Collectors.toSet());
         entry.getDefects().stream().filter(defect -> !after.contains(defect.getId())).sorted(Comparator.comparing(MaintenanceDefect::getTitle))
                 .forEach(removed -> defectService.logbookLinked(removed, actor, entry.getSummary(), false));
@@ -283,6 +291,10 @@ public class LogbookService {
         Map<String, LogbookMaterial> existing = entry.getMaterials().stream().collect(Collectors.toMap(LogbookMaterial::getId, material -> material));
         Set<String> newItemIds = requests.stream().filter(request -> request.id() == null).map(MaterialRequest::itemId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
+        if (!newItemIds.isEmpty()) {
+            // lines from before the inventory was switched off stay
+            modules.requireForReference(ClubModule.INVENTORY);
+        }
         Map<String, MaintenanceInventoryItem> newItems = itemRepository.findAllById(newItemIds).stream()
                 .collect(Collectors.toMap(MaintenanceInventoryItem::getId, item -> item));
 

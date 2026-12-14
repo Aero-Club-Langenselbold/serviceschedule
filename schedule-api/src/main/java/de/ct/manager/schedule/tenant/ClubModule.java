@@ -1,0 +1,25 @@
+package de.ct.manager.schedule.tenant;
+
+/**
+ * The parts of the application a club can use or do without, switched on per club in {@code tenant_module} (names and check
+ * constraint there). Members, users, settings, notifications, the bug list and the profile are no module, every club has them.
+ * Which rights a module is administered with: {@code UserPermission}.
+ */
+public enum ClubModule {
+    /** Services, plans, availabilities, the own services. */
+    SCHEDULE,
+    /** Maintenance boards, task templates, workshop schedule. */
+    MAINTENANCE,
+    /** Defect book. */
+    DEFECTS,
+    INVENTORY,
+    LOGBOOK,
+    /** Operations checklists. */
+    CHECKLISTS,
+    /** Winch book and winch training. */
+    WINCH,
+    ALARM,
+    ACHIEVEMENTS,
+    /** The evaluations of the modules the club uses. */
+    STATISTICS
+}

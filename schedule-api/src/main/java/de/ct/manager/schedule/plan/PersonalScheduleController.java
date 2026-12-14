@@ -16,11 +16,14 @@ import org.springframework.web.bind.annotation.RestController;
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.plan.PersonalScheduleService.PersonalService;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/plan/mine")
+@RequiresModule(ClubModule.SCHEDULE)
 public class PersonalScheduleController {
 
     private static final MediaType CALENDAR = new MediaType("text", "calendar", java.nio.charset.StandardCharsets.UTF_8);

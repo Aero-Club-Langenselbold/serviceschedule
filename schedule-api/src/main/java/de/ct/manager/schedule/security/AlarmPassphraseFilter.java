@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
+import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.UserPermission;
@@ -25,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AlarmPassphraseFilter extends OncePerRequestFilter {
 
-    private static final String ALARM_MODULE = "ALARM";
     static final String PASSPHRASE_HEADER = "X-Alarm-Passphrase";
     private static final String ALARM_SAVE_PATH = "/alarm/save";
     private static final String ALARM_DEVICE_SAVE_PATH = "/alarm/status/save";
@@ -69,7 +69,7 @@ public class AlarmPassphraseFilter extends OncePerRequestFilter {
      * clubs have the same one it opens neither: the event could end up with the wrong club.
      */
     private String clubOf(String passphrase) {
-        List<String> matching = tenants.activeIdsWithModule(ALARM_MODULE).stream().filter(tenantId -> {
+        List<String> matching = tenants.activeIdsWithModule(ClubModule.ALARM).stream().filter(tenantId -> {
             try (var club = TenantContext.enter(tenantId)) {
                 return commonSettingsRepository.findSettingByKey(SettingConstants.ALARM_PASSWORD)
                         .filter(setting -> passphrase.equals(setting.getSettingValue()))

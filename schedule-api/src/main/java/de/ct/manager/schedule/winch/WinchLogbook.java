@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,9 @@ import de.ct.manager.schedule.logbook.LogbookMaterial;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
+import de.ct.manager.schedule.tenant.ModulesChanged;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +43,9 @@ import lombok.extern.slf4j.Slf4j;
  * always shows the day as it is; it is removed with the day. Without a link there are no such entries; linking (or
  * changing the link) writes the entries of all days anew. The texts come from the templates the winch book
  * administrators set ({@link WinchLogbookTexts}); changing them rewrites the entries ({@link #rewriteTexts}).
+ * <p>
+ * In a club without the module LOGBOOK nothing is written; the entries of before stay and are brought up to date once it
+ * is switched on ({@link #modulesChanged}).
  */
 @Component
 @Slf4j
@@ -59,10 +66,12 @@ public class WinchLogbook implements TenantStartTask {
     private final WinchLogbookTexts logbookTexts;
     private final MaintenanceAccess access;
     private final ClubClock clock;
+    private final ModuleAccess modules;
 
     public WinchLogbook(LogbookEntryRepository entryRepository, WinchBookSettingRepository settingRepository, WinchDayRepository dayRepository,
             WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository, WinchRopeDayRepository ropeDayRepository,
-            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, ClubClock clock) {
+            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, ClubClock clock,
+            ModuleAccess modules) {
         this.entryRepository = entryRepository;
         this.settingRepository = settingRepository;
         this.dayRepository = dayRepository;
@@ -74,6 +83,7 @@ public class WinchLogbook implements TenantStartTask {
         this.logbookTexts = logbookTexts;
         this.access = access;
         this.clock = clock;
+        this.modules = modules;
     }
 
     /** The equipment the winch book is linked to, or null. */
@@ -88,6 +98,9 @@ public class WinchLogbook implements TenantStartTask {
 
     /** Writes the entry of a day as the day is now; actor: who changed the day (null when written for all days). */
     public void sync(WinchDay day, User actor) {
+        if (!modules.isActive(ClubModule.LOGBOOK)) {
+            return;
+        }
         MaintenanceAircraft winch = winch();
         Optional<LogbookEntry> existing = entryRepository.findByWinchDay(day);
         if (winch == null) {
@@ -133,7 +146,7 @@ public class WinchLogbook implements TenantStartTask {
      */
     public void rewriteTexts() {
         MaintenanceAircraft winch = winch();
-        if (winch == null) {
+        if (winch == null || !modules.isActive(ClubModule.LOGBOOK)) {
             return;
         }
         List<LogbookEntry> entries = entryRepository.findAllByWinchDayIsNotNull();
@@ -146,7 +159,21 @@ public class WinchLogbook implements TenantStartTask {
     @Override
     @Transactional
     public void atStart() {
-        if (winch() == null) {
+        writeMissing();
+    }
+
+    /** With the logbook the days written without it get their entries, the former entries show their day as it is now. */
+    @EventListener
+    @Transactional
+    public void modulesChanged(ModulesChanged change) {
+        if (change.switchedOn().contains(ClubModule.LOGBOOK)) {
+            rewriteTexts();
+            writeMissing();
+        }
+    }
+
+    private void writeMissing() {
+        if (winch() == null || !modules.isActive(ClubModule.LOGBOOK)) {
             return;
         }
         Set<String> written = new HashSet<>(entryRepository.findWinchDayIds());
@@ -161,11 +188,11 @@ public class WinchLogbook implements TenantStartTask {
      * After a rope was retired: a maintenance entry of its own in the logbook of the winch (today, the administrator as
      * creator and performer) with its totals, the incidents by type and the comment. Unlike the days of the winch book
      * it is an ordinary entry, editable and deletable like any other, and not rewritten when the texts change. Without a
-     * link there is no logbook of the winch, so nothing is written. Answers the entry, or null.
+     * link or the module LOGBOOK there is no logbook of the winch, so nothing is written. Answers the entry, or null.
      */
     public LogbookEntry retired(WinchRopeRetirement retirement, User actor) {
         MaintenanceAircraft winch = winch();
-        if (winch == null) {
+        if (winch == null || !modules.isActive(ClubModule.LOGBOOK)) {
             return null;
         }
         Texts texts = new Texts(logbookTexts.parsed());

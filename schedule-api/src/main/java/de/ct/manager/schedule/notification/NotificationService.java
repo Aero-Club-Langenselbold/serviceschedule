@@ -1,12 +1,14 @@
 package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.request.Request;
 import de.ct.manager.schedule.request.RequestStatus;
 import de.ct.manager.schedule.tenant.CurrentTenant;
+import de.ct.manager.schedule.tenant.ModulesChanged;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserPermission;
@@ -172,6 +175,17 @@ public class NotificationService {
     public void markAllRead(UserDetailsImpl currentUser) {
         Instant now = Instant.now();
         notificationRepository.findUnread(access.currentUser(currentUser), currentTenant.idOrNone()).forEach(notification -> notification.setReadAt(now));
+    }
+
+    /** What waits in a module that is switched off cannot be opened any more. */
+    @EventListener
+    @Transactional
+    public void modulesChanged(ModulesChanged change) {
+        List<NotificationType> types = Arrays.stream(NotificationType.values())
+                .filter(type -> type.getModule() != null && change.switchedOff().contains(type.getModule())).toList();
+        if (!types.isEmpty()) {
+            notificationRepository.deleteUnreadByTypes(types, currentTenant.id());
+        }
     }
 
     private static NotificationResponse toResponse(UserNotification notification, Names names) {

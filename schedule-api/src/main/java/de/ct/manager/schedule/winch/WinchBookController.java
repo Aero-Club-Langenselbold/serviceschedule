@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import de.ct.manager.schedule.winch.WinchDtos.AccessResponse;
@@ -51,6 +53,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/winch")
+@RequiresModule(ClubModule.WINCH)
 @PreAuthorize("@winchBookAccess.canUse(authentication)")
 public class WinchBookController {
 
@@ -131,6 +134,7 @@ public class WinchBookController {
 
     /** Sets the items of the inventory that may be used to fix an incident of the type, none = every item (winch book administrators). */
     @PutMapping("/settings/incident-types/{id}/materials")
+    @RequiresModule(ClubModule.INVENTORY)
     public ResponseEntity<SettingsResponse> setTypeMaterials(@PathVariable String id, @Valid @RequestBody TypeMaterialsRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.setTypeMaterials(id, request.itemIds(), currentUser));

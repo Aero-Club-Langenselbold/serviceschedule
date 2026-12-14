@@ -31,6 +31,8 @@ import de.ct.manager.schedule.operations.OperationsDtos.TemplateDuplicateRequest
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateResponse;
 import de.ct.manager.schedule.operations.OperationsDtos.TodayResponse;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
@@ -38,6 +40,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/operations")
+@RequiresModule(ClubModule.CHECKLISTS)
 @PreAuthorize("isAuthenticated()")
 public class OperationsChecklistController {
 
@@ -114,6 +117,7 @@ public class OperationsChecklistController {
     }
 
     @PostMapping("/checklists/{id}/items/{itemId}/defect")
+    @RequiresModule(ClubModule.DEFECTS)
     public ResponseEntity<ChecklistDetail> reportDefect(@PathVariable String id, @PathVariable String itemId, @Valid @RequestBody DefectRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.status(HttpStatus.CREATED).body(checklistService.reportDefect(id, itemId, request, currentUser));

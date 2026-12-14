@@ -26,12 +26,15 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskDetail;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskStatusRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskSummary;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance")
+@RequiresModule(ClubModule.MAINTENANCE)
 public class MaintenanceTaskController {
 
     private final MaintenanceTaskService taskService;
@@ -142,12 +145,14 @@ public class MaintenanceTaskController {
     }
 
     @PostMapping("/tasks/{id}/materials")
+    @RequiresModule(ClubModule.INVENTORY)
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TaskDetail> addMaterial(@PathVariable String id, @Valid @RequestBody MaterialUsageRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(taskService.addMaterial(id, request.itemId(), request.quantity(), currentUser));
     }
 
     @PutMapping("/tasks/{id}/materials/{materialId}")
+    @RequiresModule(ClubModule.INVENTORY)
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TaskDetail> changeMaterial(@PathVariable String id, @PathVariable String materialId, @Valid @RequestBody MaterialQuantityRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
@@ -155,6 +160,7 @@ public class MaintenanceTaskController {
     }
 
     @DeleteMapping("/tasks/{id}/materials/{materialId}")
+    @RequiresModule(ClubModule.INVENTORY)
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<TaskDetail> removeMaterial(@PathVariable String id, @PathVariable String materialId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(taskService.removeMaterial(id, materialId, currentUser));

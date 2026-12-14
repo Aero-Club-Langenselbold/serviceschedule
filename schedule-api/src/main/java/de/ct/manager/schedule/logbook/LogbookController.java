@@ -30,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryRequest;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
 import jakarta.validation.Valid;
@@ -41,6 +43,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/logbook")
+@RequiresModule(ClubModule.LOGBOOK)
 @PreAuthorize("isAuthenticated()")
 public class LogbookController {
 

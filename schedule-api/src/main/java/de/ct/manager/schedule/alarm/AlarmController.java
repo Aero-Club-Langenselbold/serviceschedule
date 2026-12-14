@@ -18,9 +18,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
+
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/alarm")
+@RequiresModule(ClubModule.ALARM)
 @PreAuthorize("hasAuthority('PERMISSION_ALARM_MANAGE')")
 public class AlarmController {
 

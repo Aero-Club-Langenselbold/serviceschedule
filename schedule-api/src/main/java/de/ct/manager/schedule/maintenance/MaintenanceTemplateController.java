@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateResponse;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
@@ -25,6 +27,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/templates")
+@RequiresModule(ClubModule.MAINTENANCE)
 @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
 public class MaintenanceTemplateController {
 

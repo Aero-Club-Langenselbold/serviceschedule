@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.tenant;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -33,9 +35,31 @@ public class Tenants {
         return jdbcTemplate.queryForList(ACTIVE + " ORDER BY slug", String.class);
     }
 
-    /** The active clubs that use the module (a value of {@code tenant_module.module}). */
-    public List<String> activeIdsWithModule(String module) {
-        return jdbcTemplate.queryForList(ACTIVE + " AND id IN (SELECT tenant_id FROM tenant_module WHERE module = ?) ORDER BY slug", String.class, module);
+    /** The active clubs that use the module. */
+    public List<String> activeIdsWithModule(ClubModule module) {
+        return jdbcTemplate.queryForList(ACTIVE + " AND id IN (SELECT tenant_id FROM tenant_module WHERE module = ?) ORDER BY slug", String.class, module.name());
+    }
+
+    /** A club as it presents itself; its pictures are not part of it. */
+    public record Tenant(String id, String slug, String name, String shortName, String primaryColor) {
+    }
+
+    public Optional<Tenant> find(String id) {
+        return jdbcTemplate.query("SELECT t.id, t.slug, t.name, t.short_name, b.primary_color FROM tenant t LEFT JOIN tenant_branding b ON b.tenant_id = t.id WHERE t.id = ?",
+                (row, number) -> new Tenant(row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getString(5)), id).stream().findFirst();
+    }
+
+    /** The modules the club uses, none for an unknown one. */
+    public Set<ClubModule> modules(String id) {
+        Set<ClubModule> modules = EnumSet.noneOf(ClubModule.class);
+        jdbcTemplate.queryForList("SELECT module FROM tenant_module WHERE tenant_id = ?", String.class, id).forEach(module -> modules.add(ClubModule.valueOf(module)));
+        return modules;
+    }
+
+    /** Only stores them; what follows from it: {@code ModuleService}. */
+    public void setModules(String id, Set<ClubModule> modules) {
+        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", id);
+        modules.forEach(module -> jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, ?)", id, module.name()));
     }
 
     /**

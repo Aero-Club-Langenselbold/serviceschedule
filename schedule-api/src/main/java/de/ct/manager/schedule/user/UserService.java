@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.user;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,8 @@ import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -44,10 +47,11 @@ public class UserService {
     private final UserAchievementRepository achievementRepository;
     private final AchievementService achievements;
     private final AdminInvitationRepository invitationRepository;
+    private final ModuleAccess modules;
 
     public UserService(UserRepository userRepository, MembershipService memberships, TenantMembershipRepository membershipRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
             PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements,
-            AdminInvitationRepository invitationRepository) {
+            AdminInvitationRepository invitationRepository, ModuleAccess modules) {
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.membershipRepository = membershipRepository;
@@ -58,6 +62,7 @@ public class UserService {
         this.achievementRepository = achievementRepository;
         this.achievements = achievements;
         this.invitationRepository = invitationRepository;
+        this.modules = modules;
     }
 
     @Transactional
@@ -122,9 +127,18 @@ public class UserService {
         return users.map(user -> toOverview(membershipsByUser.get(user.getId()), participants.get(user.getUsername())));
     }
 
+    /** The rights of the modules the club uses. */
+    public List<UserPermission> getGrantablePermissions() {
+        Set<ClubModule> active = modules.active();
+        return Arrays.stream(UserPermission.values()).filter(permission -> permission.isGrantable(active)).toList();
+    }
+
     @Transactional
     public UserOverview updatePermissions(String id, Set<UserPermission> permissions, String changedBy) {
         TenantMembership membership = findMember(id);
+        if (!getGrantablePermissions().containsAll(permissions)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The club does not use the module of the right");
+        }
         membership.setPermissions(new HashSet<>(permissions));
         TenantMembership saved = membershipRepository.save(membership);
         log.info("User {} set permissions of {} to {}", changedBy, saved.getUser().getUsername(), permissions);

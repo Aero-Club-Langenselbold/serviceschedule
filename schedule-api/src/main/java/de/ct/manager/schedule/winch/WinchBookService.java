@@ -51,6 +51,8 @@ import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
 import de.ct.manager.schedule.winch.WinchDtos.LogbookTextResponse;
 import de.ct.manager.schedule.winch.WinchDtos.ServiceRef;
 import de.ct.manager.schedule.service.ServiceRepository;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.winch.WinchDtos.AnswerRequest;
 import de.ct.manager.schedule.winch.WinchDtos.AnswerResponse;
 import de.ct.manager.schedule.winch.WinchDtos.DayDetail;
@@ -121,6 +123,7 @@ public class WinchBookService {
     private final ServiceRepository serviceRepository;
     private final WinchLogbookTexts logbookTexts;
     private final WinchRopeRetirementRepository retirementRepository;
+    private final ModuleAccess modules;
 
     public WinchBookService(WinchRopeRepository ropeRepository, WinchIncidentTypeRepository typeRepository, WinchDayRepository dayRepository,
             WinchRopeDayRepository ropeDayRepository, WinchLaunchCountRepository launchRepository, WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository,
@@ -129,7 +132,8 @@ public class WinchBookService {
             ClubClock clock, AchievementService achievements, WinchLogbook logbook,
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
-            WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository) {
+            WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository,
+            ModuleAccess modules) {
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -152,6 +156,7 @@ public class WinchBookService {
         this.serviceRepository = serviceRepository;
         this.retirementRepository = retirementRepository;
         this.logbookTexts = logbookTexts;
+        this.modules = modules;
     }
 
     /** The day of the club, see {@link ClubClock}. */
@@ -624,6 +629,9 @@ public class WinchBookService {
      * names any, else every item may be used) and items of a category fit the winch.
      */
     private List<MaintenanceInventoryItem> materialItems(WinchIncidentType type, List<MaterialRequest> requests) {
+        if (!requests.isEmpty()) {
+            modules.requireForReference(ClubModule.INVENTORY);
+        }
         MaintenanceAircraft winch = requests.isEmpty() ? null : logbook.winch();
         Set<String> allowed = type.getMaterials().stream().map(material -> material.getItem().getId()).collect(Collectors.toSet());
         List<MaintenanceInventoryItem> items = new ArrayList<>();

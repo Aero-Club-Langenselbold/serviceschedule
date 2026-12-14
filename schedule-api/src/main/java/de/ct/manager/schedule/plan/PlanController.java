@@ -26,12 +26,15 @@ import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
 import de.ct.manager.schedule.settings.SettingConstants;
 import de.ct.manager.schedule.settings.SettingsService;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 
 
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/plan")
+@RequiresModule(ClubModule.SCHEDULE)
 public class PlanController {
 
     private final PlanService planService;

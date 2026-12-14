@@ -19,12 +19,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.WorkshopSlotRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.WorkshopSlotResponse;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/workshop")
+@RequiresModule(ClubModule.MAINTENANCE)
 public class MaintenanceWorkshopController {
 
     private final MaintenanceWorkshopService workshopService;

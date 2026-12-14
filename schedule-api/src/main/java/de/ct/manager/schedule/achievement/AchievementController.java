@@ -19,12 +19,15 @@ import de.ct.manager.schedule.achievement.AchievementDtos.AchievementItem;
 import de.ct.manager.schedule.achievement.AchievementDtos.AchievementOverview;
 import de.ct.manager.schedule.achievement.AchievementDtos.AdminAchievement;
 import de.ct.manager.schedule.achievement.AchievementDtos.Leaderboard;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 
 /** Trophies of the signed in user (also kiosk sessions) and, for administrators, granting and revoking by hand. */
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/achievements")
+@RequiresModule(ClubModule.ACHIEVEMENTS)
 @PreAuthorize("isAuthenticated()")
 public class AchievementController {
 

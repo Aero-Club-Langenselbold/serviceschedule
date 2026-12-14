@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.RolesRequest;
 import de.ct.manager.schedule.winch.WinchTrainingDtos.TotalsRequest;
@@ -25,6 +27,7 @@ import de.ct.manager.schedule.winch.WinchTrainingDtos.TrainingOverview;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/winch-training")
+@RequiresModule(ClubModule.WINCH)
 @PreAuthorize("hasAnyAuthority('PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE')")
 public class WinchTrainingController {
 

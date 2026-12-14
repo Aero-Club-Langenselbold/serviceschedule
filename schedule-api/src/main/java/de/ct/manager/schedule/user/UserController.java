@@ -47,7 +47,7 @@ public class UserController {
     @GetMapping("/permissions")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<UserPermission>> getPermissions() {
-        return ResponseEntity.ok(List.of(UserPermission.values()));
+        return ResponseEntity.ok(userService.getGrantablePermissions());
     }
 
     @PutMapping("/{id}/permissions")

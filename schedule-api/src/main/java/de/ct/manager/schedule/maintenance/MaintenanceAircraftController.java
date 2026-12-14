@@ -21,12 +21,15 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftTypeResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateImportRequest;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/aircraft")
+@RequiresModule({ ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.LOGBOOK, ClubModule.CHECKLISTS, ClubModule.WINCH })
 public class MaintenanceAircraftController {
 
     private final MaintenanceAircraftService aircraftService;
@@ -54,25 +57,26 @@ public class MaintenanceAircraftController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
     public ResponseEntity<AircraftResponse> create(@Valid @RequestBody AircraftRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.status(HttpStatus.CREATED).body(aircraftService.create(request, currentUser));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
     public ResponseEntity<AircraftResponse> update(@PathVariable String id, @Valid @RequestBody AircraftRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(aircraftService.update(id, request, currentUser));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
     public ResponseEntity<Void> delete(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         aircraftService.delete(id, currentUser);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/import-templates")
+    @RequiresModule(ClubModule.MAINTENANCE)
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<ImportResponse> importTemplates(@PathVariable String id, @Valid @RequestBody TemplateImportRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.plan.Plan;
 import de.ct.manager.schedule.plan.PlanService;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 
 
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -32,6 +34,7 @@ public class SettingsController {
     }
 
     @GetMapping("/selected-state")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<SelectedState> getSelectedState() {
         return ResponseEntity.ok(settingsService.getSelectedState());
@@ -50,6 +53,7 @@ public class SettingsController {
     }
 
     @PostMapping("/selected-state")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<SelectedState> saveSelectedState(@RequestBody SelectedState selectedState) {
         return ResponseEntity.ok(settingsService.saveSelectedState(selectedState));
@@ -57,30 +61,35 @@ public class SettingsController {
 
     /** Settings of the service plans (e.g. the minimum number of available days); schedule administrators. */
     @GetMapping("/schedule")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<List<CommonSettings>> getScheduleSettings() {
         return ResponseEntity.ok(settingsService.getScheduleSettings());
     }
 
     @PutMapping("/schedule")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<List<CommonSettings>> saveScheduleSettings(@RequestBody List<CommonSettings> settings) {
         return ResponseEntity.ok(settingsService.saveScheduleSettings(settings));
     }
 
     @GetMapping("/countries")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Iterable<Country>> findAllCountries() {
         return ResponseEntity.ok(settingsService.findAllCountries());
     }
 
     @GetMapping("/states/{countryId}")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Iterable<State>> findAllStatesByCountry(@PathVariable String countryId) {
         return ResponseEntity.ok(settingsService.findAllStatesByCountry(countryId));
     }
 
     @GetMapping("/holidays/{planId}")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Iterable<LocalDate>> calculateHolidayDates(@PathVariable String planId) {
         Plan plan = planService.getPlan(planId);

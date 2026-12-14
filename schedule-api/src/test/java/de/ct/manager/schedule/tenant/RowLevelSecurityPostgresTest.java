@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import org.assertj.core.api.Assertions;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -23,6 +25,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import de.ct.manager.schedule.ScheduleApiApplication;
+import de.ct.manager.schedule.platform.ModuleService;
+import de.ct.manager.schedule.platform.ModuleService.RevokedRight;
+import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
@@ -67,9 +72,13 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
     @Autowired
     private Tenants tenants;
 
+    @Autowired
+    private ModuleService moduleService;
+
     @BeforeEach
     void anotherClub() throws SQLException {
         asOwner("INSERT INTO tenant (id, slug, name, short_name) VALUES ('" + OTHER + "', 'other', 'Other club', 'Other')",
+                "INSERT INTO tenant_module (tenant_id, module) VALUES ('" + OTHER + "', 'CHECKLISTS')",
                 "INSERT INTO maintenance_aircraft (id, version, tenant_id, category, registration, aircraft_type, created_at) "
                         + "VALUES ('foreign', 0, '" + OTHER + "', 'AIRCRAFT', 'D-1234', 'ASK 21', now())",
                 "INSERT INTO user_notification (id, version, user_id, type, created_at, tenant_id) VALUES "
@@ -210,5 +219,27 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
                         "--spring.datasource.username=" + POSTGRES.getUsername(), "--spring.datasource.password=" + POSTGRES.getPassword(),
                         "--spring.jpa.hibernate.ddl-auto=none", "--spring.jpa.generate-ddl=false"))
                 .hasStackTraceContaining("must not be a superuser");
+    }
+
+    @Test
+    void testSwitchingModulesOnlyConcernsTheOwnClub() throws SQLException {
+        asOwner("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, '" + OTHER + "', '1234')",
+                "INSERT INTO tenant_membership_permission (tenant_id, membership_id, permission) VALUES ('" + OTHER + "', 'm-other', 'PERMISSION_OPERATIONS_MANAGE'), "
+                        + "('" + TestTenant.ID + "', (SELECT id FROM tenant_membership WHERE user_id = '1234' AND tenant_id = '" + TestTenant.ID + "'), 'PERMISSION_OPERATIONS_MANAGE')");
+        Set<ClubModule> before = tenants.modules(TestTenant.ID);
+        try {
+            Assertions.assertThat(moduleService.setModules(Set.of(ClubModule.SCHEDULE))).containsExactly(new RevokedRight("1234", UserPermission.PERMISSION_OPERATIONS_MANAGE));
+            Assertions.assertThat(call(HttpMethod.GET, "operations/overview", null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            Assertions.assertThat(call(HttpMethod.GET, "tenant/current", null).getBody()).contains("\"modules\":[\"SCHEDULE\"]");
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tenant_membership_permission", Integer.class)).isZero();
+
+            Assertions.assertThat(tenants.modules(OTHER)).containsExactly(ClubModule.CHECKLISTS);
+            try (var club = TenantContext.enter(OTHER)) {
+                Assertions.assertThat(jdbcTemplate.queryForList("SELECT permission FROM tenant_membership_permission", String.class)).containsExactly("PERMISSION_OPERATIONS_MANAGE");
+                Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM user_notification", String.class)).containsExactly("n-foreign");
+            }
+        } finally {
+            moduleService.setModules(before);
+        }
     }
 }

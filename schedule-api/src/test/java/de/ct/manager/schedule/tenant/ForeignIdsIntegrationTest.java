@@ -276,6 +276,7 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
         emptyBefore.clear();
         emptyBefore.addAll(tables().stream().filter(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM \"" + table + "\"", Integer.class) == 0).toList());
         jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
+        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) SELECT ?, module FROM tenant_module WHERE tenant_id = ?", OTHER, TestTenant.ID);
         // the administrator works in both clubs, two accounts are only members of one of them
         jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, ?, '5678')", OTHER);
         jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_ADMIN')");
@@ -291,6 +292,7 @@ class ForeignIdsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id IN ('m-other', 'a-member', 'b-member')");
         jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member')");
         jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
+        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", OTHER);
         jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
         jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
     }

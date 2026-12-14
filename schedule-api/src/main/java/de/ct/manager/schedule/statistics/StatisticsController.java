@@ -16,6 +16,8 @@ import de.ct.manager.schedule.statistics.StatisticsDtos.InventoryStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.MaintenanceStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ScheduleStatistics;
 import de.ct.manager.schedule.statistics.StatisticsDtos.WinchStatistics;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.util.ClubClock;
 
 /**
@@ -26,6 +28,7 @@ import de.ct.manager.schedule.util.ClubClock;
  */
 @RestController
 @RequestMapping("/statistics")
+@RequiresModule(ClubModule.STATISTICS)
 public class StatisticsController {
 
     private final OperationsStatisticsService operations;
@@ -51,6 +54,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/winch")
+    @RequiresModule(ClubModule.WINCH)
     @PreAuthorize("hasAuthority('PERMISSION_OPERATIONS_MANAGE')")
     public WinchStatistics winch(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -58,6 +62,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/checklists")
+    @RequiresModule(ClubModule.CHECKLISTS)
     @PreAuthorize("hasAuthority('PERMISSION_OPERATIONS_MANAGE')")
     public ChecklistStatistics checklists(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -65,6 +70,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/maintenance")
+    @RequiresModule(ClubModule.MAINTENANCE)
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public MaintenanceStatistics maintenance(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -72,6 +78,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/defects")
+    @RequiresModule(ClubModule.DEFECTS)
     @PreAuthorize("hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
     public DefectStatistics defects(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -79,6 +86,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/inventory")
+    @RequiresModule(ClubModule.INVENTORY)
     @PreAuthorize("hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
     public InventoryStatistics inventory(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -86,6 +94,7 @@ public class StatisticsController {
     }
 
     @GetMapping("/alarm")
+    @RequiresModule(ClubModule.ALARM)
     @PreAuthorize("hasAuthority('PERMISSION_ALARM_MANAGE')")
     public AlarmStatistics alarm(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -97,6 +106,7 @@ public class StatisticsController {
      * evaluated, over its whole range and whether published or not (period and {@code publishedOnly} are ignored).
      */
     @GetMapping("/schedule")
+    @RequiresModule(ClubModule.SCHEDULE)
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ScheduleStatistics schedule(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

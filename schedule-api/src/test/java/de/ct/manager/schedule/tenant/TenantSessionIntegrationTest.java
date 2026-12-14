@@ -50,7 +50,7 @@ class TenantSessionIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void twoClubs() {
         jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
-        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, 'ALARM')", OTHER);
+        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, 'ALARM'), (?, 'MAINTENANCE')", OTHER, OTHER);
         jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, ?, '1234')", OTHER);
         jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_ADMIN')");
         aircraft("mine", TestTenant.ID);
@@ -143,7 +143,7 @@ class TenantSessionIntegrationTest extends AbstractIntegrationTest {
         for (String tenantId : new String[] { OTHER, null }) {
             String platform = token(ADMIN, tenantId);
             Assertions.assertThat(call(HttpMethod.GET, "platform/super-admins", platform, null).getStatusCode()).isEqualTo(HttpStatus.OK);
-            Assertions.assertThat(objectMapper.readTree(call(HttpMethod.GET, "maintenance/aircraft", platform, null).getBody()).findValuesAsString("id")).isEmpty();
+            Assertions.assertThat(call(HttpMethod.GET, "maintenance/aircraft", platform, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
             Assertions.assertThat(call(HttpMethod.GET, "user/page", platform, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         }
         // neither on the kiosk nor for somebody working as them

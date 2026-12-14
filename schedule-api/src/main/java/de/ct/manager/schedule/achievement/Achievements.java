@@ -1,6 +1,9 @@
 package de.ct.manager.schedule.achievement;
 
 import java.util.List;
+import java.util.Set;
+
+import de.ct.manager.schedule.tenant.ClubModule;
 
 /**
  * The catalog of all achievements, in the order of the trophy overview. To add one: define it here, add it to
@@ -42,30 +45,30 @@ public final class Achievements {
 
     private static final String ICONS = "i-fluent-emoji-flat-";
 
-    private static AchievementDefinition of(String key, AchievementCategory category, String icon) {
-        return new AchievementDefinition(key, category, ICONS + icon);
+    private static AchievementDefinition of(String key, AchievementCategory category, String icon, ClubModule... modules) {
+        return new AchievementDefinition(key, category, Set.of(modules), ICONS + icon);
     }
 
     public static final List<AchievementDefinition> ALL = List.of(
-            of(AVAILABILITIES_SAVED, AchievementCategory.SCHEDULE, "saluting-face"),
+            of(AVAILABILITIES_SAVED, AchievementCategory.SCHEDULE, "saluting-face", ClubModule.SCHEDULE),
             of(REQUEST_REPORTED, AchievementCategory.GENERAL, "star"),
-            of(DEFECT_REPORTED, AchievementCategory.MAINTENANCE, "broken-heart"),
-            of(DEFECT_STARTED, AchievementCategory.MAINTENANCE, "screwdriver"),
-            of(DEFECT_DONE, AchievementCategory.MAINTENANCE, "index-pointing-at-the-viewer"),
-            of(DEFECT_REOPENED, AchievementCategory.MAINTENANCE, "crying-face"),
-            of(TASK_STARTED, AchievementCategory.MAINTENANCE, "pick"),
-            of(BEGINNER_TASK_DONE, AchievementCategory.MAINTENANCE, "baby"),
-            of(ADVANCED_TASK_DONE, AchievementCategory.MAINTENANCE, "person-superhero"),
-            of(LOGBOOK_ENTRY_WRITTEN, AchievementCategory.MAINTENANCE, "flying-saucer"),
-            of(INVENTORY_USED, AchievementCategory.MAINTENANCE, "money-with-wings"),
-            of(CHECKLIST_SUBMITTED, AchievementCategory.OPERATIONS, "smiling-face-with-sunglasses"),
-            of(ICS_DOWNLOADED, AchievementCategory.SCHEDULE, "alarm-clock"),
+            of(DEFECT_REPORTED, AchievementCategory.MAINTENANCE, "broken-heart", ClubModule.DEFECTS),
+            of(DEFECT_STARTED, AchievementCategory.MAINTENANCE, "screwdriver", ClubModule.DEFECTS),
+            of(DEFECT_DONE, AchievementCategory.MAINTENANCE, "index-pointing-at-the-viewer", ClubModule.DEFECTS),
+            of(DEFECT_REOPENED, AchievementCategory.MAINTENANCE, "crying-face", ClubModule.DEFECTS),
+            of(TASK_STARTED, AchievementCategory.MAINTENANCE, "pick", ClubModule.MAINTENANCE),
+            of(BEGINNER_TASK_DONE, AchievementCategory.MAINTENANCE, "baby", ClubModule.MAINTENANCE),
+            of(ADVANCED_TASK_DONE, AchievementCategory.MAINTENANCE, "person-superhero", ClubModule.MAINTENANCE),
+            of(LOGBOOK_ENTRY_WRITTEN, AchievementCategory.MAINTENANCE, "flying-saucer", ClubModule.LOGBOOK),
+            of(INVENTORY_USED, AchievementCategory.MAINTENANCE, "money-with-wings", ClubModule.INVENTORY),
+            of(CHECKLIST_SUBMITTED, AchievementCategory.OPERATIONS, "smiling-face-with-sunglasses", ClubModule.CHECKLISTS),
+            of(ICS_DOWNLOADED, AchievementCategory.SCHEDULE, "alarm-clock", ClubModule.SCHEDULE),
             of(KIOSK_PIN_SET, AchievementCategory.GENERAL, "red-question-mark"),
             of(KIOSK_SIGNED_IN, AchievementCategory.GENERAL, "rainbow"),
-            of(WINCH_LAUNCH_COUNTED, AchievementCategory.OPERATIONS, "knot"),
-            of(PHOTO_UPLOADED, AchievementCategory.GENERAL, "camera-with-flash"),
-            of(WINCH_INCIDENT_REPORTED, AchievementCategory.OPERATIONS, "scissors"),
-            of(WINCH_TEN_INCIDENTS_A_DAY, AchievementCategory.OPERATIONS, "collision"),
-            of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck"),
-            of(CHECKLIST_APPROVED, AchievementCategory.OPERATIONS, "clipboard"));
+            of(WINCH_LAUNCH_COUNTED, AchievementCategory.OPERATIONS, "knot", ClubModule.WINCH),
+            of(PHOTO_UPLOADED, AchievementCategory.GENERAL, "camera-with-flash", ClubModule.WINCH, ClubModule.LOGBOOK),
+            of(WINCH_INCIDENT_REPORTED, AchievementCategory.OPERATIONS, "scissors", ClubModule.WINCH),
+            of(WINCH_TEN_INCIDENTS_A_DAY, AchievementCategory.OPERATIONS, "collision", ClubModule.WINCH),
+            of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck", ClubModule.MAINTENANCE),
+            of(CHECKLIST_APPROVED, AchievementCategory.OPERATIONS, "clipboard", ClubModule.CHECKLISTS));
 }

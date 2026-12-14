@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,10 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
 
     @Query("SELECT n FROM UserNotification n WHERE n.user = :user AND n.readAt IS NULL AND (n.tenantId IS NULL OR n.tenantId = :tenantId)")
     List<UserNotification> findUnread(User user, String tenantId);
+
+    @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.type IN :types AND n.tenantId = :tenantId AND n.readAt IS NULL")
+    void deleteUnreadByTypes(Collection<NotificationType> types, String tenantId);
 
     @Modifying
     @Query("DELETE FROM UserNotification n WHERE n.user = :user")

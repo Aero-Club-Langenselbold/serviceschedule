@@ -29,6 +29,8 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskSummary;
 import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.ChecklistCounts;
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.NoteCounts;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -49,10 +51,12 @@ public class MaintenanceTaskService {
     private final MaintenanceMaterialService materialService;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
+    private final ModuleAccess modules;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceMaterialService materialService,
-            MaintenanceAccess access, AchievementService achievements) {
+            MaintenanceAccess access, AchievementService achievements,
+            ModuleAccess modules) {
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.aircraftService = aircraftService;
@@ -60,6 +64,7 @@ public class MaintenanceTaskService {
         this.materialService = materialService;
         this.access = access;
         this.achievements = achievements;
+        this.modules = modules;
     }
 
     // --- reading
@@ -372,6 +377,9 @@ public class MaintenanceTaskService {
     private MaintenanceDefect resolveDefect(MaintenanceTask task, String defectId) {
         if (defectId == null || defectId.isBlank()) {
             return null;
+        }
+        if (task.getDefect() == null || !task.getDefect().getId().equals(defectId)) {
+            modules.requireForReference(ClubModule.DEFECTS);
         }
         MaintenanceDefect defect = defectRepository.findById(defectId).orElseThrow(() -> MaintenanceAccess.notFound("Defect"));
         if (!defect.getAircraft().getId().equals(task.getAircraft().getId())) {

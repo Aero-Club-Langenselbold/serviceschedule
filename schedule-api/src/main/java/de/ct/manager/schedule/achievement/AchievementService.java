@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -26,6 +27,8 @@ import de.ct.manager.schedule.achievement.AchievementDtos.Leaderboard;
 import de.ct.manager.schedule.achievement.AchievementDtos.LeaderboardRow;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -45,9 +48,11 @@ public class AchievementService {
     private final AchievementTexts texts;
     private final MaintenanceAccess access;
     private final TransactionTemplate newTransaction;
+    private final ModuleAccess modules;
 
     public AchievementService(UserAchievementRepository achievementRepository, UserRepository userRepository, AchievementCatalog catalog,
-            AchievementTexts texts, MaintenanceAccess access, PlatformTransactionManager transactionManager) {
+            AchievementTexts texts, MaintenanceAccess access, PlatformTransactionManager transactionManager,
+            ModuleAccess modules) {
         this.achievementRepository = achievementRepository;
         this.userRepository = userRepository;
         this.catalog = catalog;
@@ -55,6 +60,7 @@ public class AchievementService {
         this.access = access;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.modules = modules;
     }
 
     // --- awarding (called by the other modules)
@@ -69,13 +75,13 @@ public class AchievementService {
     /**
      * Unlocks the achievement for the user unless they hold it already. Inside a transaction it is stored after the
      * commit in a transaction of its own, so an action that fails earns nothing and a failing award never breaks the
-     * action. Does nothing for deleted users.
+     * action. Does nothing for deleted users and in clubs without trophies.
      *
      * @throws IllegalArgumentException for a key that is not in the catalog (a programming error)
      */
     public void award(User user, String key) {
         requireKnown(key);
-        if (user == null || user.isDeleted()) {
+        if (user == null || user.isDeleted() || !modules.isActive(ClubModule.ACHIEVEMENTS)) {
             return;
         }
         String userId = user.getId();
@@ -140,7 +146,7 @@ public class AchievementService {
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
         List<AchievementItem> items = new ArrayList<>();
-        List<AchievementDefinition> definitions = catalog.all();
+        List<AchievementDefinition> definitions = available();
         for (int position = 0; position < definitions.size(); position++) {
             items.add(toItem(position, definitions.get(position), own.get(definitions.get(position).key()), stats, language));
         }
@@ -153,8 +159,9 @@ public class AchievementService {
     @Transactional(readOnly = true)
     public List<AchievementItem> getUnseen(UserDetailsImpl currentUser, String acceptLanguage) {
         User user = access.currentUser(currentUser);
+        List<String> keys = available().stream().map(AchievementDefinition::key).toList();
         List<UserAchievement> unseen = achievementRepository.findAllByUserAndSeenAtIsNullOrderByUnlockedAtAscIdAsc(user).stream()
-                .filter(achievement -> catalog.contains(achievement.getAchievementKey())).toList();
+                .filter(achievement -> keys.contains(achievement.getAchievementKey())).toList();
         if (unseen.isEmpty()) {
             return List.of();
         }
@@ -162,7 +169,7 @@ public class AchievementService {
         String language = texts.language(acceptLanguage);
         return unseen.stream().map(achievement -> {
             AchievementDefinition definition = catalog.find(achievement.getAchievementKey()).orElseThrow();
-            return toItem(catalog.position(definition.key()), definition, achievement, stats, language);
+            return toItem(keys.indexOf(definition.key()), definition, achievement, stats, language);
         }).toList();
     }
 
@@ -184,8 +191,9 @@ public class AchievementService {
     public Leaderboard getLeaderboard(UserDetailsImpl currentUser) {
         User user = access.currentUser(currentUser);
         Stats stats = stats();
+        Set<String> available = available().stream().map(AchievementDefinition::key).collect(Collectors.toSet());
         Map<String, List<String>> keysByUser = achievementRepository.findAllOfActiveUsers().stream()
-                .filter(row -> catalog.contains(row.getKey()))
+                .filter(row -> available.contains(row.getKey()))
                 .collect(Collectors.groupingBy(UserAchievementRepository.UserKey::getUserId,
                         Collectors.mapping(UserAchievementRepository.UserKey::getKey, Collectors.toList())));
 
@@ -225,7 +233,7 @@ public class AchievementService {
         Stats stats = stats();
         Map<String, UserAchievement> own = ownAchievements(user);
         Names names = access.names(own.values().stream().map(UserAchievement::getGrantedBy).filter(Objects::nonNull).toList());
-        return catalog.all().stream().map(definition -> {
+        return available().stream().map(definition -> {
             UserAchievement achievement = own.get(definition.key());
             double percent = stats.percent(definition.key());
             AchievementText text = texts.of(definition.key(), language);
@@ -305,8 +313,14 @@ public class AchievementService {
         }
     }
 
+    /** The achievements of the modules the club uses, in the order of the overview. */
+    private List<AchievementDefinition> available() {
+        Set<ClubModule> active = modules.active();
+        return catalog.all().stream().filter(definition -> definition.isAvailable(active)).toList();
+    }
+
     private void requireCatalogKey(String key) {
-        if (!catalog.contains(key)) {
+        if (available().stream().noneMatch(definition -> definition.key().equals(key))) {
             throw MaintenanceAccess.notFound("Achievement");
         }
     }

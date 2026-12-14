@@ -23,12 +23,15 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryItemResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryReceiptRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.StocktakingResponse;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/inventory")
+@RequiresModule(ClubModule.INVENTORY)
 public class MaintenanceInventoryController {
 
     private final MaintenanceInventoryService inventoryService;
