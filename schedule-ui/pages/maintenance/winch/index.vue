@@ -2,18 +2,18 @@
   <AppPage :title="$t('winch.title')" :description="$t('winch.description')" :error-message="errorMessage" width="lg">
     <template #actions>
       <template v-if="winch">
-        <UButton icon="i-lucide-triangle-alert" color="warning" :label="$t('winch.defects.report')" data-report-defect @click="reportOpen = true" />
-        <UButton :to="defectsPath" color="neutral" variant="outline" icon="i-lucide-list" data-winch-defects>
+        <UButton v-if="uses('DEFECTS')" icon="i-lucide-triangle-alert" color="warning" :label="$t('winch.defects.report')" data-report-defect @click="reportOpen = true" />
+        <UButton v-if="uses('DEFECTS')" :to="defectsPath" color="neutral" variant="outline" icon="i-lucide-list" data-winch-defects>
           {{ $t('winch.defects.list') }}
           <UBadge v-if="openDefects.length" color="warning" variant="subtle" size="sm" :label="String(openDefects.length)" />
         </UButton>
         <UButton
-          :to="`/maintenance/logbook?aircraft=${winch.id}`" color="neutral" variant="outline" icon="i-lucide-notebook-pen"
+          v-if="uses('LOGBOOK')" :to="`/maintenance/logbook?aircraft=${winch.id}`" color="neutral" variant="outline" icon="i-lucide-notebook-pen"
           :label="$t('winch.logbook')" data-winch-logbook
         />
       </template>
       <!-- material for incidents comes from the inventory (in the kiosk the winch operation has no bar of areas), filtered to the winch -->
-      <UButton :to="inventoryPath" color="neutral" variant="outline" icon="i-lucide-package" :label="$t('nav.maintenance.inventory')" data-winch-inventory />
+      <UButton v-if="uses('INVENTORY')" :to="inventoryPath" color="neutral" variant="outline" icon="i-lucide-package" :label="$t('nav.maintenance.inventory')" data-winch-inventory />
       <UButton
         v-if="canManageWinch && !isKiosk" to="/settings?tab=winch" color="neutral" variant="outline" icon="i-lucide-settings"
         :label="$t('winch.settings.title')" data-settings-link
@@ -22,12 +22,12 @@
 
     <!-- earlier days are in the logbook of the winch, which needs the link to the winch -->
     <UAlert
-      v-if="settingsLoaded && !winch" class="mb-6" color="neutral" variant="subtle" icon="i-lucide-notebook-pen"
+      v-if="settingsLoaded && !winch && uses('DEFECTS', 'LOGBOOK', 'CHECKLISTS')" class="mb-6" color="neutral" variant="subtle" icon="i-lucide-notebook-pen"
       :description="canManageWinch && !isKiosk ? $t('winch.unlinkedAdmin') : $t('winch.unlinked')" data-winch-unlinked
     />
 
     <!-- open defects of the winch, compact; the defect book has the details -->
-    <section v-if="winch" class="mb-6 rounded-xl border border-default bg-default p-4" data-open-defects>
+    <section v-if="winch && uses('DEFECTS')" class="mb-6 rounded-xl border border-default bg-default p-4" data-open-defects>
       <h2 class="font-semibold text-highlighted">{{ $t('winch.defects.openTitle') }}</h2>
       <p v-if="!openDefects.length" class="mt-2 text-sm text-muted">{{ $t('winch.defects.none') }}</p>
       <ul v-else class="mt-2 divide-y divide-default">
@@ -67,7 +67,7 @@
     </section>
 
     <MaintenanceWinchDay v-if="day" :detail="day" @update="day = $event" @reload="load" />
-    <MaintenanceDefectForm v-if="winch" v-model:open="reportOpen" :aircraft-id="winch.id" @saved="loadDefects" />
+    <MaintenanceDefectForm v-if="winch && uses('DEFECTS')" v-model:open="reportOpen" :aircraft-id="winch.id" @saved="loadDefects" />
   </AppPage>
 </template>
 
@@ -79,6 +79,7 @@ import type { WinchDay, WinchSettings } from '~/types/winch'
 /** The page of today in the winch book: every member (also on the kiosk tablet) records incidents, photos and remarks. */
 const { t } = useI18n()
 const { canManageWinch, isKiosk } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 
 const { kindLabel, statusLabel, statusColor } = useOperations()
 const { isDefectOpen, priorityColor, priorityLabel, defectStatusColor, defectStatusLabel } = useMaintenance()
@@ -105,7 +106,7 @@ const defectsPath = computed(() => `/maintenance/defects?aircraft=${winch.value?
 const inventoryPath = computed(() => winch.value ? `/maintenance/inventory?aircraft=${winch.value.id}` : '/maintenance/inventory')
 
 const loadDefects = async () => {
-  if (!winch.value) {
+  if (!winch.value || !uses('DEFECTS')) {
     return
   }
   const { data } = await useAPI<Defect[]>(`/maintenance/defects?aircraftId=${winch.value.id}`, { method: 'GET' })
@@ -120,7 +121,7 @@ const loadWinch = async () => {
 }
 
 const loadChecklists = async () => {
-  if (!winch.value) {
+  if (!winch.value || !uses('CHECKLISTS')) {
     return
   }
   const { data } = await useAPI<OperationsOverview>('/operations/overview', { method: 'GET' })
@@ -141,6 +142,7 @@ onMounted(() => Promise.all([load(), loadWinch()]))
 
 definePageMeta({
   help: 'operations/winch',
+  modules: ['WINCH'],
   middleware: ['authenticated', 'winch-book']
 })
 </script>

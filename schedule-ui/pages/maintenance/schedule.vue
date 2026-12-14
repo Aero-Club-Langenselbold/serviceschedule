@@ -136,6 +136,7 @@ import type { Aircraft, WorkshopSlot, WorkshopSlotInput } from '~/types/maintena
 
 definePageMeta({
   help: 'maintenance/schedule',
+  modules: ['MAINTENANCE'],
   middleware: ['authenticated']
 })
 

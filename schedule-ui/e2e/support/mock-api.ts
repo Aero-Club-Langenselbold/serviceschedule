@@ -61,11 +61,14 @@ const PERMISSIONS: Record<string, string[]> = {
 
 export type Role = 'admin' | 'schedule' | 'alarm' | 'user' | 'nobody' | 'delegate' | 'operations' | 'members' | 'super' | 'owner'
 
+/** Like a real token it names the club of the session. */
+const withClub = (token: string, tenant: string) => `${token}.${btoa(JSON.stringify({ tenant }))}.signature`
+
 export const sessionFor = (role: Role) => {
   const username = `${role}@example.org`
   return {
     user: { id: `u-${role}`, username, roles: ROLES[username], permissions: PERMISSIONS[username] ?? [] },
-    session: { token: `token-${role}`, type: 'Bearer' },
+    session: { token: withClub(`token-${role}`, 't1'), type: 'Bearer' },
   }
 }
 
@@ -142,6 +145,16 @@ function createState() {
     // the clubs of the installation; with a second one the club has to be chosen. Every account belongs to all of them.
     clubs: [{ id: 't1', slug: 'verein', name: 'Segelflugverein', shortName: 'SFV', vfLogin: false }] as { id: string, slug: string, name: string, shortName: string, vfLogin: boolean, primaryColor?: string }[],
     currentClub: 't1',
+    // what the club of the session uses
+    modules: [...CLUB_MODULES],
+    // the super administrator working as a club, they are its administrator then
+    clubWorker: null as Role | null,
+    clubLog: [
+      { id: 'c3', createdAt: time('2026-12-01', '18:05'), action: 'CLUB_LEFT', actor: 'super@example.org', clubName: 'Segelflugverein', details: null, method: null, path: null },
+      { id: 'c2', createdAt: time('2026-12-01', '18:02'), action: 'CLUB_REQUEST', actor: 'super@example.org', clubName: 'Segelflugverein', details: null, method: 'GET', path: '/participant/page' },
+      { id: 'c1', createdAt: time('2026-12-01', '18:00'), action: 'CLUB_ENTERED', actor: 'super@example.org', clubName: 'Segelflugverein', details: null, method: null, path: null },
+      { id: 'c0', createdAt: time('2026-11-28', '09:00'), action: 'MODULES_CHANGED', actor: 'super@example.org', clubName: 'Segelflugverein', details: '+WINCH', method: null, path: null },
+    ] as any[],
     // the platform: more clubs may be created, states other than active, clubs without administrator, who runs it, the log
     clubCreation: 'ALLOWED' as 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN',
     disabledClubs: [] as string[],
@@ -360,7 +373,7 @@ export class MockApi {
     // who is calling, from the token of sessionFor (token-<role>) or of a kiosk sign in (kiosk-<role>)
     const authorization = request.headers()['authorization'] ?? ''
     const kiosk = authorization.startsWith('Bearer kiosk-')
-    const token = authorization.replace(/^Bearer (token|kiosk)-/, '')
+    const token = authorization.replace(/^Bearer (token|kiosk)-/, '').split('.')[0]
     this.caller = token ? `${token}@example.org` : ''
     this.kiosk = kiosk
     this.language = (request.headers()['accept-language'] ?? '').split(/[-,;]/)[0]!.trim().toLowerCase()
@@ -378,6 +391,9 @@ export class MockApi {
     if (answer instanceof RawResponse) {
       return route.fulfill({ status: 200, headers, contentType: answer.contentType, body: answer.body })
     }
+    if (answer?.type === 'Bearer') {
+      answer.token = withClub(answer.token.split('.')[0], this.state.currentClub)
+    }
     return route.fulfill({ status: answer === null ? 204 : 200, headers, json: answer === null ? undefined : answer })
   }
 
@@ -387,7 +403,7 @@ export class MockApi {
     const clubs = () => ({
       creation: s.clubCreation,
       clubs: s.clubs.map(({ id, slug, name, shortName }) => ({
-        id, slug, name, shortName, status: s.disabledClubs.includes(id) ? 'DISABLED' : 'ACTIVE', administered: !s.unadministeredClubs.includes(id),
+        id, slug, name, shortName, status: s.disabledClubs.includes(id) ? 'DISABLED' : 'ACTIVE', administered: !s.unadministeredClubs.includes(id), modules: s.modules,
       })),
     })
     const log = (action: string, clubName: string | null, details: string | null) =>
@@ -409,6 +425,19 @@ export class MockApi {
       return clubs()
     }
     if (/^POST \/platform\/tenants\/[^/]+\/administrator$/.test(key)) return { clubs: clubs(), invitation: { token: 'first', expiresAt: '2026-12-17T10:00:00Z' } }
+    // every club uses the same modules here
+    if (/^POST \/platform\/tenants\/[^/]+\/modules\/preview$/.test(key)) {
+      return s.modules.includes('SCHEDULE') && !body.modules.includes('SCHEDULE') ? [{ permission: 'PERMISSION_SCHEDULE_MANAGE', members: 2 }] : []
+    }
+    if (/^PUT \/platform\/tenants\/[^/]+\/modules$/.test(key)) {
+      s.modules = body.modules
+      return clubs()
+    }
+    if ((m = key.match(/^POST \/platform\/tenants\/([^/]+)\/impersonate$/))) {
+      s.currentClub = m[1]!
+      s.clubWorker = this.caller.split('@')[0] as Role
+      return { ...sessionFor('admin').user, username: this.caller, asClub: true, ...sessionFor('admin').session }
+    }
     if (key === 'GET /platform/super-admins') return s.superAdmins
     if (key === 'POST /platform/super-admins') {
       const user = s.users.find(item => item.username === body.username)
@@ -438,17 +467,24 @@ export class MockApi {
     const club = s.clubs.find(item => item.id === query.get('tenant'))
     if (key === 'GET /auth/login-options') {
       const vfLogin = s.clubs.length > 1 ? !!club?.vfLogin : s.vfLogin
-      return { vfLogin, securityQuestion: vfLogin ? s.vfApiKey.securityQuestion : null, modules: s.clubs.length > 1 && !club ? null : CLUB_MODULES }
+      return { vfLogin, securityQuestion: vfLogin ? s.vfApiKey.securityQuestion : null, modules: s.clubs.length > 1 && !club ? null : s.modules }
     }
     if (key === 'GET /public/tenants') return s.clubs.length > 1 ? s.clubs : [{ ...s.clubs[0], vfLogin: s.vfLogin }]
-    if (key === 'GET /tenant/current') return { primaryColor: 'teal', logo: false, favicon: false, brandingVersion: 0, ...s.clubs.find(item => item.id === s.currentClub), modules: CLUB_MODULES }
+    if (key === 'GET /tenant/current') return { primaryColor: 'teal', logo: false, favicon: false, brandingVersion: 0, ...s.clubs.find(item => item.id === s.currentClub), modules: s.modules }
     if (key === 'PUT /tenant/current') {
       const target = Object.assign(s.clubs.find(item => item.id === s.currentClub)!, body)
-      return { logo: false, favicon: false, brandingVersion: 1, ...target, modules: CLUB_MODULES }
+      return { logo: false, favicon: false, brandingVersion: 1, ...target, modules: s.modules }
     }
     // a club whose members sign in through Vereinsflieger is never opened by the session of another club
     if (key === 'GET /auth/tenants') {
       return s.clubs.map(({ vfLogin, ...item }) => ({ ...item, current: item.id === s.currentClub, open: item.id === s.currentClub || !vfLogin }))
+    }
+    if (key === 'GET /tenant/current/audit-log') return page_(s.clubLog.filter(entry => query.get('requests') === 'true' || entry.action !== 'CLUB_REQUEST'), query)
+    if (key === 'POST /platform/impersonation/stop') {
+      if (!s.clubWorker) return new HttpError(403)
+      const worker = sessionFor(s.clubWorker)
+      s.clubWorker = null
+      return { ...worker.user, ...worker.session }
     }
     // the platform, for super administrators only
     if (path.startsWith('/platform/')) {

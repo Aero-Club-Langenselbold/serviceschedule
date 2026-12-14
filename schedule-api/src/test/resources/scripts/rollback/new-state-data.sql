@@ -50,3 +50,7 @@ INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-pending', 'R
 -- V4.8: the log of the platform
 INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name, details) VALUES
     ('log-new', now(), 'CLUB_RENAMED', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold', 'Alt → Neu');
+
+-- V4.9: what a super administrator did inside the club
+INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name, details, method, path) VALUES
+    ('log-request', now(), 'CLUB_REQUEST', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold', NULL, 'GET', '/user/page');

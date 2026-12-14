@@ -25,14 +25,14 @@
             </template>
           </UPopover>
         </UFormField>
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid gap-5" :class="{ 'sm:grid-cols-2': uses('SCHEDULE') }">
           <UFormField :label="$t('participants.status')">
             <UInput v-model="memberStatus" list="member-status-options" :placeholder="$t('participants.statusPlaceholder')" class="w-full" data-member-status />
             <datalist id="member-status-options">
               <option v-for="status in memberStatuses" :key="status.name" :value="status.name" />
             </datalist>
           </UFormField>
-          <UFormField :label="$t('participants.schedule')" :help="$t('participants.scheduleInfo')">
+          <UFormField v-if="uses('SCHEDULE')" :label="$t('participants.schedule')" :help="$t('participants.scheduleInfo')">
             <USelect v-model="override" :items="overrideItems" class="w-full" data-availability-override />
           </UFormField>
         </div>
@@ -54,6 +54,7 @@ import type { DefaultAvailability, Participant } from '~/types/participant'
 import type { ParticipantService } from '~/types/participantService'
 import type { Service } from '~/types/service'
 const { t } = useI18n()
+const { uses } = useClubsStore()
 
 const df = new DateFormatter(t('app.dateLocale'), {
   dateStyle: 'short'
@@ -132,15 +133,15 @@ const onSubmit = async () => {
 }
 
 try {
-  const [{ data, error }, statuses] = await Promise.all([
-    useAPI<Service[]>(`/service/list`, { method: 'GET' }),
+  const [serviceList, statuses] = await Promise.all([
+    uses(...SERVICE_MODULES) ? useAPI<Service[]>(`/service/list`, { method: 'GET' }) : null,
     useAPI<MemberStatus[]>('/settings/member-statuses', { method: 'GET' })
   ])
   memberStatuses.value = statuses.data.value ?? []
-  if (error.value) {
-    errorMessage.value = error.value.message
+  if (serviceList?.error.value) {
+    errorMessage.value = serviceList.error.value.message
   } else {
-    services.value = data.value ?? []
+    services.value = serviceList?.data.value ?? []
   }
 } catch (err) {
   errorMessage.value = 'An error occurred while fetching the data.'

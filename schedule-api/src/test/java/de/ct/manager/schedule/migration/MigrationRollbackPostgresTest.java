@@ -349,6 +349,22 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU4_9_keepsTheEntriesTheFormerLogKnows() throws Exception {
+        migrateToReferenceWithData();
+        flyway("4.8").migrate();
+        String known = "INSERT INTO platform_audit_log (id, created_at, action, actor_name) VALUES ('known', now(), 'CLUB_RENAMED', 'admin@club.de')";
+        execute(known);
+        Snapshot before = snapshot();
+        flyway("4.9").migrate();
+        for (String action : List.of("CLUB_ENTERED", "CLUB_LEFT", "CLUB_REQUEST", "MODULES_CHANGED", "RIGHT_REVOKED")) {
+            execute("INSERT INTO platform_audit_log (id, created_at, action, actor_name, method, path) VALUES ('" + action + "', now(), '" + action
+                    + "', 'admin@club.de', 'GET', '/user/page')");
+        }
+        rollBackTo("4.8");
+        Assertions.assertThat(snapshot()).isEqualTo(before);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "
@@ -371,13 +387,17 @@ class MigrationRollbackPostgresTest {
 
     /** What scripts/db-rollback.sh does: every applied version after the reference, newest first, each in one transaction. */
     private void rollBackToReference() throws Exception {
+        rollBackTo(RollbackScripts.REFERENCE.getVersion());
+    }
+
+    private void rollBackTo(String target) throws Exception {
         Map<MigrationVersion, RollbackScripts.Script> rollbacks = new LinkedHashMap<>();
         RollbackScripts.rollbacks().forEach(script -> rollbacks.put(script.version(), script));
         List<String> applied = new ArrayList<>(appliedVersions());
         java.util.Collections.reverse(applied);
         for (String version : applied) {
             MigrationVersion migration = MigrationVersion.fromVersion(version);
-            if (!migration.isNewerThan(RollbackScripts.REFERENCE)) {
+            if (!migration.isNewerThan(target)) {
                 break;
             }
             RollbackScripts.Script script = rollbacks.get(migration);
@@ -388,7 +408,7 @@ class MigrationRollbackPostgresTest {
                 connection.commit();
             }
         }
-        Assertions.assertThat(appliedVersions()).last().isEqualTo(RollbackScripts.REFERENCE.toString());
+        Assertions.assertThat(appliedVersions()).last().isEqualTo(target);
     }
 
     private Flyway flyway(String target) {

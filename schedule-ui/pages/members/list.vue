@@ -1,12 +1,12 @@
 <template>
-  <AppPage :title="$t('participants.list')" :description="$t('participants.scheduleHint')" :error-message="errorMessage" :success-message="successMessage" width="wide">
+  <AppPage :title="$t('participants.list')" :description="uses('SCHEDULE') ? $t('participants.scheduleHint') : undefined" :error-message="errorMessage" :success-message="successMessage" width="wide">
     <template #actions>
       <UButton
         v-if="canManageWinchTraining" to="/winch-training" icon="i-lucide-graduation-cap" color="neutral" variant="outline"
         :label="$t('nav.members.training')" data-winch-training-link
       />
       <UButton
-        icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" :label="$t('participants.range.bulk.open')"
+        v-if="uses('SCHEDULE')" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" :label="$t('participants.range.bulk.open')"
         data-open-service-range-bulk @click="bulkOpen = true"
       />
       <UButton to="/members/import" icon="i-lucide-upload" color="neutral" variant="outline" :label="$t('participants.import')" />
@@ -42,6 +42,7 @@ import type { Service } from '~/types/service'
 
 const { t, locale } = useI18n()
 const { canManageWinchTraining } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 // the registration key is only needed without the Vereinsflieger sign in
 const loginOptionsStore = useLoginOptionsStore()
 const { vfLogin } = storeToRefs(loginOptionsStore)
@@ -335,9 +336,13 @@ const columns = computed<TableColumn<Participant>[]>(() => {
     }
   ]
 
+  // services and default answer only where the club uses them
+  const hidden = [...(uses('SCHEDULE') ? [] : ['availabilityOverride']), ...(uses(...SERVICE_MODULES) ? [] : ['services'])]
+  const shown = baseColumns.filter(column => !hidden.includes(column.accessorKey))
+
   // push the registration key only without the Vereinsflieger sign in
   if (!vfLogin.value) {
-    baseColumns.push({
+    shown.push({
       accessorKey: 'registrationKey',
       header: t('participants.registrationKey'),
       cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
@@ -361,7 +366,7 @@ const columns = computed<TableColumn<Participant>[]>(() => {
   }
 
   // push actions
-  baseColumns.push({
+  shown.push({
       accessorKey: 'actions',
       header: '',
       // Stays in view while the wide table scrolls sideways.
@@ -438,7 +443,7 @@ const columns = computed<TableColumn<Participant>[]>(() => {
       }
     })
 
-  return baseColumns
+  return shown
 })
 
 let sort = 'lastname'
@@ -468,8 +473,8 @@ const sortColumn = (column: any, label: string, accessor: string) => {
 const fetchData = async () => {
   try {
     const { data: participantData, error: participantError } = await useAPI<Page<Participant>>(`/participant/page?page=${page.value - 1}&size=${pageSize.value}&sort=${sort},${direction}&search=${encodeURIComponent(filterValue.value)}${hiddenStatusQuery()}`, { method: 'GET' })
-    const [{ data: serviceData }, { data: statusData }] = await Promise.all([
-      useAPI<Service[]>(`/service/list`, { method: 'GET' }),
+    const [serviceList, { data: statusData }] = await Promise.all([
+      uses(...SERVICE_MODULES) ? useAPI<Service[]>(`/service/list`, { method: 'GET' }) : null,
       useAPI<MemberStatus[]>('/settings/member-statuses', { method: 'GET' })
     ])
     memberStatuses.value = statusData.value ?? []
@@ -478,7 +483,7 @@ const fetchData = async () => {
     } else {
       listData.value = participantData.value
     }
-    services.value = serviceData.value ?? []
+    services.value = serviceList?.data.value ?? []
   } catch (err) {
     errorMessage.value = 'An error occurred while fetching the data.'
   }

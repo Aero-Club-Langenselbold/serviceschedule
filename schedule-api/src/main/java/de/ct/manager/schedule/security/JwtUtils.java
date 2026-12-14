@@ -30,6 +30,15 @@ public class JwtUtils {
     private static final String KIOSK_CLAIM = "kiosk";
     private static final String TENANT_CLAIM = "tenant";
     private static final String LOGIN_METHOD_CLAIM = "loginMethod";
+    private static final String CLUB_WORKER_CLAIM = "superAdminImpersonator";
+    private static final String HOME_CLAIM = "homeTenant";
+
+    /**
+     * A super administrator working as a club they chose on the platform ({@code ClubWorkService}): whose session it is and
+     * the club it came from, {@code null} for none. Also carried while they work as a member of this club.
+     */
+    public record ClubWork(String superAdmin, String homeTenantId) {
+    }
 
     /**
      * How the user of a session signed in (claim {@code loginMethod}, lower case); kiosk sessions also have their own claim.
@@ -74,15 +83,43 @@ public class JwtUtils {
 
     /** {@code loginMethod} is the one of the impersonator, whose session is restored from this token. */
     public String generateImpersonationToken(UserDetailsImpl target, String impersonator, LoginMethod loginMethod) {
+        return generateImpersonationToken(target, impersonator, loginMethod, null);
+    }
+
+    /** {@code work}: the impersonator is a super administrator working as the club, else {@code null}. */
+    public String generateImpersonationToken(UserDetailsImpl target, String impersonator, LoginMethod loginMethod, ClubWork work) {
         return Jwts.builder()
                 .subject(target.getUsername())
                 .claim(TENANT_CLAIM, tenantClaim())
                 .claim(LOGIN_METHOD_CLAIM, claimOf(loginMethod))
                 .claim(IMPERSONATOR_CLAIM, impersonator)
+                .claim(CLUB_WORKER_CLAIM, work == null ? null : work.superAdmin())
+                .claim(HOME_CLAIM, work == null ? null : work.homeTenantId())
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtImpersonationExpirationMs))
                 .signWith(getSecretKey())
                 .compact();
+    }
+
+    /** For the current club, short-lived like {@link #generateImpersonationToken}; {@code loginMethod} is the one of the super administrator. */
+    public String generateClubWorkToken(ClubWork work, LoginMethod loginMethod) {
+        return Jwts.builder()
+                .subject(work.superAdmin())
+                .claim(TENANT_CLAIM, tenantClaim())
+                .claim(LOGIN_METHOD_CLAIM, claimOf(loginMethod))
+                .claim(CLUB_WORKER_CLAIM, work.superAdmin())
+                .claim(HOME_CLAIM, work.homeTenantId())
+                .issuedAt(new Date())
+                .expiration(new Date((new Date()).getTime() + jwtImpersonationExpirationMs))
+                .signWith(getSecretKey())
+                .compact();
+    }
+
+    /** {@code null} for every session that is not a super administrator's work as a club. */
+    public ClubWork getClubWork(String token) {
+        Claims claims = parseClaims(token);
+        String superAdmin = claims.get(CLUB_WORKER_CLAIM, String.class);
+        return superAdmin == null ? null : new ClubWork(superAdmin, claims.get(HOME_CLAIM, String.class));
     }
 
     // Kiosk sessions run on shared tablets, so they expire sooner than regular ones.

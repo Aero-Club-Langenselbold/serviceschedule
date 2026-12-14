@@ -243,7 +243,7 @@ const onKioskSubmit = async () => {
   try {
     await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value }, several.value ? kioskClub.value : undefined)
     // the start page of the operation: winch book, checklists or workshop schedule
-    await navigateTo(kioskStartPath(kioskOperation.value, userStore.canUseWinch))
+    await navigateTo(kioskStartPath(kioskOperation.value, userStore.canUseWinch, clubsStore.modules))
   } catch (error) {
     loginError.value = error instanceof KioskLoginError && error.reason === 'locked' ? t('login.kiosk.locked') : t('login.kiosk.invalid')
     pin.value = []

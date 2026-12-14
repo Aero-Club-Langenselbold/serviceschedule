@@ -8,7 +8,7 @@
     <UNavigationMenu v-if="menu.length" :items="barMenu" orientation="horizontal" content-orientation="vertical" :ui="{ linkLeadingIcon: 'size-4' }" />
 
     <template #right>
-      <UButton v-if="isImpersonating" color="warning" icon="i-lucide-user-round-x" :aria-label="$t('nav.stopImpersonation')" @click="leaveImpersonation">
+      <UButton v-if="isImpersonating" color="warning" icon="i-lucide-user-round-x" :aria-label="$t('nav.stopImpersonation')" data-stop-impersonation @click="leaveImpersonation">
         <span class="hidden whitespace-nowrap xl:inline">{{ $t('nav.stopImpersonation') }}</span>
       </UButton>
 
@@ -46,8 +46,11 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation, switchClub } = userStore
-const { isLoggedIn, isImpersonating, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, isAsClub, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
 const toast = useToast()
+// only what the club uses
+const { uses } = useClubsStore()
+const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 
 const leaveImpersonation = async () => {
   try {
@@ -73,80 +76,54 @@ const menu = computed(() => {
   }
   // no entry for the home page: the club logo at the top left leads there
   const items: any[] = []
-  const schedules: any[] = []
-  if (canManageSchedule.value) {
-    schedules.push(
-      { label: t('nav.service.list'), icon: 'i-lucide-briefcase', to: '/service/list' },
-      { label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' }
-    )
-  } else if (hasRole('ROLE_USER')) {
-    schedules.push({ label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' })
+  const services = canManageServices.value ? [{ label: t('nav.service.list'), icon: 'i-lucide-briefcase', to: '/service/list' }] : []
+  // a menu is only there while one of its pages is
+  const addMenu = (label: string, icon: string, children: any[]) => {
+    if (children.length) {
+      items.push({ label, icon, defaultOpen: true, children })
+    }
   }
-  if (schedules.length) {
-    schedules.push({ label: t('nav.plan.mine'), icon: 'i-lucide-calendar-check', to: '/plan/mine' })
-  }
-  if (schedules.length) {
-    items.push({
-      label: t('nav.schedules'),
-      icon: 'i-lucide-calendar-days',
-      defaultOpen: true,
-      children: schedules
-    })
+  if (uses('SCHEDULE') && (canManageSchedule.value || hasRole('ROLE_USER'))) {
+    addMenu(t('nav.schedules'), 'i-lucide-calendar-days', [
+      ...services,
+      { label: t('nav.plan.list'), icon: 'i-lucide-calendar-days', to: '/plan/list' },
+      { label: t('nav.plan.mine'), icon: 'i-lucide-calendar-check', to: '/plan/mine' }
+    ])
   }
   // the members of the club (schedule and member administrators); adding and importing are reached through the buttons
   // of the list
   if (canManageMembers.value) {
-    items.push({
-      label: t('nav.members.menu'),
-      icon: 'i-lucide-users',
-      defaultOpen: true,
-      children: [
-        { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' },
-        // member administrators also grant the roles of the winch training (schedule administrators do not)
-        ...(canManageWinchTraining.value ? [{ label: t('nav.members.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : [])
-      ]
-    })
+    addMenu(t('nav.members.menu'), 'i-lucide-users', [
+      { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' },
+      // without service plans the services only tell who drives the winch
+      ...(uses('SCHEDULE') ? [] : services),
+      // member administrators also grant the roles of the winch training (schedule administrators do not)
+      ...(canManageWinchTraining.value ? [{ label: t('nav.members.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : [])
+    ])
   }
   // Every signed in user works on maintenance tasks and defects, writes the logbook and counts the inventory; the templates are for
   // maintenance administrators.
-  items.push({
-    label: t('nav.maintenance.menu'),
-    icon: 'i-lucide-wrench',
-    defaultOpen: true,
-    children: [
-      { label: t('nav.maintenance.overview'), icon: 'i-lucide-plane', to: '/maintenance' },
-      { label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' },
-      { label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' },
-      { label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' },
-      { label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' },
-      ...(canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
-    ]
-  })
+  addMenu(t('nav.maintenance.menu'), 'i-lucide-wrench', [
+    ...(equipmentPage.value ? [{ label: equipmentLabel.value, icon: 'i-lucide-plane', to: equipmentPage.value }] : []),
+    ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
+    ...(uses('LOGBOOK') ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
+    ...(uses('MAINTENANCE') ? [{ label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' }] : []),
+    ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : []),
+    ...(uses('MAINTENANCE') && canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
+  ])
   // Every signed in user fills in the start/end of operations checklists; winch drivers and winch book administrators
   // write the winch book; operations administrators search the archive. The winch book is set up in a tab of the settings.
-  items.push({
-    label: t('nav.operations.menu'),
-    icon: 'i-lucide-clipboard-check',
-    defaultOpen: true,
-    children: [
-      { label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' },
-      ...(canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
-      ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
-      // operations administrators do not necessarily see the members menu, so the training is listed here too
-      ...(canManageWinchTraining.value && !canManageMembers.value
-        ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]
-        : [])
-    ]
-  })
+  addMenu(t('nav.operations.menu'), 'i-lucide-clipboard-check', [
+    ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' }] : []),
+    ...(uses('CHECKLISTS') && canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
+    ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
+    // operations administrators do not necessarily see the members menu, so the training is listed here too
+    ...(canManageWinchTraining.value && !canManageMembers.value
+      ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]
+      : [])
+  ])
   if (canManageAlarm.value) {
-    items.push({
-      label: t('nav.alarms.menu'),
-      icon: 'i-lucide-bell',
-      defaultOpen: true,
-      children: [
-        { label: t('nav.alarms.list'), icon: 'i-lucide-list', to: '/alarm/list' }
-      ]
-    })
+    addMenu(t('nav.alarms.menu'), 'i-lucide-bell', [{ label: t('nav.alarms.list'), icon: 'i-lucide-list', to: '/alarm/list' }])
   }
   // evaluations of the areas the user administers
   if (canSeeStatistics.value) {
@@ -197,12 +174,15 @@ const changeClub = async (club: OwnClub) => {
 
 const { achievementsEnabled } = useAchievements()
 
-// The username opens the personal settings (kiosk PIN); the trophies follow while the feature is switched on.
+// The username opens the personal settings (kiosk PIN), nothing to set while working as the club; the trophies follow
+// where the club uses them.
 // Super administrators see their role here, nobody else does.
 const account = computed(() => [
   ...(isSuperAdmin.value ? [[{ label: t('platform.role.badge'), type: 'label', icon: 'i-lucide-shield-check', class: 'text-primary' }]] : []),
   [
-    { label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true },
+    isAsClub.value
+      ? { label: user.value?.username, type: 'label' }
+      : { label: user.value?.username, description: t('nav.profile'), icon: 'i-lucide-user-cog', to: '/profile', 'data-profile-link': true },
     ...(achievementsEnabled.value ? [{ label: t('nav.achievements'), icon: 'i-lucide-trophy', to: '/achievements', 'data-achievements-link': true }] : [])
   ],
   // only for members of several clubs

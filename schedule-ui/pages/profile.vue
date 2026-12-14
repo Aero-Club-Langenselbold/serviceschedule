@@ -9,7 +9,7 @@
       :title="$t('platform.role.badge')" :description="$t('platform.role.withheld')" data-super-admin-withheld
     />
     <!-- the PIN belongs to a club -->
-    <section v-if="!isPlatformOnly" class="rounded-xl border border-default bg-default p-4" data-kiosk-section>
+    <section v-if="!isPlatformOnly && !isAsClub && availableKioskOperations(modules).length" class="rounded-xl border border-default bg-default p-4" data-kiosk-section>
       <div class="flex items-start justify-between gap-3">
         <div>
           <h2 class="font-semibold text-highlighted">{{ $t('profile.kiosk.title') }}</h2>
@@ -40,7 +40,7 @@
         </div>
       </form>
     </section>
-    <AdminAccessOwnAccess v-if="(isAdmin || isSuperAdmin) && !isImpersonating" class="mt-6" />
+    <AdminAccessOwnAccess v-if="(isAdmin || isSuperAdmin) && !isImpersonating && !isAsClub" class="mt-6" />
   </AppPage>
 </template>
 
@@ -54,7 +54,9 @@ type UserSettings = { username: string, kioskPinSet: boolean, platformRoleWithhe
  */
 const { t } = useI18n()
 const toast = useToast()
-const { isAdmin, isSuperAdmin, isPlatformOnly, isImpersonating } = storeToRefs(useUserStore())
+const { isAdmin, isSuperAdmin, isPlatformOnly, isImpersonating, isAsClub } = storeToRefs(useUserStore())
+
+const { modules } = storeToRefs(useClubsStore())
 
 const settings = ref<UserSettings | null>(null)
 const errorMessage = ref<string | null>(null)

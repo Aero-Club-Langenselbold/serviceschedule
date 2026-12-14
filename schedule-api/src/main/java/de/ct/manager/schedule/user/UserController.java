@@ -129,6 +129,7 @@ public class UserController {
         boolean holdsIt = currentUser.getAuthorities().stream().anyMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));
         // a session with the password of one club says nothing about whose account it is, and somebody working as the user is not told
         boolean withheld = !holdsIt && jwtUtils.getLoginMethod(token) == LoginMethod.VF && jwtUtils.getImpersonatorFromJwtToken(token) == null
+                && jwtUtils.getClubWork(token) == null
                 && userService.isSuperAdmin(currentUser.getUsername());
         return new UserSettings(settings.username(), settings.kioskPinSet(), withheld);
     }

@@ -46,7 +46,7 @@
             <dt class="text-xs text-muted">{{ $t('maintenance.logbook.aircraft') }}</dt>
             <dd class="flex items-center justify-between gap-2">
               <span class="truncate font-medium text-highlighted">{{ entry.aircraftLabel }}</span>
-              <UButton :to="`/maintenance/${entry.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
+              <UButton v-if="uses('MAINTENANCE')" :to="`/maintenance/${entry.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
             </dd>
           </div>
         </dl>
@@ -61,7 +61,7 @@
           </ul>
         </section>
 
-        <section v-if="entry.defects.length" class="space-y-2">
+        <section v-if="entry.defects.length && uses('DEFECTS')" class="space-y-2">
           <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.defects') }}</h3>
           <ul class="space-y-2" data-entry-defects>
             <li v-for="defect in entry.defects" :key="defect.id">
@@ -120,6 +120,7 @@ const entry = ref<LogbookEntry | null>(null)
 // the day of the winch book opens for winch drivers and winch book administrators, on a kiosk tablet only in the
 // operation that has the winch book
 const { canUseWinch, isKiosk } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 const kioskOperation = useKioskOperation()
 const winchDayReachable = computed(() => canUseWinch.value && (!isKiosk.value || isKioskPath('/maintenance/winch', kioskOperation.value)))
 const uploading = ref(false)

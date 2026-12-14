@@ -31,6 +31,7 @@ import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.security.JwtUtils;
+import de.ct.manager.schedule.security.JwtUtils.ClubWork;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.CurrentTenant;
@@ -238,6 +239,10 @@ public class UserService {
         log.info("User {} started impersonating {}", impersonator, target.getUsername());
 
         UserDetailsImpl details = UserDetailsImpl.build(target, membership);
+        ClubWork work = token == null ? null : jwtUtils.getClubWork(token);
+        if (work != null) {
+            return JwtResponse.ofClubWork(jwtUtils.generateImpersonationToken(details, impersonator, jwtUtils.getLoginMethod(token), work), details, impersonator);
+        }
         return JwtResponse.of(jwtUtils.generateImpersonationToken(details, impersonator, jwtUtils.getLoginMethod(token)), details, impersonator);
     }
 
@@ -245,6 +250,13 @@ public class UserService {
         String impersonator = token == null ? null : jwtUtils.getImpersonatorFromJwtToken(token);
         if (impersonator == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not impersonating anyone");
+        }
+
+        ClubWork work = jwtUtils.getClubWork(token);
+        if (work != null) {
+            // back to working as the club; that they still are super administrator was checked for this very request
+            UserDetailsImpl details = UserDetailsImpl.clubWorker(findByUsername(impersonator));
+            return JwtResponse.ofClubWork(jwtUtils.generateClubWorkToken(work, jwtUtils.getLoginMethod(token)), details, null);
         }
 
         // The administrator gets a fresh token, so they must still exist and still be an administrator.

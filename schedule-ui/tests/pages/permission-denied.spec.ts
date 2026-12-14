@@ -15,6 +15,6 @@ describe('Permission Denied Page', () => {
 
     it('shows a descriptive error message', async () => {
         const wrapper = await mountSuspended(PermissionDenied)
-        expect(wrapper.html()).toContain('You do not have permission to access this page.')
+        expect(wrapper.html()).toContain('You do not have permission to access this page, or your club does not use this area.')
     })
 })

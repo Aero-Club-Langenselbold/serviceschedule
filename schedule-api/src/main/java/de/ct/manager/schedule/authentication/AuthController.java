@@ -151,8 +151,8 @@ public class AuthController {
     /** Somebody working as another user must not learn about, or get into, the other clubs of this user. */
     private LoginMethod ownSession(HttpServletRequest request) {
         String token = AuthTokenFilter.parseJwt(request);
-        if (jwtUtils.getImpersonatorFromJwtToken(token) != null) {
-            throw new AccessDeniedException("Not while working as another user");
+        if (jwtUtils.getImpersonatorFromJwtToken(token) != null || jwtUtils.getClubWork(token) != null) {
+            throw new AccessDeniedException("Not while working as another user or as a club");
         }
         return jwtUtils.getLoginMethod(token);
     }

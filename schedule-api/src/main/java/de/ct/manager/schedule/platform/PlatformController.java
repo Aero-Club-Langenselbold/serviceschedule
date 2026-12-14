@@ -1,5 +1,7 @@
 package de.ct.manager.schedule.platform;
 
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
@@ -15,9 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.platform.PlatformClubService.AdminInvited;
 import de.ct.manager.schedule.platform.PlatformClubService.AdminRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.ClubNames;
+import de.ct.manager.schedule.platform.PlatformClubService.LostRight;
+import de.ct.manager.schedule.platform.PlatformClubService.ModulesRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.NewClub;
 import de.ct.manager.schedule.platform.PlatformClubService.PlatformClubs;
 import de.ct.manager.schedule.platform.PlatformClubService.StatusRequest;
@@ -39,9 +44,11 @@ public class PlatformController {
 
     private final PlatformClubService clubs;
     private final PlatformAudit audit;
+    private final ClubWorkService clubWork;
     private final JwtUtils jwtUtils;
 
-    public PlatformController(PlatformClubService clubs, PlatformAudit audit, JwtUtils jwtUtils) {
+    public PlatformController(PlatformClubService clubs, PlatformAudit audit, ClubWorkService clubWork, JwtUtils jwtUtils) {
+        this.clubWork = clubWork;
         this.clubs = clubs;
         this.audit = audit;
         this.jwtUtils = jwtUtils;
@@ -73,6 +80,31 @@ public class PlatformController {
     public ResponseEntity<AdminInvited> inviteAdministrator(@PathVariable String id, @Valid @RequestBody AdminRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
             HttpServletRequest http) {
         return ResponseEntity.ok(clubs.inviteAdministrator(id, request, currentUser, loginMethod(http)));
+    }
+
+    /** What switching the modules would take away from the members. */
+    @PostMapping("/tenants/{id}/modules/preview")
+    public ResponseEntity<List<LostRight>> previewModules(@PathVariable String id, @Valid @RequestBody ModulesRequest request) {
+        return ResponseEntity.ok(clubs.previewModules(id, request));
+    }
+
+    @PutMapping("/tenants/{id}/modules")
+    public ResponseEntity<PlatformClubs> setModules(@PathVariable String id, @Valid @RequestBody ModulesRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        return ResponseEntity.ok(clubs.setModules(id, request, currentUser.getUsername(), loginMethod(http)));
+    }
+
+    /** A short session as administrator of the club, every request of it is noted. */
+    @PostMapping("/tenants/{id}/impersonate")
+    public ResponseEntity<JwtResponse> workAsClub(@PathVariable String id, HttpServletRequest http) {
+        return ResponseEntity.ok(clubWork.enter(id, AuthTokenFilter.parseJwt(http)));
+    }
+
+    /** Open to every session, the one working as a club has no platform role; {@code 400} for others. */
+    @PostMapping("/impersonation/stop")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<JwtResponse> stopWorkingAsClub(HttpServletRequest http) {
+        return ResponseEntity.ok(clubWork.leave(AuthTokenFilter.parseJwt(http)));
     }
 
     @GetMapping("/audit-log")

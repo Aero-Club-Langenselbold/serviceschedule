@@ -1,7 +1,7 @@
 <template>
   <AppPage
     :title="$t('maintenance.defects.title')" :description="$t('maintenance.defects.description')"
-    back="/maintenance" :back-label="$t('nav.maintenance.overview')" :error-message="errorMessage" width="full"
+    :back="equipmentPage" :back-label="equipmentLabel" :error-message="errorMessage" width="full"
   >
     <template #actions>
       <UButton icon="i-lucide-triangle-alert" :label="$t('maintenance.defect.add')" :disabled="!aircraft.length" @click="openForm(null)" />
@@ -64,6 +64,7 @@ import type { Aircraft, Defect, DefectDetail, DefectPriority } from '~/types/mai
 
 definePageMeta({
   help: 'maintenance/defects',
+  modules: ['DEFECTS'],
   middleware: ['authenticated']
 })
 
@@ -75,6 +76,7 @@ const PRIORITY_RANK: Record<DefectPriority, number> = { HIGH: 0, NORMAL: 1, LOW:
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const toast = useToast()
 const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, formatWhen, groupedAircraftItems } = useMaintenance()
 

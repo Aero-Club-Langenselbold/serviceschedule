@@ -1,3 +1,4 @@
+import type { ClubModule } from '~/composables/useModules'
 import type { AdminInvitation } from '~/types/admin-access'
 
 /** A club as super administrators see it; administered: an administrator has signed in, from then on they invite others. */
@@ -8,6 +9,13 @@ export interface PlatformClub {
   shortName: string
   status: 'ACTIVE' | 'DISABLED' | 'DELETION_PENDING'
   administered: boolean
+  modules: ClubModule[]
+}
+
+/** How many members lose a right with the modules switched off; never who. */
+export interface LostRight {
+  permission: string
+  members: number
 }
 
 /** creation: LOCKED until the installation is released for several clubs, ADMIN_SIGN_IN = only after the admin sign in. */
@@ -37,4 +45,7 @@ export interface PlatformLogEntry {
   actor: string
   clubName: string | null
   details: string | null
+  /** a single access while working as the club, only in the log of the club */
+  method: string | null
+  path: string | null
 }

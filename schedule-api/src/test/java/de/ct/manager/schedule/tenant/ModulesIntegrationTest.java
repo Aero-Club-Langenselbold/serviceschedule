@@ -42,7 +42,7 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
     private static final Set<ClubModule> ALL = EnumSet.allOf(ClubModule.class);
 
     /** Controllers every club has; a new one belongs here or gets {@link RequiresModule}. */
-    private static final Set<String> NO_MODULE = new TreeSet<>(Set.of("AdminAccessController", "AuthController", "KioskAuthController", "MemberStatusController",
+    private static final Set<String> NO_MODULE = new TreeSet<>(Set.of("ClubAuditController", "AdminAccessController", "AuthController", "KioskAuthController", "MemberStatusController",
             "NotificationController", "ParticipantController", "PlatformController", "PublicTenantController", "RequestCommentController", "RequestController", "SuperAdminController", "TenantController",
             "UserController", "VFApiKeyController",
             // only its endpoints of the service plans belong to a module

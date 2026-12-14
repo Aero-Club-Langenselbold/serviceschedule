@@ -22,6 +22,8 @@
             </div>
             <div class="flex flex-wrap gap-2 sm:justify-end">
               <PlatformClubAdministrator v-if="club.status === 'ACTIVE' && !club.administered" :club="club" @invited="update" />
+              <PlatformClubWork v-if="club.status === 'ACTIVE'" :club="club" />
+              <PlatformClubModules :club="club" @saved="update" />
               <PlatformClubForm :club="club" @saved="update" />
               <span v-if="club.status === 'ACTIVE' && activeCount > 1" :data-disable-club="club.id">
                 <ConfirmationDialog

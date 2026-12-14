@@ -39,7 +39,7 @@ export default defineI18nLocale(async locale => {
       },
       permissionDenied: {
         title: 'Zugang verweigert',
-        description: 'Du hast keine Berechtigung, auf diese Seite zuzugreifen.',
+        description: 'Dir fehlt die Berechtigung für diese Seite, oder dein Verein nutzt diesen Bereich nicht.',
         back: 'Zur Startseite'
       },
       help: {
@@ -349,6 +349,7 @@ export default defineI18nLocale(async locale => {
         maintenance: {
           menu: 'Wartung',
           overview: 'Flugzeuge & Aufgaben',
+          equipment: 'Flugzeuge & Geräte',
           templates: 'Aufgaben-Vorlagen',
           schedule: 'Werkstattplan',
           inventory: 'Inventar',
@@ -750,11 +751,16 @@ export default defineI18nLocale(async locale => {
           removePicture: 'Entfernen',
           nameTaken: 'Ein anderer Verein heißt schon so.',
           modules: 'Module',
-          modulesHint: 'Das nutzt dein Verein. Ändern können es nur die Betreiber der Anwendung.',
+          modulesHint: 'Das nutzt dein Verein. Alles andere ist ausgeblendet. Ändern können es nur die Super-Admins.',
           moduleNames: {
             SCHEDULE: 'Dienstpläne', MAINTENANCE: 'Wartung', DEFECTS: 'Mängelbuch', LOGBOOK: 'Logbuch', INVENTORY: 'Inventar', CHECKLISTS: 'Checklisten',
             WINCH: 'Windenbuch', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
           }
+        },
+        clubLog: {
+          title: 'Protokoll',
+          description: 'Was Super-Admins an diesem Verein geändert haben und wann sie als dein Verein gearbeitet haben.',
+          requests: 'Einzelne Zugriffe zeigen'
         },
         admins: {
           title: 'Administratoren',
@@ -897,8 +903,9 @@ export default defineI18nLocale(async locale => {
       maintenance: {
         title: 'Wartung',
         description: 'Flugzeuge, Fahrzeuge und Geräte in der Werkstatt, ihre Aufgaben und gemeldete Mängel.',
+        equipmentDescription: 'Flugzeuge, Fahrzeuge und Geräte des Vereins.',
         empty: 'Noch keine Flugzeuge oder Geräte angelegt.',
-        emptyAdmin: 'Lege das erste Flugzeug oder Gerät an, um Aufgaben zu planen.',
+        emptyAdmin: 'Lege das erste Flugzeug oder Gerät an.',
         categories: { AIRCRAFT: 'Flugzeug', VEHICLE: 'Fahrzeug', OTHER: 'Sonstiges Gerät' },
         categoryGroups: { AIRCRAFT: 'Flugzeuge', VEHICLE: 'Fahrzeuge', OTHER: 'Sonstige Geräte' },
         loadError: 'Daten konnten nicht geladen werden',
@@ -1789,6 +1796,44 @@ export default defineI18nLocale(async locale => {
           description: 'Du betreust die Plattform: Vereine, Super-Admins und die Bugliste aller Mitglieder. Im Verein gibt dir die Rolle keine zusätzlichen Rechte.',
           withheld: 'Dein Konto hat diese Rolle, aber nicht in dieser Sitzung. Melde dich ab und über den Admin-Zugang wieder an, um sie zu nutzen.'
         },
+        work: {
+          button: 'Als Verein arbeiten',
+          title: 'Als „{name}“ arbeiten',
+          description: 'Du bekommst für höchstens eine Stunde die Rechte eines Admins in diesem Verein und siehst dort alles, auch die Daten der Mitglieder. Nutze das nur, wenn der Verein deine Hilfe braucht.',
+          logHint: 'Jeder Zugriff wird protokolliert. Die Admins des Vereins sehen das Protokoll in ihren Einstellungen.',
+          start: 'Jetzt starten',
+          banner: 'Du arbeitest als „{name}“.',
+          logged: 'Jeder Zugriff wird protokolliert.',
+          leave: 'Beenden',
+          error: 'Du kannst gerade nicht als dieser Verein arbeiten.',
+          leaveError: 'Das Beenden hat nicht geklappt. Melde dich ab und wieder an.'
+        },
+        modules: {
+          button: 'Module',
+          title: 'Module von „{name}“',
+          description: 'Was der Verein nicht nutzt, ist für alle seine Mitglieder ausgeblendet. Mitglieder, Benutzer, Einstellungen und Bugliste sind immer dabei.',
+          confirm: 'Du schaltest ab: {modules}.',
+          lostRights: 'Dadurch verlieren Mitglieder diese Rechte:',
+          lostRight: '{right}: kein Mitglied | {right}: 1 Mitglied | {right}: {count} Mitglieder',
+          notGivenBack: 'Wenn du das Modul wieder einschaltest, kommen die Rechte nicht zurück. Ein Admin des Vereins muss sie neu vergeben.',
+          dataStays: 'Die Daten bleiben erhalten und sind nach dem Einschalten wieder da.',
+          back: 'Zurück',
+          switchOff: 'Abschalten',
+          saved: 'Die Module von {name} sind gespeichert.',
+          error: 'Die Module konnten nicht geändert werden.',
+          hints: {
+            SCHEDULE: 'Dienste einteilen, Verfügbarkeiten, meine Dienste',
+            MAINTENANCE: 'Aufgaben-Boards, Vorlagen und Werkstattplan',
+            DEFECTS: 'Mängel melden und abarbeiten',
+            LOGBOOK: 'Reparaturen und Wartungen festhalten',
+            INVENTORY: 'Verbrauchsmaterial und Ersatzteile',
+            CHECKLISTS: 'Listen für Beginn und Ende des Betriebs',
+            WINCH: 'Starts, Vorfälle und Windenausbildung',
+            ALARM: 'Ereignisse der Alarmanlage',
+            STATISTICS: 'Auswertungen der genutzten Bereiche',
+            ACHIEVEMENTS: 'Auszeichnungen für Mitglieder'
+          }
+        },
         clubs: {
           add: 'Verein anlegen',
           rename: 'Umbenennen',
@@ -1850,6 +1895,9 @@ export default defineI18nLocale(async locale => {
           date: 'Zeitpunkt',
           action: 'Aktion',
           details: 'Einzelheiten',
+          modulesOn: 'ein: {modules}',
+          modulesOff: 'aus: {modules}',
+          asMember: 'als {name}',
           actor: 'Super-Admin',
           loadError: 'Das Protokoll konnte nicht geladen werden.',
           actions: {
@@ -1859,7 +1907,12 @@ export default defineI18nLocale(async locale => {
             CLUB_ENABLED: 'Verein entsperrt',
             ADMIN_INVITED: 'Ersten Admin eingeladen',
             SUPER_ADMIN_GRANTED: 'Super-Admin ernannt',
-            SUPER_ADMIN_REVOKED: 'Super-Admin entzogen'
+            SUPER_ADMIN_REVOKED: 'Super-Admin entzogen',
+            CLUB_ENTERED: 'Als Verein gearbeitet: Beginn',
+            CLUB_LEFT: 'Als Verein gearbeitet: Ende',
+            CLUB_REQUEST: 'Zugriff',
+            MODULES_CHANGED: 'Module geändert',
+            RIGHT_REVOKED: 'Recht entfallen'
           }
         }
       },

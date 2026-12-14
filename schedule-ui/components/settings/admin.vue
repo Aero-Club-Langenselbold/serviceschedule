@@ -1,15 +1,15 @@
 <template>
-  <UCard v-if="data.length || errorMessage" :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-admin-settings>
+  <UCard v-if="shown.length || errorMessage" :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-admin-settings>
     <form class="space-y-5" @submit.prevent="onSubmit">
       <div class="flex items-center gap-1">
         <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.commonTitle') }}</h2>
         <HelpButton topic="settings/administration#common" />
       </div>
       <Messages :error-message="errorMessage" :success-message="successMessage" />
-      <UFormField v-for="setting in data" :key="setting.settingKey" :label="$t('settings.keys.' + setting.settingKey)">
+      <UFormField v-for="setting in shown" :key="setting.settingKey" :label="$t('settings.keys.' + setting.settingKey)">
         <UInput v-model="setting.settingValue" class="w-full" :data-setting="setting.settingKey" />
       </UFormField>
-      <UButton v-if="data.length" block size="lg" :label="$t('settings.save')" type="submit" :loading="loading" />
+      <UButton v-if="shown.length" block size="lg" :label="$t('settings.save')" type="submit" :loading="loading" />
     </form>
   </UCard>
 </template>
@@ -26,6 +26,9 @@ const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 const loading = ref(false)
 const data = ref<CommonSetting[]>([])
+// the password of the alarm system only where the club uses it
+const { uses } = useClubsStore()
+const shown = computed(() => data.value.filter(setting => setting.settingKey !== 'alarm_password' || uses('ALARM')))
 
 const fetchData = async () => {
   const { data: settings, error } = await useAPI<CommonSetting[]>('/settings/common-settings', { method: 'GET' })

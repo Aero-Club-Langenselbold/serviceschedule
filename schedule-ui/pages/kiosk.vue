@@ -1,6 +1,6 @@
 <template>
   <AppPage :title="$t('kiosk.title')" :description="$t('kiosk.description', { user: user?.username ?? '' })" width="lg">
-    <div v-if="!operation" class="mb-6 space-y-3" data-kiosk-no-operation>
+    <div v-if="!available" class="mb-6 space-y-3" data-kiosk-no-operation>
       <p class="text-sm text-muted">{{ $t('kiosk.operations.none') }}</p>
       <KioskOperationPicker :model-value="operation" :modules="modules" @update:model-value="choose" />
     </div>
@@ -39,12 +39,14 @@ definePageMeta({
 const { user, canUseWinch } = storeToRefs(useUserStore())
 const { modules } = storeToRefs(useClubsStore())
 const operation = useKioskOperation()
-const tiles = computed(() => kioskDestinations(operation.value, canUseWinch.value))
+// chosen on this device and (still) used by the club
+const available = computed(() => availableKioskOperations(modules.value).some(item => item.value === operation.value))
+const tiles = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value))
 
 const choose = async (value: KioskOperation | null) => {
   if (value) {
     operation.value = value
-    await navigateTo(kioskStartPath(value, canUseWinch.value))
+    await navigateTo(kioskStartPath(value, canUseWinch.value, modules.value))
   }
 }
 </script>

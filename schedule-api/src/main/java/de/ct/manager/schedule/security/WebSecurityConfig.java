@@ -40,6 +40,7 @@ import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import de.ct.manager.schedule.platform.PlatformAudit;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -101,8 +102,8 @@ public class WebSecurityConfig {
     }
 
     @Bean
-    public AuthTokenFilter authenticationJwtTokenFilter(JwtUtils jwtUtils) {
-        return new AuthTokenFilter(jwtUtils, userDetailsService, tenants);
+    public AuthTokenFilter authenticationJwtTokenFilter(JwtUtils jwtUtils, PlatformAudit audit) {
+        return new AuthTokenFilter(jwtUtils, userDetailsService, tenants, audit);
     }
 
     @Bean
@@ -141,7 +142,7 @@ public class WebSecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, AuthEntryPointJwt unauthorizedHandler, JwtUtils jwtUtils) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, AuthEntryPointJwt unauthorizedHandler, AuthTokenFilter authTokenFilter) throws Exception {
         http.cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
@@ -163,7 +164,7 @@ public class WebSecurityConfig {
 
         http.authenticationProvider(authenticationProvider());
         http.addFilterBefore(alarmPassphraseFilter(), UsernamePasswordAuthenticationFilter.class);
-        http.addFilterBefore(authenticationJwtTokenFilter(jwtUtils), UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

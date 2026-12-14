@@ -51,7 +51,7 @@
           />
         </div>
         <!-- incident types: the material that may be used to fix it (none = every item) -->
-        <div v-if="kind === 'incident-types'" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-type-material-row>
+        <div v-if="kind === 'incident-types' && uses('INVENTORY')" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-type-material-row>
           <span class="min-w-0 flex-1 truncate text-muted">
             {{ option.materials?.length ? option.materials.map(material => material.name).join(' · ') : $t('winch.typeMaterials.all') }}
           </span>
@@ -115,6 +115,7 @@ const emit = defineEmits<{ update: [settings: WinchSettings] }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const { uses } = useClubsStore()
 
 const busy = ref(false)
 const newName = ref('')

@@ -73,13 +73,13 @@ export function storeLoginMode(mode: LoginMode) {
 
 /** The areas of the kiosk mode (start page tiles and header navigation); `label`/`hint` are i18n keys. */
 export const KIOSK_DESTINATIONS = [
-  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch' },
-  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists' },
-  { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance' },
-  { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects' },
-  { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook' },
-  { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule' },
-  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory' }
+  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch', module: 'WINCH' },
+  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists', module: 'CHECKLISTS' },
+  { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance', module: 'MAINTENANCE' },
+  { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects', module: 'DEFECTS' },
+  { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook', module: 'LOGBOOK' },
+  { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule', module: 'MAINTENANCE' },
+  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory', module: 'INVENTORY' }
 ] as const
 
 export type KioskOperation = 'winch' | 'flight' | 'workshop'
@@ -106,7 +106,7 @@ export const KIOSK_OPERATIONS: readonly {
 ]
 
 /** The operations of a club by its modules; all while they are unknown. */
-export const availableKioskOperations = (modules: string[] | null | undefined) => KIOSK_OPERATIONS.filter(item => !modules || modules.includes(item.module))
+export const availableKioskOperations = (modules: string[] | null | undefined) => KIOSK_OPERATIONS.filter(item => usesOneOf(modules, [item.module]))
 
 export const kioskOperation = (value: KioskOperation) => KIOSK_OPERATIONS.find(item => item.value === value)!
 
@@ -147,24 +147,24 @@ export function useKioskOperation() {
 
 /**
  * The areas of the kiosk for the operation (all without one); the winch book only for those who may use it (winch
- * drivers, winch book administrators).
+ * drivers, winch book administrators), the others only if the club uses their module.
  */
-export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean) {
+export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean, modules: string[] | null = null) {
   const allowed = operation ? kioskOperation(operation).destinations : KIOSK_DESTINATIONS.map(item => item.to)
   return allowed.map(to => KIOSK_DESTINATIONS.find(item => item.to === to)!)
-    .filter(item => canUseWinch || item.to !== '/maintenance/winch')
+    .filter(item => (canUseWinch || item.to !== '/maintenance/winch') && usesOneOf(modules, [item.module]))
 }
 
 /**
  * Where a kiosk session starts: the start page of the operation; the tiles if none was chosen or the winch book is
- * closed to the user (the tiles explain why).
+ * closed to the user (the tiles explain why) or the club does not use the operation any more.
  */
-export function kioskStartPath(operation: KioskOperation | null, canUseWinch: boolean): string {
+export function kioskStartPath(operation: KioskOperation | null, canUseWinch: boolean, modules: string[] | null = null): string {
   if (!operation) {
     return KIOSK_HOME
   }
-  const start = kioskOperation(operation).start
-  return start === '/maintenance/winch' && !canUseWinch ? KIOSK_HOME : start
+  const { start, module } = kioskOperation(operation)
+  return (start === '/maintenance/winch' && !canUseWinch) || !usesOneOf(modules, [module]) ? KIOSK_HOME : start
 }
 
 /** The destination a path belongs to: the longest matching one (an aircraft board belongs to the maintenance overview). */

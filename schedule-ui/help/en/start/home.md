@@ -7,7 +7,7 @@ audience: member
 ---
 ## Menu {#menu}
 
-The areas are in the menu at the top, on a phone behind the menu icon at the top right. You only see what you can use. The club logo at the top left always leads to the home page with the tiles.
+The areas are in the menu at the top, on a phone behind the menu icon at the top right. You only see what your club uses and what you may open. So some of the following entries may be missing. The club logo at the top left always leads to the home page with the tiles.
 
 - {{t:nav.schedules}}: [enter your availability](help:schedules/availabilities) and see [your services](help:schedules/my-services)
 - {{t:nav.maintenance.menu}}: [aircraft and tasks](help:maintenance/overview), [defect book](help:maintenance/defects), [logbook](help:maintenance/logbook), [workshop schedule](help:maintenance/schedule) and [inventory](help:maintenance/inventory)
@@ -29,4 +29,4 @@ The question mark opens the help next to the page. Whatever you are typing stays
 
 ## Access denied {#denied}
 
-If you see {{t:permissionDenied.title}}, you lack the right for this page. Contact an administrator if you need it.
+If you see {{t:permissionDenied.title}}, you lack the right for this page, or your club does not use this area. Contact an administrator if you need it.

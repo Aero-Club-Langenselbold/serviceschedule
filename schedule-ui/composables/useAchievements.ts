@@ -31,10 +31,11 @@ const RARITY_STRIPES: Record<Rarity, string> = {
 
 export function useAchievements() {
   const { t, locale } = useI18n()
-  const { isLoggedIn, isPlatformOnly } = storeToRefs(useUserStore())
+  const { isLoggedIn, isPlatformOnly, isAsClub, isImpersonating } = storeToRefs(useUserStore())
+  const { uses } = useClubsStore()
 
-  /** Trophies belong to a club: shown to everybody signed in to one. */
-  const achievementsEnabled = computed(() => isLoggedIn.value && !isPlatformOnly.value)
+  /** Trophies belong to the members of a club that uses them: none for super administrators working as the club. */
+  const achievementsEnabled = computed(() => isLoggedIn.value && !isPlatformOnly.value && !(isAsClub.value && !isImpersonating.value) && uses('ACHIEVEMENTS'))
 
   const rarityColor = (rarity: Rarity) => RARITY_COLORS[rarity]
   const rarityMedal = (rarity: Rarity) => RARITY_MEDALS[rarity]

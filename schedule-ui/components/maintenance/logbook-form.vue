@@ -34,16 +34,16 @@
           />
         </UFormField>
 
-        <!-- material of the inventory -->
-        <section class="space-y-2">
+        <!-- material of the inventory; what an entry has stays in it when the club does not use the inventory any more -->
+        <section v-if="uses('INVENTORY') || materials.length" class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">{{ $t('maintenance.logbook.materials') }}</h3>
             <USelectMenu
-              v-model="materialToAdd" :items="itemChoices" value-key="value" class="w-full sm:w-72" :placeholder="$t('maintenance.logbook.addMaterial')"
+              v-if="uses('INVENTORY')" v-model="materialToAdd" :items="itemChoices" value-key="value" class="w-full sm:w-72" :placeholder="$t('maintenance.logbook.addMaterial')"
               :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :disabled="!form.aircraftId" data-add-material
             />
           </div>
-          <p class="text-xs text-muted">{{ $t('maintenance.logbook.materialHint') }}</p>
+          <p v-if="uses('INVENTORY')" class="text-xs text-muted">{{ $t('maintenance.logbook.materialHint') }}</p>
           <ul v-if="materials.length" class="divide-y divide-default rounded-lg border border-default" data-materials>
             <li v-for="(line, index) in materials" :key="line.id ?? line.itemId ?? index" class="flex flex-wrap items-center gap-3 px-3 py-2" data-material>
               <span class="min-w-0 flex-1">
@@ -61,8 +61,8 @@
           </ul>
         </section>
 
-        <!-- defects of the aircraft -->
-        <UFormField :label="$t('maintenance.logbook.defects')" :help="form.aircraftId ? $t('maintenance.logbook.defectsHint') : $t('maintenance.logbook.chooseAircraftFirst')">
+        <!-- defects of the aircraft; without defect book the links of the entry stay as they are -->
+        <UFormField v-if="uses('DEFECTS')" :label="$t('maintenance.logbook.defects')" :help="form.aircraftId ? $t('maintenance.logbook.defectsHint') : $t('maintenance.logbook.chooseAircraftFirst')">
           <USelectMenu
             v-model="form.defectIds" :items="defectItems" value-key="value" multiple class="w-full" :disabled="!form.aircraftId"
             :placeholder="$t('maintenance.logbook.defectsPlaceholder')" data-logbook-defects
@@ -118,6 +118,7 @@ const KINDS: LogbookKind[] = ['MAINTENANCE', 'REPAIR']
 const { t } = useI18n()
 const toast = useToast()
 const { user } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 const { isDefectOpen, defectStatusLabel, groupedAircraftItems } = useMaintenance()
 const { uploadPhotos } = useLogbookPhotos()
 
@@ -173,6 +174,9 @@ watch(materialToAdd, (itemId) => {
 })
 
 const loadDefects = async (aircraftId: string) => {
+  if (!uses('DEFECTS')) {
+    return
+  }
   const { data } = await useAPI<Defect[]>(`/maintenance/defects?aircraftId=${aircraftId}`, { method: 'GET' })
   defects.value = data.value ?? []
 }
@@ -191,10 +195,10 @@ watch(() => form.value.aircraftId, (aircraftId, before) => {
 const loadChoices = async () => {
   const [peopleResult, itemResult] = await Promise.all([
     useAPI<Person[]>('/maintenance/logbook/people', { method: 'GET' }),
-    useAPI<InventoryItem[]>('/maintenance/inventory', { method: 'GET' })
+    uses('INVENTORY') ? useAPI<InventoryItem[]>('/maintenance/inventory', { method: 'GET' }) : null
   ])
   people.value = peopleResult.data.value ?? []
-  items.value = itemResult.data.value ?? []
+  items.value = itemResult?.data.value ?? []
 }
 
 watch(open, (isOpen) => {

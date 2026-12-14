@@ -6,6 +6,7 @@
       <slot />
     </main>
     <Footer />
+    <ClubWorkBanner />
     <AchievementToaster />
     <HelpPanel />
   </div>

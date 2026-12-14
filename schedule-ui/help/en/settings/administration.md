@@ -18,7 +18,7 @@ This is how members see your club, already on the login page:
 
 Name and colour apply after {{t:settings.save}}, pictures as soon as you choose them. {{t:settings.club.removePicture}} brings back the delivered picture.
 
-{{t:settings.club.modules}} shows which areas your club uses. Only the operators of the application can change that.
+{{t:settings.club.modules}} shows which areas your club uses. Everything else is hidden. Only the super administrators, who run the application, can change that.
 
 ## Login through Vereinsflieger {#vereinsflieger}
 
@@ -48,3 +48,9 @@ Here you find all administrators of the club. For everybody else you create a [l
 ## Alarm system {#common}
 
 The alarm system uses this password to send its messages. Only change it together with the alarm system.
+
+## Log {#log}
+
+Super administrators normally see no data of your club. To help, however, they can work as your club for up to an hour. {{t:settings.clubLog.title}} shows when that was, who it was and which modules were changed. Switch on {{t:settings.clubLog.requests}} to see every access during that time.
+
+If somebody loses a right because a module was switched off, that is listed here too.

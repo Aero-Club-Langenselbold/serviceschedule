@@ -9,16 +9,16 @@
   >
     <template v-if="aircraft" #actions>
       <!-- defects belong to the aircraft, not to a visit: they are kept in the defect book -->
-      <UButton color="neutral" variant="outline" icon="i-lucide-triangle-alert" :to="`/maintenance/defects?aircraft=${aircraftId}`" data-defect-book>
+      <UButton v-if="uses('DEFECTS')" color="neutral" variant="outline" icon="i-lucide-triangle-alert" :to="`/maintenance/defects?aircraft=${aircraftId}`" data-defect-book>
         {{ $t('maintenance.defects.open') }}
         <UBadge v-if="openDefects" color="warning" variant="subtle" size="sm">{{ openDefects }}</UBadge>
       </UButton>
       <UButton
-        color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.open')"
+        v-if="uses('LOGBOOK')" color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.open')"
         :to="`/maintenance/logbook?aircraft=${aircraftId}`" data-logbook-link
       />
-      <template v-if="canManageMaintenance">
-        <UButton color="neutral" variant="outline" icon="i-lucide-copy-plus" :label="$t('maintenance.board.importTemplates')" @click="importOpen = true" />
+      <UButton v-if="canManageMaintenance" color="neutral" variant="outline" icon="i-lucide-copy-plus" :label="$t('maintenance.board.importTemplates')" @click="importOpen = true" />
+      <template v-if="canManageAircraft">
         <UButton color="neutral" variant="outline" icon="i-lucide-pencil" :aria-label="$t('maintenance.aircraft.edit')" @click="aircraftFormOpen = true" />
         <ConfirmationDialog
           variant="outline" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""
@@ -122,6 +122,7 @@ import { NO_SELECTION } from '~/composables/useMaintenance'
 
 definePageMeta({
   help: 'maintenance/board',
+  modules: ['MAINTENANCE'],
   middleware: ['authenticated']
 })
 
@@ -129,7 +130,8 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
-const { canManageMaintenance } = storeToRefs(useUserStore())
+const { canManageMaintenance, canManageAircraft } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 const { levelLabel, statusLabel, levelColor, isDefectOpen, formatDuration, formatDay, formatPeriod, formatWhen } = useMaintenance()
 
 const aircraftId = computed(() => String(route.params.id))
@@ -214,15 +216,15 @@ const fetchData = async () => {
   const [aircraftResult, visitResult, defectResult] = await Promise.all([
     useAPI<Aircraft>(`/maintenance/aircraft/${id}`, { method: 'GET' }),
     useAPI<WorkshopSlot[]>('/maintenance/workshop', { method: 'GET', query: { aircraftId: id } }),
-    useAPI<Defect[]>(`/maintenance/aircraft/${id}/defects`, { method: 'GET' })
+    uses('DEFECTS') ? useAPI<Defect[]>(`/maintenance/aircraft/${id}/defects`, { method: 'GET' }) : null
   ])
   if (aircraftResult.error.value?.statusCode === 404) {
     return navigateTo('/maintenance')
   }
-  errorMessage.value = aircraftResult.error.value || visitResult.error.value || defectResult.error.value ? t('maintenance.loadError') : null
+  errorMessage.value = aircraftResult.error.value || visitResult.error.value || defectResult?.error.value ? t('maintenance.loadError') : null
   aircraft.value = aircraftResult.data.value ?? aircraft.value
   visits.value = (visitResult.data.value ?? []).filter(slot => slot.aircraftId === id)
-  defects.value = defectResult.data.value ?? []
+  defects.value = defectResult?.data.value ?? []
   // when the shown board changed (e.g. the default visit is known now), the watcher below loads it
   if (visit.value === boardBefore) {
     await fetchTasks()

@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -22,11 +23,20 @@ public class PlatformAudit {
 
     /** Translated by the user interface ({@code platform.log.actions.*}); check constraint in the migration. */
     public enum Action {
-        CLUB_CREATED, CLUB_RENAMED, CLUB_DISABLED, CLUB_ENABLED, ADMIN_INVITED, SUPER_ADMIN_GRANTED, SUPER_ADMIN_REVOKED
+        CLUB_CREATED, CLUB_RENAMED, CLUB_DISABLED, CLUB_ENABLED, ADMIN_INVITED, SUPER_ADMIN_GRANTED, SUPER_ADMIN_REVOKED,
+        CLUB_ENTERED, CLUB_LEFT, MODULES_CHANGED,
+        /** A single request while working as a club; {@code details}: the member they worked as. */
+        CLUB_REQUEST,
+        /** A member lost a right with a module; {@code details}: username and right. */
+        RIGHT_REVOKED
     }
 
-    public record Entry(String id, Instant createdAt, Action action, String actor, String clubName, String details) {
+    public record Entry(String id, Instant createdAt, Action action, String actor, String clubName, String details, String method, String path) {
     }
+
+    /** They name members, and the platform shows no data of the clubs: only for the club itself. */
+    private static final String OF_THE_CLUB_ONLY = "'CLUB_REQUEST', 'RIGHT_REVOKED'";
+    private static final int PATH_LENGTH = 500;
 
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock = Clock.systemUTC();
@@ -37,19 +47,37 @@ public class PlatformAudit {
 
     /** {@code tenantId} {@code null}: not about a club. */
     public void record(Action action, String actor, String tenantId, String details) {
-        jdbcTemplate.update("INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name, details) "
-                + "VALUES (?, ?, ?, (SELECT id FROM auth_user WHERE username = ?), ?, ?, (SELECT name FROM tenant WHERE id = ?), ?)",
-                UUID.randomUUID().toString(), OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC), action.name(), actor, actor, tenantId, tenantId, details);
+        insert(action, actor, tenantId, details, null, null);
     }
 
-    /** Latest first. */
+    private void insert(Action action, String actor, String tenantId, String details, String method, String path) {
+        jdbcTemplate.update("INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name, details, method, path) "
+                + "VALUES (?, ?, ?, (SELECT id FROM auth_user WHERE username = ?), ?, ?, (SELECT name FROM tenant WHERE id = ?), ?, ?, ?)",
+                UUID.randomUUID().toString(), OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC), action.name(), actor, actor, tenantId, tenantId, details, method, path);
+    }
+
+    /** The path without its query: what somebody searched for is not noted. */
+    public void recordRequest(String actor, String tenantId, String method, String path, String details) {
+        insert(Action.CLUB_REQUEST, actor, tenantId, details, method, path.substring(0, Math.min(path.length(), PATH_LENGTH)));
+    }
+
+    /** For the platform, latest first. */
     public Page<Entry> entries(Pageable page) {
-        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM platform_audit_log", Long.class);
-        List<Entry> entries = jdbcTemplate.query("SELECT id, created_at, action, actor_name, tenant_name, details FROM platform_audit_log "
-                + "ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+        return entries(page, "action NOT IN (" + OF_THE_CLUB_ONLY + ")");
+    }
+
+    /** What super administrators did with or in the club, latest first; {@code requests}: also every single request. */
+    public Page<Entry> entriesOf(String tenantId, boolean requests, Pageable page) {
+        return entries(page, "tenant_id = ?" + (requests ? "" : " AND action <> 'CLUB_REQUEST'"), tenantId);
+    }
+
+    private Page<Entry> entries(Pageable page, String condition, Object... parameters) {
+        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM platform_audit_log WHERE " + condition, Long.class, parameters);
+        List<Entry> entries = jdbcTemplate.query("SELECT id, created_at, action, actor_name, tenant_name, details, method, path FROM platform_audit_log WHERE " + condition
+                + " ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
                 (row, number) -> new Entry(row.getString(1), row.getObject(2, OffsetDateTime.class).toInstant(), Action.valueOf(row.getString(3)), row.getString(4),
-                        row.getString(5), row.getString(6)),
-                page.getPageSize(), page.getOffset());
+                        row.getString(5), row.getString(6), row.getString(7), row.getString(8)),
+                Stream.concat(Stream.of(parameters), Stream.of(page.getPageSize(), page.getOffset())).toArray());
         return new PageImpl<>(entries, page, total == null ? 0 : total);
     }
 }

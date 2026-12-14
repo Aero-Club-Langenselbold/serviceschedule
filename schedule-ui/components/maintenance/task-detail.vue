@@ -44,7 +44,7 @@
         <p v-if="task.description" class="whitespace-pre-line text-default">{{ task.description }}</p>
 
         <NuxtLink
-          v-if="task.defect" :to="`/maintenance/defects?defect=${task.defect.id}`"
+          v-if="task.defect && uses('DEFECTS')" :to="`/maintenance/defects?defect=${task.defect.id}`"
           class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
         >
           <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -72,7 +72,7 @@
 
         <UAlert v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check" :title="$t('maintenance.task.signedBy', { name: personName(task.signedBy), date: formatWhen(task.signedAt) })" :description="$t('maintenance.task.locked')" />
 
-        <MaintenanceMaterialUsage :materials="task.materials" :aircraft-type="task.aircraftType" :aircraft-category="task.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
+        <MaintenanceMaterialUsage v-if="uses('INVENTORY')" :materials="task.materials" :aircraft-type="task.aircraftType" :aircraft-category="task.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
 
         <section class="space-y-3">
           <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.task.notes') }}</h3>
@@ -145,6 +145,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 const { levelLabel, statusLabel, levelColor, statusColor, defectStatusLabel, defectStatusColor, formatDuration, formatDay, formatWhen } = useMaintenance()
 
 const task = ref<TaskDetail | null>(null)

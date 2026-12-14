@@ -1,7 +1,7 @@
 <template>
   <AppPage
     :title="$t('maintenance.logbook.title')" :description="$t('maintenance.logbook.description')"
-    back="/maintenance" :back-label="$t('nav.maintenance.overview')" :error-message="errorMessage" width="full"
+    :back="equipmentPage" :back-label="equipmentLabel" :error-message="errorMessage" width="full"
   >
     <template #actions>
       <UButton icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.add')" :disabled="!aircraft.length" data-add-entry @click="openForm(null)" />
@@ -65,6 +65,7 @@ import type { Page } from '~/types/page'
 
 definePageMeta({
   help: 'maintenance/logbook',
+  modules: ['LOGBOOK'],
   middleware: ['authenticated']
 })
 
@@ -77,6 +78,7 @@ const PAGE_SIZE = 20
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const toast = useToast()
 const { formatDay, groupedAircraftItems, logbookKindColor, logbookKindIcon } = useMaintenance()
 

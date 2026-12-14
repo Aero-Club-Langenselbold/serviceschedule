@@ -17,12 +17,14 @@ audience: member
 
 Abgeschlossene Aufenthalte lassen sich einblenden.
 
+> Nutzt dein Verein das Modul Wartung nicht, heißt die Seite {{t:nav.maintenance.equipment}}. Sie zeigt dann nur die Geräte, ohne Aufgaben und Aufenthalte, und ist für Wartungs- und Betriebsadmins da.
+
 ## Was jeder darf {#rights}
 
-Alle Mitglieder können Aufgaben bearbeiten, Mängel melden, Logbuch schreiben und Wareneingänge buchen. Anlegen, Löschen und Abzeichnen ist Sache der Wartungs-Admins. Das sind Mitglieder mit dem Recht {{t:users.permissionNames.PERMISSION_MAINTENANCE_MANAGE}} und Administratoren.
+Alle Mitglieder können Aufgaben bearbeiten, Mängel melden, Logbuch schreiben und Wareneingänge buchen. Anlegen, Löschen und Abzeichnen ist Sache der Wartungs-Admins. Flugzeuge und Geräte pflegen auch die Betriebsadmins. Das sind Mitglieder mit dem Recht {{t:users.permissionNames.PERMISSION_MAINTENANCE_MANAGE}} und Administratoren.
 
 ## Flugzeug oder Gerät anlegen {#create}
 
-Wartungs-Admins tippen auf {{t:maintenance.aircraft.add}}. Die {{t:maintenance.aircraft.category}} bestimmt, welche [Vorlagen](help:maintenance/templates) und Ersatzteile dazu passen. Muster oder Typ schreibst du bei gleichen Geräten immer gleich, sonst werden sie getrennt behandelt.
+Wartungs- und Betriebsadmins tippen auf {{t:maintenance.aircraft.add}}. Die {{t:maintenance.aircraft.category}} bestimmt, welche [Vorlagen](help:maintenance/templates) und Ersatzteile dazu passen. Muster oder Typ schreibst du bei gleichen Geräten immer gleich, sonst werden sie getrennt behandelt.
 
 > Beim Löschen verschwinden auch alle Aufgaben, Mängel, Werkstattzeiträume, Logbucheinträge und Checklisten des Geräts.

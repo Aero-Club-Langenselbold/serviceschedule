@@ -55,6 +55,7 @@ const { t, locale } = useI18n()
 
 definePageMeta({
   help: 'schedules/my-services',
+  modules: ['SCHEDULE'],
   middleware: ['authenticated']
 })
 

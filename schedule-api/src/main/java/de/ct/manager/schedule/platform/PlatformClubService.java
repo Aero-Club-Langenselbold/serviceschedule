@@ -1,9 +1,14 @@
 package de.ct.manager.schedule.platform;
 
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -14,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.adminaccess.AdminAccessDtos.InvitationResponse;
 import de.ct.manager.schedule.adminaccess.AdminAccessService;
+import de.ct.manager.schedule.platform.ModuleService.RevokedRight;
 import de.ct.manager.schedule.platform.PlatformAudit.Action;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.ClubModule;
@@ -27,6 +33,7 @@ import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.TenantMembershipRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.user.UserService;
@@ -55,11 +62,12 @@ public class PlatformClubService {
     private final MemberAccounts memberAccounts;
     private final UserService userService;
     private final AdminAccessService adminAccess;
+    private final ModuleService modules;
     private final boolean severalClubs;
 
     public PlatformClubService(Tenants tenants, ClubTemplate template, PlatformAudit audit, InClub inClub, PlatformTransactionManager transactionManager,
             UserRepository userRepository, TenantMembershipRepository membershipRepository, MembershipService memberships, MemberAccounts memberAccounts,
-            UserService userService, AdminAccessService adminAccess, @Value("${app.severalClubs:false}") boolean severalClubs) {
+            UserService userService, AdminAccessService adminAccess, ModuleService modules, @Value("${app.severalClubs:false}") boolean severalClubs) {
         this.tenants = tenants;
         this.template = template;
         this.audit = audit;
@@ -71,11 +79,12 @@ public class PlatformClubService {
         this.memberAccounts = memberAccounts;
         this.userService = userService;
         this.adminAccess = adminAccess;
+        this.modules = modules;
         this.severalClubs = severalClubs;
     }
 
     /** {@code administered}: an administrator has signed in to it, from then on they invite others themselves. */
-    public record PlatformClub(String id, String slug, String name, String shortName, Status status, boolean administered) {
+    public record PlatformClub(String id, String slug, String name, String shortName, Status status, boolean administered, Set<ClubModule> modules) {
     }
 
     /**
@@ -107,9 +116,17 @@ public class PlatformClubService {
     public record AdminInvited(PlatformClubs clubs, InvitationResponse invitation) {
     }
 
+    public record ModulesRequest(@NotNull Set<@NotNull ClubModule> modules) {
+    }
+
+    /** How many members of the club lose the right; not who, see {@link PlatformAudit}. */
+    public record LostRight(UserPermission permission, int members) {
+    }
+
     public PlatformClubs list(LoginMethod loginMethod) {
         List<PlatformClub> clubs = tenants.all().stream().map(club -> new PlatformClub(club.tenant().id(), club.tenant().slug(), club.tenant().name(),
-                club.tenant().shortName(), club.status(), inClub.call(club.tenant().id(), this::isAdministered))).toList();
+                club.tenant().shortName(), club.status(), inClub.call(club.tenant().id(), this::isAdministered),
+                tenants.modules(club.tenant().id()))).toList();
         return new PlatformClubs(clubs, creation(loginMethod));
     }
 
@@ -213,6 +230,35 @@ public class PlatformClubService {
             return self ? null : adminAccess.inviteFirstAdministrator(user.getId(), caller);
         });
         return new AdminInvited(list(loginMethod), invitation);
+    }
+
+    /** The rights that go with the modules the club would lose. */
+    public List<LostRight> previewModules(String id, ModulesRequest request) {
+        find(id);
+        return toLostRights(inClub(id, () -> modules.rightsLostWith(request.modules())));
+    }
+
+    public PlatformClubs setModules(String id, ModulesRequest request, String caller, LoginMethod loginMethod) {
+        find(id);
+        inClub(id, () -> {
+            Set<ClubModule> before = tenants.modules(id);
+            List<RevokedRight> revoked = modules.setModules(request.modules());
+            String changes = Stream.concat(request.modules().stream().filter(module -> !before.contains(module)).sorted().map(module -> "+" + module),
+                    before.stream().filter(module -> !request.modules().contains(module)).map(module -> "-" + module)).collect(Collectors.joining(" "));
+            if (!changes.isEmpty()) {
+                audit.record(Action.MODULES_CHANGED, caller, id, changes);
+            }
+            revoked.forEach(right -> audit.record(Action.RIGHT_REVOKED, caller, id,
+                    userRepository.findById(right.userId()).map(User::getUsername).orElse("") + " " + right.permission()));
+            return null;
+        });
+        return list(loginMethod);
+    }
+
+    private static List<LostRight> toLostRights(List<RevokedRight> rights) {
+        Map<UserPermission, Integer> members = new EnumMap<>(UserPermission.class);
+        rights.forEach(right -> members.merge(right.permission(), 1, Integer::sum));
+        return members.entrySet().stream().map(entry -> new LostRight(entry.getKey(), entry.getValue())).toList();
     }
 
     private Tenants.ManagedTenant find(String id) {

@@ -20,22 +20,22 @@
     />
 
     <div v-if="tab === 'operations'" class="space-y-8">
-      <div>
+      <div v-if="uses('WINCH')">
         <h2 class="mb-3 text-lg font-semibold text-highlighted">{{ $t('statistics.winch.title') }}</h2>
         <StatisticsWinchSection :period="period" />
       </div>
-      <div>
+      <div v-if="uses('CHECKLISTS')">
         <h2 class="mb-3 text-lg font-semibold text-highlighted">{{ $t('statistics.checklists.title') }}</h2>
         <StatisticsChecklistSection :period="period" />
       </div>
     </div>
     <StatisticsMaintenanceSection v-else-if="tab === 'maintenance'" :period="period" />
     <div v-else-if="tab === 'defects'" class="space-y-8">
-      <div>
+      <div v-if="uses('DEFECTS')">
         <h2 class="mb-3 text-lg font-semibold text-highlighted">{{ $t('statistics.defects.title') }}</h2>
         <StatisticsDefectSection :period="period" />
       </div>
-      <div>
+      <div v-if="uses('INVENTORY')">
         <h2 class="mb-3 text-lg font-semibold text-highlighted">{{ $t('statistics.inventory.title') }}</h2>
         <StatisticsInventorySection :period="period" />
       </div>
@@ -57,6 +57,8 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const { areas } = useStatistics()
+// the sections of a tab follow the modules of the club
+const { uses } = useClubsStore()
 const { formatDay } = useMaintenance()
 
 const AREA_ICONS: Record<StatisticsArea, string> = {
@@ -104,6 +106,7 @@ onMounted(syncUrl)
 
 definePageMeta({
   help: 'statistics/overview',
+  modules: ['STATISTICS'],
   middleware: ['authenticated', 'statistics']
 })
 </script>

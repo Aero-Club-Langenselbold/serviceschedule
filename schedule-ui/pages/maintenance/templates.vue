@@ -39,6 +39,7 @@ import type { AircraftTypeOption, TaskTemplate } from '~/types/maintenance'
 
 definePageMeta({
   help: 'maintenance/templates',
+  modules: ['MAINTENANCE'],
   middleware: ['authenticated', 'maintenance-admin']
 })
 

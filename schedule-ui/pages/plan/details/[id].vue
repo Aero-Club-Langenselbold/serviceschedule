@@ -341,6 +341,7 @@ onMounted(() => {
 
 definePageMeta({
     help: 'schedules/create#details',
+    modules: ['SCHEDULE'],
     middleware: ['authenticated', 'schedule-admin']
 })
 </script>

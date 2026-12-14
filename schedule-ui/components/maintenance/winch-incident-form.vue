@@ -39,7 +39,7 @@
         </UFormField>
 
         <!-- material of the inventory, booked out of the stock with the incident -->
-        <section class="space-y-2" data-incident-materials>
+        <section v-if="uses('INVENTORY')" class="space-y-2" data-incident-materials>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">{{ $t('winch.materials.title') }}</h3>
             <USelectMenu
@@ -108,6 +108,7 @@ const NUMBER = /^-?\d+([.,]\d+)?$/
 
 const { t } = useI18n()
 const toast = useToast()
+const { uses } = useClubsStore()
 const { formatStock } = useMaintenance()
 
 const answers = reactive<Record<string, string>>({})
@@ -147,6 +148,9 @@ watch(materialToAdd, (itemId) => {
 
 /** The inventory and the winch as equipment (category and type decide which spare parts fit). */
 const loadItems = async () => {
+  if (!uses('INVENTORY')) {
+    return
+  }
   loadingItems.value = true
   const [itemResult, aircraftResult] = await Promise.all([
     useAPI<InventoryItem[]>('/maintenance/inventory', { method: 'GET' }),

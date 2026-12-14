@@ -133,6 +133,7 @@ import type { WinchStudentSummary, WinchTrainingMember, WinchTrainingOverview } 
  */
 definePageMeta({
   help: 'operations/winch-training',
+  modules: ['WINCH'],
   middleware: ['authenticated', 'winch-training']
 })
 

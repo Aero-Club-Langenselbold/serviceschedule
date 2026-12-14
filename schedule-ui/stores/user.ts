@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { ClubModule } from '~/composables/useModules'
 
 interface User {
     username: string
@@ -8,6 +9,8 @@ interface User {
     impersonator?: string | null
     // signed in through the kiosk mode (e-mail + PIN on a shared tablet): plain member, maintenance and operations only
     kiosk?: boolean
+    // a super administrator working as the club of the session (also while working as one of its members)
+    asClub?: boolean
 }
 
 interface Session {
@@ -52,19 +55,26 @@ export const useUserStore = defineStore('user', () => {
     const user = ref<User | null>(null)
     const session = ref<Session | null>(null)
 
+    // what the club does not use is closed, whatever rights somebody holds (useClubsStore only within functions, it uses
+    // this store as well)
+    const uses = (...modules: ClubModule[]) => useClubsStore().uses(...modules)
+
     const isLoggedIn = computed(() => session !== null && session?.value?.token !== undefined)
 
     // The winch book is open to winch drivers (members with the service of the winch drivers) and winch book
     // administrators only. Being a winch driver depends on the member's services, so the backend decides
     // (GET /maintenance/winch/access): asked at every sign in and on start, kept on the device in between.
     const winchAccess = ref<boolean | null>(null)
-    const canUseWinch = computed(() => !!winchAccess.value)
+    const canUseWinch = computed(() => !!winchAccess.value && uses('WINCH'))
 
     const isImpersonating = computed(() => !!user.value?.impersonator)
     const isKiosk = computed(() => !!user.value?.kiosk)
+    const isAsClub = computed(() => !!user.value?.asClub)
 
     const hasRole = (...roles: string[]) => roles.some(role => user.value?.roles?.includes(role))
     const hasPermission = (permission: string) => !!user.value?.permissions?.includes(permission)
+    // administrators hold every right
+    const holds = (permission: string) => hasRole('ROLE_ADMIN') || hasPermission(permission)
 
     // Users are administrators or members; administrators hold every right, members the ones granted to them.
     const isAdmin = computed(() => hasRole('ROLE_ADMIN'))
@@ -72,30 +82,41 @@ export const useUserStore = defineStore('user', () => {
     const isSuperAdmin = computed(() => !isKiosk.value && hasRole('ROLE_SUPER_ADMIN'))
     // signed in without a club (admin sign in of a super administrator who belongs to none): only the platform is there
     const isPlatformOnly = computed(() => isSuperAdmin.value && !hasRole('ROLE_USER', 'ROLE_ADMIN'))
-    const canManageSchedule = computed(() => isAdmin.value || hasPermission('PERMISSION_SCHEDULE_MANAGE'))
-    const canManageAlarm = computed(() => isAdmin.value || hasPermission('PERMISSION_ALARM_MANAGE'))
-    const canManageMaintenance = computed(() => isAdmin.value || hasPermission('PERMISSION_MAINTENANCE_MANAGE'))
+    const canManageSchedule = computed(() => uses('SCHEDULE') && holds('PERMISSION_SCHEDULE_MANAGE'))
+    // the services are also needed without service plans: they tell who drives the winch
+    const canManageServices = computed(() => uses(...SERVICE_MODULES) && holds('PERMISSION_SCHEDULE_MANAGE'))
+    const canManageAlarm = computed(() => uses('ALARM') && holds('PERMISSION_ALARM_MANAGE'))
+    const canManageMaintenance = computed(() => uses(...EQUIPMENT_MODULES, 'INVENTORY') && holds('PERMISSION_MAINTENANCE_MANAGE'))
     // the member list (adding, importing): schedule administrators and "Mitglieder-Admins"
-    const canManageMembers = computed(() => canManageSchedule.value || hasPermission('PERMISSION_MEMBER_MANAGE'))
+    const canManageMembers = computed(() => holds('PERMISSION_SCHEDULE_MANAGE') || holds('PERMISSION_MEMBER_MANAGE'))
     // "Betriebsadmin": approves operations checklists and reads their archive
-    const canManageOperations = computed(() => isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE'))
+    const canManageOperations = computed(() => uses('CHECKLISTS', 'WINCH') && holds('PERMISSION_OPERATIONS_MANAGE'))
     // the checklists themselves are maintained by maintenance and operations administrators
     const canManageChecklists = computed(() => canManageMaintenance.value || canManageOperations.value)
+    // aircraft and other equipment: the same administrators
+    const canManageAircraft = computed(() => uses(...EQUIPMENT_MODULES) && canManageChecklists.value)
     // the winch book (settings, corrections of earlier days) is administered by maintenance and operations administrators
-    const canManageWinch = computed(() => canManageMaintenance.value || canManageOperations.value)
+    const canManageWinch = computed(() => uses('WINCH') && canManageChecklists.value)
     // the winch training (roles instructor/student, overview): operations and member administrators, never in kiosk sessions
-    const canManageWinchTraining = computed(() => !isKiosk.value
-        && (isAdmin.value || hasPermission('PERMISSION_OPERATIONS_MANAGE') || hasPermission('PERMISSION_MEMBER_MANAGE')))
+    const canManageWinchTraining = computed(() => !isKiosk.value && uses('WINCH')
+        && (holds('PERMISSION_OPERATIONS_MANAGE') || holds('PERMISSION_MEMBER_MANAGE')))
     // The settings page has a tab for administrators, one for the service plans and one for the winch book (never in
     // kiosk sessions).
     const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value))
     // The statistics page is for the administrators of any area (never for kiosk sessions, see middleware/kiosk.global.ts).
-    const canSeeStatistics = computed(() => !isKiosk.value
-        && (canManageSchedule.value || canManageAlarm.value || canManageMaintenance.value || canManageOperations.value))
+    // The evaluations (tabs) follow the rights of the backend and the modules they are about.
+    const statisticsAreas = computed(() => isKiosk.value || !uses('STATISTICS') ? [] : STATISTICS_AREAS.filter(area => ({
+        operations: canManageOperations.value,
+        maintenance: canManageMaintenance.value && uses('MAINTENANCE'),
+        defects: canManageChecklists.value && uses('DEFECTS', 'INVENTORY'),
+        alarm: canManageAlarm.value,
+        schedule: canManageSchedule.value
+    })[area]))
+    const canSeeStatistics = computed(() => statisticsAreas.value.length > 0)
 
     /** Asks the backend whether the signed in user may use the winch book; false while signed out or on errors. */
     async function refreshWinchAccess() {
-        if (!session.value?.token) {
+        if (!session.value?.token || !uses('WINCH')) {
             winchAccess.value = false
             return false
         }
@@ -114,7 +135,8 @@ export const useUserStore = defineStore('user', () => {
             roles: data.roles,
             permissions: data.permissions ?? [],
             impersonator: data.impersonator ?? null,
-            kiosk: !!data.kiosk
+            kiosk: !!data.kiosk,
+            asClub: !!data.asClub
         }
         session.value = {
             token: data.token,
@@ -125,7 +147,11 @@ export const useUserStore = defineStore('user', () => {
             localStorage.setItem('user', JSON.stringify(user.value))
             localStorage.setItem('session', JSON.stringify(session.value))
         }
-        rememberClub(clubOfToken(data.token))
+        // the next sign in on this device is not the one of a club that was only looked after
+        if (!data.asClub) {
+            rememberClub(clubOfToken(data.token))
+        }
+        await useClubsStore().ensureProfile()
         await refreshWinchAccess()
     }
 
@@ -204,6 +230,28 @@ export const useUserStore = defineStore('user', () => {
         await storeAuthentication(response.data.value as User & Session)
     }
 
+    /** Super administrators work as the club: its administrator for an hour, every access is logged. The caller starts the application anew. */
+    async function enterClub(id: string) {
+        const response = await useAPI<User & Session>(`/platform/tenants/${id}/impersonate`, { method: 'POST' })
+
+        if (response.error?.value) {
+            throw new Error('Could not work as the club')
+        }
+
+        await storeAuthentication(response.data.value as User & Session)
+    }
+
+    /** Back to the platform, also from working as a member of the club. The caller starts the application anew. */
+    async function leaveClub() {
+        const response = await useAPI<User & Session>('/platform/impersonation/stop', { method: 'POST' })
+
+        if (response.error?.value) {
+            throw new Error('Could not leave the club')
+        }
+
+        await storeAuthentication(response.data.value as User & Session)
+    }
+
     async function stopImpersonation() {
         const response = await useAPI('/user/impersonation/stop', { method: 'POST' })
 
@@ -241,5 +289,5 @@ export const useUserStore = defineStore('user', () => {
         winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
 })

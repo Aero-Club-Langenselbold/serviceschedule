@@ -1,5 +1,5 @@
 import type { Role } from './support/mock-api'
-import { expect, isMobile, test } from './support/test'
+import { expect, expectPath, isMobile, test } from './support/test'
 
 const pages: [Role, string][] = [
   ['user', '/'],
@@ -40,6 +40,23 @@ test.describe('Darstellung', () => {
       expect(overflow).toBeLessThanOrEqual(0)
     })
   }
+
+  test('auch mit wenigen Modulen und als Verein läuft nichts über', async ({ page, api, loginAs }) => {
+    api.state.modules = ['WINCH', 'LOGBOOK']
+    await loginAs('super')
+    await page.goto('/platform')
+    await page.getByRole('button', { name: 'Als Verein arbeiten' }).click()
+    await page.getByRole('button', { name: 'Jetzt starten' }).click()
+    await expectPath(page, '/')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('[data-club-work]')).toBeVisible()
+    for (const path of ['/', '/settings?tab=club', '/maintenance', '/maintenance/winch']) {
+      await page.goto(path)
+      await expect(page.locator('[data-club-work]')).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
+    }
+  })
 
   test('Anmelde- und Registrierungsseite laufen nicht seitlich über', async ({ page }) => {
     for (const path of ['/login', '/register']) {

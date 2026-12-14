@@ -120,6 +120,7 @@ import type { InventoryItem } from '~/types/maintenance'
  */
 definePageMeta({
   help: 'maintenance/stocktaking',
+  modules: ['INVENTORY'],
   middleware: ['authenticated', 'maintenance-admin']
 })
 

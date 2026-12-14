@@ -75,13 +75,13 @@ public class AchievementService {
     /**
      * Unlocks the achievement for the user unless they hold it already. Inside a transaction it is stored after the
      * commit in a transaction of its own, so an action that fails earns nothing and a failing award never breaks the
-     * action. Does nothing for deleted users and in clubs without trophies.
+     * action. Does nothing for deleted users, for super administrators working as the club and in clubs without trophies.
      *
      * @throws IllegalArgumentException for a key that is not in the catalog (a programming error)
      */
     public void award(User user, String key) {
         requireKnown(key);
-        if (user == null || user.isDeleted() || !modules.isActive(ClubModule.ACHIEVEMENTS)) {
+        if (user == null || user.isDeleted() || !modules.isActive(ClubModule.ACHIEVEMENTS) || userRepository.findMember(user.getId()).isEmpty()) {
             return;
         }
         String userId = user.getId();

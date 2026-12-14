@@ -19,9 +19,12 @@
 import type { Participant } from '~/types/participant'
 
 const userStore = useUserStore()
-const { user, canManageSchedule, canManageMembers, canManageAlarm, canUseWinch, isSuperAdmin } = storeToRefs(userStore)
+const { user, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canUseWinch, isSuperAdmin } = storeToRefs(userStore)
 const { hasRole } = userStore
 const { t } = useI18n()
+// only what the club uses
+const { uses } = useClubsStore()
+const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const userData = ref<Participant | null>({
   id: '',
   firstname: '',
@@ -47,15 +50,21 @@ const tiles = computed(() => [
   ...(canManageMembers.value ? [
     { label: t('nav.members.list'), icon: 'i-lucide-users', to: '/members/list' }
   ] : []),
-  ...(canManageSchedule.value ? [
+  ...(canManageServices.value ? [
     { label: t('nav.service.list'), icon: 'i-lucide-briefcase', to: '/service/list' }
   ] : []),
-  ...(canManageSchedule.value || hasRole('ROLE_USER') ? [
+  ...(uses('SCHEDULE') && (canManageSchedule.value || hasRole('ROLE_USER')) ? [
     { label: t('nav.plan.mine'), icon: 'i-lucide-calendar-check', to: '/plan/mine' },
     { label: t('nav.plan.usermenu'), icon: 'i-lucide-calendar-days', to: '/plan/list' }
   ] : []),
-  { label: t('nav.maintenance.overview'), icon: 'i-lucide-wrench', to: '/maintenance' },
-  { label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-check', to: '/operations' },
+  ...(equipmentPage.value ? [{ label: equipmentLabel.value, icon: 'i-lucide-wrench', to: equipmentPage.value }] : []),
+  // the boards of the maintenance lead to defects, logbook and inventory; without them these get tiles of their own
+  ...(uses('MAINTENANCE') ? [] : [
+    ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
+    ...(uses('LOGBOOK') ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
+    ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : [])
+  ]),
+  ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-check', to: '/operations' }] : []),
   ...(canManageAlarm.value ? [
     { label: t('nav.alarms.list'), icon: 'i-lucide-bell', to: '/alarm/list' }
   ] : []),

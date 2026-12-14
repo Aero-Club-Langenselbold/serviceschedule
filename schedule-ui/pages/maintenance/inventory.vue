@@ -1,7 +1,7 @@
 <template>
   <AppPage
     :title="$t('maintenance.inventory.title')" :description="$t('maintenance.inventory.description')"
-    back="/maintenance" :back-label="$t('nav.maintenance.overview')" :error-message="errorMessage"
+    :back="equipmentPage" :back-label="equipmentLabel" :error-message="errorMessage"
   >
     <template v-if="canManageMaintenance" #actions>
       <UButton
@@ -114,6 +114,7 @@ import type { Aircraft, AircraftTypeOption, InventoryItem, InventoryKind } from 
 
 definePageMeta({
   help: 'maintenance/inventory',
+  modules: ['INVENTORY'],
   middleware: ['authenticated']
 })
 
@@ -122,6 +123,8 @@ const ALL_TYPES = 'all'
 const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
+const { uses } = useClubsStore()
+const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const toast = useToast()
 const { canManageMaintenance } = storeToRefs(useUserStore())
 const { stockColor, levelName, formatStock, appliesToLabel, categoryLabel } = useMaintenance()
@@ -282,18 +285,18 @@ const remove = async (item: InventoryItem) => {
 const fetchData = async () => {
   const [itemResult, typeResult] = await Promise.all([
     useAPI<InventoryItem[]>('/maintenance/inventory', { method: 'GET' }),
-    useAPI<AircraftTypeOption[]>('/maintenance/aircraft/types', { method: 'GET' })
+    uses(...EQUIPMENT_MODULES) ? useAPI<AircraftTypeOption[]>('/maintenance/aircraft/types', { method: 'GET' }) : null
   ])
   errorMessage.value = itemResult.error.value ? t('maintenance.loadError') : null
   items.value = itemResult.data.value ?? []
-  aircraftTypes.value = typeResult.data.value ?? []
+  aircraftTypes.value = typeResult?.data.value ?? []
   loaded.value = !itemResult.error.value
 }
 
 /** ?aircraft=<id> becomes the filter of its category and type. */
 const applyAircraftFilter = async () => {
   const aircraftId = route.query.aircraft
-  if (typeof aircraftId !== 'string' || !aircraftId) {
+  if (typeof aircraftId !== 'string' || !aircraftId || !uses(...EQUIPMENT_MODULES)) {
     return
   }
   const { data } = await useAPI<Aircraft[]>('/maintenance/aircraft', { method: 'GET' })

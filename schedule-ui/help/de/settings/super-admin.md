@@ -14,7 +14,7 @@ Super-Admins betreuen die Anwendung, nicht den Verein. Im Verein gibt die Rolle 
 - werden über neue Einträge benachrichtigt
 - können einen [Admin-Zugang](help:login/admin#lost) zurücksetzen
 
-Daten der Vereine, etwa ihre Mitglieder, zeigt die Plattform nicht.
+Daten der Vereine, etwa ihre Mitglieder, zeigt die Plattform nicht. Musst du in einem Verein helfen, kannst du [als dieser Verein arbeiten](help:settings/super-admin#work-as-club).
 
 Ob du die Rolle hast, siehst du in deinem Benutzerkonto oben rechts und unter [Meine Einstellungen](/profile). Andere sehen es nicht, auch nicht auf der Seite {{t:nav.users}}.
 
@@ -42,6 +42,27 @@ Mit {{t:platform.clubs.rename}} änderst du Name und Kurzname. Mit {{t:platform.
 
 Über den Link richtet die Person ihren [Admin-Zugang](help:login/admin) ein. Solange sich noch kein Admin angemeldet hat, kannst du die Einladung wiederholen, auch für jemand anderen. Danach lädt der Verein weitere Admins selbst ein. Gibst du deine eigene Adresse ein, bist du sofort Admin dieses Vereins.
 
+## Module schalten {#modules}
+
+Mit {{t:platform.modules.button}} legst du fest, welche Bereiche ein Verein nutzt. Alles andere ist für seine Mitglieder ausgeblendet.
+
+1. Schalte die Module ein oder aus und speichere.
+2. Schaltest du etwas ab, siehst du zuerst, wie viele Mitglieder dadurch welches Recht verlieren.
+3. Bestätige mit {{t:platform.modules.switchOff}}.
+
+Die Daten bleiben erhalten und sind nach dem Einschalten wieder da.
+
+> Verlorene Rechte kommen nicht zurück. Ein Admin des Vereins muss sie neu vergeben.
+
+## Als Verein arbeiten {#work-as-club}
+
+Mit {{t:platform.work.button}} bekommst du für höchstens eine Stunde die Rechte eines Admins in diesem Verein. Du siehst dort alles, auch die Daten der Mitglieder. Nutze das nur, wenn der Verein deine Hilfe braucht.
+
+- Unten steht die ganze Zeit, als welcher Verein du arbeitest. {{t:platform.work.leave}} bringt dich zurück auf die Plattform.
+- Jeder Zugriff wird protokolliert. Die Admins des Vereins sehen das in ihren Einstellungen.
+- Was du in dieser Zeit anlegst, kann im Verein ohne deinen Namen erscheinen, wenn du dort kein Mitglied bist.
+- Persönliches wie Trophäen, Kiosk-PIN und Admin-Zugang gibt es solange nicht.
+
 ## Rolle vergeben {#grant}
 
 Auf dem Tab {{t:platform.tabs.admins}} ernennst du weitere Super-Admins mit ihrer E-Mail-Adresse. Sie müssen schon ein Konto haben.
@@ -56,4 +77,4 @@ Super-Admins können nicht gelöscht werden, und niemand kann sich als sie ausge
 
 ## Protokoll {#log}
 
-Der Tab {{t:platform.tabs.log}} zeigt, wer wann einen Verein angelegt, umbenannt, gesperrt oder entsperrt, einen ersten Admin eingeladen oder die Rolle vergeben hat. Einträge lassen sich nicht löschen.
+Der Tab {{t:platform.tabs.log}} zeigt, wer wann einen Verein angelegt, umbenannt, gesperrt oder entsperrt, seine Module geändert, als Verein gearbeitet, einen ersten Admin eingeladen oder die Rolle vergeben hat. Die einzelnen Zugriffe beim Arbeiten als Verein stehen nur im [Protokoll des Vereins](help:settings/administration#log). Einträge lassen sich nicht löschen.

@@ -11,7 +11,7 @@ export default defineNuxtRouteMiddleware((to) => {
     const operation = useKioskOperation()
 
     if (isKiosk.value && !isKioskPath(to.path, operation.value)) {
-        return navigateTo(kioskStartPath(operation.value, canUseWinch.value))
+        return navigateTo(kioskStartPath(operation.value, canUseWinch.value, useClubsStore().modules))
     }
     if (!isKiosk.value && to.path === KIOSK_HOME) {
         return navigateTo('/')

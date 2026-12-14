@@ -28,8 +28,7 @@ const toast = useToast()
 const userStore = useUserStore()
 const { impersonate } = userStore
 const { user } = storeToRefs(userStore)
-// trophies are granted and revoked by hand only while the feature is switched on
-const { achievementsEnabled } = useAchievements()
+const { uses } = useClubsStore()
 
 const errorMessage = ref<string | null>(null)
 const page = ref(1)
@@ -173,7 +172,7 @@ const columns = computed<TableColumn<UserOverview>[]>(() => [
         disabled: !isImpersonable(row.original),
         onClick: () => startImpersonation(row.original)
       }, () => t('users.impersonate')),
-      achievementsEnabled.value
+      uses('ACHIEVEMENTS')
         ? h(AchievementAdminDialog, { userId: row.original.id, userLabel: row.original.fullname ?? row.original.username })
         : null,
       isInvitable(row.original)

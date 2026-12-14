@@ -118,6 +118,7 @@ import type { AchievementItem, AchievementOverview, Leaderboard } from '~/types/
  */
 definePageMeta({
   help: 'start/achievements',
+  modules: ['ACHIEVEMENTS'],
   middleware: ['authenticated']
 })
 

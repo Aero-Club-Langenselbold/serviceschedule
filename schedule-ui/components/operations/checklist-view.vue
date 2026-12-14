@@ -61,7 +61,7 @@
             :aria-label="$t('operations.checklist.comment')" data-comment @blur="saveComment(item)" @keydown.enter.prevent="saveComment(item)"
           />
           <UButton
-            v-if="!item.defect" icon="i-lucide-triangle-alert" color="error" variant="soft" class="shrink-0"
+            v-if="!item.defect && uses('DEFECTS')" icon="i-lucide-triangle-alert" color="error" variant="soft" class="shrink-0"
             :label="$t('operations.defect.report')" :disabled="busy" data-report-defect @click="openDefect(item)"
           />
         </div>
@@ -70,7 +70,7 @@
         <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
           <span v-if="item.checkedBy">{{ $t('operations.checklist.checkedBy', { name: item.checkedBy.name ?? $t('common.unknownUser'), when: formatWhen(item.checkedAt) }) }}</span>
           <ULink
-            v-if="item.defect" :to="{ path: '/maintenance/defects', query: { defect: item.defect.id } }"
+            v-if="item.defect && uses('DEFECTS')" :to="{ path: '/maintenance/defects', query: { defect: item.defect.id } }"
             class="inline-flex items-center gap-1 font-medium text-error" data-defect-link
           >
             <UIcon name="i-lucide-triangle-alert" class="size-3.5" />
@@ -114,6 +114,7 @@ const emit = defineEmits<{ update: [detail: ChecklistDetail] }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const { uses } = useClubsStore()
 const { statusLabel, statusColor } = useOperations()
 const { formatDay, formatWhen } = useMaintenance()
 

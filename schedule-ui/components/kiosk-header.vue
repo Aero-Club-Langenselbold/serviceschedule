@@ -71,14 +71,14 @@ const { modules } = storeToRefs(useClubsStore())
 
 const operation = useKioskOperation()
 const current = computed(() => operation.value ? kioskOperation(operation.value) : null)
-const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value))
+const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value))
 // no bar of areas in the winch operation: the logo leads back to its start page (the winch book) instead of the tiles
 const areaMenu = computed(() => !current.value || current.value.areaMenu)
-const homePath = computed(() => areaMenu.value ? KIOSK_HOME : kioskStartPath(operation.value, canUseWinch.value))
+const homePath = computed(() => areaMenu.value ? KIOSK_HOME : kioskStartPath(operation.value, canUseWinch.value, modules.value))
 
 const chooseOperation = async (value: KioskOperation) => {
   operation.value = value
-  await navigateTo(kioskStartPath(value, canUseWinch.value))
+  await navigateTo(kioskStartPath(value, canUseWinch.value, modules.value))
 }
 
 const operationItems = computed(() => [availableKioskOperations(modules.value).map(item => ({

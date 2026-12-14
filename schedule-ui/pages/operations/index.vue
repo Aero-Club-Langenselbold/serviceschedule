@@ -135,6 +135,7 @@ onMounted(load)
 
 definePageMeta({
   help: 'operations/checklists',
+  modules: ['CHECKLISTS'],
   middleware: ['authenticated']
 })
 </script>

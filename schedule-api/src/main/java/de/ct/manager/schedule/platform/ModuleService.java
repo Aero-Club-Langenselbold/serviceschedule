@@ -22,8 +22,7 @@ import lombok.extern.slf4j.Slf4j;
  * Switches the modules of the current club. Switching off deletes no data: with the module back everything is there again,
  * except the rights, which the administrators of the club grant anew.
  * <p>
- * The pages of the super administrators for it follow with phase 5 of docs/mandantenfaehigkeit-plan.md. They work for
- * another club than the one of their session, so they have to enter it before a Hibernate session is open.
+ * Super administrators switch the modules of any club: {@code PlatformClubService} enters it first.
  */
 @Slf4j
 @Service
@@ -45,6 +44,20 @@ public class ModuleService {
     public record RevokedRight(String userId, UserPermission permission) {
     }
 
+    /** What {@link #setModules} would take away, without changing anything. */
+    @Transactional(readOnly = true)
+    public List<RevokedRight> rightsLostWith(Set<ClubModule> wanted) {
+        List<RevokedRight> lost = new ArrayList<>();
+        for (TenantMembership membership : membershipRepository.findAll()) {
+            lostBy(membership, wanted).forEach(permission -> lost.add(new RevokedRight(membership.getUser().getId(), permission)));
+        }
+        return lost;
+    }
+
+    private static List<UserPermission> lostBy(TenantMembership membership, Set<ClubModule> wanted) {
+        return membership.getPermissions().stream().filter(permission -> !permission.isGrantable(wanted)).sorted().toList();
+    }
+
     /** Sets the modules the club uses and takes away the rights that administer none of them any more. */
     @Transactional
     public List<RevokedRight> setModules(Set<ClubModule> wanted) {
@@ -59,7 +72,7 @@ public class ModuleService {
 
         List<RevokedRight> revoked = new ArrayList<>();
         for (TenantMembership membership : membershipRepository.findAll()) {
-            List<UserPermission> lost = membership.getPermissions().stream().filter(permission -> !permission.isGrantable(wanted)).sorted().toList();
+            List<UserPermission> lost = lostBy(membership, wanted);
             if (!lost.isEmpty()) {
                 lost.forEach(membership.getPermissions()::remove);
                 membershipRepository.save(membership);

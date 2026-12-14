@@ -14,7 +14,7 @@ Super administrators look after the application, not the club. The role grants n
 - are notified about new entries
 - can reset an [admin access](help:login/admin#lost)
 
-The platform does not show any data of the clubs, such as their members.
+The platform does not show any data of the clubs, such as their members. If you have to help in a club, you can [work as this club](help:settings/super-admin#work-as-club).
 
 You can see whether you hold the role in your user account at the top right and under [My settings](/profile). Others cannot see it, not even on the page {{t:nav.users}}.
 
@@ -42,6 +42,27 @@ The new club starts with all modules and the usual defaults, but without members
 
 The person sets up their [admin access](help:login/admin) through the link. As long as no administrator has logged in, you can repeat the invitation, also for somebody else. After that the club invites further administrators itself. If you enter your own address, you are an administrator of this club at once.
 
+## Switching modules {#modules}
+
+With {{t:platform.modules.button}} you decide which areas a club uses. Everything else is hidden from its members.
+
+1. Switch the modules on or off and save.
+2. If you switch something off, you first see how many members lose which right.
+3. Confirm with {{t:platform.modules.switchOff}}.
+
+The data is kept and is there again once you switch the module back on.
+
+> Lost rights do not come back. An administrator of the club has to grant them again.
+
+## Working as a club {#work-as-club}
+
+With {{t:platform.work.button}} you get the rights of an administrator in this club for up to an hour. You see everything there, including the data of the members. Only use it when the club needs your help.
+
+- The bottom of the page always shows which club you are working as. {{t:platform.work.leave}} takes you back to the platform.
+- Every access is logged. The administrators of the club see this in their settings.
+- What you add during this time may appear in the club without your name if you are not a member there.
+- Personal things such as trophies, kiosk PIN and admin access are not available meanwhile.
+
 ## Granting the role {#grant}
 
 On the tab {{t:platform.tabs.admins}} you appoint further super administrators by their e-mail address. They need to have an account already.
@@ -56,4 +77,4 @@ Super administrators cannot be deleted, and nobody can impersonate them. {{t:pla
 
 ## Log {#log}
 
-The tab {{t:platform.tabs.log}} shows who added, renamed, disabled or enabled a club, invited a first administrator or granted the role, and when. Entries cannot be deleted.
+The tab {{t:platform.tabs.log}} shows who added, renamed, disabled or enabled a club, changed its modules, worked as a club, invited a first administrator or granted the role, and when. The single accesses while working as a club are only in the [log of the club](help:settings/administration#log). Entries cannot be deleted.

@@ -18,7 +18,7 @@ So sehen Mitglieder deinen Verein, auch schon auf der Anmeldeseite:
 
 Name und Farbe gelten nach {{t:settings.save}}, Bilder sofort nach dem Auswählen. {{t:settings.club.removePicture}} stellt das mitgelieferte Bild wieder her.
 
-Unter {{t:settings.club.modules}} siehst du, welche Bereiche dein Verein nutzt. Ändern können das nur die Betreiber der Anwendung.
+Unter {{t:settings.club.modules}} siehst du, welche Bereiche dein Verein nutzt. Alles andere ist ausgeblendet. Ändern können das nur die Super-Admins, also die Betreiber der Anwendung.
 
 ## Anmeldung über Vereinsflieger {#vereinsflieger}
 
@@ -48,3 +48,9 @@ Mit {{t:users.add.adminTitle}} machst du jemanden neu zum Administrator. Die Per
 ## Alarmanlage {#common}
 
 Mit diesem Passwort schickt die Alarmanlage ihre Meldungen. Ändere es nur zusammen mit der Anlage.
+
+## Protokoll {#log}
+
+Super-Admins sehen normalerweise keine Daten deines Vereins. Zum Helfen können sie aber für höchstens eine Stunde als dein Verein arbeiten. Unter {{t:settings.clubLog.title}} steht, wann das war, wer es war und welche Module geändert wurden. Schaltest du {{t:settings.clubLog.requests}} ein, siehst du jeden Zugriff aus dieser Zeit.
+
+Verliert jemand ein Recht, weil ein Modul abgeschaltet wurde, steht das ebenfalls hier.

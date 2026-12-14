@@ -62,6 +62,20 @@ public class UserDetailsImpl implements UserDetails {
                 .toList());
     }
 
+    /** A super administrator working as the current club: its administrator, without the platform and whatever they are in the club themselves. */
+    public static UserDetailsImpl clubWorker(UserDetailsImpl user) {
+        return clubWorker(user.getId(), user.getUsername(), user.getPassword());
+    }
+
+    public static UserDetailsImpl clubWorker(User user) {
+        return clubWorker(user.getId(), user.getUsername(), user.getPassword());
+    }
+
+    private static UserDetailsImpl clubWorker(String id, String username, String password) {
+        return new UserDetailsImpl(id, username, password,
+                List.of(new SimpleGrantedAuthority(UserRole.ROLE_USER.name()), new SimpleGrantedAuthority(UserRole.ROLE_ADMIN.name())));
+    }
+
     /** A super administrator who is no member of the club: no rights in it, and no data of it either. */
     public boolean isPlatformOnly() {
         return !authorities.isEmpty() && authorities.stream().allMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));

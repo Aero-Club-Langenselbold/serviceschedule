@@ -42,16 +42,7 @@ export const isIsoDay = (value: unknown): value is string => typeof value === 's
  */
 export const useStatistics = () => {
     const { t, locale } = useI18n()
-    const userStore = useUserStore()
-    const { canManageOperations, canManageMaintenance, canManageChecklists, canManageAlarm, canManageSchedule } = storeToRefs(userStore)
-
-    const areas = computed(() => STATISTICS_AREAS.filter(area => ({
-        operations: canManageOperations.value,
-        maintenance: canManageMaintenance.value,
-        defects: canManageChecklists.value,
-        alarm: canManageAlarm.value,
-        schedule: canManageSchedule.value
-    })[area]))
+    const { statisticsAreas: areas } = storeToRefs(useUserStore())
 
     /** GET /statistics/{endpoint} for the period; never throws (see useAPI). */
     const load = <T>(endpoint: string, period: StatisticsPeriod, extra: Record<string, string> = {}) => {

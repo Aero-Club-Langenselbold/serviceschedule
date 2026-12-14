@@ -24,6 +24,8 @@ public class JwtResponse {
     private String impersonator;
     // signed in through the kiosk mode: a plain member limited to maintenance and operations
     private boolean kiosk;
+    // a super administrator working as this club, also while they work as one of its members
+    private boolean asClub;
     // only instead of a session: the clubs to choose from when the account belongs to several
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<Choice> tenants;
@@ -50,6 +52,13 @@ public class JwtResponse {
                                 authorities.stream().filter(authority -> authority.startsWith(PERMISSION_PREFIX)).toList(),
                                 impersonator,
                                 userDetails.isKiosk(),
+                                false,
                                 null);
+    }
+
+    public static JwtResponse ofClubWork(String token, UserDetailsImpl userDetails, String impersonator) {
+        JwtResponse response = of(token, userDetails, impersonator);
+        response.setAsClub(true);
+        return response;
     }
 }

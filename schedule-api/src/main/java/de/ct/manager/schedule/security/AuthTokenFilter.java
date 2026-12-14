@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import de.ct.manager.schedule.platform.PlatformAudit;
+import de.ct.manager.schedule.security.JwtUtils.ClubWork;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
@@ -45,18 +47,24 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     private static final List<String> SIGN_IN_PATHS = List.of("/auth/", "/public/");
     private static final List<String> SESSION_PATHS = List.of("/auth/tenants", "/auth/switch-tenant/");
 
+    /** What the pages ask by themselves and only concerns the own session, so it is not noted while working as a club. */
+    private static final List<String> NOT_NOTED = List.of("GET /notifications", "GET /achievements/unseen", "GET /tenant/current", "GET /maintenance/winch/access",
+            "POST /platform/impersonation/stop");
+
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
     private final Tenants tenants;
+    private final PlatformAudit audit;
 
-    public AuthTokenFilter(JwtUtils jwtUtils, UserDetailsService userDetailsService, Tenants tenants) {
+    public AuthTokenFilter(JwtUtils jwtUtils, UserDetailsService userDetailsService, Tenants tenants, PlatformAudit audit) {
+        this.audit = audit;
         this.jwtUtils = jwtUtils;
         this.userDetailsService = userDetailsService;
         this.tenants = tenants;
     }
 
     /** A signed in user with the club their session works in, {@code null} for a session of the platform only. */
-    private record Session(UserDetailsImpl user, String tenantId) {
+    private record Session(UserDetailsImpl user, String tenantId, ClubWork work) {
     }
 
     @Override
@@ -81,6 +89,10 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         }
 
         if (session != null) {
+            if (session.work() != null) {
+                // before the request: without the note in the log nobody gets at the data of a club
+                note(session, request.getMethod(), path);
+            }
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     session.user(), null, session.user().getAuthorities());
             authentication.setDetails(session.user());
@@ -92,6 +104,15 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             // the alarm system signs in with its passphrase, AlarmPassphraseFilter has set its club
             filterChain.doFilter(request, response);
         }
+    }
+
+    private void note(Session session, String method, String path) {
+        if (NOT_NOTED.contains(method + " " + path)) {
+            return;
+        }
+        String superAdmin = session.work().superAdmin();
+        String member = session.user().getUsername();
+        audit.recordRequest(superAdmin, session.tenantId(), method, path, member.equals(superAdmin) ? null : member);
     }
 
     /** A club that does not exist (any more) is none, nobody gets into it. */
@@ -119,6 +140,13 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         }
         boolean kiosk = jwtUtils.isKioskToken(jwt);
         boolean impersonated = jwtUtils.getImpersonatorFromJwtToken(jwt) != null;
+        ClubWork work = jwtUtils.getClubWork(jwt);
+        if (work != null) {
+            UserDetailsImpl superAdmin = superAdminOf(work, tenantId, jwtUtils.getLoginMethod(jwt));
+            if (!impersonated) {
+                return new Session(UserDetailsImpl.clubWorker(superAdmin), tenantId, work);
+            }
+        }
         UserDetailsImpl user;
         try (var club = TenantContext.enter(tenants.isActive(tenantId) ? tenantId : null)) {
             user = (UserDetailsImpl) userDetailsService.loadUserByUsername(jwtUtils.getUserNameFromJwtToken(jwt));
@@ -128,7 +156,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             if (withoutPlatform) {
                 throw new NoMembershipException(user.getUsername());
             }
-            return new Session(user, null);
+            return new Session(user, null, null);
         }
         if (kiosk) {
             // kiosk sessions keep only the rights of a plain member, whatever the user holds
@@ -137,7 +165,19 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             // working as another user never carries the platform role, even if the user got it meanwhile
             user = UserDetailsImpl.withoutSuperAdmin(user);
         }
-        return new Session(user, tenantId);
+        return new Session(user, tenantId, work);
+    }
+
+    /** Whoever works as a club still has to be super administrator, in a session that could open the platform. */
+    private UserDetailsImpl superAdminOf(ClubWork work, String tenantId, LoginMethod loginMethod) {
+        UserDetailsImpl user;
+        try (var club = TenantContext.enter(null)) {
+            user = (UserDetailsImpl) userDetailsService.loadUserByUsername(work.superAdmin());
+        }
+        if (!user.isPlatformOnly() || !tenants.isActive(tenantId) || isOfOneClub(loginMethod)) {
+            throw new NoMembershipException(work.superAdmin());
+        }
+        return user;
     }
 
     /** Like {@link MembershipService#isPlatformWithheld(LoginMethod)}. */

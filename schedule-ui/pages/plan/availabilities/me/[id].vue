@@ -238,6 +238,7 @@ watchEffect(() => {
 
 definePageMeta({
   help: 'schedules/availabilities',
+  modules: ['SCHEDULE'],
   middleware: ['authenticated']
 })
 </script>

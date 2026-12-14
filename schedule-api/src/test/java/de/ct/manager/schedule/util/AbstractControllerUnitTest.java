@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import de.ct.manager.schedule.authentication.AccountClubs;
 import de.ct.manager.schedule.authentication.ClubSignInService;
 import de.ct.manager.schedule.participant.ParticipantRepository;
+import de.ct.manager.schedule.platform.PlatformAudit;
 import de.ct.manager.schedule.plugins.vf.VFApiKeyStore;
 import de.ct.manager.schedule.plugins.vf.VFConnector;
 import de.ct.manager.schedule.security.AuthEntryPointJwt;
@@ -90,6 +91,9 @@ public abstract class AbstractControllerUnitTest {
 
     @MockitoBean
     protected Tenants tenants;
+
+    @MockitoBean
+    protected PlatformAudit platformAudit;
 
     @BeforeEach
     void mockTheClub() {

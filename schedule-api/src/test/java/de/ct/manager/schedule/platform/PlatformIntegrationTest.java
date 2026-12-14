@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.platform;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +19,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
@@ -38,6 +41,8 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private JwtUtils jwtUtils;
+    @Autowired
+    private Tenants tenants;
 
     private String originalName;
 
@@ -49,6 +54,8 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        tenants.setModules(TestTenant.ID, EnumSet.allOf(ClubModule.class));
+        jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         jdbcTemplate.update("DELETE FROM platform_audit_log");
         jdbcTemplate.update("DELETE FROM tenant_invitation");
         for (String table : List.of("common_settings", "member_status", "winch_book_setting", "winch_rope", "winch_incident_question", "winch_incident_type", "winch_logbook_text")) {
@@ -270,6 +277,134 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         String impersonated = json(call(HttpMethod.POST, "user/1234/impersonate", admin(), null)).get("token").asString();
         jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE id = '1234'");
         Assertions.assertThat(json(call(HttpMethod.GET, path, impersonated, null)).get("platformRoleWithheld").asBoolean()).isFalse();
+    }
+
+    private JsonNode workAs(String club, String token) {
+        return json(call(HttpMethod.POST, "platform/tenants/" + club + "/impersonate", token, null));
+    }
+
+    private static String tokenOf(JsonNode session) {
+        return session.get("token").asString();
+    }
+
+    /** The log as the administrators of the first club read it: action, details, method and path. */
+    private List<String> clubLog(boolean requests) {
+        return json(call(HttpMethod.GET, "tenant/current/audit-log?size=100&requests=" + requests, admin(), null)).get("content").valueStream()
+                .map(entry -> String.join(" ", entry.get("action").asString(), entry.get("method").asString("-"), entry.get("path").asString("-"), entry.get("details").asString("-")))
+                .toList();
+    }
+
+    @Test
+    void testWorkingAsAClubIsNotedAndEndsWhereItBegan() {
+        // a super administrator who is no administrator of the club
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE username = ?", USER);
+        String member = token(USER, LoginMethod.ADMIN);
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/page", member, null));
+
+        JsonNode session = workAs(TestTenant.ID, member);
+        Assertions.assertThat(session.get("asClub").asBoolean()).isTrue();
+        Assertions.assertThat(session.get("roles").valueStream().map(JsonNode::asString)).containsExactlyInAnyOrder("ROLE_USER", "ROLE_ADMIN");
+        String token = tokenOf(session);
+        json(call(HttpMethod.GET, "user/page?search=secret", token, null));
+        json(call(HttpMethod.GET, "notifications", token, null));
+        // no platform, no other clubs and nobody's way in
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "platform/tenants", token, null));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "auth/tenants", token, null));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.POST, "auth/switch-tenant/" + TestTenant.ID, token, null));
+        Assertions.assertThat(json(call(HttpMethod.GET, "user/me/settings", token, null)).get("platformRoleWithheld").asBoolean()).isFalse();
+
+        JsonNode back = json(call(HttpMethod.POST, "platform/impersonation/stop", token, null));
+        Assertions.assertThat(back.get("asClub").asBoolean()).isFalse();
+        Assertions.assertThat(back.get("roles").valueStream().map(JsonNode::asString)).containsExactlyInAnyOrder("ROLE_USER", "ROLE_SUPER_ADMIN");
+        Assertions.assertThat(jwtUtils.getTenantFromJwtToken(tokenOf(back))).isEqualTo(TestTenant.ID);
+        Assertions.assertThat(jwtUtils.getLoginMethod(tokenOf(back))).isEqualTo(LoginMethod.ADMIN);
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/impersonation/stop", tokenOf(back), null));
+
+        // the search is not kept, what the pages ask by themselves neither
+        Assertions.assertThat(clubLog(true)).containsExactly("CLUB_LEFT - - -", "CLUB_REQUEST GET /user/me/settings -",
+                "CLUB_REQUEST POST /auth/switch-tenant/" + TestTenant.ID + " -", "CLUB_REQUEST GET /auth/tenants -", "CLUB_REQUEST GET /platform/tenants -",
+                "CLUB_REQUEST GET /user/page -", "CLUB_ENTERED - - -");
+        Assertions.assertThat(clubLog(false)).containsExactly("CLUB_LEFT - - -", "CLUB_ENTERED - - -");
+        // the platform does not show what happened inside
+        Assertions.assertThat(log()).containsExactly("CLUB_LEFT ", "CLUB_ENTERED ");
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "tenant/current/audit-log", tokenOf(back), null));
+    }
+
+    @Test
+    void testOnlyActiveClubsAndOnlySuperAdministrators() {
+        String id = create();
+        expect(HttpStatus.NOT_FOUND, call(HttpMethod.POST, "platform/tenants/unknown/impersonate", admin(), null));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.POST, "platform/tenants/" + id + "/impersonate", token(USER, LoginMethod.ADMIN), null));
+
+        // from the platform without a club and back again; the data of the first club stays out of reach
+        String platform;
+        try (var club = TenantContext.enter(null)) {
+            platform = token(SUPER, LoginMethod.ADMIN);
+        }
+        String token = tokenOf(workAs(id, platform));
+        Assertions.assertThat(json(call(HttpMethod.GET, "tenant/current", token, null)).get("slug").asString()).isEqualTo("second-club");
+        Assertions.assertThat(json(call(HttpMethod.GET, "user/page", token, null)).get("content")).isEmpty();
+        expect(HttpStatus.NOT_FOUND, call(HttpMethod.DELETE, "user/1234", token, null));
+        Assertions.assertThat(jwtUtils.getTenantFromJwtToken(tokenOf(json(call(HttpMethod.POST, "platform/impersonation/stop", token, null))))).isEmpty();
+
+        // who loses the role, or the club its members, is out at once
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/page", token, null));
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE username = ?", SUPER);
+        json(call(HttpMethod.PUT, "platform/tenants/" + id + "/status", admin(), Map.of("active", false)));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/page", token, null));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants/" + id + "/impersonate", admin(), null));
+    }
+
+    @Test
+    void testWorkingAsAMemberOfTheClubIsNotedToo() {
+        String token = tokenOf(workAs(TestTenant.ID, admin()));
+        JsonNode member = json(call(HttpMethod.POST, "user/1234/impersonate", token, null));
+        Assertions.assertThat(member.get("asClub").asBoolean()).isTrue();
+        Assertions.assertThat(member.get("username").asString()).isEqualTo(USER);
+        json(call(HttpMethod.GET, "plan/mine", tokenOf(member), null));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/page", tokenOf(member), null));
+
+        JsonNode club = json(call(HttpMethod.POST, "user/impersonation/stop", tokenOf(member), null));
+        Assertions.assertThat(club.get("asClub").asBoolean()).isTrue();
+        Assertions.assertThat(club.get("username").asString()).isEqualTo(SUPER);
+        json(call(HttpMethod.GET, "user/page", tokenOf(club), null));
+        json(call(HttpMethod.POST, "platform/impersonation/stop", tokenOf(club), null));
+        Assertions.assertThat(clubLog(true)).contains("CLUB_REQUEST GET /plan/mine " + USER);
+    }
+
+    @Test
+    void testModulesAreSwitchedWithAPreviewOfTheRightsLost() {
+        jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_ALARM_MANAGE'), ('1234', 'PERMISSION_MEMBER_MANAGE')");
+        List<String> wanted = EnumSet.complementOf(EnumSet.of(ClubModule.ALARM)).stream().map(Enum::name).toList();
+        String path = "platform/tenants/" + TestTenant.ID + "/modules";
+        JsonNode lost = json(call(HttpMethod.POST, path + "/preview", admin(), Map.of("modules", wanted)));
+        Assertions.assertThat(lost.toString()).isEqualTo("[{\"permission\":\"PERMISSION_ALARM_MANAGE\",\"members\":1}]");
+        Assertions.assertThat(tenants.modules(TestTenant.ID)).contains(ClubModule.ALARM);
+
+        JsonNode clubs = json(call(HttpMethod.PUT, path, admin(), Map.of("modules", wanted))).get("clubs");
+        Assertions.assertThat(clubs.get(0).get("modules").valueStream().map(JsonNode::asString)).containsExactlyInAnyOrderElementsOf(wanted);
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT permission FROM tenant_membership_permission WHERE membership_id = '1234'", String.class))
+                .containsExactly("PERMISSION_MEMBER_MANAGE");
+        // who lost the right is only told to the club
+        Assertions.assertThat(log()).containsExactly("MODULES_CHANGED -ALARM");
+        Assertions.assertThat(clubLog(false)).containsExactlyInAnyOrder("MODULES_CHANGED - - -ALARM", "RIGHT_REVOKED - - " + USER + " PERMISSION_ALARM_MANAGE");
+        // the same once more changes nothing
+        json(call(HttpMethod.PUT, path, admin(), Map.of("modules", wanted)));
+        Assertions.assertThat(log()).hasSize(1);
+
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.PUT, path, admin(), Map.of("modules", List.of("UNKNOWN"))));
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.PUT, path, admin(), Map.of()));
+        expect(HttpStatus.NOT_FOUND, call(HttpMethod.PUT, "platform/tenants/unknown/modules", admin(), Map.of("modules", wanted)));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.PUT, path, token(USER, LoginMethod.ADMIN), Map.of("modules", wanted)));
+    }
+
+    @Test
+    void testTheModulesOfAnotherClubAreSwitchedWithoutTouchingTheOwn() {
+        String id = create();
+        json(call(HttpMethod.PUT, "platform/tenants/" + id + "/modules", admin(), Map.of("modules", List.of("SCHEDULE"))));
+        Assertions.assertThat(tenants.modules(id)).containsExactly(ClubModule.SCHEDULE);
+        Assertions.assertThat(tenants.modules(TestTenant.ID)).hasSize(ClubModule.values().length);
     }
 
     /** Without a club in the session. */

@@ -39,7 +39,7 @@ export default defineI18nLocale(async locale => {
       },
       permissionDenied: {
         title: 'Permission Denied',
-        description: 'You do not have permission to access this page.',
+        description: 'You do not have permission to access this page, or your club does not use this area.',
         back: 'Back to home'
       },
       help: {
@@ -349,6 +349,7 @@ export default defineI18nLocale(async locale => {
         maintenance: {
           menu: 'Maintenance',
           overview: 'Aircraft & tasks',
+          equipment: 'Aircraft & equipment',
           templates: 'Task templates',
           schedule: 'Workshop schedule',
           inventory: 'Inventory',
@@ -750,11 +751,16 @@ export default defineI18nLocale(async locale => {
           removePicture: 'Remove',
           nameTaken: 'Another club already has this name.',
           modules: 'Modules',
-          modulesHint: 'What your club uses. Only the operators of the application can change it.',
+          modulesHint: 'What your club uses. Everything else is hidden. Only super administrators can change it.',
           moduleNames: {
             SCHEDULE: 'Service plans', MAINTENANCE: 'Maintenance', DEFECTS: 'Defect book', LOGBOOK: 'Logbook', INVENTORY: 'Inventory', CHECKLISTS: 'Checklists',
             WINCH: 'Winch book', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
           }
+        },
+        clubLog: {
+          title: 'Log',
+          description: 'What super administrators changed about this club and when they worked as your club.',
+          requests: 'Show every access'
         },
         admins: {
           title: 'Administrators',
@@ -898,7 +904,8 @@ export default defineI18nLocale(async locale => {
         title: 'Maintenance',
         description: 'Aircraft, vehicles and equipment in the workshop, their tasks and reported defects.',
         empty: 'No aircraft or equipment yet.',
-        emptyAdmin: 'Add the first aircraft or equipment to plan its tasks.',
+        equipmentDescription: 'Aircraft, vehicles and equipment of the club.',
+        emptyAdmin: 'Add the first aircraft or equipment.',
         categories: { AIRCRAFT: 'Aircraft', VEHICLE: 'Vehicle', OTHER: 'Other equipment' },
         categoryGroups: { AIRCRAFT: 'Aircraft', VEHICLE: 'Vehicles', OTHER: 'Other equipment' },
         loadError: 'Data could not be loaded',
@@ -1789,6 +1796,44 @@ export default defineI18nLocale(async locale => {
           description: 'You look after the platform: clubs, super administrators and the bug list of all members. The role gives you no additional rights in the club.',
           withheld: 'Your account holds this role, but not in this session. Log out and log in again with your admin access to use it.'
         },
+        work: {
+          button: 'Work as club',
+          title: 'Work as "{name}"',
+          description: 'For up to an hour you get the rights of an administrator of this club and see everything there, including the data of its members. Only use this when the club needs your help.',
+          logHint: 'Every access is logged. The administrators of the club see the log in their settings.',
+          start: 'Start now',
+          banner: 'You are working as "{name}".',
+          logged: 'Every access is logged.',
+          leave: 'Stop',
+          error: 'You cannot work as this club right now.',
+          leaveError: 'Stopping did not work. Log out and in again.'
+        },
+        modules: {
+          button: 'Modules',
+          title: 'Modules of "{name}"',
+          description: 'What the club does not use is hidden from all its members. Members, users, settings and the bug list are always there.',
+          confirm: 'You are switching off: {modules}.',
+          lostRights: 'Members lose these rights:',
+          lostRight: '{right}: no member | {right}: 1 member | {right}: {count} members',
+          notGivenBack: 'The rights do not come back when you switch the module on again. An administrator of the club has to grant them anew.',
+          dataStays: 'The data is kept and is there again once the module is switched on.',
+          back: 'Back',
+          switchOff: 'Switch off',
+          saved: 'The modules of {name} are saved.',
+          error: 'The modules could not be changed.',
+          hints: {
+            SCHEDULE: 'Assigning services, availabilities, my services',
+            MAINTENANCE: 'Task boards, templates and workshop schedule',
+            DEFECTS: 'Report defects and work on them',
+            LOGBOOK: 'Document repairs and maintenance',
+            INVENTORY: 'Consumables and spare parts',
+            CHECKLISTS: 'Lists for the start and end of operations',
+            WINCH: 'Launches, incidents and winch training',
+            ALARM: 'Events of the alarm system',
+            STATISTICS: 'Evaluations of the areas in use',
+            ACHIEVEMENTS: 'Awards for members'
+          }
+        },
         clubs: {
           add: 'Add club',
           rename: 'Rename',
@@ -1850,6 +1895,9 @@ export default defineI18nLocale(async locale => {
           date: 'Time',
           action: 'Action',
           details: 'Details',
+          modulesOn: 'on: {modules}',
+          modulesOff: 'off: {modules}',
+          asMember: 'as {name}',
           actor: 'Super administrator',
           loadError: 'The log could not be loaded.',
           actions: {
@@ -1859,7 +1907,12 @@ export default defineI18nLocale(async locale => {
             CLUB_ENABLED: 'Club enabled',
             ADMIN_INVITED: 'First administrator invited',
             SUPER_ADMIN_GRANTED: 'Super administrator appointed',
-            SUPER_ADMIN_REVOKED: 'Super administrator revoked'
+            SUPER_ADMIN_REVOKED: 'Super administrator revoked',
+            CLUB_ENTERED: 'Worked as the club: start',
+            CLUB_LEFT: 'Worked as the club: end',
+            CLUB_REQUEST: 'Access',
+            MODULES_CHANGED: 'Modules changed',
+            RIGHT_REVOKED: 'Right lost'
           }
         }
       },

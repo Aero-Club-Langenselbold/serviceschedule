@@ -46,6 +46,40 @@ test.describe('Plattform', () => {
     await expect(page).toHaveURL(/tab=log/)
   })
 
+  test('schaltet Module nach einem Blick auf die Folgen ab', async ({ page, api, loginAs }) => {
+    await loginAs('super')
+    await page.goto('/platform')
+    await page.locator('[data-club="t1"]').getByRole('button', { name: 'Module' }).click()
+    await page.getByRole('switch', { name: 'Dienstpläne' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.locator('[data-modules-preview]')).toContainText('Dienstpläne verwalten: 2 Mitglieder')
+    expect(api.sent('PUT', '/platform/tenants/t1/modules')).toHaveLength(0)
+    await page.getByRole('button', { name: 'Abschalten' }).click()
+    await expect(toast(page, 'Die Module von Segelflugverein sind gespeichert')).toBeVisible()
+    expect(api.sent('PUT', '/platform/tenants/t1/modules')[0]!.body.modules).not.toContain('SCHEDULE')
+  })
+
+  test('arbeitet als Verein und kehrt auf die Plattform zurück', async ({ page, loginAs }) => {
+    await loginAs('super')
+    await page.goto('/platform')
+    await page.locator('[data-club="t1"]').getByRole('button', { name: 'Als Verein arbeiten' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Jeder Zugriff wird protokolliert')
+    await page.getByRole('button', { name: 'Jetzt starten' }).click()
+    const banner = page.locator('[data-club-work]')
+    await expect(banner).toContainText('Du arbeitest als „Segelflugverein“')
+    await expectPath(page, '/')
+
+    await page.goto('/members/list')
+    await expect(page.getByText('anna@example.org').first()).toBeVisible()
+    await page.goto('/platform')
+    await expectPath(page, '/permission-denied')
+
+    await banner.getByRole('button', { name: 'Beenden' }).click()
+    await expectPath(page, '/platform')
+    await expect(page.locator('[data-club="t1"]')).toBeVisible()
+    await expect(banner).toHaveCount(0)
+  })
+
   test('ist für andere gesperrt, die eigene Rolle steht im Kontomenü', async ({ page, loginAs }) => {
     await loginAs('super')
     await page.goto('/')

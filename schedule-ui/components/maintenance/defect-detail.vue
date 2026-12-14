@@ -36,26 +36,28 @@
             <dt class="text-xs text-muted">{{ $t('maintenance.defect.aircraft') }}</dt>
             <dd class="flex items-center justify-between gap-2">
               <span class="truncate font-medium text-highlighted">{{ defect.aircraftLabel }}</span>
-              <UButton :to="`/maintenance/${defect.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
+              <UButton v-if="uses('MAINTENANCE')" :to="`/maintenance/${defect.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
             </dd>
           </div>
         </dl>
 
-        <div v-if="defect.task" class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3">
-          <UIcon name="i-lucide-square-kanban" class="size-5 shrink-0 text-primary" />
-          <NuxtLink :to="`/maintenance/${defect.aircraftId}?task=${defect.task.id}`" class="min-w-0 flex-1 truncate font-medium text-highlighted hover:underline">
-            {{ $t('maintenance.defect.task') }}: {{ defect.task.title }}
-          </NuxtLink>
-          <UBadge :color="statusColor(defect.task.status)" variant="subtle">{{ statusLabel(defect.task.status) }}</UBadge>
-        </div>
-        <UButton
-          v-else-if="canManage && !locked && isDefectOpen(defect)"
-          color="neutral" variant="outline" size="sm" icon="i-lucide-square-plus" :label="$t('maintenance.defect.createTask')"
-          :to="`/maintenance/${defect.aircraftId}?newTaskFor=${defect.id}`"
-        />
+        <template v-if="uses('MAINTENANCE')">
+          <div v-if="defect.task" class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3">
+            <UIcon name="i-lucide-square-kanban" class="size-5 shrink-0 text-primary" />
+            <NuxtLink :to="`/maintenance/${defect.aircraftId}?task=${defect.task.id}`" class="min-w-0 flex-1 truncate font-medium text-highlighted hover:underline">
+              {{ $t('maintenance.defect.task') }}: {{ defect.task.title }}
+            </NuxtLink>
+            <UBadge :color="statusColor(defect.task.status)" variant="subtle">{{ statusLabel(defect.task.status) }}</UBadge>
+          </div>
+          <UButton
+            v-else-if="canManage && !locked && isDefectOpen(defect)"
+            color="neutral" variant="outline" size="sm" icon="i-lucide-square-plus" :label="$t('maintenance.defect.createTask')"
+            :to="`/maintenance/${defect.aircraftId}?newTaskFor=${defect.id}`"
+          />
+        </template>
 
         <!-- work on the defect documented in the logbook (n:m) -->
-        <section class="space-y-2" data-defect-logbook>
+        <section v-if="uses('LOGBOOK')" class="space-y-2" data-defect-logbook>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.entriesOfDefect') }}</h3>
             <UButton
@@ -75,7 +77,7 @@
           <p v-else class="text-sm text-muted">{{ $t('maintenance.logbook.noEntriesOfDefect') }}</p>
         </section>
 
-        <MaintenanceMaterialUsage :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :aircraft-category="defect.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
+        <MaintenanceMaterialUsage v-if="uses('INVENTORY')" :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :aircraft-category="defect.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
 
         <UAlert
           v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check"
@@ -187,6 +189,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
+const { uses } = useClubsStore()
 const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, statusLabel, statusColor, formatDay, formatWhen } = useMaintenance()
 
 const detail = ref<DefectDetail | null>(null)
@@ -220,6 +223,9 @@ const load = async () => {
 /** The logbook entries documenting the defect, latest first. */
 const loadLogbook = async (defectId: string) => {
   logbook.value = []
+  if (!uses('LOGBOOK')) {
+    return
+  }
   const { data } = await useAPI<Page<LogbookEntry>>(`/maintenance/logbook?defectId=${defectId}&size=50`, { method: 'GET' })
   logbook.value = data.value?.content ?? []
 }

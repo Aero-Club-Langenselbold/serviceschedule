@@ -53,6 +53,7 @@ onMounted(async () => {
 
 definePageMeta({
   layout: false,
+  modules: ['CHECKLISTS'],
   middleware: ['authenticated']
 })
 </script>

@@ -22,7 +22,7 @@ class PlatformClubServiceUnitTest {
     void testNoFurtherClubUntilTheInstallationIsReleasedForIt() {
         Tenants tenants = mock(Tenants.class);
         when(tenants.all()).thenReturn(List.of());
-        PlatformClubService service = new PlatformClubService(tenants, null, null, null, null, null, null, null, null, null, null, false);
+        PlatformClubService service = new PlatformClubService(tenants, null, null, null, null, null, null, null, null, null, null, null, false);
 
         Assertions.assertThat(service.list(LoginMethod.ADMIN).creation()).isEqualTo(Creation.LOCKED);
         Assertions.assertThatThrownBy(() -> service.create(new NewClub("Club", "Club", "club"), "super@test.de", LoginMethod.ADMIN))

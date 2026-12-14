@@ -88,6 +88,7 @@ watchEffect(() => {
 
 definePageMeta({
   help: 'alarm/log',
+  modules: ['ALARM'],
   middleware: ['authenticated', 'alarm-admin']
 })
 </script>

@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { ClubModule } from '~/composables/useModules'
 
 /** How a club presents itself; brandingVersion changes with it, so the cached pictures are loaded anew. */
 export interface ClubBranding {
@@ -42,6 +43,8 @@ export const useClubsStore = defineStore('clubs', () => {
   // the club of the session; null while unknown and without one
   const profile = ref<ClubProfile | null>(null)
   const modules = computed(() => profile.value?.modules ?? null)
+  /** Whether the club of the session uses one of the modules; also while they are unknown, the backend decides anyway. */
+  const uses = (...wanted: ClubModule[]) => usesOneOf(modules.value, wanted)
   // the club chosen on a page before the sign in
   const chosen = ref<string | null>(null)
 
@@ -62,13 +65,25 @@ export const useClubsStore = defineStore('clubs', () => {
 
   /** The clubs to change between: not in kiosk sessions and not while working as somebody else. */
   async function fetchOwn() {
-    const { isLoggedIn, isKiosk, isImpersonating } = useUserStore()
-    if (!isLoggedIn || isKiosk || isImpersonating) {
+    const { isLoggedIn, isKiosk, isImpersonating, isAsClub } = useUserStore()
+    if (!isLoggedIn || isKiosk || isImpersonating || isAsClub) {
       own.value = []
       return
     }
     const { data, error } = await useAPI<OwnClub[]>('/auth/tenants', { method: 'GET' })
     own.value = !error.value && Array.isArray(data.value) ? data.value : []
+  }
+
+  /** Makes sure that the profile is the one of the club of the session, remembered or asked for. */
+  async function ensureProfile() {
+    const club = clubOfToken(useUserStore().session?.token)
+    if (!club || profile.value?.id === club) {
+      return
+    }
+    profile.value = rememberedProfile(club)
+    if (!profile.value) {
+      await fetchProfile()
+    }
   }
 
   /** Until the answer is there the one of the last time is shown, so the colours do not change at every start. */
@@ -86,5 +101,5 @@ export const useClubsStore = defineStore('clubs', () => {
     rememberProfile(value)
   }
 
-  return { clubs, own, profile, modules, chosen, branding, several, current, fetchClubs, fetchOwn, fetchProfile, setProfile }
+  return { clubs, own, profile, modules, uses, chosen, branding, several, current, fetchClubs, fetchOwn, fetchProfile, ensureProfile, setProfile }
 })

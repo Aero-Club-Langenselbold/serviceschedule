@@ -7,7 +7,7 @@ audience: member
 ---
 ## Menü {#menu}
 
-Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts oben. Du siehst nur, was du auch nutzen kannst. Das Vereinslogo links oben führt immer zur Startseite mit den Kacheln.
+Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts oben. Du siehst nur, was dein Verein nutzt und was du öffnen darfst. Deshalb fehlen dir vielleicht einige der folgenden Einträge. Das Vereinslogo links oben führt immer zur Startseite mit den Kacheln.
 
 - {{t:nav.schedules}}: [Verfügbarkeiten eintragen](help:schedules/availabilities) und [deine Dienste](help:schedules/my-services)
 - {{t:nav.maintenance.menu}}: [Flugzeuge und Aufgaben](help:maintenance/overview), [Mängelbuch](help:maintenance/defects), [Logbuch](help:maintenance/logbook), [Werkstattplan](help:maintenance/schedule) und [Inventar](help:maintenance/inventory)
@@ -29,4 +29,4 @@ Das Fragezeichen öffnet die Hilfe neben der Seite. Was du gerade eingibst, blei
 
 ## Zugang verweigert {#denied}
 
-Erscheint {{t:permissionDenied.title}}, fehlt dir für diese Seite ein Recht. Brauchst du es, wende dich an einen Administrator.
+Erscheint {{t:permissionDenied.title}}, fehlt dir für diese Seite ein Recht, oder dein Verein nutzt diesen Bereich nicht. Brauchst du ihn, wende dich an einen Administrator.
