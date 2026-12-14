@@ -256,6 +256,8 @@ const downloadPdf = async (id: string) => {
   }
 }
 
+const { profile } = storeToRefs(useClubsStore())
+
 const downloadCsv = async (id: string) => {
   errorMessage.value = null
   successMessage.value = null
@@ -281,7 +283,7 @@ const downloadCsv = async (id: string) => {
       const blob = new Blob([isoEncodedContent], { type: 'text/csv;charset=ISO-8859-1' })
       const link = document.createElement('a')
       link.href = window.URL.createObjectURL(blob)
-      link.download = `${service.servicename}.csv`
+      link.download = `${[profile.value?.shortName, service.servicename].filter(Boolean).join(' - ')}.csv`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)

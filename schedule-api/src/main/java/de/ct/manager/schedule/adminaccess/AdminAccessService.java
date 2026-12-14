@@ -41,6 +41,7 @@ import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
 import de.ct.manager.schedule.tenant.InClub;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.util.AppName;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.TenantMembership;
 import de.ct.manager.schedule.user.User;
@@ -89,7 +90,7 @@ public class AdminAccessService {
 
     public AdminAccessService(UserRepository userRepository, MembershipService memberships, AdminInvitationRepository invitationRepository, PasswordEncoder passwordEncoder,
             SecretCipher cipher, JwtUtils jwtUtils, AccountClubs accountClubs, InClub inClub, Tenants tenants, PlatformTransactionManager transactionManager,
-            @Value("${app.totpIssuer:Serviceschedule}") String issuer) {
+            @Value("${app.totpIssuer:" + AppName.SHORT + "}") String issuer) {
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.invitationRepository = invitationRepository;

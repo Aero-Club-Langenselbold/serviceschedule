@@ -4,6 +4,7 @@ summary: Schäden melden, zuweisen, beheben und abnehmen.
 section: maintenance
 order: 3
 audience: member
+modules: DEFECTS
 ---
 ![Das Mängelbuch](defects.png)
 

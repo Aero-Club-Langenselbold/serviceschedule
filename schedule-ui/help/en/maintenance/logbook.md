@@ -4,6 +4,7 @@ summary: Record what was repaired and maintained, by whom and with which materia
 section: maintenance
 order: 4
 audience: member
+modules: LOGBOOK
 ---
 ![The logbook](logbook.png)
 

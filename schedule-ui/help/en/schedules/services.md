@@ -4,6 +4,7 @@ summary: Which services there are, when they are needed and how many people they
 section: schedules
 order: 4
 audience: schedule
+modules: SCHEDULE, WINCH
 ---
 ![Services with their periods](services.png)
 

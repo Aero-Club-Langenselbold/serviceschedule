@@ -4,6 +4,7 @@ summary: Prüfpunkte festlegen, QR-Codes drucken, freigeben und das Archiv durch
 section: operations
 order: 2
 audience: checklists
+modules: CHECKLISTS
 ---
 ## Checkliste anlegen {#template}
 

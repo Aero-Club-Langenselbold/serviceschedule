@@ -33,6 +33,7 @@ const kind = computed(() => parseKind(route.params.kind))
 const today = ref<TodayChecklist | null>(null)
 const svg = ref('')
 const errorMessage = ref<string | null>(null)
+useHead({ title: () => today.value && kind.value ? `${today.value.registration} · ${kindLabel(kind.value)}` : t('operations.overview.title') })
 
 const print = () => window.print()
 

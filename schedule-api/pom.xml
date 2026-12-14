@@ -12,7 +12,7 @@
 	<artifactId>schedule-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>schedule-api</name>
-	<description>An app for managing service schedules and participants</description>
+	<description>ACL Club Management Tool: service schedules, maintenance, winch book and more for gliding clubs</description>
 	<url/>
 	<licenses>
 		<license/>

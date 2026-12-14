@@ -4,6 +4,7 @@ summary: Feiertage, Mindestzahlen und was ein Mitgliedsstatus für den Dienstpla
 section: settings
 order: 2
 audience: schedule
+modules: SCHEDULE
 ---
 ![Einstellungen für die Dienstpläne](settings-schedule.png)
 

@@ -4,6 +4,7 @@ summary: Kleine Auszeichnungen für alles, was du im Verein erledigst.
 section: start
 order: 4
 audience: member
+modules: ACHIEVEMENTS
 ---
 ## Trophäen sammeln {#collect}
 

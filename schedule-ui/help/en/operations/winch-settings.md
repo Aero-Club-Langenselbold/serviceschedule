@@ -4,6 +4,7 @@ summary: Ropes, kinds of incidents, questions, material and the texts in the log
 section: operations
 order: 5
 audience: winchBook
+modules: WINCH
 ---
 Maintenance and operations administrators find everything under {{t:nav.settings}} in the tab {{t:settings.tabs.winch}}.
 

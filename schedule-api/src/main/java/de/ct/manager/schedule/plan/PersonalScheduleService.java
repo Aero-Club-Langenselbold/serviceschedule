@@ -14,6 +14,8 @@ import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 
 import de.ct.manager.schedule.participant.Participant;
+import de.ct.manager.schedule.tenant.ClubProfile;
+import de.ct.manager.schedule.util.AppName;
 import de.ct.manager.schedule.util.ClubClock;
 
 /**
@@ -38,9 +40,11 @@ public class PersonalScheduleService {
 
     private final PlanEntryRepository planEntryRepository;
     private final ClubClock clock;
+    private final ClubProfile profile;
 
     public PersonalScheduleService(PlanEntryRepository planEntryRepository,
-            ClubClock clock) {
+            ClubClock clock, ClubProfile profile) {
+        this.profile = profile;
         this.planEntryRepository = planEntryRepository;
         this.clock = clock;
     }
@@ -87,11 +91,14 @@ public class PersonalScheduleService {
         StringBuilder ics = new StringBuilder();
         line(ics, "BEGIN:VCALENDAR");
         line(ics, "VERSION:2.0");
-        line(ics, "PRODID:-//Aero-Club Langenselbold//ServiceSchedule//DE");
+        line(ics, "PRODID:-//" + AppName.SHORT + "//" + AppName.FULL + "//DE");
+        // the name calendars offer for a new calendar
+        line(ics, "X-WR-CALNAME:" + escape(profile.current().name()));
         line(ics, "CALSCALE:GREGORIAN");
         line(ics, "METHOD:PUBLISH");
         for (PersonalService service : services) {
             line(ics, "BEGIN:VEVENT");
+            // keeps the former name of the application: another one would double what was imported before
             line(ics, "UID:" + service.id() + "@serviceschedule");
             line(ics, "DTSTAMP:" + stamp);
             line(ics, "DTSTART:" + utc(service.startTime()));

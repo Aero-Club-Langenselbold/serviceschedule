@@ -11,9 +11,9 @@ audience: admin
 
 This is how members see your club, already on the login page:
 
-- {{t:settings.club.name}} and {{t:settings.club.shortName}}: the short name is used where there is little space.
+- {{t:settings.club.name}} and {{t:settings.club.shortName}}: the name is also in the PDF of the service plans and in the calendar of one's own services. The short name is used where there is little space.
 - {{t:settings.club.color}}: colours buttons, links and highlights. You choose from colours that keep text easy to read.
-- {{t:settings.club.logo}}: at the top left. A wide picture with a transparent background fits best.
+- {{t:settings.club.logo}}: at the top left. A wide picture with a transparent background fits best. As PNG or JPEG it is also in the PDF of the service plans, otherwise only the name is there.
 - {{t:settings.club.favicon}}: in the tab of the browser. Use a simple, square picture.
 
 Name and colour apply after {{t:settings.save}}, pictures as soon as you choose them. {{t:settings.club.removePicture}} brings back the delivered picture.

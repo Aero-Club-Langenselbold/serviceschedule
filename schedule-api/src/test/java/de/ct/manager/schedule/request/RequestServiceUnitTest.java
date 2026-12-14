@@ -27,6 +27,10 @@ import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.tenant.TestTenant;
+import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.tenant.Tenants.ManagedTenant;
+import de.ct.manager.schedule.tenant.Tenants.Status;
+import de.ct.manager.schedule.tenant.Tenants.Tenant;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -46,6 +50,9 @@ class RequestServiceUnitTest {
 
     @Mock
     UserRepository userRepository;
+
+    @Mock
+    Tenants tenants;
 
     @InjectMocks
     RequestService requestService;
@@ -70,6 +77,23 @@ class RequestServiceUnitTest {
         request.setStatus(status);
         request.setAuthorUser(anna);
         return request;
+    }
+
+    /** Only super administrators read the entries of several clubs, so only they see which one it was. */
+    @Test
+    void testTheNameOfTheClub() {
+        Request request = requestOfAnna(RequestStatus.OPEN);
+        request.setTenantId("t2");
+        request.setClubName("sent by somebody");
+        when(requestRepository.findById("r1")).thenReturn(Optional.of(request));
+        ManagedTenant first = new ManagedTenant(new Tenant("t1", "a", "Club A", "A", null, false, false, 0), Status.ACTIVE, null);
+        ManagedTenant second = new ManagedTenant(new Tenant("t2", "b", "Club B", "B", null, false, false, 0), Status.DISABLED, null);
+
+        when(tenants.all()).thenReturn(List.of(second));
+        Assertions.assertThat(requestService.getRequest("r1", SUPER_ADMIN).getClubName()).isNull();
+        when(tenants.all()).thenReturn(List.of(first, second));
+        Assertions.assertThat(requestService.getRequest("r1", SUPER_ADMIN).getClubName()).isEqualTo("Club B");
+        Assertions.assertThat(requestService.getRequest("r1", OWNER).getClubName()).isNull();
     }
 
     private static void assertNotFound(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

@@ -4,6 +4,7 @@ summary: Verbrauchsstoffe und Ersatzteile mit Bestand, Lagerort und Lieferant.
 section: maintenance
 order: 6
 audience: member
+modules: INVENTORY
 ---
 ![Das Inventar](inventory.png)
 

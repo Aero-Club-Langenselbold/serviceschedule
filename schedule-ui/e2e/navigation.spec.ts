@@ -209,16 +209,16 @@ test.describe('Sprache', () => {
 
     await page.getByRole('button', { name: 'Sprache wählen' }).click()
     await page.getByRole('menuitem', { name: 'English' }).click()
-    await expect(page.getByText('Welcome to the Member Area of the ACL')).toBeVisible()
+    await expect(page.getByText('Welcome to Segelflugverein')).toBeVisible()
 
     await page.reload()
-    await expect(page.getByText('Welcome to the Member Area of the ACL')).toBeVisible()
+    await expect(page.getByText('Welcome to Segelflugverein')).toBeVisible()
   })
 
   test('übernimmt die gespeicherte Sprache', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.addInitScript(() => localStorage.setItem('locale', 'en'))
     await page.goto('/')
-    await expect(page.getByText('Welcome to the Member Area of the ACL')).toBeVisible()
+    await expect(page.getByText('Welcome to Segelflugverein')).toBeVisible()
   })
 })

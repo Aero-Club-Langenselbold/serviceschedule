@@ -4,6 +4,7 @@ summary: Starts zählen, Vorfälle erfassen und den Zustand der Seile festhalten
 section: operations
 order: 3
 audience: winch
+modules: WINCH
 ---
 ![Das Windenbuch von heute](winch.png)
 

@@ -1,4 +1,5 @@
 import { parseBlocks, parseFrontmatter } from './markdown'
+import { CLUB_MODULES, type ClubModule } from '~/composables/useModules'
 import { HELP_AUDIENCES, HELP_SECTIONS, type HelpAudience, type HelpLanguage, type HelpSection, type HelpTopic } from '~/types/help'
 
 // The topics are part of the build. Only the help pages, their middleware and the help panel import this file, so the
@@ -11,9 +12,13 @@ function parseTopic(id: string, source: string): HelpTopic {
   if (!title || !summary || !HELP_SECTIONS.includes(section as HelpSection) || !HELP_AUDIENCES.includes(audience as HelpAudience) || !Number(order)) {
     throw new Error(`Help topic ${id}: title, summary, section, order or audience is missing or unknown.`)
   }
+  const modules = (attributes.modules?.split(',') ?? []).map(module => module.trim()) as ClubModule[]
+  if (modules.some(module => !CLUB_MODULES.includes(module))) {
+    throw new Error(`Help topic ${id}: unknown module.`)
+  }
   return {
     id, title, summary, section: section as HelpSection, order: Number(order), audience: audience as HelpAudience,
-    public: attributes.public === 'true', blocks: parseBlocks(body)
+    public: attributes.public === 'true', modules, blocks: parseBlocks(body)
   }
 }
 

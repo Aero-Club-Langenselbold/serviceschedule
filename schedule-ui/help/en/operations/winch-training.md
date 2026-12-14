@@ -4,6 +4,7 @@ summary: Enter the launches of the winch students and follow their progress.
 section: operations
 order: 4
 audience: winch
+modules: WINCH
 ---
 ![Winch students and instructors](winch-training.png)
 

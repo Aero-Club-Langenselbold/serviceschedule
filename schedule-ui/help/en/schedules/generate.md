@@ -4,6 +4,7 @@ summary: Have the assignments calculated, fill the gaps and pass the plan on.
 section: schedules
 order: 7
 audience: schedule
+modules: SCHEDULE
 ---
 ## Generating {#generate}
 
@@ -28,7 +29,7 @@ If there are not enough people, a window after generating shows which services a
 
 ## Passing on and evaluating {#export}
 
-- {{t:plan.actionLabels.pdf}}: to put on the notice board, with the comments of the days
+- {{t:plan.actionLabels.pdf}}: to put on the notice board, with name and logo of the club and the comments of the days
 - {{t:plan.actionLabels.csv}}: one file per service for a spreadsheet
 - {{t:plan.actionLabels.statistics}}: [who is assigned how often](help:statistics/overview#schedule)
 

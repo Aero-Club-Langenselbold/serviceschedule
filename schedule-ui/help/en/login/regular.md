@@ -1,6 +1,6 @@
 ---
 title: Logging in
-summary: How to get into the member area, with Vereinsflieger or with a password of your own.
+summary: How to get into the application, with Vereinsflieger or with a password of your own.
 section: login
 order: 1
 audience: member

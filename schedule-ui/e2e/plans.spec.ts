@@ -164,7 +164,7 @@ test.describe('Dienstplanliste', () => {
     page.on('download', d => names.push(d.suggestedFilename().normalize('NFC')))
     await action(page, 'Herbstplan', CSV).click()
 
-    await expect.poll(() => names.sort()).toEqual(['Frühdienst.csv', 'Spätdienst.csv'].map(name => name.normalize('NFC')))
+    await expect.poll(() => names.sort()).toEqual(['SFV - Frühdienst.csv', 'SFV - Spätdienst.csv'].map(name => name.normalize('NFC')))
   })
 })
 

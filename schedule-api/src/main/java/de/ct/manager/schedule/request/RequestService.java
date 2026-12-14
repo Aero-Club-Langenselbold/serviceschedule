@@ -1,7 +1,9 @@
 package de.ct.manager.schedule.request;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +16,8 @@ import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.tenant.TenantContext;
+import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.tenant.Tenants.ManagedTenant;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -38,9 +42,11 @@ public class RequestService {
     private final NotificationService notificationService;
     private final UserRepository userRepository;
     private final MembershipService memberships;
+    private final Tenants tenants;
 
     public RequestService(RequestRepository requestRepository, ParticipantRepository participantRepository, NotificationService notificationService,
-            UserRepository userRepository, MembershipService memberships) {
+            UserRepository userRepository, MembershipService memberships, Tenants tenants) {
+        this.tenants = tenants;
         this.requestRepository = requestRepository;
         this.participantRepository = participantRepository;
         this.notificationService = notificationService;
@@ -77,7 +83,8 @@ public class RequestService {
         List<Request> requests = isSuperAdmin(user)
                 ? requestRepository.findAll(NEWEST_FIRST)
                 : requestRepository.findAllByAuthorUser_Id(user.getId(), NEWEST_FIRST);
-        requests.forEach(request -> withRights(request, user));
+        Map<String, String> clubNames = clubNames(user);
+        requests.forEach(request -> withRights(request, user, clubNames));
         return requests;
     }
 
@@ -86,7 +93,8 @@ public class RequestService {
         Page<Request> page = isSuperAdmin(user)
                 ? requestRepository.findAll(pageable)
                 : requestRepository.findAllByAuthorUser_Id(user.getId(), pageable);
-        return page.map(request -> withRights(request, user));
+        Map<String, String> clubNames = clubNames(user);
+        return page.map(request -> withRights(request, user, clubNames));
     }
 
     /**
@@ -156,6 +164,17 @@ public class RequestService {
     }
 
     private Request withRights(Request request, UserDetailsImpl user) {
+        return withRights(request, user, clubNames(user));
+    }
+
+    /** By id, for super administrators only; empty while there is a single club. */
+    private Map<String, String> clubNames(UserDetailsImpl user) {
+        List<ManagedTenant> clubs = isSuperAdmin(user) ? tenants.all() : List.of();
+        return clubs.size() < 2 ? Map.of() : clubs.stream().collect(Collectors.toMap(club -> club.tenant().id(), club -> club.tenant().name()));
+    }
+
+    private static Request withRights(Request request, UserDetailsImpl user, Map<String, String> clubNames) {
+        request.setClubName(request.getTenantId() == null ? null : clubNames.get(request.getTenantId()));
         request.setEditable(mayAccess(request, user));
         return request;
     }

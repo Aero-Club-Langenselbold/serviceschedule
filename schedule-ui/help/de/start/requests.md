@@ -1,6 +1,6 @@
 ---
 title: Bugs und Wünsche
-summary: Fehler im Mitgliederbereich melden und neue Funktionen vorschlagen.
+summary: Fehler in der Anwendung melden und neue Funktionen vorschlagen.
 section: start
 order: 5
 audience: member
@@ -19,4 +19,4 @@ Du siehst nur deine eigenen Einträge und kannst sie bearbeiten oder löschen. E
 
 ## Für Super-Admins {#super}
 
-Super-Admins sehen die Einträge aller Mitglieder und setzen als Einzige den Status. Beim Kommentieren können sie einen Eintrag zugleich schließen oder abweisen: {{t:request.comments.commentAndClose}} und {{t:request.comments.commentAndReject}}.
+Super-Admins sehen die Einträge aller Mitglieder mit dem Namen des Autors, bei mehreren Vereinen auch den Verein. Sie setzen als Einzige den Status. Beim Kommentieren können sie einen Eintrag zugleich schließen oder abweisen: {{t:request.comments.commentAndClose}} und {{t:request.comments.commentAndReject}}.

@@ -4,6 +4,7 @@ summary: Say for every date of a service plan whether you can be on duty.
 section: schedules
 order: 1
 audience: member
+modules: SCHEDULE
 ---
 ## Opening the plan {#open}
 

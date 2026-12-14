@@ -1,6 +1,6 @@
 ---
 title: Bugs and requests
-summary: Report errors in the member area and suggest new features.
+summary: Report errors in the application and suggest new features.
 section: start
 order: 5
 audience: member
@@ -19,4 +19,4 @@ You only see your own entries and can edit or delete them. A click unfolds an en
 
 ## For super administrators {#super}
 
-Super administrators see the entries of all members and are the only ones who set the status. When commenting they can close or reject an entry at the same time: {{t:request.comments.commentAndClose}} and {{t:request.comments.commentAndReject}}.
+Super administrators see the entries of all members with the name of the author, and with several clubs also the club. They are the only ones who set the status. When commenting they can close or reject an entry at the same time: {{t:request.comments.commentAndClose}} and {{t:request.comments.commentAndReject}}.

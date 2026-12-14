@@ -36,7 +36,7 @@ Den eigenen Administrator-Status kannst du nicht entziehen.
 
 ## Als jemand anderes ansehen {#impersonate}
 
-{{t:users.impersonate}} zeigt dir den Mitgliederbereich so, wie dieser Benutzer ihn sieht, zum Beispiel um bei einer Frage zu helfen. Was du dabei einträgst, zählt als seine Eingabe. Mit {{t:nav.stopImpersonation}} oben in der Kopfzeile kehrst du zurück.
+{{t:users.impersonate}} zeigt dir die Anwendung so, wie dieser Benutzer sie sieht, zum Beispiel um bei einer Frage zu helfen. Was du dabei einträgst, zählt als seine Eingabe. Mit {{t:nav.stopImpersonation}} oben in der Kopfzeile kehrst du zurück.
 
 ## Admin-Zugang {#access}
 

@@ -16,4 +16,4 @@ audience: member
 
 The number on the bell shows how many notifications are unread. Tapping one opens the entry and marks it as read. {{t:notifications.markAllRead}} clears the list. The latest 30 notifications are shown.
 
-The member area does not send e-mails. There is no bell on the kiosk tablet.
+The application does not send e-mails. There is no bell on the kiosk tablet.

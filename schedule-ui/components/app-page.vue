@@ -26,6 +26,8 @@
 <script lang="ts" setup>
 const props = withDefaults(defineProps<{
   title: string
+  /** title of the window if it is another one than the heading; '' for none */
+  documentTitle?: string
   description?: string
   back?: string
   backLabel?: string
@@ -33,6 +35,8 @@ const props = withDefaults(defineProps<{
   successMessage?: string | null
   width?: 'sm' | 'md' | 'lg' | 'full' | 'wide'
 }>(), { width: 'lg' })
+
+useHead({ title: () => props.documentTitle ?? props.title })
 
 const widthClass = computed(() => ({
   sm: 'max-w-lg',

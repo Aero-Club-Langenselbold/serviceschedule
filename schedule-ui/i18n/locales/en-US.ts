@@ -1,3 +1,5 @@
+import { APP_NAME, APP_SHORT_NAME } from '../../app-name'
+
 export default defineI18nLocale(async locale => {
     return {
         general: {
@@ -44,7 +46,7 @@ export default defineI18nLocale(async locale => {
       },
       help: {
         title: 'Help',
-        description: 'How the member area works, sorted by area.',
+        description: 'How the application works, sorted by area.',
         open: 'Open help',
         openTopic: 'Open help on this',
         openPage: 'Open in a new tab',
@@ -372,13 +374,14 @@ export default defineI18nLocale(async locale => {
         logoAlt: '{club} – home',
         club: 'Club',
         dateLocale: 'en-US',
-        name: 'Member Area V1.0',
-        shortName: 'Member Area',
-        welcome: 'Welcome to the Member Area of the ACL',
+        name: APP_NAME,
+        shortName: APP_SHORT_NAME,
+        welcome: 'Welcome to {club}',
         user: {
           participantWelcome: 'You are logged in as a user and can therefore view service plans and enter your own availability.',
+          memberWelcome: 'You are logged in as a user.',
           userWelcome: 'You are logged in as a user, but no participant has been assigned to you yet. Please contact the administrator.',
-          adminWelcome: 'You are logged in as an administrator and can therefore use all functions of the Member Area.'
+          adminWelcome: 'You are logged in as an administrator and can therefore use all functions.'
         }
       },
       alarm: {

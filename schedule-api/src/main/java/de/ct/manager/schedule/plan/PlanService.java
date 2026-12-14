@@ -290,15 +290,11 @@ public class PlanService {
     /** Light yellow background of the rows of days with a comment. */
     private static final Color COMMENTED_DAY_BACKGROUND = new DeviceRgb(255, 241, 194);
 
-    public byte[] generatePlanPDF(String id) {
-        return generatePlanPDF(id, Map.of());
-    }
-
     /**
      * The plan as PDF table, a row per day. Days with a comment ({@code dayComments}, see {@link PlanDayCommentService})
-     * show it below the date and the whole row is highlighted.
+     * show it below the date and the whole row is highlighted. {@code header} (club and plan) comes first.
      */
-    public byte[] generatePlanPDF(String id, Map<LocalDate, String> dayComments) {
+    public byte[] generatePlanPDF(String id, Map<LocalDate, String> dayComments, PlanPdfHeader header) {
         Plan plan = planRepository.findById(id).orElse(null);
 
         if (plan == null) {
@@ -311,6 +307,7 @@ public class PlanService {
             PdfDocument pdf = new PdfDocument(writer);
             PageSize pageSize = new PageSize(PageSize.A4.rotate());
             Document document = new Document(pdf, pageSize);
+            header.addTo(document, pdf, plan);
             List<Service> services = plan.getAllServices();
 
             Table table = new Table(services.size() + 1);

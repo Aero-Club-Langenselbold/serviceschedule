@@ -31,7 +31,7 @@ Nutzen mehrere Vereine die Anwendung, wählst du zuerst den Verein, den du verwa
 Auf der Seite {{t:nav.users}} erzeugst du mit {{t:adminAccess.invitation.button}} einen Link für einen anderen Administrator:
 
 1. Tippe auf {{t:adminAccess.invitation.create}}.
-2. Kopiere den Link und gib ihn persönlich auf einem sicheren Weg weiter. Er wird nur dieses eine Mal angezeigt, der Mitgliederbereich verschickt keine E-Mails.
+2. Kopiere den Link und gib ihn persönlich auf einem sicheren Weg weiter. Er wird nur dieses eine Mal angezeigt, die Anwendung verschickt keine E-Mails.
 
 Der Link gilt 72 Stunden und nur einmal. Links von Administratoren richten nur einen neuen Zugang ein. Einen vorhandenen Zugang zurücksetzen kann nur der Link eines Super-Admins. Auch wer zu mehreren Vereinen gehört, braucht den Link eines Super-Admins.
 

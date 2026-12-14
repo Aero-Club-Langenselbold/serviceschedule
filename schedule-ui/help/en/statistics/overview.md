@@ -4,6 +4,7 @@ summary: Evaluations for the areas you administer.
 section: statistics
 order: 1
 audience: statistics
+modules: STATISTICS
 ---
 ![An evaluation](statistics.png)
 

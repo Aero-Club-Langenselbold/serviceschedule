@@ -2,6 +2,7 @@
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { ACHIEVEMENT_ICONS } from './achievement-icons'
+import { APP_SHORT_NAME } from './app-name'
 
 // Stamped when the app is built: the footer shows the year of the build and a build number
 // "<ISO date, local time of the build machine>-<hash>" (short git commit, or a hash of the build time outside a git checkout).
@@ -41,6 +42,8 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      // until the application runs, then the page and the club come in front (composables/useClubBranding.ts)
+      title: APP_SHORT_NAME,
       meta: [
         { name: 'color-scheme', content: 'light only' },
         { name: 'theme-color', content: '#ffffff' }

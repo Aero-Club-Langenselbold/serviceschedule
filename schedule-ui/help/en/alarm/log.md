@@ -4,6 +4,7 @@ summary: When the system was armed or disarmed and which key was used.
 section: alarm
 order: 1
 audience: alarm
+modules: ALARM
 ---
 ![The event log](alarm.png)
 

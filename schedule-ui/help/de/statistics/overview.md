@@ -4,6 +4,7 @@ summary: Auswertungen für die Bereiche, die du verwaltest.
 section: statistics
 order: 1
 audience: statistics
+modules: STATISTICS
 ---
 ![Eine Auswertung](statistics.png)
 

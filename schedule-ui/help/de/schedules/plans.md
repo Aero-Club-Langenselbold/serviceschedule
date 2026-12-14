@@ -4,6 +4,7 @@ summary: Was der Stand eines Plans bedeutet und wo du die fertige Einteilung fin
 section: schedules
 order: 2
 audience: member
+modules: SCHEDULE
 ---
 ## Stand eines Plans {#states}
 

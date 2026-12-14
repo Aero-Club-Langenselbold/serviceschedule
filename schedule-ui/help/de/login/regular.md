@@ -1,6 +1,6 @@
 ---
 title: Anmelden
-summary: So kommst du in den Mitgliederbereich, mit Vereinsflieger oder mit einem eigenen Passwort.
+summary: So kommst du in die Anwendung, mit Vereinsflieger oder mit einem eigenen Passwort.
 section: login
 order: 1
 audience: member

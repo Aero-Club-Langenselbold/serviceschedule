@@ -8,7 +8,9 @@ import type { HelpBlock, HelpInline, HelpList, HelpTopic } from '~/types/help'
 const props = withDefaults(defineProps<{ topic: HelpTopic, idPrefix?: string, inPanel?: boolean }>(), { idPrefix: '' })
 
 const { t } = useI18n()
-const { language, find } = useHelpTopics()
+const { language, isListed } = useHelpTopics()
+const { uses } = useClubsStore()
+const router = useRouter()
 const { isKiosk, isLoggedIn } = storeToRefs(useUserStore())
 const operation = useKioskOperation()
 const panel = useHelpPanel()
@@ -17,8 +19,8 @@ const link = (to: string, children: VNodeChild) => {
   const attributes = { class: 'font-medium text-primary underline underline-offset-2 print:text-default print:no-underline' }
   if (to.startsWith('help:')) {
     const { topic, anchor } = parseHelpTarget(to.slice('help:'.length))
-    if (!find(topic)) {
-      // not readable without signing in
+    if (!isListed(topic)) {
+      // not readable without signing in, or about something the club does not use
       return children
     }
     if (props.inPanel) {
@@ -28,7 +30,7 @@ const link = (to: string, children: VNodeChild) => {
     }
     return h(NuxtLink, { to: `/help/${topic}${anchor ? `#${anchor}` : ''}`, ...attributes }, () => children)
   }
-  if (!isLoggedIn.value || (isKiosk.value && !isKioskPath(to, operation.value))) {
+  if (!isLoggedIn.value || (isKiosk.value && !isKioskPath(to, operation.value)) || !uses(...router.resolve(to).meta.modules ?? [])) {
     return children
   }
   return h(NuxtLink, { to, ...attributes }, () => children)

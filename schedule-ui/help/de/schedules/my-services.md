@@ -4,6 +4,7 @@ summary: Deine Termine aus allen veröffentlichten Plänen, auch für deinen Kal
 section: schedules
 order: 3
 audience: member
+modules: SCHEDULE
 ---
 ![Deine nächsten Dienste](my-services.png)
 

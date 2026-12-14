@@ -81,6 +81,8 @@ class PersonalScheduleIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(ics).startsWith("BEGIN:VCALENDAR\r\n").endsWith("END:VCALENDAR\r\n");
         Assertions.assertThat(ics.split("BEGIN:VEVENT", -1)).hasSize(3);
         Assertions.assertThat(ics).contains("UID:ps-e3@serviceschedule", "SUMMARY:Flugleiter", "DESCRIPTION:Saison 2099\\nKurt Kollege");
+        // the product, the same for every club, and the club as name of the calendar
+        Assertions.assertThat(ics).contains("PRODID:-//ACL CMT//ACL Club Management Tool//DE\r\n", "X-WR-CALNAME:Aero-Club Langenselbold\r\n");
         // Europe/Berlin is UTC+2 in April
         Assertions.assertThat(ics).contains("DTSTART:20990412T070000Z", "DTEND:20990412T113000Z");
         Assertions.assertThat(ics).doesNotContain("ps-e1", "ps-e6");

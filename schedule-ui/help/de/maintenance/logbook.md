@@ -4,6 +4,7 @@ summary: Festhalten, was repariert und gewartet wurde, von wem und mit welchem M
 section: maintenance
 order: 4
 audience: member
+modules: LOGBOOK
 ---
 ![Das Logbuch](logbook.png)
 

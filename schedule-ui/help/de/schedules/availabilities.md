@@ -4,6 +4,7 @@ summary: Sag für jeden Termin eines Dienstplans, ob du Dienst machen kannst.
 section: schedules
 order: 1
 audience: member
+modules: SCHEDULE
 ---
 ## Dienstplan öffnen {#open}
 

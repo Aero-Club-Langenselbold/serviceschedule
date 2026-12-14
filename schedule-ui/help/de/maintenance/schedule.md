@@ -4,6 +4,7 @@ summary: Wann welches Flugzeug oder Gerät in der Werkstatt ist und wie weit die
 section: maintenance
 order: 5
 audience: member
+modules: MAINTENANCE
 ---
 ![Der Werkstattplan](workshop.png)
 

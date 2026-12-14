@@ -1,6 +1,6 @@
 ---
 title: Startseite und Menü
-summary: Wie du dich im Mitgliederbereich bewegst, die Sprache wechselst und Hilfe findest.
+summary: Wie du dich in der Anwendung bewegst, die Sprache wechselst und Hilfe findest.
 section: start
 order: 1
 audience: member

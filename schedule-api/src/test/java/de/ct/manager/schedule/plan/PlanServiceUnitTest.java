@@ -382,7 +382,7 @@ class PlanServiceUnitTest {
     void testGeneratePlanPDF() {
         Plan plan = generatePlan();
 
-        byte[] file = planService.generatePlanPDF(plan.getId());
+        byte[] file = planService.generatePlanPDF(plan.getId(), java.util.Map.of(), org.mockito.Mockito.mock(PlanPdfHeader.class));
 
         Assertions.assertThat(file).hasSizeGreaterThan(0);
     }

@@ -4,6 +4,7 @@ summary: When each aircraft or piece of equipment is in the workshop and how far
 section: maintenance
 order: 5
 audience: member
+modules: MAINTENANCE
 ---
 ![The workshop schedule](workshop.png)
 

@@ -4,6 +4,7 @@ summary: From an empty plan to fixed dates the members can answer.
 section: schedules
 order: 5
 audience: schedule
+modules: SCHEDULE
 ---
 > Administrators and members with the right {{t:users.permissionNames.PERMISSION_SCHEDULE_MANAGE}} see the management buttons.
 

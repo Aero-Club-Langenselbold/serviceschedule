@@ -63,6 +63,10 @@ public class Request extends AbstractPersistentEntity {
     @Column(name = "author_name", length = 110)
     private String authorName;
 
+    /** Name of the club, only for super administrators and only with several clubs; ignored when sent. */
+    @Transient
+    private String clubName;
+
     @Column
     private Instant createdAt = Instant.now();
 

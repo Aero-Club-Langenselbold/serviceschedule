@@ -1,5 +1,5 @@
 <template>
-  <AppPage :title="$t('app.welcome')" :description="`${userData?.firstname ?? ''} ${userData?.lastname ?? ''}`.trim() || undefined" width="md">
+  <AppPage :title="$t('app.welcome', { club: branding?.name ?? $t('app.name') })" document-title="" :description="`${userData?.firstname ?? ''} ${userData?.lastname ?? ''}`.trim() || undefined" width="md">
     <p class="mb-6 text-muted">{{ displayText }}</p>
     <ul class="grid gap-3 sm:grid-cols-2">
       <li v-for="tile in tiles" :key="tile.to">
@@ -24,6 +24,7 @@ const { hasRole } = userStore
 const { t } = useI18n()
 // only what the club uses
 const { uses } = useClubsStore()
+const { branding } = storeToRefs(useClubsStore())
 const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const userData = ref<Participant | null>({
   id: '',
@@ -88,7 +89,7 @@ if (user.value?.roles.includes('ROLE_ADMIN')) {
     if (error.value || data.value === null) {
       displayText.value = t('app.user.userWelcome')
     } else {
-      displayText.value = t('app.user.participantWelcome')
+      displayText.value = t(uses('SCHEDULE') ? 'app.user.participantWelcome' : 'app.user.memberWelcome')
     }
 }
 </script>

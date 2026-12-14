@@ -4,6 +4,7 @@ summary: Seile, Vorfallarten, Fragen, Material und die Texte im Logbuch.
 section: operations
 order: 5
 audience: winchBook
+modules: WINCH
 ---
 Wartungs- und Betriebsadmins finden alles unter {{t:nav.settings}} im Reiter {{t:settings.tabs.winch}}.
 

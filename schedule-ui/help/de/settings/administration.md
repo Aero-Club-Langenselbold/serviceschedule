@@ -11,9 +11,9 @@ audience: admin
 
 So sehen Mitglieder deinen Verein, auch schon auf der Anmeldeseite:
 
-- {{t:settings.club.name}} und {{t:settings.club.shortName}}: Der Kurzname steht dort, wo wenig Platz ist.
+- {{t:settings.club.name}} und {{t:settings.club.shortName}}: Der Name steht auch im PDF der Dienstpläne und im Kalender der eigenen Dienste. Der Kurzname steht dort, wo wenig Platz ist.
 - {{t:settings.club.color}}: färbt Knöpfe, Links und Hervorhebungen. Du wählst aus Farben, auf denen Text gut lesbar bleibt.
-- {{t:settings.club.logo}}: steht oben links. Am besten passt ein querformatiges Bild mit durchsichtigem Hintergrund.
+- {{t:settings.club.logo}}: steht oben links. Am besten passt ein querformatiges Bild mit durchsichtigem Hintergrund. Als PNG oder JPEG steht es auch im PDF der Dienstpläne, sonst steht dort nur der Name.
 - {{t:settings.club.favicon}}: steht im Tab des Browsers. Nimm ein einfaches, quadratisches Bild.
 
 Name und Farbe gelten nach {{t:settings.save}}, Bilder sofort nach dem Auswählen. {{t:settings.club.removePicture}} stellt das mitgelieferte Bild wieder her.

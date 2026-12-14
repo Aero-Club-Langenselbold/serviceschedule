@@ -4,6 +4,7 @@ summary: Arbeiten eines Werkstattaufenthalts übernehmen, abhaken und abzeichnen
 section: maintenance
 order: 2
 audience: member
+modules: MAINTENANCE
 ---
 ![Das Board eines Werkstattaufenthalts](board.png)
 

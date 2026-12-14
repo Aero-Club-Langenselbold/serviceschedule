@@ -31,7 +31,7 @@ If several clubs use the application, first choose the club you administer. {{t:
 On the page {{t:nav.users}} you create a link for another administrator with {{t:adminAccess.invitation.button}}:
 
 1. Tap {{t:adminAccess.invitation.create}}.
-2. Copy the link and pass it on personally in a secure way. It is shown only this once, the member area does not send e-mails.
+2. Copy the link and pass it on personally in a secure way. It is shown only this once, the application does not send e-mails.
 
 The link is valid for 72 hours and works once. Links created by administrators only set up a new access. Only the link of a super administrator can reset an existing one. Anyone who belongs to several clubs also needs the link of a super administrator.
 

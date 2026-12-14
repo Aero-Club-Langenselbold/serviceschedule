@@ -4,6 +4,7 @@ summary: Schlepps der Windenschüler eintragen und den Stand der Ausbildung verf
 section: operations
 order: 4
 audience: winch
+modules: WINCH
 ---
 ![Windenschüler und Ausbilder](winch-training.png)
 

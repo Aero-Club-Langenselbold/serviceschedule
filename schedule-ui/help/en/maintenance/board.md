@@ -4,6 +4,7 @@ summary: Take on, tick off and sign off the work of a workshop visit.
 section: maintenance
 order: 2
 audience: member
+modules: MAINTENANCE
 ---
 ![The board of a workshop visit](board.png)
 

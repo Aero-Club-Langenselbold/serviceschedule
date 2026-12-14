@@ -8,13 +8,18 @@ import { HELP_SECTIONS, type HelpLanguage, type HelpTopic } from '~/types/help'
 export function useHelpTopics() {
   const { locale } = useI18n()
   const { isLoggedIn } = storeToRefs(useUserStore())
+  const { uses } = useClubsStore()
   const language = computed<HelpLanguage>(() => locale.value === 'en' ? 'en' : 'de')
-  const topics = computed(() => helpTopics(language.value).filter(topic => isLoggedIn.value || topic.public))
+  const readable = computed(() => helpTopics(language.value).filter(topic => isLoggedIn.value || topic.public))
+  // what the club does not use is left out of the overview, the contents, the search and the links
+  const topics = computed(() => readable.value.filter(topic => uses(...topic.modules)))
 
-  const find = (id: string) => topics.value.find(topic => topic.id === id)
+  // by its "?" or address every topic still opens
+  const find = (id: string) => readable.value.find(topic => topic.id === id)
+  const isListed = (id: string) => topics.value.some(topic => topic.id === id)
   const bySection = (items: HelpTopic[]) => HELP_SECTIONS
     .map(section => ({ section, topics: items.filter(topic => topic.section === section) }))
     .filter(group => group.topics.length)
 
-  return { language, topics, find, bySection }
+  return { language, topics, find, isListed, bySection }
 }

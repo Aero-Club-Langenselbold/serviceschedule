@@ -4,6 +4,7 @@ summary: Den ganzen Bestand durchzählen und in einem Schritt berichtigen.
 section: maintenance
 order: 7
 audience: maintenance
+modules: INVENTORY
 ---
 ## Zählen {#count}
 

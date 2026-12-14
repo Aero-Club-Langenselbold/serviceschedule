@@ -4,6 +4,7 @@ summary: Welche Dienste es gibt, wann sie gebraucht werden und wie viele Persone
 section: schedules
 order: 4
 audience: schedule
+modules: SCHEDULE, WINCH
 ---
 ![Dienste mit ihren Zeiträumen](services.png)
 

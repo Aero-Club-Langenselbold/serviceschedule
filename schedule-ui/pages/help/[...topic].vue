@@ -28,6 +28,9 @@ const { isKiosk } = storeToRefs(useUserStore())
 const { find } = useHelpTopics()
 const topic = computed(() => find([route.params.topic ?? []].flat().join('/')))
 
+const { t } = useI18n()
+useHead({ title: () => topic.value?.title ?? t('help.title') })
+
 const article = ref<HTMLElement | null>(null)
 onMounted(() => {
   if (route.hash) {

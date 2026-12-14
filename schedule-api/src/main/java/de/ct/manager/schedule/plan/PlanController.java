@@ -42,12 +42,15 @@ public class PlanController {
     private final AchievementService achievements;
     private final PlanDayCommentService dayComments;
 
+    private final PlanPdfHeader pdfHeader;
+
     /** Body of {@code PUT /plan/{planId}/day-comments/{date}}: blank removes the comment. */
     public record DayCommentRequest(String comment) {
     }
 
-    public PlanController(PlanService planService, SettingsService settingsService, AchievementService achievements, PlanDayCommentService dayComments) {
+    public PlanController(PlanService planService, SettingsService settingsService, AchievementService achievements, PlanDayCommentService dayComments, PlanPdfHeader pdfHeader) {
         this.planService = planService;
+        this.pdfHeader = pdfHeader;
         this.settingsService = settingsService;
         this.achievements = achievements;
         this.dayComments = dayComments;
@@ -95,7 +98,7 @@ public class PlanController {
         return ResponseEntity.ok()
             .header("Content-Disposition", "attachment; filename=plan_" + id + ".pdf")
             .contentType(MediaType.APPLICATION_PDF)
-            .body(planService.generatePlanPDF(id, dayComments.byDate(id)));
+            .body(planService.generatePlanPDF(id, dayComments.byDate(id), pdfHeader));
     }
 
     @GetMapping("/{planId}/day-comments")

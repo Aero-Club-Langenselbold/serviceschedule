@@ -1,6 +1,7 @@
 <template>
   <div class="flex justify-center px-4 py-10 sm:py-16">
     <UCard class="w-full max-w-md" :ui="{ root: 'rounded-2xl', body: 'sm:p-8' }">
+      <AppBrand />
       <h1 class="mb-6 text-2xl font-semibold tracking-tight text-highlighted">{{ $t('register.title') }}</h1>
       <form class="space-y-5" @submit.prevent="onSubmit">
         <Messages :errorMessage="errorMessage" :successMessage="successMessage" />
@@ -49,6 +50,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+useHead({ title: () => t('register.title') })
 // clubs whose members sign in through Vereinsflieger have no registration
 const clubsStore = useClubsStore()
 const { clubs, several } = storeToRefs(clubsStore)

@@ -4,6 +4,7 @@ summary: Count launches, record incidents and note the condition of the ropes.
 section: operations
 order: 3
 audience: winch
+modules: WINCH
 ---
 ![The winch book of today](winch.png)
 

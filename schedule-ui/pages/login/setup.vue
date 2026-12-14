@@ -1,6 +1,7 @@
 <template>
   <div class="flex justify-center px-4 py-10 sm:py-16">
     <UCard class="w-full max-w-md" :ui="{ root: 'rounded-2xl', body: 'sm:p-8' }">
+      <AppBrand />
       <h1 class="text-2xl font-semibold tracking-tight text-highlighted">{{ info?.reset ? $t('login.setup.resetTitle') : $t('login.setup.title') }}</h1>
       <p v-if="info" class="mt-1 break-all text-sm text-muted" data-setup-username>{{ info.username }}</p>
 
@@ -38,6 +39,7 @@ definePageMeta({
  * signs in. The token is sent in the body only and stays in the fragment until the link is used up.
  */
 const { t } = useI18n()
+useHead({ title: () => t('login.setup.title') })
 const route = useRoute()
 const { setupAdminAccess } = useUserStore()
 

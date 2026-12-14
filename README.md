@@ -1,6 +1,6 @@
-# serviceschedule
+# ACL CMT
 
-An application to manage service schedules and participants – plus bug/feature requests, an alarm system event log, user rights and aircraft maintenance (kanban tasks, templates, defects).
+The ACL Club Management Tool for gliding clubs: members and service schedules, aircraft maintenance (kanban tasks, templates, defects, logbook, inventory), winch book, checklists, an alarm system event log, user rights and bug/feature requests. Repository, jar, images and database keep their former technical name (`serviceschedule`, `schedule-api` …).
 
 | Part | Stack | Directory |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Administrators then grant further rights (schedules, members, alarm system, main
 - **Password or phone lost:** a super administrator creates a link the same way; theirs resets an existing access. Have at least two super administrators with an admin access.
 - After 5 failed attempts an account is locked for 15 minutes. There is also a limit of 50 failures per address. Behind a reverse proxy all requests share its address unless `server.forward-headers-strategy=native` is set.
 
-It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin accesses can no longer be read either. While the Vereinsflieger sign in also depends on it, nobody gets in; then delete the stored API key in the database (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`), sign in on the normal login page with your admin password and set up the admin access and the API key again. The name shown in the authenticator app can be changed with `app.totpIssuer` (default `Serviceschedule`).
+It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin accesses can no longer be read either. While the Vereinsflieger sign in also depends on it, nobody gets in; then delete the stored API key in the database (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`), sign in on the normal login page with your admin password and set up the admin access and the API key again. The name shown in the authenticator app can be changed with `app.totpIssuer` (default `ACL CMT`; accesses set up before keep the name they were added with).
 
 **Kiosk:** members who set a 6-digit PIN under their profile sign in on a shared tablet with e-mail and PIN (tab **Kiosk** on the login page); kiosk sessions only reach maintenance and operations.
 
@@ -104,7 +104,7 @@ The author is the account that wrote the entry, shown with the name its member h
 
 ## Help in the application
 
-The **?** in the header opens the help for the current page in a panel on the right; what you typed into the page stays. Larger dialogs have their own **?** that leads to the matching section. **Alle Themen** lists every topic, `/help` shows them as a page with search and table of contents; a topic is printed with **Drucken** there. The help follows the language of the interface (German, English) and also works on the kiosk tablet. Without signing in only the topics about signing in are readable. It replaces the former PDF guide.
+The **?** in the header opens the help for the current page in a panel on the right; what you typed into the page stays. Larger dialogs have their own **?** that leads to the matching section. **Alle Themen** lists every topic, `/help` shows them as a page with search and table of contents; a topic is printed with **Drucken** there. The help follows the language of the interface (German, English) and also works on the kiosk tablet. Topics about modules the club does not use are left out. Without signing in only the topics about signing in are readable. It replaces the former PDF guide.
 
 The texts are Markdown files in `schedule-ui/help/de` and `schedule-ui/help/en` and are delivered with the UI build. After a change to a page, adapt both languages and take its pictures anew:
 

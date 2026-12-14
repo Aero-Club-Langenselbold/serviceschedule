@@ -4,6 +4,7 @@ summary: Vom leeren Plan zu festen Terminen, für die sich die Mitglieder eintra
 section: schedules
 order: 5
 audience: schedule
+modules: SCHEDULE
 ---
 > Die Knöpfe zum Verwalten sehen Administratoren und Mitglieder mit dem Recht {{t:users.permissionNames.PERMISSION_SCHEDULE_MANAGE}}.
 

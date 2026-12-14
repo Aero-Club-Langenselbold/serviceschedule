@@ -16,4 +16,4 @@ audience: member
 
 Die Zahl an der Glocke zeigt, wie viele Meldungen ungelesen sind. Ein Tippen auf eine Meldung öffnet den Eintrag und markiert sie als gelesen. {{t:notifications.markAllRead}} räumt auf. Es werden die letzten 30 Meldungen gezeigt.
 
-E-Mails verschickt der Mitgliederbereich nicht. Am Kiosk-Tablet gibt es keine Glocke.
+E-Mails verschickt die Anwendung nicht. Am Kiosk-Tablet gibt es keine Glocke.

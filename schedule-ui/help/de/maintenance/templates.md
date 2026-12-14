@@ -4,6 +4,7 @@ summary: Wiederkehrende Arbeiten einmal beschreiben und bei jedem Aufenthalt üb
 section: maintenance
 order: 8
 audience: maintenance
+modules: MAINTENANCE
 ---
 ## Vorlage anlegen {#create}
 

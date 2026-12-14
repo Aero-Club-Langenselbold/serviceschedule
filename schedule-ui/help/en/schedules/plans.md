@@ -4,6 +4,7 @@ summary: What the state of a plan means and where to find the final assignments.
 section: schedules
 order: 2
 audience: member
+modules: SCHEDULE
 ---
 ## State of a plan {#states}
 

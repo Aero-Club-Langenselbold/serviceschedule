@@ -1,3 +1,5 @@
+import type { ClubModule } from '~/composables/useModules'
+
 /** Blocks and inline parts of a help topic, see help/markdown.ts. */
 export type HelpInline =
   | { type: 'text', text: string }
@@ -37,5 +39,7 @@ export type HelpTopic = {
   audience: HelpAudience
   /** readable without signing in */
   public: boolean
+  /** what it is about, one of them is enough; empty: for every club */
+  modules: ClubModule[]
   blocks: HelpBlock[]
 }

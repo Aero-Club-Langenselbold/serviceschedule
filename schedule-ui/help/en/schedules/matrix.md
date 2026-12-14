@@ -4,6 +4,7 @@ summary: View the table with everybody's answers and enter answers for others.
 section: schedules
 order: 6
 audience: schedule
+modules: SCHEDULE
 ---
 ![Answers of all members](matrix.png)
 

@@ -4,6 +4,7 @@ summary: Consumables and spare parts with stock, storage location and supplier.
 section: maintenance
 order: 6
 audience: member
+modules: INVENTORY
 ---
 ![The inventory](inventory.png)
 

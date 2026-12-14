@@ -4,6 +4,7 @@ summary: Tick off the start and end of operations together, for each aircraft an
 section: operations
 order: 1
 audience: member
+modules: CHECKLISTS
 ---
 ![A checklist of today](checklist.png)
 

@@ -4,6 +4,7 @@ summary: Public holidays, minimum numbers and what a member status means for the
 section: settings
 order: 2
 audience: schedule
+modules: SCHEDULE
 ---
 ![Settings for the service plans](settings-schedule.png)
 

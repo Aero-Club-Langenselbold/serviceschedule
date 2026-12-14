@@ -4,6 +4,7 @@ summary: Alles, was gewartet wird, mit Werkstattaufenthalten, Aufgaben und offen
 section: maintenance
 order: 1
 audience: member
+modules: MAINTENANCE, DEFECTS, LOGBOOK, CHECKLISTS, WINCH
 ---
 ![Die Übersicht der Wartung](maintenance.png)
 

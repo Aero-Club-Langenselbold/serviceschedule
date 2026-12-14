@@ -4,6 +4,7 @@ summary: Small awards for everything you get done in the club.
 section: start
 order: 4
 audience: member
+modules: ACHIEVEMENTS
 ---
 ## Collecting trophies {#collect}
 

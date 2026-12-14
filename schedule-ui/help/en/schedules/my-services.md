@@ -4,6 +4,7 @@ summary: Your dates from all published plans, also for your calendar.
 section: schedules
 order: 3
 audience: member
+modules: SCHEDULE
 ---
 ![Your next services](my-services.png)
 

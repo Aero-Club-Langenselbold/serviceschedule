@@ -4,6 +4,7 @@ summary: Die Einteilung berechnen lassen, Lücken füllen und den Plan weitergeb
 section: schedules
 order: 7
 audience: schedule
+modules: SCHEDULE
 ---
 ## Generieren {#generate}
 
@@ -28,7 +29,7 @@ Fehlt Personal, zeigt ein Fenster nach dem Generieren, welche Dienste nicht voll
 
 ## Weitergeben und auswerten {#export}
 
-- {{t:plan.actionLabels.pdf}}: zum Aushängen, mit den Kommentaren der Tage
+- {{t:plan.actionLabels.pdf}}: zum Aushängen, mit Name und Logo des Vereins und den Kommentaren der Tage
 - {{t:plan.actionLabels.csv}}: je Dienst eine Datei für die Tabellenkalkulation
 - {{t:plan.actionLabels.statistics}}: [wer wie oft eingeteilt ist](help:statistics/overview#schedule)
 

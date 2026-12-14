@@ -28,6 +28,17 @@ test.describe('Mehrere Vereine', () => {
     await expect(page.locator('[data-own-club]')).toHaveCount(0)
   })
 
+  test('nennt Anwendung und Verein auf der Anmeldeseite und im Fenstertitel', async ({ page, loginAs }) => {
+    await page.goto('/login')
+    await expect(page.locator('[data-app-brand]')).toHaveText('ACL Club Management Tool · Segelflugverein')
+    await expect(page).toHaveTitle('Anmelden · SFV · ACL CMT')
+    await loginAs('user')
+    await page.goto('/maintenance/defects')
+    await expect(page).toHaveTitle('Mängelbuch · SFV · ACL CMT')
+    await page.goto('/')
+    await expect(page).toHaveTitle('SFV · ACL CMT')
+  })
+
   test('wählt den Verein nach dem Passwort', async ({ page, api }) => {
     addClubs(api, second)
     await page.goto('/login')

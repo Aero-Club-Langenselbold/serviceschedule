@@ -4,6 +4,7 @@ summary: Report, assign, fix and accept defects.
 section: maintenance
 order: 3
 audience: member
+modules: DEFECTS
 ---
 ![The defect book](defects.png)
 

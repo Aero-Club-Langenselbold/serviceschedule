@@ -4,6 +4,7 @@ summary: Describe recurring work once and use it for every visit.
 section: maintenance
 order: 8
 audience: maintenance
+modules: MAINTENANCE
 ---
 ## Creating a template {#create}
 

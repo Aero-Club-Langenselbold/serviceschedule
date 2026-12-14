@@ -1,3 +1,5 @@
+import { APP_NAME, APP_SHORT_NAME } from '../../app-name'
+
 export default defineI18nLocale(async locale => {
     return {
        general: {
@@ -44,7 +46,7 @@ export default defineI18nLocale(async locale => {
       },
       help: {
         title: 'Hilfe',
-        description: 'Wie der Mitgliederbereich funktioniert, nach Bereichen geordnet.',
+        description: 'Wie die Anwendung funktioniert, nach Bereichen geordnet.',
         open: 'Hilfe öffnen',
         openTopic: 'Hilfe dazu öffnen',
         openPage: 'In neuem Tab öffnen',
@@ -372,13 +374,14 @@ export default defineI18nLocale(async locale => {
         logoAlt: '{club} – zur Startseite',
         club: 'Verein',
         dateLocale: 'de-DE',
-        name: 'Mitgliederbereich V1.0',
-        shortName: 'Mitgliederbereich',
-        welcome: 'Herzlich willkommen im Mitgliederbereich des ACL',
+        name: APP_NAME,
+        shortName: APP_SHORT_NAME,
+        welcome: 'Herzlich willkommen – {club}',
         user: {
           participantWelcome: 'Du bist in der Rolle als Benutzer angemeldet und kannst daher Dienstpläne einsehen und deine eigenen Verfügbarkeiten eintragen.',
+          memberWelcome: 'Du bist in der Rolle als Benutzer angemeldet.',
           userWelcome: 'Du bist in der Rolle als Benutzer angemeldet, dir ist aber noch kein Teilnehmer zugeordnet. Bitte wende dich an den Administrator.',
-          adminWelcome: 'Du bist in der Rolle als Administrator angemeldet und kannst daher alle Funktionen des Mitgliederbereichs nutzen.'
+          adminWelcome: 'Du bist in der Rolle als Administrator angemeldet und kannst daher alle Funktionen nutzen.'
         }
       },
       alarm: {

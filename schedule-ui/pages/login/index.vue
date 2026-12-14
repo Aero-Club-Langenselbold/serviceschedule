@@ -1,6 +1,7 @@
 <template>
   <div class="flex justify-center px-4 py-10 sm:py-16">
     <UCard class="w-full max-w-md" :ui="{ root: 'rounded-2xl', body: 'sm:p-8' }">
+      <AppBrand />
       <h1 class="mb-6 text-2xl font-semibold tracking-tight text-highlighted">{{ $t('login.title') }}</h1>
       <!-- the choice is remembered on this device, a kiosk tablet keeps showing the PIN sign in -->
       <UTabs
@@ -112,6 +113,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+useHead({ title: () => t('login.title') })
 const route = useRoute()
 const loginError = ref<string | null>(null)
 const userStore = useUserStore()

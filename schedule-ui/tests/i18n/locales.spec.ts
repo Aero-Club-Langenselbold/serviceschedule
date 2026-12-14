@@ -23,6 +23,7 @@ const load = async (locale: unknown) => flatten(await (locale as (code: string) 
  * forgotten (e.g. 'Antwort auf Sicherheitsfrage').
  */
 const SAME_IN_BOTH = new Set([
+  'app.name', 'app.shortName',
   'general.april', 'general.august', 'general.september', 'general.november',
   'login.modes.kiosk', 'kiosk.title', 'kiosk.badge', 'nav.about', 'settings.club.name', 'settings.club.logo', 'settings.club.colors.orange', 'settings.club.colors.cyan', 'settings.club.colors.indigo', 'settings.club.colors.fuchsia', 'settings.club.colors.pink', 'winch.settings.logbookTexts.optional', 'winch.retire.optional', 'maintenance.inventory.supplierWebsite',
   // only placeholders: the stock found and the difference

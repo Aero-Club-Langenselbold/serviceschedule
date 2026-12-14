@@ -71,6 +71,9 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
     @MockitoBean
     private PlanDayCommentService planDayCommentService;
 
+    @MockitoBean
+    private PlanPdfHeader planPdfHeader;
+
     @Test
     void testListPlans() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);

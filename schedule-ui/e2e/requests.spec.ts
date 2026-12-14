@@ -143,7 +143,6 @@ test.describe('Bug- und Feature-Liste', () => {
 
     await expect(toast(page, 'Bug/Feature erfolgreich erstellt')).toBeVisible()
     // the server sets author and status
-    await expect(row(page, 'Neuer Fehler')).toContainText('Uta User')
     await expect(row(page, 'Neuer Fehler')).toContainText('Offen')
     expect(api.sent('POST', '/request/save')[0]!.body).toMatchObject({ headline: 'Neuer Fehler', description: 'Geht nicht.', type: 'FEATURE' })
   })

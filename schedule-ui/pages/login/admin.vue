@@ -1,6 +1,7 @@
 <template>
   <div class="flex justify-center px-4 py-10 sm:py-16">
     <UCard class="w-full max-w-md" :ui="{ root: 'rounded-2xl', body: 'sm:p-8' }">
+      <AppBrand />
       <h1 class="text-2xl font-semibold tracking-tight text-highlighted">{{ $t('login.admin.title') }}</h1>
       <p class="mt-1 mb-6 text-sm text-muted">{{ $t('login.admin.description') }}</p>
       <form class="space-y-5" data-admin-login @submit.prevent="onSubmit">
@@ -36,6 +37,7 @@ definePageMeta({
  * so it works without, with a wrong and with an unreadable API key.
  */
 const { t } = useI18n()
+useHead({ title: () => t('login.admin.title') })
 const { loginAdmin } = useUserStore()
 const route = useRoute()
 // from /login/setup: the link of a club the account did not belong to so far

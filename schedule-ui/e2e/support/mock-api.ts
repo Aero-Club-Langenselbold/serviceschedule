@@ -734,7 +734,7 @@ export class MockApi {
     const superAdmin = !!ROLES[this.caller]?.includes('ROLE_SUPER_ADMIN')
     const accessible = (r: any) => superAdmin || r.author?.email?.toLowerCase() === this.caller
     // the author is never part of an answer, only the name
-    const answer = ({ author, ...r }: any) => ({ ...r, authorName: author?.fullname ?? null, editable: true })
+    const answer = ({ author, ...r }: any) => ({ ...r, authorName: author?.fullname ?? null, clubName: superAdmin && s.clubs.length > 1 ? s.clubs[0]!.name : null, editable: true })
     if (key === 'GET /request/page') return page_(s.requests.filter(accessible).map(answer), query)
     if (key === 'POST /request/save') {
       const existing = body.id ? s.requests.find(r => r.id === body.id) : undefined

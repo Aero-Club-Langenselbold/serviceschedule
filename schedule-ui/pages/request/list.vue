@@ -212,11 +212,16 @@ const columns = computed<TableColumn<Request>[]>(() => [
 
       return h(UBadge, { class: 'capitalize', variant: 'subtle', color }, () => t('request.type.' + String(row.getValue('type'))?.toLowerCase()))
     }
-  }, {
+  },
+  // everybody else only sees their own entries; the club comes from the backend once there are several
+  ...(isSuperAdmin.value ? [{
     accessorKey: 'authorName',
     header: t('request.author'),
-    cell: ({ row }) => row.original.authorName ?? t('common.unknownUser')
-  }, {
+    cell: ({ row }: { row: { original: Request } }) => h('div', [
+      row.original.authorName ?? t('common.unknownUser'),
+      row.original.clubName ? h('p', { 'class': 'text-xs text-muted', 'data-request-club': '' }, row.original.clubName) : null
+    ])
+  }] : []), {
     id: 'edit',
     cell: ({ row }) =>
       h('div', { class: 'flex justify-end gap-2' }, [

@@ -4,6 +4,7 @@ summary: Die Tabelle mit den Antworten aller Mitglieder ansehen und für andere 
 section: schedules
 order: 6
 audience: schedule
+modules: SCHEDULE
 ---
 ![Antworten aller Mitglieder](matrix.png)
 

@@ -4,6 +4,7 @@ summary: Wann die Anlage scharf oder unscharf war und welcher Schlüssel benutzt
 section: alarm
 order: 1
 audience: alarm
+modules: ALARM
 ---
 ![Das Ereignisprotokoll](alarm.png)
 

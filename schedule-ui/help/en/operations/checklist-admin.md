@@ -4,6 +4,7 @@ summary: Set up the items, print QR codes, approve and search the archive.
 section: operations
 order: 2
 audience: checklists
+modules: CHECKLISTS
 ---
 ## Creating a checklist {#template}
 

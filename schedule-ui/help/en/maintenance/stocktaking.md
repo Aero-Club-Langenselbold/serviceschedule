@@ -4,6 +4,7 @@ summary: Count the whole stock and correct it in one step.
 section: maintenance
 order: 7
 audience: maintenance
+modules: INVENTORY
 ---
 ## Counting {#count}
 

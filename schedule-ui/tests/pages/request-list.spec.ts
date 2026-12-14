@@ -23,6 +23,17 @@ it ('Offers edit and delete only for entries the backend marks editable', async 
   expect(page.findAll('confirmation-dialog-stub')).toHaveLength(1)
 })
 
+it ('Shows author and club only to super administrators', async () => {
+  for (const [username, visible] of [['testuser', false], ['testsuperadmin', true]] as const) {
+    await useUserStore().login({ username, password: 'howwouldiknow' })
+    const page = await mountSuspended(RequestList, { route: '/request/list', global: { stubs } })
+    await vi.waitFor(() => expect(page.text()).toContain('Dunkles Design'))
+    expect(page.text().includes('Author'), username).toBe(visible)
+    expect(page.findAll('[data-request-club]').map(club => club.text()), username).toEqual(visible ? ['Testclub'] : [])
+    page.unmount()
+  }
+})
+
 it ('Shows the status field only to super administrators', async () => {
   for (const [username, visible] of [['testadmin', false], ['testsuperadmin', true]] as const) {
     await useUserStore().login({ username, password: 'howwouldiknow' })

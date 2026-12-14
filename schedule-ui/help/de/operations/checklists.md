@@ -4,6 +4,7 @@ summary: Betriebsbeginn und Betriebsende je Flugzeug und Gerät gemeinsam abhake
 section: operations
 order: 1
 audience: member
+modules: CHECKLISTS
 ---
 ![Eine Checkliste von heute](checklist.png)
 

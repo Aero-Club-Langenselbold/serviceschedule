@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import HelpButton from '~/components/help/button.vue'
 import HelpOverview from '~/components/help/overview.vue'
 import HelpPanelBody from '~/components/help/panel-body.vue'
+import { forgetModules, useOnly } from '../support-modules'
 
 const topicIds = (wrapper: Awaited<ReturnType<typeof mountSuspended>>) => wrapper.findAll('[data-help-topic]').map(item => item.attributes('data-help-topic')!)
 
@@ -55,5 +56,26 @@ describe('help components', () => {
         expect(topicIds(wrapper)[0]).toBe('maintenance/defects')
         await search.setValue('defect xyzzy')
         expect(wrapper.find('[data-help-no-results]').exists()).toBe(true)
+    })
+
+    it('leaves out what the club does not use, but still opens it by its "?"', async () => {
+        await useUserStore().login({ username: 'testuser', password: 'password' })
+        useOnly('DEFECTS')
+        const overview = await mountSuspended(HelpOverview)
+        expect(topicIds(overview)).toEqual(expect.arrayContaining(['maintenance/defects', 'maintenance/overview', 'members/list']))
+        expect(topicIds(overview)).not.toContain('maintenance/logbook')
+        expect(topicIds(overview).some(id => id.startsWith('schedules/'))).toBe(false)
+        await overview.find('input').setValue('logbook')
+        expect(topicIds(overview)).not.toContain('maintenance/logbook')
+
+        // links to it are plain text
+        useHelpPanel().value = { open: true, topic: 'maintenance/defects', anchor: null }
+        const defects = await mountSuspended(HelpPanelBody)
+        expect(defects.text()).toContain('logbook')
+        expect(defects.findAll('[data-help-content] button').map(button => button.text())).not.toContain('logbook')
+
+        useHelpPanel().value = { open: true, topic: 'maintenance/logbook', anchor: null }
+        expect((await mountSuspended(HelpPanelBody)).emitted('title')!.at(-1)).toEqual(['Logbook'])
+        forgetModules()
     })
 })
