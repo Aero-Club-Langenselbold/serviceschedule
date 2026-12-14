@@ -129,6 +129,17 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
                 .hasStackTraceContaining("row-level security");
     }
 
+    /** H2 accepts a date parameter without type in "? IS NULL", PostgreSQL answered with an error. */
+    @Test
+    void testTheDateFiltersOfTheLogbookAndTheArchive() {
+        for (String path : List.of("maintenance/logbook", "operations/checklists")) {
+            for (String filter : List.of("", "?from=2026-01-01", "?to=2026-12-31", "?from=2026-01-01&to=2026-12-31")) {
+                ResponseEntity<String> response = call(HttpMethod.GET, path + filter, null);
+                Assertions.assertThat(response.getStatusCode().is2xxSuccessful()).as(path + filter + ": " + response.getBody()).isTrue();
+            }
+        }
+    }
+
     @Test
     void testARequestAndAJobWorkInTheirOwnClub() throws Exception {
         asOwner("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, '" + OTHER + "', '5678')",

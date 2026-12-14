@@ -221,6 +221,10 @@ public class AdminAccessService {
         if (user.getId().equals(creator.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Change your own access in the personal settings");
         }
+        // accounts of other clubs are unknown here, except for super administrators among themselves
+        if (memberships.find(user).isEmpty() && !(creator.isSuperAdmin() && user.isSuperAdmin())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
         // that somebody is a super administrator is only known to super administrators
         if (!memberships.isAdmin(user) && !(creator.isSuperAdmin() && user.isSuperAdmin())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only administrators have an admin access");

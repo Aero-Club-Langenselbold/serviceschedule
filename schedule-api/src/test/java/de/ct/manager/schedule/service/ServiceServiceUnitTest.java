@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.data.domain.Sort;
@@ -47,7 +48,9 @@ class ServiceServiceUnitTest {
         when(serviceRepository.findById("0")).thenReturn(Optional.empty());
 
         Assertions.assertThat(serviceService.getService("1")).isNotNull();
-        Assertions.assertThat(serviceService.getService("0")).isNull();
+        Assertions.assertThatThrownBy(() -> serviceService.getService("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
     }
 
     @Test
@@ -120,9 +123,11 @@ class ServiceServiceUnitTest {
         when(serviceRepository.findById("0")).thenReturn(Optional.empty());
 
         serviceService.deleteService("1");
-        serviceService.deleteService("0");
+        Assertions.assertThatThrownBy(() -> serviceService.deleteService("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
 
-        Assertions.assertThatNoException();
+        Mockito.verify(serviceRepository).delete(service);
     }
 
     private List<Service> generateListResponse() {

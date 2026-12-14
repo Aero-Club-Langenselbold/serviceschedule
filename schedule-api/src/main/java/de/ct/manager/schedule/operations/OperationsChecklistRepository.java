@@ -19,9 +19,10 @@ public interface OperationsChecklistRepository extends JpaRepository<OperationsC
     @EntityGraph(attributePaths = { "aircraft", "createdBy", "submittedBy", "approvedBy" })
     List<OperationsChecklist> findAllByDate(LocalDate date);
 
+    // the casts tell PostgreSQL the type of a date that is only compared with NULL (else "could not determine data type")
     String ARCHIVE_FILTER = " FROM OperationsChecklist c JOIN c.aircraft a LEFT JOIN c.createdBy u "
             + "WHERE (:aircraftId IS NULL OR a.id = :aircraftId) AND (:kind IS NULL OR c.kind = :kind) AND (:status IS NULL OR c.status = :status) "
-            + "AND (:dateFrom IS NULL OR c.date >= :dateFrom) AND (:dateTo IS NULL OR c.date <= :dateTo) "
+            + "AND (CAST(:dateFrom AS LocalDate) IS NULL OR c.date >= :dateFrom) AND (CAST(:dateTo AS LocalDate) IS NULL OR c.date <= :dateTo) "
             + "AND (:search IS NULL OR LOWER(a.registration) LIKE :search OR LOWER(a.type) LIKE :search OR LOWER(u.username) LIKE :search "
             + "OR EXISTS (SELECT i.id FROM OperationsChecklistItem i WHERE i.checklist = c AND (LOWER(i.comment) LIKE :search OR LOWER(i.text) LIKE :search)))";
 

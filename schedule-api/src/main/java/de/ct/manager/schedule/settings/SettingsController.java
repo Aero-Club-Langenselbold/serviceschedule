@@ -84,9 +84,6 @@ public class SettingsController {
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<Iterable<LocalDate>> calculateHolidayDates(@PathVariable String planId) {
         Plan plan = planService.getPlan(planId);
-        if (plan == null) {
-            return ResponseEntity.badRequest().build();
-        }
         List<Holiday> holidays = settingsService.getSelectedState().getState().getHolidays();
 
         return ResponseEntity.ok(settingsService.calculateHolidayDates(holidays, plan.getDateFrom(), plan.getDateUntil()));

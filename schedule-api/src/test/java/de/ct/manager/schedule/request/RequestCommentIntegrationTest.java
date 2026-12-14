@@ -150,4 +150,23 @@ class RequestCommentIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(statusOf(OPEN_BUG)).isEqualTo("OPEN");
         Assertions.assertThat(objectMapper.readTree(getComments(OPEN_BUG, UserRole.ROLE_USER).getBody())).isEmpty();
     }
+
+    @Test
+    @Sql(scripts = "classpath:scripts/test-requests.sql", statements = {
+            "INSERT INTO tenant (id, slug, name, short_name) VALUES ('other-club', 'other', 'Other club', 'Other')",
+            "INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES ('m-other', 0, 'other-club', '1234')",
+            "INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-other', 'ROLE_USER')",
+            "UPDATE request SET author_user_id = '1234' WHERE id = '1a2b3c4d-5678-90ab-cdef-1234567890ab'" }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = { "DELETE FROM request_comment", "DELETE FROM request", "DELETE FROM participant", "UPDATE auth_user SET super_admin = FALSE",
+            "DELETE FROM tenant_membership_role WHERE membership_id = 'm-other'", "DELETE FROM tenant_membership WHERE id = 'm-other'",
+            "DELETE FROM tenant WHERE id = 'other-club'" }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testTheNameOfTheAuthorIsAlsoShownInAnotherClub() throws Exception {
+        addComment(OPEN_BUG, UserRole.ROLE_USER, "{\"content\":\"still broken\"}");
+
+        // the same account, signed in to a club that knows no member with this name
+        try (var club = de.ct.manager.schedule.tenant.TenantContext.enter("other-club")) {
+            JsonNode comments = objectMapper.readTree(getComments(OPEN_BUG, UserRole.ROLE_USER).getBody());
+            Assertions.assertThat(comments.get(0).get("author").asText()).contains("Duck");
+        }
+    }
 }

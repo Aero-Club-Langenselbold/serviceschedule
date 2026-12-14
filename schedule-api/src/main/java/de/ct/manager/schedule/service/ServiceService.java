@@ -4,11 +4,12 @@ import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
+import de.ct.manager.schedule.util.SavedEntities;
 
 @org.springframework.stereotype.Service
 public class ServiceService {
@@ -26,7 +27,7 @@ public class ServiceService {
     }
 
     public Service getService(String id) {
-        return serviceRepository.findById(id).orElse(null);
+        return serviceRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found"));
     }
 
     public Service createOrUpdateService(Service service) {
@@ -39,9 +40,7 @@ public class ServiceService {
         if (service.getSettings() != null) {
             service.getSettings().forEach(ServiceService::validate);
         }
-        if (service.getId().isEmpty()) {
-            service.setId(UUID.randomUUID().toString());
-        }
+        SavedEntities.checkId(service, serviceRepository, "Service");
         if (service.getSettings() != null && !service.getSettings().isEmpty()) {
             service.getSettings().forEach(settings -> settings.setService(service));
         }
@@ -53,7 +52,7 @@ public class ServiceService {
     }
 
     public void deleteService(String id) {
-        serviceRepository.deleteById(id);
+        serviceRepository.delete(getService(id));
     }
 
     private static void validate(ServiceSettings settings) {

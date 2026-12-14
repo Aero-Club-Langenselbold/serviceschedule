@@ -5,17 +5,20 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.data.util.Pair;
 import org.springframework.http.HttpStatus;
@@ -46,6 +49,7 @@ import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
 import de.ct.manager.schedule.service.ServiceDateRepository;
 import de.ct.manager.schedule.service.ServiceRepository;
+import de.ct.manager.schedule.util.SavedEntities;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -75,30 +79,56 @@ public class PlanService {
     }
 
     public Plan getPlan(String id) {
-        return planRepository.findById(id).orElse(null);
+        return planRepository.findById(id).orElseThrow(() -> notFound("Plan"));
     }
 
     public Plan createOrUpdatePlan(Plan plan) {
-        if (plan.getId().isEmpty()) {
-            plan.setId(UUID.randomUUID().toString());
+        SavedEntities.checkId(plan, planRepository, "Plan");
+        if (plan.getEntries() != null) {
+            requireParticipants(plan.getEntries());
+            requireServices(plan.getEntries().stream().map(PlanEntry::getService));
+        }
+        if (plan.getServiceDates() != null) {
+            requireServices(plan.getServiceDates().stream().map(ServiceDate::getService));
         }
         return planRepository.save(plan);
     }
 
+    private static ResponseStatusException notFound(String what) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, what + " not found");
+    }
+
+    private static ResponseStatusException unknown(String what) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown " + what);
+    }
+
+    /** The people of entries as they are sent: the foreign keys alone would also accept members of another club. */
+    private void requireParticipants(Collection<PlanEntry> entries) {
+        Set<String> ids = entries.stream().map(PlanEntry::getParticipant).filter(Objects::nonNull).map(Participant::getId).collect(Collectors.toSet());
+        if (!ids.isEmpty() && participantRepository.findAllById(ids).size() != ids.size()) {
+            throw unknown("participant");
+        }
+    }
+
+    private void requireServices(Stream<Service> services) {
+        Set<String> ids = services.map(service -> service == null ? "" : service.getId()).collect(Collectors.toSet());
+        if (!ids.isEmpty() && serviceRepository.findAllById(ids).size() != ids.size()) {
+            throw unknown("service");
+        }
+    }
+
     @Transactional
     public void deletePlan(String id) {
-        Optional<Plan> p = planRepository.findById(id);
-        if (p.isPresent()) {
-            dateParticipantAvailabilityRepository.deleteByPlan(p.get());
-        }
-        planRepository.deleteById(id);
+        Plan plan = getPlan(id);
+        dateParticipantAvailabilityRepository.deleteByPlan(plan);
+        planRepository.delete(plan);
     }
 
     public List<ServiceDate> addServiceDates(String planId, List<ServiceDate> serviceDates) {
         Plan plan = planRepository.findById(planId).orElse(null);
 
         if (plan == null) {
-            throw new IllegalArgumentException("Plan not found");
+            throw notFound("Plan");
         }
 
         // Fetch existing service dates for the plan
@@ -107,6 +137,9 @@ public class PlanService {
         // Create sets for easy comparison
         Set<String> newServiceDateIds = serviceDates.stream().map(ServiceDate::getId).collect(Collectors.toSet());
         Set<String> existingServiceDateIds = existingServiceDates.stream().map(ServiceDate::getId).collect(Collectors.toSet());
+
+        // before anything is deleted
+        requireServices(serviceDates.stream().filter(sd -> !existingServiceDateIds.contains(sd.getId())).map(ServiceDate::getService));
 
         // Identify service dates to delete
         List<ServiceDate> serviceDatesToDelete = existingServiceDates.stream()
@@ -133,7 +166,7 @@ public class PlanService {
                 // Add new service date
                 sd.setId(UUID.randomUUID().toString());
                 sd.setService(serviceRepository.findById(sd.getService().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Service not found")));
+                    .orElseThrow(() -> unknown("service")));
                 sd.setPlan(plan);
                 serviceDateRepository.save(sd);
             }
@@ -142,7 +175,7 @@ public class PlanService {
     }
 
     public void deleteServiceDate(String id) {
-        serviceDateRepository.deleteById(id);
+        serviceDateRepository.delete(serviceDateRepository.findById(id).orElseThrow(() -> notFound("Service date")));
     }
 
     @Transactional
@@ -150,7 +183,7 @@ public class PlanService {
         Plan plan = planRepository.findById(planId).orElse(null);
 
         if (plan == null) {
-            throw new IllegalArgumentException("Plan not found");
+            throw notFound("Plan");
         }
 
         // Get all participants from the provided DateParticipantAvailability list
@@ -178,13 +211,13 @@ public class PlanService {
             da.setPlan(plan);
             Participant participant = participants.get(da.getParticipant().getId());
             if (participant == null) {
-                throw new IllegalArgumentException("Participant not found");
+                throw unknown("participant");
             }
             da.setParticipant(participant);
             if (da.getRequestedService() != null) {
                 Service service = services.get(da.getRequestedService().getId());
                 if (service == null) {
-                    throw new IllegalArgumentException("Service not found");
+                    throw unknown("service");
                 }
                 da.setRequestedService(service);
             }
@@ -198,13 +231,13 @@ public class PlanService {
     }
 
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
+        Plan plan = getPlan(planId);
 
         return dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>());
     }
 
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId, String userId) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
+        Plan plan = getPlan(planId);
 
         return dateParticipantAvailabilityRepository.findByPlanAndParticipantId(plan, userId);
     }
@@ -236,7 +269,7 @@ public class PlanService {
     }
 
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId, String date, String serviceId) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
+        Plan plan = getPlan(planId);
 
         return dateParticipantAvailabilityRepository.findByPlan(plan).orElse(new ArrayList<>()).stream()
             .filter(dpa -> dpa.getDate().toString().equals(date) &&
@@ -248,7 +281,7 @@ public class PlanService {
         Plan plan = planRepository.findById(planId).orElse(null);
 
         if (plan == null) {
-            throw new IllegalArgumentException("Plan not found");
+            throw notFound("Plan");
         }
 
         return serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
@@ -269,7 +302,7 @@ public class PlanService {
         Plan plan = planRepository.findById(id).orElse(null);
 
         if (plan == null) {
-            throw new IllegalArgumentException("Plan not found");
+            throw notFound("Plan");
         }
 
         // create PDF from plan
@@ -350,8 +383,8 @@ public class PlanService {
 
     public byte[] generatePlanCSV(String planId, String serviceId) {
         String csvSeparator = ";";
-        Plan plan = planRepository.findById(planId).orElseThrow();
-        Service service = serviceRepository.findById(serviceId).orElseThrow();
+        Plan plan = getPlan(planId);
+        Service service = serviceRepository.findById(serviceId).orElseThrow(() -> notFound("Service"));
 
         StringBuilder csvBuilder = new StringBuilder();
         csvBuilder.append("Dienstbezeichnung" + csvSeparator + "Dienstbeginn" + csvSeparator + "Dienstende" + csvSeparator + "Max. Personen" + csvSeparator + "Person" + csvSeparator + "Person2" + csvSeparator + csvSeparator + "\r\n");
@@ -398,7 +431,7 @@ public class PlanService {
         Plan plan = planRepository.findById(planId).orElse(null);
 
         if (plan == null) {
-            throw new IllegalArgumentException("Plan not found");
+            throw notFound("Plan");
         }
 
         List<ServiceDate> serviceDates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
@@ -501,13 +534,14 @@ public class PlanService {
 
     @Transactional
     public List<PlanEntry> updatePlanEntry(String planId, List<PlanEntry> planEntries) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
+        Plan plan = getPlan(planId);
         List<PlanEntry> newEntries = new ArrayList<>();
+        requireParticipants(planEntries);
 
         planEntries.forEach(planEntry -> {
             serviceRepository.findById(planEntry.getService().getId())
                     .ifPresentOrElse(planEntry::setService, () -> {
-                        throw new IllegalArgumentException("Service not found");
+                        throw unknown("service");
                     });
             // delete plan entries for given date and service
             List<PlanEntry> existingEntries = plan.getEntries().stream()
@@ -535,7 +569,7 @@ public class PlanService {
     }
 
     public List<Service> getAvailableServices(String planId, String date) {
-        Plan plan = planRepository.findById(planId).orElseThrow();
+        Plan plan = getPlan(planId);
         List<ServiceDate> serviceDates = serviceDateRepository.findByPlan(plan).orElseThrow().stream()
             .filter(sd -> sd.getDate().toString().equals(date))
             .toList();

@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.service;
 
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -76,7 +77,8 @@ class ServiceControllerUnitTest extends AbstractControllerUnitTest {
 
         Service service = generateService(0);
 
-        when(serviceRepository.save(service)).thenReturn(service);
+        // a new one gets an id of its own
+        when(serviceRepository.save(any(Service.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         mockMvc.perform(
             post("/service/save")
@@ -93,6 +95,7 @@ class ServiceControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testDeleteService() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
+        when(serviceRepository.findById("4711")).thenReturn(Optional.of(generateService(0)));
 
         mockMvc.perform(
             delete("/service/delete/4711")

@@ -1,8 +1,6 @@
 package de.ct.manager.schedule.request;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -40,19 +38,7 @@ public class RequestCommentService {
     @Transactional(readOnly = true)
     public List<RequestCommentResponse> getComments(String requestId, UserDetailsImpl currentUser) {
         Request request = findAccessibleRequest(requestId, currentUser);
-        List<RequestComment> comments = commentRepository.findAllByRequestOrderByCreatedAtAsc(request);
-
-        List<String> usernames = comments.stream()
-                .filter(comment -> comment.getAuthor() != null)
-                .map(comment -> comment.getAuthor().getUsername())
-                .distinct()
-                .toList();
-        Map<String, String> fullnames = participantRepository.findAllByEmailIn(usernames).stream()
-                .collect(Collectors.toMap(Participant::getEmail, Participant::getFullname, (first, second) -> first));
-
-        Map<String, String> fallbackNames = memberships.fallbackNames(comments.stream().map(RequestComment::getAuthor).toList());
-
-        return comments.stream().map(comment -> toResponse(comment, fullnames, fallbackNames)).toList();
+        return commentRepository.findAllByRequestOrderByCreatedAtAsc(request).stream().map(RequestCommentService::toResponse).toList();
     }
 
     /**
@@ -84,11 +70,9 @@ public class RequestCommentService {
         RequestComment comment = new RequestComment();
         comment.setRequest(request);
         comment.setAuthor(author);
+        comment.setAuthorName(nameOf(author));
         comment.setContent(content.strip());
-        RequestComment saved = commentRepository.save(comment);
-
-        String fullname = participantRepository.findByEmail(author.getUsername()).map(Participant::getFullname).orElse(null);
-        return toResponse(saved, fullname == null ? Map.of() : Map.of(author.getUsername(), fullname), memberships.fallbackNames(List.of(author)));
+        return toResponse(commentRepository.save(comment));
     }
 
     // Same visibility as the request list: super administrators see everything, everybody else only their own
@@ -99,9 +83,13 @@ public class RequestCommentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found"));
     }
 
-    private RequestCommentResponse toResponse(RequestComment comment, Map<String, String> fullnames, Map<String, String> fallbackNames) {
-        User author = comment.getAuthor();
-        String name = author == null ? null : fullnames.getOrDefault(author.getUsername(), fallbackNames.get(author.getId()));
-        return new RequestCommentResponse(comment.getId(), comment.getContent(), comment.getCreatedAt(), name);
+    /** As for the requests: the member, else the name kept with the membership; null for an account without membership here. */
+    private String nameOf(User author) {
+        return participantRepository.findFirstByEmailIgnoreCase(author.getUsername()).map(Participant::getFullname)
+                .orElseGet(() -> memberships.fallbackNames(List.of(author)).get(author.getId()));
+    }
+
+    private static RequestCommentResponse toResponse(RequestComment comment) {
+        return new RequestCommentResponse(comment.getId(), comment.getContent(), comment.getCreatedAt(), comment.getAuthorName());
     }
 }

@@ -29,6 +29,7 @@ import de.ct.manager.schedule.settings.ServiceRangeDefaults;
 import de.ct.manager.schedule.settings.SettingsService;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.UserRepository;
+import de.ct.manager.schedule.util.SavedEntities;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -80,7 +81,7 @@ public class ParticipantService {
     }
 
     public Participant getParticipant(String id) {
-        return memberStatusService.withDefaultAvailability(participantRepository.findById(id).orElse(null));
+        return memberStatusService.withDefaultAvailability(participantRepository.findById(id).orElseThrow(ParticipantService::notFound));
     }
 
     public Participant getParticipantByEmail(String email) {
@@ -101,9 +102,7 @@ public class ParticipantService {
             String status = participant.getMemberStatus().trim();
             participant.setMemberStatus(status.isEmpty() ? null : status);
         }
-        if (participant.getId().isEmpty()) {
-            participant.setId(UUID.randomUUID().toString());
-        }
+        SavedEntities.checkId(participant, participantRepository, "Participant");
         // clear old participant services list
         Participant oldParticipant = participantRepository.findById(participant.getId()).orElse(null);
         // saved by somebody else since loading: refuse before the services are removed
@@ -186,13 +185,16 @@ public class ParticipantService {
      */
     @Transactional
     public void deleteParticipant(String id) {
-        participantRepository.findById(id).ifPresent(participant -> {
-            String name = participant.getFullname();
-            int entries = planEntryRepository.detachParticipant(participant, name);
-            userRepository.findByUsername(participant.getEmail()).ifPresent(user -> memberships.rememberName(user, name));
-            participantRepository.delete(participant);
-            log.info("Deleted participant {}, kept {} plan entries with their name", participant.getEmail(), entries);
-        });
+        Participant participant = participantRepository.findById(id).orElseThrow(ParticipantService::notFound);
+        String name = participant.getFullname();
+        int entries = planEntryRepository.detachParticipant(participant, name);
+        userRepository.findByUsername(participant.getEmail()).ifPresent(user -> memberships.rememberName(user, name));
+        participantRepository.delete(participant);
+        log.info("Deleted participant {}, kept {} plan entries with their name", participant.getEmail(), entries);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Participant not found");
     }
 
     /**

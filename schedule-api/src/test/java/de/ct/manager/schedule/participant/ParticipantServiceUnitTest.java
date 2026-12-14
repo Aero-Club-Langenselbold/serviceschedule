@@ -95,7 +95,9 @@ class ParticipantServiceUnitTest {
         when(participantRepository.findById("0")).thenReturn(Optional.empty());
 
         Assertions.assertThat(participantService.getParticipant("1")).isNotNull();
-        Assertions.assertThat(participantService.getParticipant("0")).isNull();
+        Assertions.assertThatThrownBy(() -> participantService.getParticipant("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
     }
 
     @Test
@@ -123,7 +125,9 @@ class ParticipantServiceUnitTest {
         when(userRepository.findByUsername("donald@duck.de")).thenReturn(Optional.of(user));
 
         participantService.deleteParticipant("1");
-        participantService.deleteParticipant("0");
+        Assertions.assertThatThrownBy(() -> participantService.deleteParticipant("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
 
         // plan entries keep the name, so does the linked user
         Mockito.verify(planEntryRepository).detachParticipant(participant, "Duck, Donald");

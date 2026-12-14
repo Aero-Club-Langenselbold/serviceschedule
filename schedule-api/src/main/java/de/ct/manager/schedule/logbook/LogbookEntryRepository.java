@@ -15,10 +15,11 @@ import de.ct.manager.schedule.winch.WinchDay;
 
 public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, String> {
 
+    // the casts tell PostgreSQL the type of a date that is only compared with NULL (else "could not determine data type")
     String FILTER = " FROM LogbookEntry e WHERE (:aircraftId IS NULL OR e.aircraft.id = :aircraftId) "
             + "AND (:kind IS NULL OR e.kind = :kind) "
-            + "AND (:dateFrom IS NULL OR e.date >= :dateFrom) "
-            + "AND (:dateTo IS NULL OR e.date <= :dateTo) "
+            + "AND (CAST(:dateFrom AS LocalDate) IS NULL OR e.date >= :dateFrom) "
+            + "AND (CAST(:dateTo AS LocalDate) IS NULL OR e.date <= :dateTo) "
             + "AND (:defectId IS NULL OR EXISTS (SELECT d.id FROM LogbookEntry l JOIN l.defects d WHERE l = e AND d.id = :defectId))";
 
     /** The logbook; every filter is optional. */
@@ -35,6 +36,8 @@ public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, Stri
     /** The ids of the winch book days that have an entry. */
     @Query("SELECT e.winchDay.id FROM LogbookEntry e WHERE e.winchDay IS NOT NULL")
     List<String> findWinchDayIds();
+
+    // Native statements do not know the club (@TenantId): only pass ids of entities that were loaded before.
 
     /** Removes the links of a defect that is deleted (the database cascades too, the schema of the tests does not). */
     @Modifying

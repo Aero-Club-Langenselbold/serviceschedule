@@ -111,7 +111,8 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
 
         Plan plan = generatePlan(0);
 
-        when(planRepository.save(plan)).thenReturn(plan);
+        // a new one gets an id of its own
+        when(planRepository.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         mockMvc.perform(
             post("/plan/save")
@@ -164,6 +165,7 @@ class PlanControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testDeletePlan() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
+        when(planRepository.findById("4711")).thenReturn(Optional.of(generatePlan(0)));
 
         mockMvc.perform(
             delete("/plan/delete/4711")

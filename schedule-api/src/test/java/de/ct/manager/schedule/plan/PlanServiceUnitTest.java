@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.data.util.Pair;
@@ -85,7 +86,9 @@ class PlanServiceUnitTest {
         when(planRepository.findById("0")).thenReturn(Optional.empty());
 
         Assertions.assertThat(planService.getPlan("1")).isNotNull();
-        Assertions.assertThat(planService.getPlan("0")).isNull();
+        Assertions.assertThatThrownBy(() -> planService.getPlan("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
     }
 
     @Test
@@ -113,9 +116,11 @@ class PlanServiceUnitTest {
         when(planRepository.findById("0")).thenReturn(Optional.empty());
 
         planService.deletePlan("1");
-        planService.deletePlan("0");
+        Assertions.assertThatThrownBy(() -> planService.deletePlan("0"))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+            .hasMessageContaining("404");
 
-        Assertions.assertThatNoException();
+        Mockito.verify(planRepository).delete(plan);
     }
 
     @Test

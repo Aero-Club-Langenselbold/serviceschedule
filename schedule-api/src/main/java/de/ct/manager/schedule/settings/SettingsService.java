@@ -5,12 +5,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import de.ct.manager.schedule.util.SavedEntities;
 
 @Service
 public class SettingsService {
@@ -28,10 +31,12 @@ public class SettingsService {
     }
 
     public SelectedState saveSelectedState(SelectedState selectedState) {
-        settingsRepository.deleteAll();
-
         Country country = settingsRepository.findCountryById(selectedState.getCountry().getId()).orElseThrow();
         State state = settingsRepository.findStateById(selectedState.getState().getId()).orElseThrow();
+        settingsRepository.deleteAll();
+        // always a new row, whatever is sent
+        selectedState.setId(UUID.randomUUID().toString());
+        selectedState.setVersion(null);
 
         selectedState.setCountry(country);
         selectedState.setState(state);
@@ -167,6 +172,7 @@ public class SettingsService {
             if (internal) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This setting cannot be saved here");
             }
+            SavedEntities.checkId(setting, commonSettingsRepository, "Setting");
         }
         return commonSettingsRepository.saveAll(commonSettings);
     }

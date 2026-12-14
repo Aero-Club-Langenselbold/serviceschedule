@@ -37,6 +37,10 @@ public class RequestComment extends AbstractPersistentEntity {
     @EqualsAndHashCode.Exclude
     private User author;
 
+    /** Name of the author when writing it: names belong to a club, the bug list to all of them. */
+    @Column(name = "author_name", length = 110)
+    private String authorName;
+
     @Column(columnDefinition = "TEXT", nullable = false)
     private String content;
 

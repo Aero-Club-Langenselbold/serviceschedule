@@ -142,6 +142,8 @@ class ParticipantControllerUnitTest extends AbstractControllerUnitTest {
     @Test
     void testDeleteParticipant() throws Exception {
         mockValidAuthentication(UserRole.ROLE_ADMIN);
+        when(participantRepository.findById("4711")).thenReturn(Optional.of(generateParticipant(0)));
+
         mockMvc.perform(
             delete("/participant/delete/4711")
                 .contentType(MediaType.APPLICATION_JSON)

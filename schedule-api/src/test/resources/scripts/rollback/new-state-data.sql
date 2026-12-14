@@ -35,3 +35,7 @@ INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('m-
 -- V4.4: a secret bound to the club, with its former format for the old code (not as vf_api_key: the old code would sign in
 -- through Vereinsflieger then)
 INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_value) VALUES ('s-key', 0, 'a_secret', 'v2:bound', 'v1:former');
+
+-- V4.6: a comment with the name of its author
+INSERT INTO request_comment (id, version, request_id, author_id, author_name, content, created_at) VALUES
+    ('c-new', 0, 'r-new', 'u-member', 'Member, Max', 'Text', now());

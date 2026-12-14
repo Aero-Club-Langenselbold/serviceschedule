@@ -285,6 +285,27 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testV4_6_commentsKeepTheNameOfTheirAuthor() throws Exception {
+        migrateToReferenceWithData();
+        execute("INSERT INTO request_comment (id, version, request_id, author_id, content, created_at) VALUES "
+                + "('c-member', 0, 'r-member', 'u-member', 'x', now()), ('c-admin', 0, 'r-member', 'u-admin', 'x', now()), "
+                + "('c-gone', 0, 'r-member', 'u-gone', 'x', now()), ('c-nobody', 0, 'r-member', NULL, 'x', now())");
+        Snapshot reference = snapshot();
+        flyway("4.6").migrate();
+
+        // the member, else the name kept with the (also ended) membership
+        Assertions.assertThat(query("SELECT id || ' ' || COALESCE(author_name, '-') FROM request_comment WHERE id LIKE 'c-%' ORDER BY id"))
+                .containsExactly("c-admin Ada Admin", "c-gone Gone", "c-member Member, Max", "c-nobody -");
+        execute("INSERT INTO request_comment (id, version, request_id, author_id, author_name, content, created_at) VALUES "
+                + "('c-new', 0, 'r-member', 'u-admin', 'Ada Admin', 'x', now())");
+
+        rollBackToReference();
+
+        execute("DELETE FROM request_comment WHERE id = 'c-new'");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "
