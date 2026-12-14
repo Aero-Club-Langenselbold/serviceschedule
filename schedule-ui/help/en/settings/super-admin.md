@@ -38,9 +38,10 @@ The new club starts with all modules and the usual defaults, but without members
 
 You can only delete a disabled club, and only if you logged in with your [admin access](help:login/admin).
 
-1. Disable the club with {{t:platform.clubs.disable}}.
-2. Tap {{t:platform.deletion.button}} and enter the name of the club to confirm.
-3. Tap {{t:platform.deletion.plan}}. From now on the list shows when the club will be deleted.
+1. Ask the club whether it still needs its data. Its administrators can only [export](help:settings/administration#export) it while the club is not disabled.
+2. Disable the club with {{t:platform.clubs.disable}}.
+3. Tap {{t:platform.deletion.button}} and enter the name of the club to confirm.
+4. Tap {{t:platform.deletion.plan}}. From now on the list shows when the club will be deleted.
 
 Until then nobody gets in. {{t:platform.deletion.cancel}} reverts it, the club is disabled again then. After that all of its data disappears. Accounts that belong to no other club are made unrecognisable. Only entries of the bug list stay.
 

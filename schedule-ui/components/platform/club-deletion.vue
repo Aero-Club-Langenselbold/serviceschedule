@@ -14,6 +14,7 @@
           <li>{{ $t('platform.deletion.accounts') }}</li>
           <li>{{ $t('platform.deletion.requests') }}</li>
         </ul>
+        <p class="text-sm text-default" data-deletion-export>{{ $t('platform.deletion.export') }}</p>
         <UAlert color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="$t('platform.deletion.final')" />
         <UFormField :label="$t('platform.deletion.name')" :help="$t('platform.deletion.nameHint', { name: club.name })" required>
           <UInput v-model="name" maxlength="100" autocomplete="off" class="w-full" data-deletion-name />

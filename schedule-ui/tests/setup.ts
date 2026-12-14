@@ -409,6 +409,11 @@ mockNuxtImport('useAPI', () => {
             return (globalThis as any).__switchFails
                 ? { data: {}, error: { value: Object.assign(new Error('conflict'), { statusCode: 409 }) } }
                 : { data: { value: { id: '1', username: 'testuser', roles: ['ROLE_USER'], permissions: [], token: 'switchedtoken', type: 'Bearer' } }, error: {} }
+        } else if (url === '/tenant/current/export') {
+            const status = (globalThis as any).__exportFails
+            return status
+                ? { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: status }) } }
+                : { data: { value: new Blob(['zip'], { type: 'application/zip' }) }, error: {} }
         } else if (url.startsWith('/tenant/current/audit-log')) {
             // the single accesses only on request
             const entries = ((globalThis as any).__clubLog ?? []) as { action: string }[]

@@ -194,6 +194,44 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         }
     }
 
+    /** The catalog of PostgreSQL, its types, and the rights of the application. */
+    @Test
+    void testTheExportOfAClub() throws Exception {
+        asOwner("SET app.tenant_id = '" + TestTenant.ID + "'",
+                "INSERT INTO maintenance_aircraft (id, version, category, registration, aircraft_type, created_at) VALUES ('own', 0, 'AIRCRAFT', 'D-1234', 'ASK 21', '2026-05-03 10:00:00+02')",
+                "INSERT INTO maintenance_logbook_entry (id, version, aircraft_id, entry_date, kind, summary, created_at) VALUES ('e', 0, 'own', '2026-05-03', 'REPAIR', 'Wheel', now())",
+                "INSERT INTO maintenance_logbook_photo (id, version, entry_id, uploaded_at, content_type, size_bytes) VALUES ('ph', 0, 'e', now(), 'image/png', 3)",
+                "INSERT INTO maintenance_logbook_photo_content (id, version, photo_id, data) VALUES ('c', 0, 'ph', 'png'::bytea)",
+                "INSERT INTO revinfo (rev, revtstmp) VALUES (990099, 1777795200000)",
+                "INSERT INTO service_settings_aud (id, rev, revtype, start_time) VALUES ('st', 990099, 1, '09:00')");
+        try {
+            ResponseEntity<byte[]> response = restTemplate.exchange(createURLWithPort("tenant/current/export"), HttpMethod.GET,
+                    new HttpEntity<>(createHeadersWithToken(UserRole.ROLE_ADMIN)), byte[].class);
+            Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            Map<String, byte[]> files = ClubExportIntegrationTest.unzip(response.getBody());
+
+            var aircraft = objectMapper.readTree(files.get("data/maintenance_aircraft.json"));
+            Assertions.assertThat(aircraft.findValuesAsString("id")).containsExactly("own");
+            Assertions.assertThat(aircraft.get(0).get("created_at").asString()).isEqualTo("2026-05-03T08:00:00Z");
+            Assertions.assertThat(files.get("files/logbook/ph.png")).asString().isEqualTo("png");
+            var history = objectMapper.readTree(files.get("data/service_settings_aud.json")).get(0);
+            Assertions.assertThat(history.get("changed_at").asString()).isEqualTo("2026-05-03T08:00:00Z");
+            Assertions.assertThat(history.get("start_time").asString()).isEqualTo("09:00");
+            // a file for every table of the club that is not withheld
+            List<String> expected = jdbcTemplate.queryForList("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id'", String.class);
+            expected.removeAll(ClubExport.WITHHELD_TABLES);
+            expected.removeAll(List.of("winch_photo_content", "maintenance_logbook_photo_content"));
+            Assertions.assertThat(files.keySet().stream().filter(name -> name.startsWith("data/")))
+                    .containsExactlyInAnyOrderElementsOf(expected.stream().map(table -> "data/" + table + ".json").toList());
+            files.forEach((name, content) -> Assertions.assertThat(new String(content)).as(name).doesNotContain("foreign", OTHER));
+
+            // the connection goes back to the pool as it was
+            Assertions.assertThat(call(HttpMethod.POST, "maintenance/aircraft", Map.of("category", "AIRCRAFT", "registration", "D-5678", "type", "ASK 21")).getStatusCode().is2xxSuccessful()).isTrue();
+        } finally {
+            asOwner("DELETE FROM service_settings_aud", "DELETE FROM revinfo WHERE rev = 990099");
+        }
+    }
+
     @Test
     void testStatementsThatNameNoClubOnlyReachTheCurrentOne() {
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM maintenance_aircraft")).isEmpty();

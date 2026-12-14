@@ -49,6 +49,16 @@ Mit {{t:users.add.adminTitle}} machst du jemanden neu zum Administrator. Die Per
 
 Mit diesem Passwort schickt die Alarmanlage ihre Meldungen. Ändere es nur zusammen mit der Anlage.
 
+## Datenexport {#export}
+
+Mit {{t:settings.clubExport.button}} bekommst du alle Daten deines Vereins als ZIP-Datei: je Bereich eine JSON-Datei, dazu Fotos, Logo und Favicon. Auch Daten aus abgeschalteten Modulen sind dabei. Was die Dateien bedeuten, steht in der beiliegenden `README.txt`.
+
+Nicht enthalten sind Passwörter und andere Zugangsdaten, Benachrichtigungen und die Einträge der Bugliste.
+
+Soll dein Verein gesperrt oder gelöscht werden, exportiere die Daten vorher. Danach kommt niemand mehr hinein.
+
+> Die Datei enthält persönliche Daten aller Mitglieder. Bewahre sie sicher auf und lösche sie, wenn du sie nicht mehr brauchst.
+
 ## Protokoll {#log}
 
 Super-Admins sehen normalerweise keine Daten deines Vereins. Zum Helfen können sie aber für höchstens eine Stunde als dein Verein arbeiten. Unter {{t:settings.clubLog.title}} steht, wann das war, wer es war und welche Module geändert wurden. Schaltest du {{t:settings.clubLog.requests}} ein, siehst du jeden Zugriff aus dieser Zeit.

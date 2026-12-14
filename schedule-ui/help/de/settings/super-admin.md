@@ -38,9 +38,10 @@ Mit {{t:platform.clubs.rename}} änderst du Name und Kurzname. Mit {{t:platform.
 
 Löschen kannst du nur einen gesperrten Verein und nur, wenn du dich über den [Admin-Zugang](help:login/admin) angemeldet hast.
 
-1. Sperre den Verein mit {{t:platform.clubs.disable}}.
-2. Tippe auf {{t:platform.deletion.button}} und gib zur Bestätigung den Namen des Vereins ein.
-3. Tippe auf {{t:platform.deletion.plan}}. In der Liste steht ab jetzt, wann der Verein gelöscht wird.
+1. Frage den Verein, ob er seine Daten noch braucht. Seine Admins können sie nur [exportieren](help:settings/administration#export), solange er nicht gesperrt ist.
+2. Sperre den Verein mit {{t:platform.clubs.disable}}.
+3. Tippe auf {{t:platform.deletion.button}} und gib zur Bestätigung den Namen des Vereins ein.
+4. Tippe auf {{t:platform.deletion.plan}}. In der Liste steht ab jetzt, wann der Verein gelöscht wird.
 
 Bis dahin kommt niemand hinein. Mit {{t:platform.deletion.cancel}} machst du es rückgängig, der Verein ist dann wieder gesperrt. Danach verschwinden alle seine Daten. Konten, die zu keinem anderen Verein gehören, werden unkenntlich gemacht. Nur Einträge der Bugliste bleiben stehen.
 

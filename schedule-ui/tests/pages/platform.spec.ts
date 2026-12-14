@@ -97,6 +97,7 @@ describe('clubs', () => {
     expect(page.find('[data-delete-club="t1"]').exists()).toBe(false)
     await page.find('[data-delete-club="t2"]').trigger('click')
     await vi.waitFor(() => expect(inBody('[data-deletion-form]')?.textContent).toContain('in 30 days'))
+    expect(inBody('[data-deletion-export]')?.textContent).toContain('enable it again first')
     const confirm = () => inBody<HTMLButtonElement>('[data-deletion-confirm]')!
     expect(confirm().disabled).toBe(true)
     type('[data-deletion-name]', 'Alpha Club')

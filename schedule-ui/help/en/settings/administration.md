@@ -49,6 +49,16 @@ Here you find all administrators of the club. For everybody else you create a [l
 
 The alarm system uses this password to send its messages. Only change it together with the alarm system.
 
+## Data export {#export}
+
+{{t:settings.clubExport.button}} gives you all data of your club as a ZIP file: a JSON file per area, plus photos, logo and favicon. Data of modules that are switched off is included too. The enclosed `README.txt` explains the files.
+
+Passwords and other credentials, notifications and the entries of the bug list are not included.
+
+If your club is to be disabled or deleted, export the data first. Afterwards nobody gets in any more.
+
+> The file contains personal data of all members. Keep it safe and delete it when you no longer need it.
+
 ## Log {#log}
 
 Super administrators normally see no data of your club. To help, however, they can work as your club for up to an hour. {{t:settings.clubLog.title}} shows when that was, who it was and which modules were changed. Switch on {{t:settings.clubLog.requests}} to see every access during that time.

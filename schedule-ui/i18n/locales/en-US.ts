@@ -757,6 +757,14 @@ export default defineI18nLocale(async locale => {
             WINCH: 'Winch book', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
           }
         },
+        clubExport: {
+          title: 'Data export',
+          description: 'All data of your club as a ZIP file, with photos and logo. Passwords and other credentials are not included.',
+          button: 'Download data',
+          running: 'The file is being put together. With many photos this takes a moment.',
+          alreadyRunning: 'The data is already being exported. Try again in a moment.',
+          error: 'The data could not be exported.'
+        },
         clubLog: {
           title: 'Log',
           description: 'What super administrators changed about this club and when they worked as your club.',
@@ -1815,6 +1823,7 @@ export default defineI18nLocale(async locale => {
           data: 'All data of the club disappears: members, service plans, maintenance, winch book, photos and settings.',
           accounts: 'Accounts that belong to no other club are made unrecognisable.',
           requests: 'Entries of the bug list stay.',
+          export: 'Does the club still need its data? Then enable it again first, so its administrators can export it.',
           final: 'After that the club cannot be restored.',
           name: 'Name of the club',
           nameHint: 'Type "{name}" to confirm.',
@@ -1872,7 +1881,7 @@ export default defineI18nLocale(async locale => {
             ADMIN_SIGN_IN: 'You can only add and enable clubs if you logged in with your admin access.'
           },
           disable: 'Disable',
-          disableConfirm: 'Disable "{name}"? Nobody can log in any more then, not even you. The data is kept.',
+          disableConfirm: 'Disable "{name}"? Nobody can log in any more then, not even you. The data is kept, but the club can no longer export it.',
           enable: 'Enable',
           created: 'The club has been added. Now invite its first administrator.',
           renamed: 'The club has been renamed.',

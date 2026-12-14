@@ -34,6 +34,15 @@ test.describe('Einstellungen', () => {
     await expect.poll(() => button.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(before)
   })
 
+  test('lädt die Daten des Vereins herunter', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/settings?tab=club')
+    const download = page.waitForEvent('download')
+    await page.locator('[data-export-button]').click()
+    expect((await download).suggestedFilename()).toMatch(/^[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.zip$/)
+    expect(api.sent('GET', '/tenant/current/export')).toHaveLength(1)
+  })
+
   test('speichert Änderungen', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings?tab=schedule')

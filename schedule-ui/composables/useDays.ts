@@ -22,3 +22,6 @@ export const weekdayOf = (day: string) => dayToUtc(day).getUTCDay()
 export const formatDay = (day: string | null | undefined, locale: string,
   options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' }) =>
   day ? dayToUtc(day).toLocaleDateString(locale, { ...options, timeZone: 'UTC' }) : ''
+
+/** The calendar day on this device. */
+export const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`

@@ -757,6 +757,14 @@ export default defineI18nLocale(async locale => {
             WINCH: 'Windenbuch', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
           }
         },
+        clubExport: {
+          title: 'Datenexport',
+          description: 'Alle Daten deines Vereins als ZIP-Datei, mit Fotos und Logo. Passwörter und andere Zugangsdaten sind nicht dabei.',
+          button: 'Daten herunterladen',
+          running: 'Die Datei wird zusammengestellt. Mit vielen Fotos dauert das einen Moment.',
+          alreadyRunning: 'Die Daten werden gerade schon exportiert. Versuche es gleich noch einmal.',
+          error: 'Die Daten konnten nicht exportiert werden.'
+        },
         clubLog: {
           title: 'Protokoll',
           description: 'Was Super-Admins an diesem Verein geändert haben und wann sie als dein Verein gearbeitet haben.',
@@ -1815,6 +1823,7 @@ export default defineI18nLocale(async locale => {
           data: 'Alle Daten des Vereins verschwinden: Mitglieder, Dienstpläne, Wartung, Windenbuch, Fotos und Einstellungen.',
           accounts: 'Konten, die zu keinem anderen Verein gehören, werden unkenntlich gemacht.',
           requests: 'Einträge der Bugliste bleiben stehen.',
+          export: 'Braucht der Verein seine Daten noch? Dann entsperre ihn vorher wieder, damit seine Admins sie exportieren können.',
           final: 'Danach lässt sich der Verein nicht wiederherstellen.',
           name: 'Name des Vereins',
           nameHint: 'Tippe zur Bestätigung „{name}“ ein.',
@@ -1872,7 +1881,7 @@ export default defineI18nLocale(async locale => {
             ADMIN_SIGN_IN: 'Vereine anlegen und entsperren kannst du nur, wenn du dich über den Admin-Zugang angemeldet hast.'
           },
           disable: 'Sperren',
-          disableConfirm: '„{name}“ sperren? Niemand kann sich dann mehr anmelden, auch du nicht. Die Daten bleiben erhalten.',
+          disableConfirm: '„{name}“ sperren? Niemand kann sich dann mehr anmelden, auch du nicht. Die Daten bleiben erhalten, aber der Verein kann sie nicht mehr exportieren.',
           enable: 'Entsperren',
           created: 'Der Verein ist angelegt. Lade jetzt den ersten Admin ein.',
           renamed: 'Der Verein wurde umbenannt.',

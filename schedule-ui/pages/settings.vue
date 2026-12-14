@@ -13,6 +13,7 @@
       <SettingsAdmin />
       <!-- belongs to the members; without service plans there is no tab for it -->
       <SettingsMemberStatuses v-if="!canManageSchedule" />
+      <SettingsClubExport />
       <SettingsClubLog />
     </div>
     <div v-else-if="tab === 'schedule'" class="space-y-6">

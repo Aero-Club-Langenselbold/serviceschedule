@@ -1,7 +1,12 @@
 package de.ct.manager.schedule.tenant;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +25,8 @@ import de.ct.manager.schedule.tenant.ClubProfile.ProfileRequest;
 import de.ct.manager.schedule.tenant.Tenants.PictureKind;
 import de.ct.manager.schedule.tenant.Tenants.Tenant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.ClubClock;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /**
@@ -33,10 +40,14 @@ public class TenantController {
 
     private final Tenants tenants;
     private final ClubProfile profile;
+    private final ClubExport export;
+    private final ClubClock clock;
 
-    public TenantController(Tenants tenants, ClubProfile profile) {
+    public TenantController(Tenants tenants, ClubProfile profile, ClubExport export, ClubClock clock) {
         this.tenants = tenants;
         this.profile = profile;
+        this.export = export;
+        this.clock = clock;
     }
 
     /** {@code brandingVersion} changes with every change of the branding, for the addresses of the cached pictures. */
@@ -86,5 +97,22 @@ public class TenantController {
     public ResponseEntity<TenantResponse> removeFavicon(@AuthenticationPrincipal UserDetailsImpl currentUser) {
         profile.removePicture(PictureKind.FAVICON, currentUser.getUsername());
         return getCurrent();
+    }
+
+    /** All data of the club as a ZIP, see {@link ClubExport}. */
+    @GetMapping("/export")
+    @PreAuthorize("hasRole('ADMIN')")
+    public void export(HttpServletResponse response) throws IOException {
+        Path file = export.write();
+        try {
+            response.setContentType("application/zip");
+            response.setContentLengthLong(Files.size(file));
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                    ContentDisposition.attachment().filename(profile.current().slug() + "-" + clock.today() + ".zip").build().toString());
+            Files.copy(file, response.getOutputStream());
+        } finally {
+            export.delete(file);
+        }
     }
 }

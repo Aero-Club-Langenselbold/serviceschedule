@@ -486,6 +486,7 @@ export class MockApi {
     if (key === 'GET /auth/tenants') {
       return s.clubs.map(({ vfLogin, ...item }) => ({ ...item, current: item.id === s.currentClub, open: item.id === s.currentClub || !vfLogin }))
     }
+    if (key === 'GET /tenant/current/export') return new RawResponse('application/zip', 'PK mock')
     if (key === 'GET /tenant/current/audit-log') return page_(s.clubLog.filter(entry => query.get('requests') === 'true' || entry.action !== 'CLUB_REQUEST'), query)
     if (key === 'POST /platform/impersonation/stop') {
       if (!s.clubWorker) return new HttpError(403)
