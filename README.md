@@ -53,12 +53,14 @@ How members sign in depends on whether a Vereinsflieger API key is stored (**Set
 
 1. Create a participant with a registration key, e.g.
    ```sql
+   SET app.tenant_id = '7e0a0000-0000-4000-8000-000000000001';  -- the club the rows belong to
    INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, registration_key)
    VALUES (gen_random_uuid()::text, 0, 'Ada', 'Admin', 'admin@example.org', '1980-01-01', 'first-key');
    ```
 2. Register under **Register** on the login page with this e-mail address and the key `first-key`.
 3. Make the user an administrator:
    ```sql
+   SET app.tenant_id = '7e0a0000-0000-4000-8000-000000000001';
    INSERT INTO tenant_membership_role (membership_id, role)
    SELECT m.id, 'ROLE_ADMIN' FROM tenant_membership m JOIN auth_user u ON u.id = m.user_id
    WHERE u.username = 'admin@example.org';
@@ -151,6 +153,8 @@ This needs two files that are not in the repository:
 - `schedule-api/src/main/resources/application-docker.properties` (profile `docker`: database `db:5432`, JWT secret, CORS, logging; template: `application.properties`)
 
 With Docker instead of Podman: build backend and UI as above, then run `docker compose up -d --build`.
+
+The application uses two database roles: Flyway signs in as the owner `schedule` (`spring.flyway.user`), everything else as `schedule_app` (`spring.datasource.username`), for which PostgreSQL keeps the data of the clubs apart (row level security). The role is created at the start with the password `spring.datasource.password`; by default that is also the password of the owner, a separate one for the owner goes into `spring.flyway.password`. Do not set `spring.datasource.username=schedule`: the owner is a superuser and would see every club, so the application refuses to start.
 
 The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2__maintenance.sql` for the maintenance module) run automatically the next time the API starts.
 

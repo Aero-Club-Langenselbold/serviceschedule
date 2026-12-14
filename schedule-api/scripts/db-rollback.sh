@@ -7,7 +7,8 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 repo_dir="$(cd "$script_dir/../.." && pwd)"
 rollback_dir="$script_dir/../src/main/resources/db/rollback"
-migration_dir="$script_dir/../src/main/resources/db/migration"
+# the common migrations and the ones only for PostgreSQL
+migration_dirs=("$script_dir/../src/main/resources/db/migration" "$script_dir/../src/main/resources/db/vendor/postgresql")
 
 usage() {
     cat <<USAGE
@@ -98,7 +99,7 @@ is_newer() {
 }
 
 latest_code_version() {
-    find "$migration_dir" -name 'V*__*.sql' -printf '%f\n' | sed -E 's/^V([0-9.]+)__.*/\1/' | sort -V | tail -n 1
+    find "${migration_dirs[@]}" -name 'V*__*.sql' | sed -nE 's|.*/V([0-9.]+)__.*|\1|p' | sort -V | tail -n 1
 }
 
 dump() {
@@ -124,7 +125,7 @@ cmd_rollback() {
     [[ -n "$target" ]] || die "--to <version> is required"
     local versions=() version script
     while read -r version; do
-        is_newer "$version" "$target" && versions=("$version" "${versions[@]}")
+        is_newer "$version" "$target" && versions=("$version" ${versions[@]+"${versions[@]}"})
     done < <(applied_versions)
     applied_versions | grep -qx "$target" || die "version $target is not applied in database $db"
 

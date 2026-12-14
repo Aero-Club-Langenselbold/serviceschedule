@@ -30,7 +30,10 @@ final class RollbackScripts {
     }
 
     static List<Script> migrationsAfterReference() throws IOException {
-        return scripts("classpath:db/migration/V*.sql", "V");
+        List<Script> migrations = new ArrayList<>(scripts("classpath:db/migration/V*.sql", "V"));
+        migrations.addAll(scripts("classpath:db/vendor/postgresql/V*.sql", "V"));
+        migrations.sort(Comparator.comparing(Script::version));
+        return migrations;
     }
 
     static List<Script> rollbacks() throws IOException {

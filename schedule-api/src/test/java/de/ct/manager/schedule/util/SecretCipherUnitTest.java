@@ -43,6 +43,20 @@ class SecretCipherUnitTest {
     }
 
     @Test
+    void testSecretsOfAClubAreOnlyReadForThisClub() {
+        String stored = cipher.encryptForTenant("geheimer-key", "club-a", "vf_api_key");
+
+        assertThat(stored).startsWith("v2:");
+        assertThat(SecretCipher.isBoundToTenant(stored)).isTrue();
+        assertThat(cipher.decryptForTenant(stored, "club-a", "vf_api_key")).isEqualTo("geheimer-key");
+        assertThatThrownBy(() -> cipher.decryptForTenant(stored, "club-b", "vf_api_key")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> cipher.decryptForTenant(stored, "club-a", "alarm_password")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> cipher.decrypt(stored, "vf_api_key")).isInstanceOf(IllegalStateException.class);
+        // relabelled as the other format it stays unreadable
+        assertThatThrownBy(() -> cipher.decrypt("v1:" + stored.substring(3), "vf_api_key")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void testErrorsNeverContainTheValue() {
         assertThatThrownBy(() -> cipher.decrypt("geheimer-key", "vf_api_key")).message().doesNotContain("geheimer-key");
     }

@@ -256,6 +256,35 @@ class MigrationRollbackPostgresTest {
         Assertions.assertThat(snapshot()).isEqualTo(reference);
     }
 
+    @Test
+    void testU4_4_theOldCodeGetsTheApiKeyInItsFormat() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("4.4").migrate();
+
+        // new state: the application has bound one value to the club, another one could not be read and stayed
+        execute("INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_value) VALUES "
+                        + "('s-key', 0, 'vf_api_key', 'v2:bound', 'v1:former'), ('s-old', 0, 'other_key', 'v1:unread', NULL)");
+        rollBackToReference();
+
+        Assertions.assertThat(query("SELECT setting_value FROM common_settings WHERE id IN ('s-key', 's-old') ORDER BY id"))
+                .containsExactly("v1:former", "v1:unread");
+        execute("DELETE FROM common_settings WHERE id IN ('s-key', 's-old')");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
+    @Test
+    void testU4_5_theRoleOfTheApplicationLosesItsRights() throws Exception {
+        Snapshot reference = migrateToReferenceWithData();
+        flyway("4.5").migrate();
+        execute("DROP ROLE IF EXISTS schedule_app", "CREATE ROLE schedule_app", "GRANT SELECT ON ALL TABLES IN SCHEMA public TO schedule_app");
+
+        rollBackToReference();
+
+        // it would see the rows of every club without the policies
+        Assertions.assertThat(query("SELECT has_table_privilege('schedule_app', 'participant', 'SELECT')")).containsExactly("f");
+        Assertions.assertThat(snapshot()).isEqualTo(reference);
+    }
+
     /** PIN, name, whether it is active, roles and rights. */
     private List<String> membershipOf(String userId) throws SQLException {
         return query("SELECT COALESCE(m.kiosk_pin, '-') || ' ' || m.display_name || CASE WHEN m.deleted_at IS NULL THEN ' active ' ELSE ' ended ' END "
@@ -301,7 +330,7 @@ class MigrationRollbackPostgresTest {
     private Flyway flyway(String target) {
         var configuration = Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .locations("classpath:db/migration");
+                .locations("classpath:db/migration", "classpath:db/vendor/postgresql");
         if (target != null) {
             configuration.target(target);
         }

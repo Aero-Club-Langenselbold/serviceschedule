@@ -2,6 +2,8 @@ package de.ct.manager.schedule.plugins.vf;
 
 import java.util.Optional;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import de.ct.manager.schedule.settings.CommonSettings;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.util.SecretCipher;
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,10 +33,43 @@ public class VFApiKeyStore {
 
     private final CommonSettingsRepository commonSettingsRepository;
     private final SecretCipher cipher;
+    private final CurrentTenant currentTenant;
 
-    public VFApiKeyStore(CommonSettingsRepository commonSettingsRepository, SecretCipher cipher) {
+    public VFApiKeyStore(CommonSettingsRepository commonSettingsRepository, SecretCipher cipher, CurrentTenant currentTenant) {
         this.commonSettingsRepository = commonSettingsRepository;
         this.cipher = cipher;
+        this.currentTenant = currentTenant;
+    }
+
+    /**
+     * Binds a key stored before the clubs (format v1) to its club. A key that cannot be read (other or missing encryption
+     * key) stays as it is and is tried again at the next start.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void bindToClub() {
+        commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY)
+                .filter(setting -> StringUtils.hasText(setting.getSettingValue()) && !SecretCipher.isBoundToTenant(setting.getSettingValue()))
+                .ifPresent(setting -> {
+                    try {
+                        encrypt(setting, decrypt(setting.getSettingValue()));
+                        commonSettingsRepository.save(setting);
+                        log.info("The stored Vereinsflieger API key is bound to its club now");
+                    } catch (IllegalStateException e) {
+                        log.error("The stored Vereinsflieger API key cannot be bound to its club: {}", e.getMessage());
+                    }
+                });
+    }
+
+    private void encrypt(CommonSettings setting, String apiKey) {
+        setting.setSettingValue(cipher.encryptForTenant(apiKey, currentTenant.id(), SettingConstants.VF_API_KEY));
+        setting.setLegacyValue(cipher.encrypt(apiKey, SettingConstants.VF_API_KEY));
+    }
+
+    private String decrypt(String stored) {
+        return SecretCipher.isBoundToTenant(stored)
+                ? cipher.decryptForTenant(stored, currentTenant.id(), SettingConstants.VF_API_KEY)
+                : cipher.decrypt(stored, SettingConstants.VF_API_KEY);
     }
 
     /**
@@ -53,7 +89,7 @@ public class VFApiKeyStore {
     public boolean isUnreadable() {
         return storedValue().map(value -> {
             try {
-                cipher.decrypt(value, SettingConstants.VF_API_KEY);
+                decrypt(value);
                 return false;
             } catch (IllegalStateException e) {
                 return true;
@@ -66,7 +102,7 @@ public class VFApiKeyStore {
         Optional<String> stored = storedValue();
         if (stored.isPresent()) {
             try {
-                return Optional.of(cipher.decrypt(stored.get(), SettingConstants.VF_API_KEY));
+                return Optional.of(decrypt(stored.get()));
             } catch (IllegalStateException e) {
                 log.error("The stored Vereinsflieger API key cannot be decrypted: {}", e.getMessage());
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The Vereinsflieger API key cannot be read");
@@ -88,7 +124,7 @@ public class VFApiKeyStore {
         }
         CommonSettings setting = commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY)
                 .orElseGet(() -> new CommonSettings(SettingConstants.VF_API_KEY, null));
-        setting.setSettingValue(cipher.encrypt(apiKey, SettingConstants.VF_API_KEY));
+        encrypt(setting, apiKey);
         commonSettingsRepository.save(setting);
     }
 

@@ -21,6 +21,7 @@ import de.ct.manager.schedule.plugins.vf.VFApiKeyStore.Source;
 import de.ct.manager.schedule.settings.CommonSettings;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
+import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.util.SecretCipher;
 
 class VFApiKeyStoreUnitTest {
@@ -31,7 +32,7 @@ class VFApiKeyStoreUnitTest {
     private final CommonSettingsRepository repository = mock(CommonSettingsRepository.class);
 
     private VFApiKeyStore store(SecretCipher cipher) {
-        return new VFApiKeyStore(repository, cipher);
+        return new VFApiKeyStore(repository, cipher, new CurrentTenant());
     }
 
     private void stored(String value) {
@@ -50,7 +51,7 @@ class VFApiKeyStoreUnitTest {
 
     @Test
     void testUsesTheStoredKey() {
-        stored(CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
+        stored(CIPHER.encryptForTenant("stored-key", CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY));
         VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
@@ -70,7 +71,7 @@ class VFApiKeyStoreUnitTest {
     @Test
     void testAnUnreadableStoredKeyKeepsVereinsfliegerOnButFailsTheSignIn() {
         // e.g. the encryption key was changed: no silent switch to local passwords
-        stored(OTHER_CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
+        stored(OTHER_CIPHER.encryptForTenant("stored-key", CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY));
         VFApiKeyStore store = store(CIPHER);
 
         assertThat(store.source()).isEqualTo(Source.DATABASE);
@@ -90,7 +91,47 @@ class VFApiKeyStoreUnitTest {
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getSettingKey()).isEqualTo(SettingConstants.VF_API_KEY);
         assertThat(saved.getValue().getSettingValue()).doesNotContain("new-key");
-        assertThat(CIPHER.decrypt(saved.getValue().getSettingValue(), SettingConstants.VF_API_KEY)).isEqualTo("new-key");
+        assertThat(CIPHER.decryptForTenant(saved.getValue().getSettingValue(), CurrentTenant.LANGENSELBOLD, SettingConstants.VF_API_KEY)).isEqualTo("new-key");
+        // for the rollback
+        assertThat(CIPHER.decrypt(saved.getValue().getLegacyValue(), SettingConstants.VF_API_KEY)).isEqualTo("new-key");
+    }
+
+    @Test
+    void testAKeyOfAnotherClubIsUnreadable() {
+        stored(CIPHER.encryptForTenant("stored-key", "other-club", SettingConstants.VF_API_KEY));
+
+        assertThat(store(CIPHER).isUnreadable()).isTrue();
+    }
+
+    @Test
+    void testAKeyFromBeforeTheClubsIsBoundToTheClubAtTheStart() {
+        CommonSettings setting = new CommonSettings(SettingConstants.VF_API_KEY, CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
+        when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.of(setting));
+        VFApiKeyStore store = store(CIPHER);
+        assertThat(store.currentKey()).contains("stored-key");
+
+        store.bindToClub();
+
+        verify(repository).save(setting);
+        assertThat(setting.getSettingValue()).startsWith("v2:");
+        assertThat(CIPHER.decrypt(setting.getLegacyValue(), SettingConstants.VF_API_KEY)).isEqualTo("stored-key");
+        assertThat(store.currentKey()).contains("stored-key");
+        // once
+        String bound = setting.getSettingValue();
+        store.bindToClub();
+        assertThat(setting.getSettingValue()).isEqualTo(bound);
+    }
+
+    @Test
+    void testAnUnreadableKeyFromBeforeTheClubsStaysAsItIs() {
+        String former = OTHER_CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY);
+        CommonSettings setting = new CommonSettings(SettingConstants.VF_API_KEY, former);
+        when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.of(setting));
+
+        store(CIPHER).bindToClub();
+
+        verify(repository, never()).save(any());
+        assertThat(setting.getSettingValue()).isEqualTo(former);
     }
 
     @Test

@@ -1,6 +1,9 @@
 -- Data only the state of the tenancy work writes, loaded by scripts/rollback-check.sh after migrating up and before
 -- the rollback. Extend it with what a new migration makes possible.
 
+-- V4.5: rows without a club get the one of the session
+SET app.tenant_id = '7e0a0000-0000-4000-8000-000000000001';
+
 -- V3.44: a member becomes super administrator (a column of the account since V4.3)
 UPDATE auth_user SET super_admin = true WHERE id = 'u-member';
 
@@ -28,3 +31,7 @@ INSERT INTO auth_user (id, version, username, password) VALUES ('u-new', 0, 'new
 INSERT INTO tenant_membership (id, version, user_id, display_name, kiosk_pin) VALUES ('m-new', 0, 'u-new', 'Nina Neu', 'pin');
 INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-new', 'ROLE_USER');
 INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('m-new', 'PERMISSION_ALARM_MANAGE');
+
+-- V4.4: a secret bound to the club, with its former format for the old code (not as vf_api_key: the old code would sign in
+-- through Vereinsflieger then)
+INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_value) VALUES ('s-key', 0, 'a_secret', 'v2:bound', 'v1:former');

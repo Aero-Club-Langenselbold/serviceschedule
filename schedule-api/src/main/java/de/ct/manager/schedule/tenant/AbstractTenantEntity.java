@@ -27,9 +27,9 @@ public abstract class AbstractTenantEntity extends AbstractPersistentEntity {
     private static final long serialVersionUID = 1L;
 
     // Not part of equals and hashCode: it is set on saving, when the entity may be in a set already.
-    // The default is the one of V4.1__tenant_id.sql, as long as there is one club.
+    // The default is the one of V4.5__row_level_security.sql.
     @TenantId
-    @ColumnDefault("'" + CurrentTenant.LANGENSELBOLD + "'")
+    @ColumnDefault(CurrentTenant.COLUMN_DEFAULT)
     @Column(name = "tenant_id", length = 36, nullable = false, updatable = false)
     @JsonIgnore
     @EqualsAndHashCode.Exclude

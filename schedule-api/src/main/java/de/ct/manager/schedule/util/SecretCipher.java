@@ -22,12 +22,14 @@ import org.springframework.util.StringUtils;
  * property nothing can be encrypted ({@link #isAvailable()}).
  * <p>
  * Stored format: {@code v1:} + Base64(IV || ciphertext with tag). The context (e.g. the setting key) is bound as
- * associated data, so a value cannot be copied to another setting.
+ * associated data, so a value cannot be copied to another setting. Secrets of a club ({@code v2:}) are bound to the club
+ * as well, so they cannot be copied to another one; {@code v1:} is for the secrets of an account.
  */
 @Component
 public class SecretCipher {
 
     private static final String PREFIX = "v1:";
+    private static final String TENANT_PREFIX = "v2:";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_LENGTH = 12;
     private static final int TAG_BITS = 128;
@@ -59,6 +61,24 @@ public class SecretCipher {
     }
 
     public String encrypt(String plainText, String context) {
+        return encrypt(PREFIX, plainText, context);
+    }
+
+    /** Encrypts a secret of a club, only {@link #decryptForTenant} with the same club and context reads it. */
+    public String encryptForTenant(String plainText, String tenantId, String context) {
+        return encrypt(TENANT_PREFIX, plainText, tenantContext(tenantId, context));
+    }
+
+    /** Whether the value is bound to a club, so written by {@link #encryptForTenant}. */
+    public static boolean isBoundToTenant(String stored) {
+        return stored != null && stored.startsWith(TENANT_PREFIX);
+    }
+
+    private static String tenantContext(String tenantId, String context) {
+        return tenantId + ":" + context;
+    }
+
+    private String encrypt(String prefix, String plainText, String context) {
         requireKey();
         try {
             byte[] iv = new byte[IV_LENGTH];
@@ -68,7 +88,7 @@ public class SecretCipher {
             cipher.updateAAD(context.getBytes(StandardCharsets.UTF_8));
             byte[] encrypted = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
             byte[] stored = ByteBuffer.allocate(iv.length + encrypted.length).put(iv).put(encrypted).array();
-            return PREFIX + Base64.getEncoder().encodeToString(stored);
+            return prefix + Base64.getEncoder().encodeToString(stored);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Encrypting the secret failed", e);
         }
@@ -79,12 +99,21 @@ public class SecretCipher {
      * key or context and for a damaged value; the message never contains the value.
      */
     public String decrypt(String stored, String context) {
+        return decrypt(PREFIX, stored, context);
+    }
+
+    /** Decrypts a value of {@link #encryptForTenant}, fails like {@link #decrypt}, also for a value of another club. */
+    public String decryptForTenant(String stored, String tenantId, String context) {
+        return decrypt(TENANT_PREFIX, stored, tenantContext(tenantId, context));
+    }
+
+    private String decrypt(String prefix, String stored, String context) {
         requireKey();
-        if (stored == null || !stored.startsWith(PREFIX)) {
+        if (stored == null || !stored.startsWith(prefix)) {
             throw new IllegalStateException("The stored secret is not encrypted in a known format");
         }
         try {
-            byte[] bytes = Base64.getDecoder().decode(stored.substring(PREFIX.length()));
+            byte[] bytes = Base64.getDecoder().decode(stored.substring(prefix.length()));
             if (bytes.length <= IV_LENGTH) {
                 throw new IllegalStateException("The stored secret is too short");
             }

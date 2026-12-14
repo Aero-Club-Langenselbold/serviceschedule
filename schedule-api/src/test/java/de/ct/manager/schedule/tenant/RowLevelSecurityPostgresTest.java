@@ -1,0 +1,177 @@
+package de.ct.manager.schedule.tenant;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+
+import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import de.ct.manager.schedule.ScheduleApiApplication;
+import de.ct.manager.schedule.user.UserRole;
+import de.ct.manager.schedule.util.AbstractIntegrationTest;
+
+/**
+ * The application on PostgreSQL as in production: with the migrated schema and its own role, for which the row level
+ * security applies. Plain JDBC on purpose: it names no club, so only the database keeps the clubs apart. Runs with -Ppostgres.
+ */
+@Tag("postgres")
+class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
+
+    private static final String OTHER = "other-club";
+    /** A password that has to be quoted. */
+    private static final String PASSWORD = "it's \\ a %L password";
+
+    /** Tables with a tenant_id on purpose without row level security, see V4.5__row_level_security.sql. */
+    private static final List<String> OPEN = List.of("tenant_branding", "tenant_module", "tenant_invitation", "request");
+
+    // started by hand: the context of the super class needs it earlier and longer than @Container offers
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+
+    static {
+        POSTGRES.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(POSTGRES::stop));
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.datasource.username", () -> "schedule_app");
+        registry.add("spring.datasource.password", () -> PASSWORD);
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("spring.jpa.generate-ddl", () -> "false");
+    }
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void anotherClub() throws SQLException {
+        asOwner("INSERT INTO tenant (id, slug, name, short_name) VALUES ('" + OTHER + "', 'other', 'Other club', 'Other')",
+                "INSERT INTO maintenance_aircraft (id, version, tenant_id, category, registration, aircraft_type, created_at) "
+                        + "VALUES ('foreign', 0, '" + OTHER + "', 'AIRCRAFT', 'D-1234', 'ASK 21', now())",
+                "INSERT INTO user_notification (id, version, user_id, type, created_at, tenant_id) VALUES "
+                        + "('n-foreign', 0, '1234', 'CHECKLIST_SUBMITTED', now(), '" + OTHER + "')");
+    }
+
+    @AfterEach
+    void cleanUp() throws SQLException {
+        asOwner("DELETE FROM tenant WHERE id = '" + OTHER + "'", "DELETE FROM maintenance_aircraft", "DELETE FROM maintenance_inventory_item");
+    }
+
+    private static void asOwner(String... statements) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement statement = connection.createStatement()) {
+            for (String sql : statements) {
+                statement.execute(sql);
+            }
+        }
+    }
+
+    private ResponseEntity<String> call(HttpMethod method, String path, Object body) {
+        return restTemplate.exchange(createURLWithPort(path), method, new HttpEntity<>(body, createHeadersWithToken(UserRole.ROLE_ADMIN)), String.class);
+    }
+
+    @Test
+    void testEveryTableOfAClubIsProtected() {
+        List<String> unprotected = jdbcTemplate.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id'
+                WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
+                AND NOT (c.relrowsecurity AND c.relforcerowsecurity AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))""", String.class);
+        Assertions.assertThat(unprotected).containsExactlyInAnyOrderElementsOf(OPEN);
+
+        // the fixed club is no default any more; without one are the tables whose club may be missing and the open ones
+        List<String> otherDefault = jdbcTemplate.queryForList("""
+                SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id'
+                AND (column_default IS NULL OR column_default NOT LIKE 'current_setting(''app.tenant_id''%')""", String.class);
+        Assertions.assertThat(otherDefault).containsExactlyInAnyOrder("tenant_branding", "tenant_module", "tenant_invitation", "request", "user_notification");
+    }
+
+    @Test
+    void testTheRoleOfTheApplicationCanOnlyReadAndWriteRows() {
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT current_user", String.class)).isEqualTo("schedule_app");
+        for (String sql : List.of("ALTER TABLE participant DISABLE ROW LEVEL SECURITY", "DROP POLICY tenant_isolation ON participant",
+                "TRUNCATE participant CASCADE", "CREATE TABLE public.mine (id int)", "SELECT * FROM flyway_schema_history")) {
+            Assertions.assertThatThrownBy(() -> jdbcTemplate.execute(sql)).as(sql).hasStackTraceContaining("ERROR: ");
+        }
+    }
+
+    @Test
+    void testStatementsThatNameNoClubOnlyReachTheCurrentOne() {
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM maintenance_aircraft")).isEmpty();
+        Assertions.assertThat(jdbcTemplate.update("UPDATE maintenance_aircraft SET registration = 'D-0000'")).isZero();
+        Assertions.assertThat(jdbcTemplate.update("DELETE FROM maintenance_aircraft")).isZero();
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM user_notification WHERE id = 'n-foreign'")).isEmpty();
+        Assertions.assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO maintenance_aircraft (id, version, tenant_id, category, registration, "
+                + "aircraft_type, created_at) VALUES ('smuggled', 0, ?, 'AIRCRAFT', 'D-9999', 'ASK 21', now())", OTHER))
+                .hasStackTraceContaining("row-level security");
+    }
+
+    @Test
+    void testWithoutAClubNothingIsFoundAndStatementsFailWhenItWasNeverSet() throws SQLException {
+        jdbcTemplate.execute((Connection connection) -> {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("SELECT set_config('app.tenant_id', '', false)");
+                try (var rows = statement.executeQuery("SELECT count(*) FROM tenant_membership")) {
+                    rows.next();
+                    Assertions.assertThat(rows.getInt(1)).isZero();
+                }
+            }
+            return null;
+        });
+        // the next one to use the connection has its club again
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tenant_membership", Integer.class)).isEqualTo(2);
+
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "schedule_app", PASSWORD);
+                Statement statement = connection.createStatement()) {
+            Assertions.assertThatThrownBy(() -> statement.executeQuery("SELECT * FROM tenant_membership"))
+                    .hasMessageContaining("app.tenant_id");
+        }
+    }
+
+    @Test
+    void testTheApplicationWorksWithItsRole() throws Exception {
+        ResponseEntity<String> aircraft = call(HttpMethod.POST, "maintenance/aircraft",
+                Map.of("category", "AIRCRAFT", "registration", "D-1234", "type", "ASK 21"));
+        Assertions.assertThat(aircraft.getStatusCode().is2xxSuccessful()).as(aircraft.getBody()).isTrue();
+        // collection tables, for which Hibernate names no club
+        ResponseEntity<String> item = call(HttpMethod.POST, "maintenance/inventory", Map.of("kind", "CONSUMABLE", "name", "Öl", "counting", "COUNT",
+                "quantity", 3, "stocks", List.of(Map.of("location", "Regal A", "quantity", 3))));
+        Assertions.assertThat(item.getStatusCode().is2xxSuccessful()).as(item.getBody()).isTrue();
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT tenant_id FROM maintenance_inventory_stock", String.class))
+                .containsExactly(CurrentTenant.LANGENSELBOLD);
+
+        Assertions.assertThat(objectMapper.readTree(call(HttpMethod.GET, "maintenance/aircraft", null).getBody())).hasSize(1);
+        Assertions.assertThat(call(HttpMethod.GET, "maintenance/inventory", null).getBody()).contains("Regal A");
+        Assertions.assertThat(call(HttpMethod.GET, "user/page", null).getBody()).contains("test@test.com");
+        Assertions.assertThat(call(HttpMethod.GET, "maintenance/aircraft/foreign/tasks", null).getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void testTheApplicationDoesNotStartAsSuperuser() {
+        Assertions.assertThatThrownBy(() -> new SpringApplicationBuilder(ScheduleApiApplication.class)
+                .run("--server.port=0", "--spring.datasource.url=" + POSTGRES.getJdbcUrl(), "--spring.datasource.driver-class-name=org.postgresql.Driver",
+                        "--spring.datasource.username=" + POSTGRES.getUsername(), "--spring.datasource.password=" + POSTGRES.getPassword(),
+                        "--spring.jpa.hibernate.ddl-auto=none", "--spring.jpa.generate-ddl=false"))
+                .hasStackTraceContaining("must not be a superuser");
+    }
+}

@@ -43,7 +43,7 @@ public class ParticipantServiceEntity {
 
     /** The club, see {@link AbstractTenantEntity}. */
     @TenantId
-    @ColumnDefault("'" + CurrentTenant.LANGENSELBOLD + "'")
+    @ColumnDefault(CurrentTenant.COLUMN_DEFAULT)
     @Column(name = "tenant_id", length = 36, nullable = false, updatable = false)
     @JsonIgnore
     @EqualsAndHashCode.Exclude

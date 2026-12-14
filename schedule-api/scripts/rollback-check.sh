@@ -110,12 +110,13 @@ psql_run() {
 api_port=""
 start_app() {
     local name="$1" jar="$2"
+    shift 2
     api_port="$(free_port)"
     log "Starting $name on port $api_port"
     # UTC as in the Dockerfile
     java -Duser.timezone=UTC -jar "$jar" \
         --spring.datasource.url="jdbc:postgresql://127.0.0.1:$db_port/schedule" \
-        --spring.datasource.username=schedule --spring.datasource.password=password \
+        --spring.datasource.password=password "$@" \
         --server.port="$api_port" \
         --logging.file.path="$work_dir/logs-$name" \
         --schedule.user-cleanup.cron=- \
@@ -165,7 +166,7 @@ schema() {
 
 # --- 1. the reference with the data of production -------------------------------------------------------------------
 
-start_app "reference-$ref_commit" "$reference_jar"
+start_app "reference-$ref_commit" "$reference_jar" --spring.datasource.username=schedule
 stop_app
 [[ "$(psql_run -At -c "SELECT max(version) FILTER (WHERE version = '$ref_version') FROM flyway_schema_history")" == "$ref_version" ]] \
     || die "the reference did not migrate to $ref_version"
@@ -178,6 +179,7 @@ schema > "$work_dir/schema-reference.sql"
 
 # --- 2. up with the working tree, data of the new state -------------------------------------------------------------
 
+# with its own database role (schedule_app), for which the row level security applies
 start_app current "$current_jar"
 current_version="$(psql_run -At -c "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL" | sort -V | tail -n 1)"
 log "Migrated from $ref_version to $current_version"
@@ -198,8 +200,10 @@ if ! diff -u "$work_dir/schema-reference.sql" "$work_dir/schema-rolled-back.sql"
     die "the rolled back schema differs from the one of the reference (see above)"
 fi
 log "The rolled back schema equals the one of the reference"
+[[ "$(psql_run -At -c "SELECT setting_value FROM common_settings WHERE setting_key = 'a_secret'")" == "v1:former" ]] \
+    || die "the encrypted setting is not in the former format"
 
-start_app "reference-$ref_commit-after-rollback" "$reference_jar"
+start_app "reference-$ref_commit-after-rollback" "$reference_jar" --spring.datasource.username=schedule
 admin_token="$(sign_in admin@club.de)"
 member_token="$(sign_in member@club.de)"
 expect 200 GET user/page "$admin_token"

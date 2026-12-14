@@ -13,7 +13,8 @@ repo_dir="$(pwd)"
 API_HEALTH_URL="http://localhost:8080/api/v1/actuator/health"
 UI_URL="http://localhost:8081/"
 START_TIMEOUT_SECONDS=180
-MIGRATION_DIR="schedule-api/src/main/resources/db/migration"
+# the common migrations and the ones only for PostgreSQL
+MIGRATION_DIRS=("schedule-api/src/main/resources/db/migration" "schedule-api/src/main/resources/db/vendor/postgresql")
 DOCKER_PROPERTIES="schedule-api/src/main/resources/application-docker.properties"
 
 usage() {
@@ -84,9 +85,9 @@ tree_build_id() {
 newest_migration() {
     local files
     if [[ -n "${1:-}" ]]; then
-        files="$(git ls-tree --name-only "$1" "$MIGRATION_DIR/")"
+        files="$(git ls-tree --name-only "$1" "${MIGRATION_DIRS[@]/%//}")"
     else
-        files="$(find "$MIGRATION_DIR" -name 'V*__*.sql')"
+        files="$(find "${MIGRATION_DIRS[@]}" -name 'V*__*.sql')"
     fi
     printf '%s\n' "$files" | sed -nE 's|.*/V([0-9.]+)__.*|\1|p' | sort -V | tail -n 1
 }

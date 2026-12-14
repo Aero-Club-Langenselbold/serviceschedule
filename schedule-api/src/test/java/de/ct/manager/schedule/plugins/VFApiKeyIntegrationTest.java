@@ -60,6 +60,9 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private de.ct.manager.schedule.util.SecretCipher cipher;
+
     @BeforeEach
     void setSecurityQuestion() {
         store.storeSecurityQuestion("Lieblingsfarbe?", "Blau");
@@ -117,6 +120,20 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testAKeyFromBeforeTheClubsIsBoundToTheClub() {
+        String former = cipher.encrypt(API_KEY, SettingConstants.VF_API_KEY);
+        jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('former', 0, ?, ?)", SettingConstants.VF_API_KEY, former);
+
+        store.bindToClub();
+
+        Assertions.assertThat(storedValue()).startsWith("v2:");
+        Assertions.assertThat(store.currentKey()).contains(API_KEY);
+        // what the rollback restores for the old code
+        String legacy = jdbcTemplate.queryForObject("SELECT legacy_value FROM common_settings WHERE id = 'former'", String.class);
+        Assertions.assertThat(cipher.decrypt(legacy, SettingConstants.VF_API_KEY)).isEqualTo(API_KEY);
+    }
+
+    @Test
     void testWithoutKeyMembersSignInLocally() throws Exception {
         Assertions.assertThat(vfLogin()).isFalse();
         // the security question belongs to the Vereinsflieger sign in
@@ -147,14 +164,14 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
         // the test sign in used the new key (trimmed) and the credentials of the request
         verify(vfConnector).verify(eq(API_KEY), any());
         // stored encrypted
-        Assertions.assertThat(storedValue()).startsWith("v1:").doesNotContain(API_KEY);
+        Assertions.assertThat(storedValue()).startsWith("v2:").doesNotContain(API_KEY);
         Assertions.assertThat(store.currentKey()).contains(API_KEY);
 
         // never returned: not by its status, not with the other common settings, not publicly
-        Assertions.assertThat(exchange(HttpMethod.GET, "settings/vf-api-key", UserRole.ROLE_ADMIN, null).getBody()).doesNotContain(API_KEY).doesNotContain("v1:");
+        Assertions.assertThat(exchange(HttpMethod.GET, "settings/vf-api-key", UserRole.ROLE_ADMIN, null).getBody()).doesNotContain(API_KEY).doesNotContain("v1:").doesNotContain("v2:");
         ResponseEntity<String> common = exchange(HttpMethod.GET, "settings/common-settings", UserRole.ROLE_ADMIN, null);
         Assertions.assertThat(common.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Assertions.assertThat(common.getBody()).doesNotContain(SettingConstants.VF_API_KEY).doesNotContain("v1:");
+        Assertions.assertThat(common.getBody()).doesNotContain(SettingConstants.VF_API_KEY).doesNotContain("v1:").doesNotContain("v2:");
         Assertions.assertThat(exchange(HttpMethod.GET, "settings/common-setting/" + SettingConstants.VF_API_KEY, null, null).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         // publicly only that Vereinsflieger is used and the security question, never the answer
