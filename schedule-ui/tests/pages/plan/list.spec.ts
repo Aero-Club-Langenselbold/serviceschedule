@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import List from '~/pages/plan/list.vue'
 
 const calls = () => ((globalThis as any).__apiCalls ??= []) as { url: string, options: any }[]
@@ -9,6 +9,7 @@ const generated = () => calls().filter(call => call.url.startsWith('/plan/genera
 beforeEach(() => {
   calls().length = 0
 })
+afterEach(() => { delete (globalThis as any).__planClosed })
 
 const mountList = async () => {
   await useUserStore().login({ username: 'testadmin', password: 'howwouldiknow' })
@@ -66,4 +67,26 @@ it('warns that a published plan gets a new assignment', async () => {
   expect(dialog()!.textContent).toContain('This plan is already published. The members will then see a new assignment.')
   dialogButton('Cancel').click()
   await vi.waitFor(() => expect(dialog()).toBeNull())
+})
+
+it('closes a published plan after asking, then nothing changes it any more', async () => {
+  const page = await mountList()
+  const card = (name: string) => page.findAll('article').find(article => article.text().includes(name))!
+  const labels = (name: string) => card(name).findAll('button').map(button => button.text())
+  // only a generated plan can be closed
+  expect(labels('Winterplan')).not.toContain('Close')
+
+  await card('Herbstplan').findAll('button').find(button => button.text() === 'Close')!.trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-close-confirm]')).not.toBeNull())
+  expect(document.body.textContent).toContain('This cannot be undone.')
+  expect(calls().some(call => call.url.startsWith('/plan/close/'))).toBe(false)
+  ;(document.body.querySelector('button[data-close-confirm-button]') as HTMLButtonElement).click()
+
+  await vi.waitFor(() => expect(card('Herbstplan').text()).toContain('Closed'))
+  expect(calls().filter(call => call.url.startsWith('/plan/close/')).map(call => [call.url, call.options.method])).toEqual([['/plan/close/p-published', 'POST']])
+  expect(page.text()).toContain('Service plan closed.')
+  expect(labels('Herbstplan')).not.toContain('Generate')
+  expect(labels('Herbstplan')).not.toContain('Delete')
+  expect(labels('Herbstplan')).not.toContain('Close')
+  expect(labels('Herbstplan')).toContain('PDF')
 })

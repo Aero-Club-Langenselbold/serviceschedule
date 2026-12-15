@@ -31,8 +31,8 @@ class TenantColumnsUnitTest {
         try (Connection connection = DriverManager.getConnection(url, "sa", ""); Statement statement = connection.createStatement()) {
             Assertions.assertThat(query(statement, TABLES + "NOT " + COLUMN + ")")).containsExactlyInAnyOrder(
                 "tenant",
-                // accounts; the empty tables of their former roles and rights stay until the multi-club work is finished
-                "auth_user", "auth_user_aud", "auth_role", "auth_user_roles", "auth_user_permissions", "revinfo",
+                // accounts
+                "auth_user", "auth_user_aud", "revinfo",
                 // shared by all clubs
                 "achievement_text", "country", "state", "holiday", "state_holiday", "request_comment");
             Assertions.assertThat(query(statement, TABLES + COLUMN + " AND c.is_nullable = 'YES')")).containsExactlyInAnyOrder(

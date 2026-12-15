@@ -1,5 +1,4 @@
--- Data as production has it at the reference point (V3.43), loaded before migrating up in MigrationRollbackPostgresTest.
--- Extend it with the tables a new migration touches.
+-- Data as a club had it at V3.43, the last version before the clubs, loaded by MigrationDataPostgresTest before migrating on.
 INSERT INTO auth_user (id, version, username, password, display_name) VALUES
     ('u-admin', 0, 'admin@club.de', 'admin@club.de', 'Ada Admin'),
     ('u-member', 0, 'member@club.de', 'member@club.de', 'Max Member'),

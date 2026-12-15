@@ -5,7 +5,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import de.ct.manager.schedule.service.Service;
 import de.ct.manager.schedule.service.ServiceDate;
@@ -45,6 +48,12 @@ public class Plan extends AbstractTenantEntity {
 
     @Column
     private boolean published;
+
+    /** Closed by a schedule administrator ({@link PlanService#closePlan}): nothing about the plan changes any more. Never taken from a request. */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private boolean closed;
 
     @OneToMany(mappedBy = "plan", fetch = FetchType.LAZY, orphanRemoval = true, cascade = CascadeType.ALL)
     private Set<PlanEntry> entries = new HashSet<>();

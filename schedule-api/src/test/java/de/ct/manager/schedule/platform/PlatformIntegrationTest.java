@@ -37,7 +37,11 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     private static final String SUPER = "admin@test.de";
     private static final String USER = "test@test.com";
     private static final String PASSWORD = "correct horse battery";
-    private static final Map<String, String> CLUB = Map.of("name", "Second club", "shortName", "Second", "slug", "second-club");
+    private static final Map<String, Object> CLUB = club("Second club", "second-club", "SCHEDULE", "DEFECTS");
+
+    private static Map<String, Object> club(String name, String slug, String... modules) {
+        return Map.of("name", name, "shortName", "Second", "slug", slug, "modules", List.of(modules));
+    }
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -135,7 +139,7 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testANewClubHasItsDefaultsAndEveryModule() {
+    void testANewClubHasItsDefaultsAndTheChosenModules() {
         JsonNode before = json(call(HttpMethod.GET, "platform/tenants", admin(), null));
         Assertions.assertThat(before.get("creation").asString()).isEqualTo("ALLOWED");
         Assertions.assertThat(before.get("clubs")).hasSize(1);
@@ -145,13 +149,14 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         String id = club.get("id").asString();
         Assertions.assertThat(club.get("status").asString()).isEqualTo("ACTIVE");
         Assertions.assertThat(club.get("administered").asBoolean()).isFalse();
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant_module WHERE tenant_id = ?", Integer.class, id)).isEqualTo(10);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant_module WHERE tenant_id = ?", Integer.class, id)).isEqualTo(2);
+        Assertions.assertThat(club.get("modules").valueStream().map(JsonNode::asString)).containsExactlyInAnyOrder("SCHEDULE", "DEFECTS");
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT name FROM winch_rope WHERE tenant_id = ?", String.class, id)).containsExactlyInAnyOrder("Seil 1", "Seil 2");
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT text_key FROM winch_logbook_text WHERE tenant_id = ?", String.class, id))
                 .containsExactlyInAnyOrderElementsOf(jdbcTemplate.queryForList("SELECT text_key FROM winch_logbook_text WHERE tenant_id = ?", String.class, TestTenant.ID));
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM member_status WHERE tenant_id = ?", Integer.class, id)).isEqualTo(6);
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM winch_incident_question WHERE tenant_id = ?", Integer.class, id)).isEqualTo(1);
-        Assertions.assertThat(log()).containsExactly("CLUB_CREATED second-club");
+        Assertions.assertThat(log()).containsExactlyInAnyOrder("CLUB_CREATED second-club", "MODULES_CHANGED +SCHEDULE +DEFECTS");
         // everybody may choose it now
         Assertions.assertThat(json(call(HttpMethod.GET, "public/tenants", null, null)).findValuesAsString("name")).contains("Second club");
     }
@@ -159,14 +164,24 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testNamesAndShortAddressesAreUniqueAndValid() {
         create();
-        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants", admin(), Map.of("name", "Third", "shortName", "Third", "slug", "second-club")));
-        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants", admin(), Map.of("name", "SECOND CLUB", "shortName", "Third", "slug", "third")));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants", admin(), club("Third", "second-club", "SCHEDULE")));
+        expect(HttpStatus.CONFLICT, call(HttpMethod.POST, "platform/tenants", admin(), club("SECOND CLUB", "third", "SCHEDULE")));
         for (String slug : List.of("", "With Space", "UPPER", "-dash", "ümlaut")) {
-            expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/tenants", admin(), Map.of("name", "Third", "shortName", "Third", "slug", slug)));
+            expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/tenants", admin(), club("Third", slug, "SCHEDULE")));
         }
         // nothing is left of a refused one
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant", Integer.class)).isEqualTo(2);
-        Assertions.assertThat(log()).hasSize(1);
+        Assertions.assertThat(log()).hasSize(2);
+    }
+
+    /** No default: who creates a club decides what it uses. */
+    @Test
+    void testANewClubNeedsItsModules() {
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/tenants", admin(), Map.of("name", "Third", "shortName", "Third", "slug", "third")));
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/tenants", admin(), club("Third", "third")));
+        expect(HttpStatus.BAD_REQUEST, call(HttpMethod.POST, "platform/tenants", admin(), club("Third", "third", "UNKNOWN")));
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant", Integer.class)).isEqualTo(1);
+        Assertions.assertThat(log()).isEmpty();
     }
 
     /** Else nobody would get on the platform any more: with several clubs Vereinsflieger does not open it. */
@@ -184,7 +199,7 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         json(call(HttpMethod.GET, "platform/tenants", token(SUPER, LoginMethod.VF), null));
         expect(HttpStatus.CONFLICT, call(HttpMethod.PUT, "platform/tenants/" + id + "/status", token(SUPER, LoginMethod.VF), Map.of("active", true)));
         Assertions.assertThat(second(json(call(HttpMethod.PUT, "platform/tenants/" + id + "/status", admin(), Map.of("active", true)))).get("status").asString()).isEqualTo("ACTIVE");
-        Assertions.assertThat(log()).containsExactlyInAnyOrder("CLUB_CREATED second-club", "CLUB_DISABLED ", "CLUB_ENABLED ");
+        Assertions.assertThat(log()).containsExactlyInAnyOrder("CLUB_CREATED second-club", "MODULES_CHANGED +SCHEDULE +DEFECTS", "CLUB_DISABLED ", "CLUB_ENABLED ");
     }
 
     @Test
@@ -317,7 +332,7 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         JsonNode back = second(json(call(HttpMethod.DELETE, "platform/tenants/" + id + "/deletion", admin(), null)));
         Assertions.assertThat(back.get("status").asString()).isEqualTo("DISABLED");
         Assertions.assertThat(back.get("deletionDueAt").isNull()).isTrue();
-        Assertions.assertThat(log()).containsExactly("CLUB_DELETION_CANCELLED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "CLUB_CREATED second-club");
+        Assertions.assertThat(log()).containsExactly("CLUB_DELETION_CANCELLED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "MODULES_CHANGED +SCHEDULE +DEFECTS", "CLUB_CREATED second-club");
     }
 
     @Test
@@ -343,7 +358,7 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT username FROM auth_user WHERE deleted_at IS NULL", String.class)).containsExactlyInAnyOrder(SUPER, USER, "super@second.de");
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenant_invitation", Integer.class)).isZero();
         // what the log tells about members is gone, the rest keeps the name of the club
-        Assertions.assertThat(log()).containsExactly("CLUB_DELETED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "CLUB_ENTERED ", "ADMIN_INVITED ", "CLUB_CREATED second-club");
+        Assertions.assertThat(log()).containsExactly("CLUB_DELETED ", "CLUB_DELETION_PLANNED ", "CLUB_DISABLED ", "CLUB_ENTERED ", "ADMIN_INVITED ", "MODULES_CHANGED +SCHEDULE +DEFECTS", "CLUB_CREATED second-club");
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM platform_audit_log WHERE action = 'CLUB_REQUEST'", Integer.class)).isZero();
         Assertions.assertThat(jdbcTemplate.queryForMap("SELECT actor_name, tenant_name FROM platform_audit_log WHERE action = 'CLUB_DELETED'"))
                 .containsEntry("ACTOR_NAME", SUPER).containsEntry("TENANT_NAME", "Second club");

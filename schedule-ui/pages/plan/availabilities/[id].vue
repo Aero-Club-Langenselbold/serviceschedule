@@ -26,10 +26,12 @@
           </ul>
         </template>
       </UModal>
-      <UButton icon="i-lucide-save" @click="savePreferences" :loading="saving">
+      <UButton v-if="!closed" icon="i-lucide-save" @click="savePreferences" :loading="saving">
         {{ $t('availabilities.save') }}
       </UButton>
     </template>
+
+    <UAlert v-if="closed" color="neutral" variant="subtle" icon="i-lucide-lock" :description="$t('plan.closedHint')" class="mb-4" data-plan-closed />
 
     <div class="mb-4 flex flex-wrap gap-x-5 gap-y-3 rounded-xl border border-default bg-default p-4">
       <UCheckbox :label="$t('availabilities.selectAll')" :model-value="allServicesSelected" data-select-all @update:model-value="toggleSelectAll" />
@@ -75,6 +77,8 @@ const successMessage = ref<string | null>(null)
 const id = route.params.id as string
 const loading = ref(true)
 const saving = ref(false)
+// the plan is closed: the answers are only read
+const closed = ref(false)
 
 const participants = shallowRef<Member[]>([])
 const services = ref<Service[]>([])
@@ -159,7 +163,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
         h(UCheckbox, {
           'aria-label': name,
           defaultValue: member.defaultAvailability === 'AVAILABLE',
-          disabled: saved.value.has(member.id),
+          disabled: closed.value || saved.value.has(member.id),
           'onUpdate:modelValue': (value: boolean | 'indeterminate') => toggleColumn(member.id, value === true)
         })
       ]),
@@ -168,6 +172,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
         const solid = saved.value.has(member.id)
         return h('button', {
           type: 'button',
+          disabled: closed.value,
           class: ['inline-flex size-8 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
             CELL_CLASSES[cell.state][solid ? 'solid' : 'subtle']],
           'aria-label': `${name} – ${formatDate(row.original.date, {})}: ${t(`availabilities.${cell.state}`)}`,
@@ -196,6 +201,7 @@ const fetchData = async () => {
     services.value = serviceResponse.data.value ?? []
     selectedServiceIds.value = new Set(services.value.map(service => service.id))
     participants.value = matrix.participants
+    closed.value = matrix.closed
 
     // answers by member and day, looked up once per cell
     const answers = new Map<string, Map<string, string | null>>()

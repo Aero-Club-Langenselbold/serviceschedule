@@ -3,7 +3,6 @@ package de.ct.manager.schedule.platform;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +40,7 @@ import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.user.UserService;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -66,13 +66,11 @@ public class PlatformClubService {
     private final UserService userService;
     private final AdminAccessService adminAccess;
     private final ModuleService modules;
-    private final boolean severalClubs;
     private final int deletionGraceDays;
 
     public PlatformClubService(Tenants tenants, ClubTemplate template, PlatformAudit audit, InClub inClub, PlatformTransactionManager transactionManager,
             UserRepository userRepository, TenantMembershipRepository membershipRepository, MembershipService memberships, MemberAccounts memberAccounts,
-            UserService userService, AdminAccessService adminAccess, ModuleService modules, @Value("${app.severalClubs:false}") boolean severalClubs,
-            @Value("${app.clubDeletionGraceDays:30}") int deletionGraceDays) {
+            UserService userService, AdminAccessService adminAccess, ModuleService modules, @Value("${app.clubDeletionGraceDays:30}") int deletionGraceDays) {
         this.tenants = tenants;
         this.template = template;
         this.audit = audit;
@@ -85,7 +83,6 @@ public class PlatformClubService {
         this.userService = userService;
         this.adminAccess = adminAccess;
         this.modules = modules;
-        this.severalClubs = severalClubs;
         this.deletionGraceDays = deletionGraceDays;
     }
 
@@ -94,21 +91,19 @@ public class PlatformClubService {
             Instant deletionDueAt) {
     }
 
-    /**
-     * Whether a club can be created: {@code LOCKED} until the installation is released for several clubs
-     * ({@code app.severalClubs}), as the former version cannot be restored afterwards; {@code ADMIN_SIGN_IN} in a session
-     * that did not come through the admin sign in.
-     */
+    /** Whether a club can be created: {@code ADMIN_SIGN_IN} in a session that did not come through the admin sign in. */
     public enum Creation {
-        ALLOWED, LOCKED, ADMIN_SIGN_IN
+        ALLOWED, ADMIN_SIGN_IN
     }
 
     /** {@code deletionGraceDays} {@code null}: deletions cannot be planned in this session, only after the admin sign in. */
     public record PlatformClubs(List<PlatformClub> clubs, Creation creation, Integer deletionGraceDays) {
     }
 
+    /** {@code modules}: what the club starts with, chosen on purpose, so none is refused instead of replaced by a default. */
     public record NewClub(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 30) String shortName,
-            @NotBlank @Size(max = 50) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*") String slug) {
+            @NotBlank @Size(max = 50) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*") String slug,
+            @NotEmpty Set<@NotNull ClubModule> modules) {
     }
 
     public record ClubNames(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 30) String shortName) {
@@ -143,7 +138,7 @@ public class PlatformClubService {
     }
 
     private Creation creation(LoginMethod loginMethod) {
-        return !severalClubs ? Creation.LOCKED : loginMethod != LoginMethod.ADMIN ? Creation.ADMIN_SIGN_IN : Creation.ALLOWED;
+        return loginMethod != LoginMethod.ADMIN ? Creation.ADMIN_SIGN_IN : Creation.ALLOWED;
     }
 
     /** In the current club. */
@@ -151,11 +146,8 @@ public class PlatformClubService {
         return membershipRepository.findAllByDeletedAtIsNull().stream().anyMatch(membership -> membership.isAdmin() && !membership.isPending());
     }
 
-    /** With every module and the defaults of {@link ClubTemplate}; {@code 409} for a name or short address that is taken. */
+    /** With the chosen modules and the defaults of {@link ClubTemplate}; {@code 409} for a name or short address that is taken. */
     public PlatformClubs create(NewClub request, String caller, LoginMethod loginMethod) {
-        if (creation(loginMethod) == Creation.LOCKED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not released for several clubs");
-        }
         requireAdminSignIn(loginMethod);
         String id = UUID.randomUUID().toString();
         String name = request.name().trim();
@@ -165,9 +157,10 @@ public class PlatformClubService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Another club has this short address");
             }
             tenants.create(id, request.slug(), name, request.shortName().trim());
-            tenants.setModules(id, EnumSet.allOf(ClubModule.class));
+            tenants.setModules(id, request.modules());
             template.apply();
             audit.record(Action.CLUB_CREATED, caller, id, request.slug());
+            audit.record(Action.MODULES_CHANGED, caller, id, request.modules().stream().sorted().map(module -> "+" + module).collect(Collectors.joining(" ")));
             return null;
         });
         return list(loginMethod);

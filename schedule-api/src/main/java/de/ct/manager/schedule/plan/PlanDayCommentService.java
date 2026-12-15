@@ -44,12 +44,13 @@ public class PlanDayCommentService {
     }
 
     /**
-     * Sets the comment of a day: a blank text removes it, longer than {@link PlanDayComment#MAX_LENGTH} is {@code 400}.
-     * Answers all comments of the plan.
+     * Sets the comment of a day: a blank text removes it, longer than {@link PlanDayComment#MAX_LENGTH} is {@code 400}, a closed plan
+     * {@code 409}. Answers all comments of the plan.
      */
     @Transactional
     public List<DayComment> set(String planId, LocalDate date, String text) {
         Plan plan = requirePlan(planId);
+        PlanService.requireOpen(plan);
         if (!withinPlan(plan, date)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "date outside the plan");
         }

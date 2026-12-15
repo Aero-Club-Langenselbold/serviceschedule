@@ -27,6 +27,12 @@ If there are not enough people, a window after generating shows which services a
 
 {{t:plan.actionLabels.final}} opens the assignments. There schedule administrators can swap, add and remove members per service and comment on every day. Every change is saved on its own and visible to everybody at once.
 
+## Closing a plan {#close}
+
+Once the assignments are right, you can close a published plan with {{t:plan.actionLabels.close}}. After that it can no longer be generated again, changed by hand, commented on or deleted, not even by schedule administrators. The availability answers stay as they are, too. Viewing, downloading and evaluating it still works.
+
+> Closing cannot be undone. First check that all services are staffed correctly.
+
 ## Passing on and evaluating {#export}
 
 - {{t:plan.actionLabels.pdf}}: to put on the notice board, with name and logo of the club and the comments of the days
@@ -35,4 +41,4 @@ If there are not enough people, a window after generating shows which services a
 
 ## Deleting {#delete}
 
-Deleting a plan also removes its availability answers and services, including those under {{t:nav.plan.mine}} of the members.
+Deleting a plan also removes its availability answers and services, including those under {{t:nav.plan.mine}} of the members. A closed plan cannot be deleted.

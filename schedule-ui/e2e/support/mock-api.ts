@@ -156,7 +156,7 @@ function createState() {
       { id: 'c0', createdAt: time('2026-11-28', '09:00'), action: 'MODULES_CHANGED', actor: 'super@example.org', clubName: 'Segelflugverein', details: '+WINCH', method: null, path: null },
     ] as any[],
     // the platform: more clubs may be created, states other than active, clubs without administrator, who runs it, the log
-    clubCreation: 'ALLOWED' as 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN',
+    clubCreation: 'ALLOWED' as 'ALLOWED' | 'ADMIN_SIGN_IN',
     disabledClubs: [] as string[],
     deletionDue: {} as Record<string, string>,
     unadministeredClubs: [] as string[],
@@ -413,7 +413,8 @@ export class MockApi {
     if (key === 'GET /platform/tenants') return clubs()
     if (key === 'POST /platform/tenants') {
       if (s.clubs.some(club => club.name === body.name || club.slug === body.slug)) return new HttpError(409)
-      s.clubs.push({ id: `t${s.clubs.length + 1}`, ...body, vfLogin: false })
+      const { modules: _modules, ...names } = body
+      s.clubs.push({ id: `t${s.clubs.length + 1}`, ...names, vfLogin: false })
       s.unadministeredClubs.push(s.clubs.at(-1)!.id)
       log('CLUB_CREATED', body.name, body.slug)
       return clubs()
@@ -674,6 +675,12 @@ export class MockApi {
       const plan = s.plans.find(p => p.id === m![1])
       if (plan) plan.published = true
       return null
+    }
+    if ((m = path.match(/^\/plan\/close\/(.+)$/))) {
+      const plan = s.plans.find(p => p.id === m![1])
+      if (!plan?.published) return new HttpError(409)
+      plan.closed = true
+      return plan
     }
     if ((m = path.match(/^\/plan\/unfilled\/(.+)$/))) {
       // the generator found nobody for the late service on December 5th

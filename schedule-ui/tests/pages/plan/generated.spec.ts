@@ -42,6 +42,7 @@ it('stays on the page of the table after an entry was saved', async () => {
 
 afterEach(() => {
     delete (globalThis as any).__dayComments
+    delete (globalThis as any).__planClosed
 })
 
 it('shows the comments on days and highlights their rows', async () => {
@@ -87,4 +88,16 @@ it('lets schedule administrators add, change and remove comments on days', async
     expect(first().find('[data-day-comment]').exists()).toBe(false)
     expect(first().classes()).not.toContain('bg-warning/10')
     expect(page.text()).toContain('Comment removed.')
+})
+
+it('only shows a closed plan, also to schedule administrators', async () => {
+    ;(globalThis as any).__planClosed = true
+    await useUserStore().login({ username: 'testadmin', password: 'howwouldiknow' })
+    const page = await mountSuspended(GeneratedPlan, { route: '/plan/generated/p-paged' })
+    await flushPromises()
+
+    expect(page.text()).toContain('Member, P1')
+    expect(page.find('[data-plan-closed]').exists()).toBe(true)
+    expect(page.find('button[aria-label="Edit"]').exists()).toBe(false)
+    expect(page.find('button[aria-label="Add a comment on the day"]').exists()).toBe(false)
 })

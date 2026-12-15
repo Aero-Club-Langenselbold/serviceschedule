@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import de.ct.manager.schedule.tenant.TenantStartTask;
 import de.ct.manager.schedule.settings.CommonSettings;
 import de.ct.manager.schedule.settings.CommonSettingsRepository;
 import de.ct.manager.schedule.settings.SettingConstants;
@@ -26,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Component
 @Slf4j
-public class VFApiKeyStore implements TenantStartTask {
+public class VFApiKeyStore {
 
     public enum Source { DATABASE, NONE }
 
@@ -40,35 +39,8 @@ public class VFApiKeyStore implements TenantStartTask {
         this.currentTenant = currentTenant;
     }
 
-    /**
-     * Binds a key stored before the clubs (format v1) to its club. A key that cannot be read (other or missing encryption
-     * key) stays as it is and is tried again at the next start.
-     */
-    @Override
-    @Transactional
-    public void atStart() {
-        commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY)
-                .filter(setting -> StringUtils.hasText(setting.getSettingValue()) && !SecretCipher.isBoundToTenant(setting.getSettingValue()))
-                .ifPresent(setting -> {
-                    try {
-                        encrypt(setting, decrypt(setting.getSettingValue()));
-                        commonSettingsRepository.save(setting);
-                        log.info("The stored Vereinsflieger API key is bound to its club now");
-                    } catch (IllegalStateException e) {
-                        log.error("The stored Vereinsflieger API key cannot be bound to its club: {}", e.getMessage());
-                    }
-                });
-    }
-
-    private void encrypt(CommonSettings setting, String apiKey) {
-        setting.setSettingValue(cipher.encryptForTenant(apiKey, currentTenant.id(), SettingConstants.VF_API_KEY));
-        setting.setLegacyValue(cipher.encrypt(apiKey, SettingConstants.VF_API_KEY));
-    }
-
     private String decrypt(String stored) {
-        return SecretCipher.isBoundToTenant(stored)
-                ? cipher.decryptForTenant(stored, currentTenant.id(), SettingConstants.VF_API_KEY)
-                : cipher.decrypt(stored, SettingConstants.VF_API_KEY);
+        return cipher.decryptForTenant(stored, currentTenant.id(), SettingConstants.VF_API_KEY);
     }
 
     /**
@@ -123,7 +95,7 @@ public class VFApiKeyStore implements TenantStartTask {
         }
         CommonSettings setting = commonSettingsRepository.findSettingByKey(SettingConstants.VF_API_KEY)
                 .orElseGet(() -> new CommonSettings(SettingConstants.VF_API_KEY, null));
-        encrypt(setting, apiKey);
+        setting.setSettingValue(cipher.encryptForTenant(apiKey, currentTenant.id(), SettingConstants.VF_API_KEY));
         commonSettingsRepository.save(setting);
     }
 

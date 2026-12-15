@@ -138,6 +138,23 @@ test.describe('Dienstplanliste', () => {
     expect(api.sent('DELETE', '/plan/delete/plan-open')).toHaveLength(1)
   })
 
+  test('schließt einen veröffentlichten Plan nach Rückfrage', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/plan/list')
+    await card(page, 'Herbstplan').getByRole('button', { name: 'Schließen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Dienstplan schließen?' })
+    await expect(dialog).toContainText('nicht rückgängig')
+    expect(api.sent('POST', '/plan/close/plan-published')).toHaveLength(0)
+    await dialog.getByRole('button', { name: 'Endgültig schließen' }).click()
+
+    await expect(card(page, 'Herbstplan')).toContainText('Geschlossen')
+    await expect(action(page, 'Herbstplan', GENERATE)).toHaveCount(0)
+    await expect(action(page, 'Herbstplan', DELETE)).toHaveCount(0)
+    await page.goto('/plan/generated/plan-published')
+    await expect(page.locator('[data-plan-closed]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0)
+  })
+
   test('zeigt Serverfehler an', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     api.fail('POST', /^\/plan\/generate\//, 500)

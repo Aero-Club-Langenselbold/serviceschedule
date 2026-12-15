@@ -9,6 +9,8 @@ type Plan = {
     dateFrom: string | null
     dateUntil: string | null
     published: boolean
+    /** closed for good: nothing about the plan can be changed any more; set by POST /plan/close/{id} only */
+    closed: boolean
     entries: PlanEntry[]
     serviceDates: ServiceDate[]
 }

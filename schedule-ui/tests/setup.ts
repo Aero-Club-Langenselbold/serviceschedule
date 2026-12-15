@@ -533,8 +533,11 @@ mockNuxtImport('useAPI', () => {
             const date = { id: 'sd1', date: '2030-05-01', service: { id: 'svc1', servicename: 'Flugleiter' } }
             return { data: { value: [
                 { id: 'p-open', name: 'Winterplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, serviceDates: [date], entries: [] },
-                { id: 'p-published', name: 'Herbstplan', description: '', dateFrom: '2030-09-01', dateUntil: '2030-09-30', published: true, serviceDates: [date], entries: [] }
+                { id: 'p-published', name: 'Herbstplan', description: '', dateFrom: '2030-09-01', dateUntil: '2030-09-30', published: true, closed: !!(globalThis as any).__planClosed, serviceDates: [date], entries: [] }
             ] }, error: {} }
+        } else if (url.startsWith('/plan/close/')) {
+            ;(globalThis as any).__planClosed = true
+            return { data: { value: null }, error: {} }
         } else if (url.startsWith('/plan/generate/')) {
             return { data: { value: null }, error: {} }
         } else if (url.startsWith('/plan/unfilled/')) {
@@ -555,7 +558,7 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/plan/fetch/p-paged') {
             // eight days with one entry each: two pages of the table (five rows per page)
             const service = { id: 'svc1', servicename: 'Flugleiter', addAtImport: false, settings: [] }
-            return { data: { value: { id: 'p-paged', name: 'Saison', description: '', dateFrom: null, dateUntil: null, published: true, serviceDates: [],
+            return { data: { value: { id: 'p-paged', name: 'Saison', description: '', dateFrom: null, dateUntil: null, published: true, closed: !!(globalThis as any).__planClosed, serviceDates: [],
                 entries: [1, 2, 3, 4, 5, 6, 7, 8].map(day => ({
                     id: `pe${day}`, date: `2030-05-0${day}`, startTime: `2030-05-0${day}T09:00:00`, endTime: `2030-05-0${day}T17:00:00`, service,
                     participant: { id: `pp${day}`, firstname: `P${day}`, lastname: 'Member', fullname: `Member, P${day}` }
@@ -572,7 +575,7 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/plan/fetch/p-details') {
             // an open plan with service dates on two Saturdays
             const service = { id: 'svc1', servicename: 'Flugleiter' }
-            return { data: { value: { id: 'p-details', name: 'Maiplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, entries: [],
+            return { data: { value: { id: 'p-details', name: 'Maiplan', description: '', dateFrom: '2030-05-01', dateUntil: '2030-05-31', published: false, closed: !!(globalThis as any).__planClosed, entries: [],
                 serviceDates: ['2030-05-04', '2030-05-11'].map((day, index) => ({ id: `sd${index}`, date: day, service, mandatoryAssignees: 2, startTime: '09:00', endTime: '17:00' }))
             } }, error: {} }
         } else if (url === '/plan/serviceDates/save/p-details') {
@@ -675,6 +678,7 @@ mockNuxtImport('useAPI', () => {
             // Anna answered (one date, one with a wish), Ben did not and can by default, Clara did not and cannot
             if ((globalThis as any).__matrixEmpty) return { data: { value: { dates: ['2030-05-04'], participants: [], availabilities: [] } }, error: {} }
             return { data: { value: {
+                closed: !!(globalThis as any).__planClosed,
                 dates: ['2030-05-04', '2030-05-05'],
                 participants: [
                     { id: 'pa', firstname: 'Anna', lastname: 'Albers', serviceIds: ['svc1'], defaultAvailability: 'AVAILABLE' },

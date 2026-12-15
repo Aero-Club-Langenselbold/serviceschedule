@@ -5,7 +5,7 @@ import Availabilities from '~/pages/plan/availabilities/[id].vue'
 const calls = () => ((globalThis as any).__apiCalls ??= []) as { url: string, options: any }[]
 
 beforeEach(() => { calls().length = 0 })
-afterEach(() => { delete (globalThis as any).__matrixEmpty })
+afterEach(() => { delete (globalThis as any).__matrixEmpty; delete (globalThis as any).__planClosed })
 
 const mountMatrix = async () => {
   await useUserStore().login({ username: 'testscheduleadmin', password: 'howwouldiknow' })
@@ -67,4 +67,14 @@ it ('Explains an empty matrix', async () => {
   const page = await mountSuspended(Availabilities, { route: '/plan/availabilities/plan1' })
   await vi.waitFor(() => expect(page.find('[data-matrix-empty]').exists()).toBe(true))
   expect(page.text()).toContain('members need at least one service')
+})
+
+it ('Only shows the answers of a closed plan', async () => {
+  (globalThis as any).__planClosed = true
+  const page = await mountMatrix()
+
+  expect(page.find('[data-plan-closed]').exists()).toBe(true)
+  expect(page.findAll('button').some(button => button.text().includes('Save'))).toBe(false)
+  await page.find('[data-cell="pc:no"]').trigger('click')
+  expect(cells(page, 'pc')).toEqual(['no', 'no'])
 })

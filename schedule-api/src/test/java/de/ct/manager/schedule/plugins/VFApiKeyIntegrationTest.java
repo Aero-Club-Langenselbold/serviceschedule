@@ -60,9 +60,6 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private de.ct.manager.schedule.util.SecretCipher cipher;
-
     @BeforeEach
     void setSecurityQuestion() {
         store.storeSecurityQuestion("Lieblingsfarbe?", "Blau");
@@ -117,20 +114,6 @@ class VFApiKeyIntegrationTest extends AbstractIntegrationTest {
 
     private String storedValue() {
         return jdbcTemplate.queryForObject("SELECT setting_value FROM common_settings WHERE setting_key = ?", String.class, SettingConstants.VF_API_KEY);
-    }
-
-    @Test
-    void testAKeyFromBeforeTheClubsIsBoundToTheClub() {
-        String former = cipher.encrypt(API_KEY, SettingConstants.VF_API_KEY);
-        jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('former', 0, ?, ?)", SettingConstants.VF_API_KEY, former);
-
-        store.atStart();
-
-        Assertions.assertThat(storedValue()).startsWith("v2:");
-        Assertions.assertThat(store.currentKey()).contains(API_KEY);
-        // what the rollback restores for the old code
-        String legacy = jdbcTemplate.queryForObject("SELECT legacy_value FROM common_settings WHERE id = 'former'", String.class);
-        Assertions.assertThat(cipher.decrypt(legacy, SettingConstants.VF_API_KEY)).isEqualTo(API_KEY);
     }
 
     @Test

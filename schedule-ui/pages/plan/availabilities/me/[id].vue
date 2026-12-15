@@ -16,6 +16,7 @@
     </p>
 
     <template v-else>
+      <UAlert v-if="closed" color="neutral" variant="subtle" icon="i-lucide-lock" :description="$t('plan.closedHint')" class="mb-4" data-plan-closed />
       <ul class="space-y-3">
         <li v-for="row in data" :key="row.date" class="rounded-xl border border-default bg-default p-4" data-testid="availability">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -29,6 +30,7 @@
                 :variant="row.currentState === option.value ? 'solid' : 'ghost'"
                 :aria-pressed="row.currentState === option.value"
                 :label="$t(`availabilities.${option.value}`)"
+                :disabled="closed"
                 size="sm"
                 class="flex-col gap-1 text-xs sm:flex-row sm:text-sm"
                 @click="setState(row, option.value)"
@@ -41,6 +43,7 @@
               v-else
               :model-value="row.selectedService?.id"
               :items="servicesFor(row)"
+              :disabled="closed"
               label-key="servicename"
               value-key="id"
               class="w-full sm:w-64"
@@ -50,7 +53,7 @@
         </li>
       </ul>
 
-      <div class="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-3 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border">
+      <div v-if="!closed" class="sticky bottom-0 -mx-4 mt-4 flex items-center justify-between gap-3 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border">
         <span class="flex items-center gap-1.5 text-sm" :class="isSaved ? 'text-success' : 'text-muted'">
           <UIcon :name="isSaved ? 'i-lucide-circle-check' : 'i-lucide-circle-dashed'" class="size-4 shrink-0" />
           {{ isSaved ? $t('availabilities.saved') : $t('availabilities.unsaved') }}
@@ -93,6 +96,8 @@ const dirty = ref(false)
 
 const data = ref<Row[]>([])
 const onSchedule = ref(true)
+// the plan is closed: the answers are only read
+const closed = ref(false)
 const availableServices = ref<Record<string, Service[]>>({})
 
 const options = [
@@ -143,6 +148,7 @@ const fetchData = async () => {
       onSchedule.value = false
     } else {
       onSchedule.value = true
+      closed.value = planData.value?.closed ?? false
       planData.value?.serviceDates.sort((a: ServiceDate, b: ServiceDate) => a.date.localeCompare(b.date))
       // Eliminate duplicate entries
       const uniqueDates = new Set<string>()

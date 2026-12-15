@@ -27,6 +27,12 @@ Fehlt Personal, zeigt ein Fenster nach dem Generieren, welche Dienste nicht voll
 
 {{t:plan.actionLabels.final}} öffnet die Einteilung. Dienstplan-Admins können dort je Dienst Mitglieder tauschen, hinzufügen und entfernen und jeden Tag kommentieren. Jede Änderung wird einzeln gespeichert und ist sofort für alle sichtbar.
 
+## Plan schließen {#close}
+
+Stimmt die Einteilung, kannst du einen veröffentlichten Plan mit {{t:plan.actionLabels.close}} abschließen. Danach lässt er sich nicht mehr neu generieren, von Hand ändern, kommentieren oder löschen, auch nicht von Dienstplan-Admins. Ebenso bleiben die Verfügbarkeiten, wie sie sind. Ansehen, herunterladen und auswerten geht weiterhin.
+
+> Schließen lässt sich nicht rückgängig machen. Prüfe vorher, ob alle Dienste richtig besetzt sind.
+
 ## Weitergeben und auswerten {#export}
 
 - {{t:plan.actionLabels.pdf}}: zum Aushängen, mit Name und Logo des Vereins und den Kommentaren der Tage
@@ -35,4 +41,4 @@ Fehlt Personal, zeigt ein Fenster nach dem Generieren, welche Dienste nicht voll
 
 ## Löschen {#delete}
 
-Mit einem Plan verschwinden auch seine Verfügbarkeiten und Dienste, ebenso aus {{t:nav.plan.mine}} der Mitglieder.
+Mit einem Plan verschwinden auch seine Verfügbarkeiten und Dienste, ebenso aus {{t:nav.plan.mine}} der Mitglieder. Ein geschlossener Plan lässt sich nicht löschen.

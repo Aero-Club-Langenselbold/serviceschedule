@@ -7,9 +7,9 @@ import de.ct.manager.schedule.participant.DefaultAvailability;
 
 /**
  * The availability matrix of a plan ({@code GET /plan/availabilities/{planId}}): the dates of the plan, the members on
- * the plans and their saved answers, only with ids, so large plans stay small.
+ * the plans and their saved answers, only with ids, so large plans stay small. {@code closed}: the answers can no longer be changed.
  */
-public record AvailabilityMatrix(List<LocalDate> dates, List<Member> participants, List<Answer> availabilities) {
+public record AvailabilityMatrix(boolean closed, List<LocalDate> dates, List<Member> participants, List<Answer> availabilities) {
 
     /** A member with at least one service and their default answer for dates they did not answer. */
     public record Member(String id, String firstname, String lastname, List<String> serviceIds, DefaultAvailability defaultAvailability) {}

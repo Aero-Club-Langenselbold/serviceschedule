@@ -45,10 +45,19 @@ describe('clubs', () => {
 
     await page.find('[data-add-club]').trigger('click')
     await vi.waitFor(() => expect(inBody('[data-club-name]')).not.toBeNull())
-    expect(document.body.textContent).toContain('can no longer be reset')
     type('[data-club-name]', 'Beta Club')
     type('[data-club-short-name]', 'B')
     await vi.waitFor(() => expect(inBody<HTMLInputElement>('input[data-club-slug]')!.value).toBe('beta-club'))
+
+    // nothing is preselected, and without a choice the club can not be saved
+    const switches = () => [...document.body.querySelectorAll('[data-club-form-modules] button[role="switch"]')] as HTMLButtonElement[]
+    expect(switches()).toHaveLength(10)
+    expect(switches().every(button => button.getAttribute('aria-checked') === 'false')).toBe(true)
+    expect(inBody<HTMLButtonElement>('[data-save-club]')!.disabled).toBe(true)
+    switches()[0]!.click()
+    await flushPromises()
+    switches()[2]!.click()
+    await vi.waitFor(() => expect(inBody<HTMLButtonElement>('[data-save-club]')!.disabled).toBe(false))
 
     answers({ 'POST /platform/tenants': 409 })
     inBody('[data-save-club]')!.click()
@@ -59,16 +68,16 @@ describe('clubs', () => {
     await flushPromises()
     inBody('[data-save-club]')!.click()
     await vi.waitFor(() => expect(page.find('[data-club="t2"]').exists()).toBe(true))
-    expect(calls().filter(call => call.url === '/platform/tenants' && call.options.method === 'POST').at(-1)!.options.body).toEqual({ name: 'Beta Club', shortName: 'B', slug: 'beta' })
+    expect(calls().filter(call => call.url === '/platform/tenants' && call.options.method === 'POST').at(-1)!.options.body).toEqual({ name: 'Beta Club', shortName: 'B', slug: 'beta', modules: ['SCHEDULE', 'DEFECTS'] })
     expect(page.find('[data-club="t2"] [data-not-administered]').exists()).toBe(true)
     expect(page.find('[data-club="t1"] [data-invite-administrator]').exists()).toBe(false)
   })
 
-  it.each([['LOCKED', 'not been released'], ['ADMIN_SIGN_IN', 'logged in with your admin access']])('can not be created while %s', async (creation, reason) => {
-    answers({ 'GET /platform/tenants': { clubs: [first], creation } })
+  it('can only be created after the admin sign in', async () => {
+    answers({ 'GET /platform/tenants': { clubs: [first], creation: 'ADMIN_SIGN_IN' } })
     const page = await mount()
     expect(page.find('[data-add-club]').attributes('disabled')).toBeDefined()
-    expect(page.find('[data-creation]').text()).toContain(reason)
+    expect(page.find('[data-creation]').text()).toContain('logged in with your admin access')
   })
 
   it('are disabled and enabled', async () => {

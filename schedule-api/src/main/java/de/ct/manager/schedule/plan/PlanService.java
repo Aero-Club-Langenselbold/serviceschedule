@@ -92,6 +92,9 @@ public class PlanService {
             requireServices(plan.getServiceDates().stream().map(ServiceDate::getService));
         }
         Plan stored = planRepository.findById(plan.getId()).orElse(null);
+        if (stored != null) {
+            requireOpen(stored);
+        }
         if (plan.getEntries() != null && !plan.getEntries().isEmpty()) {
             List<PlanEntry> entries = new ArrayList<>(plan.getEntries());
             SavedEntities.checkPartIds(entries, stored == null ? null : stored.getEntries());
@@ -103,6 +106,24 @@ public class PlanService {
             plan.setServiceDates(new HashSet<>(serviceDates));
         }
         return planRepository.save(plan);
+    }
+
+    /** Closes a generated plan; {@code 409} for one without assignment, closing a closed one again changes nothing. */
+    @Transactional
+    public Plan closePlan(String id) {
+        Plan plan = getPlan(id);
+        if (!plan.isPublished()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan has not been generated");
+        }
+        plan.setClosed(true);
+        return planRepository.save(plan);
+    }
+
+    /** Everything that changes a plan asks first: {@code 409} once it is closed. */
+    public static void requireOpen(Plan plan) {
+        if (plan.isClosed()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The plan is closed");
+        }
     }
 
     private static ResponseStatusException notFound(String what) {
@@ -131,6 +152,7 @@ public class PlanService {
     @Transactional
     public void deletePlan(String id) {
         Plan plan = getPlan(id);
+        requireOpen(plan);
         dateParticipantAvailabilityRepository.deleteByPlan(plan);
         planRepository.delete(plan);
     }
@@ -141,6 +163,8 @@ public class PlanService {
         if (plan == null) {
             throw notFound("Plan");
         }
+
+        requireOpen(plan);
 
         // Fetch existing service dates for the plan
         List<ServiceDate> existingServiceDates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
@@ -186,7 +210,11 @@ public class PlanService {
     }
 
     public void deleteServiceDate(String id) {
-        serviceDateRepository.delete(serviceDateRepository.findById(id).orElseThrow(() -> notFound("Service date")));
+        ServiceDate serviceDate = serviceDateRepository.findById(id).orElseThrow(() -> notFound("Service date"));
+        if (serviceDate.getPlan() != null) {
+            requireOpen(serviceDate.getPlan());
+        }
+        serviceDateRepository.delete(serviceDate);
     }
 
     /** Whether the answers are all those of this member (linked by e-mail, ignoring case). */
@@ -202,6 +230,8 @@ public class PlanService {
         if (plan == null) {
             throw notFound("Plan");
         }
+
+        requireOpen(plan);
 
         // Get all participants from the provided DateParticipantAvailability list
         Set<String> participantIds = dpa.stream()
@@ -285,7 +315,7 @@ public class PlanService {
         List<AvailabilityMatrix.Answer> answers = dateParticipantAvailabilityRepository.findAnswersByPlan(plan).stream()
             .filter(answer -> memberIds.contains(answer.participantId()))
             .toList();
-        return new AvailabilityMatrix(dates, members, answers);
+        return new AvailabilityMatrix(plan.isClosed(), dates, members, answers);
     }
 
     public List<DateParticipantAvailability> getDateParticipantAvailability(String planId, String date, String serviceId) {
@@ -451,6 +481,8 @@ public class PlanService {
             throw notFound("Plan");
         }
 
+        requireOpen(plan);
+
         List<ServiceDate> serviceDates = serviceDateRepository.findByPlan(plan).orElse(new ArrayList<>());
 
         if (serviceDates == null || serviceDates.isEmpty()) {
@@ -552,6 +584,7 @@ public class PlanService {
     @Transactional
     public List<PlanEntry> updatePlanEntry(String planId, List<PlanEntry> planEntries) {
         Plan plan = getPlan(planId);
+        requireOpen(plan);
         List<PlanEntry> newEntries = new ArrayList<>();
         requireParticipants(planEntries);
 

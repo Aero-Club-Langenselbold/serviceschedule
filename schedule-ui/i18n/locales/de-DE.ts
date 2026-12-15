@@ -629,6 +629,17 @@ export default defineI18nLocale(async locale => {
           published: 'Dieser Plan ist bereits veröffentlicht. Die Mitglieder sehen danach eine neue Einteilung.',
           confirm: 'Jetzt generieren'
         },
+        closeInfo: 'Dienstplan schließen, danach ist er nicht mehr änderbar',
+        closeSuccess: 'Dienstplan geschlossen.',
+        closeError: 'Der Dienstplan konnte nicht geschlossen werden.',
+        closedHint: 'Dieser Dienstplan ist geschlossen und lässt sich nicht mehr ändern.',
+        closeConfirm: {
+          title: 'Dienstplan schließen?',
+          description: 'Dienstplan „{name}“',
+          text: 'Danach lässt sich der Plan nicht mehr neu generieren, ändern oder löschen. Ansehen und herunterladen können ihn weiterhin alle.',
+          final: 'Das lässt sich nicht rückgängig machen. Prüfe vorher, ob alle Dienste richtig besetzt sind.',
+          confirm: 'Endgültig schließen'
+        },
         unfilled: {
           title: 'Nicht besetzte Dienste',
           description: 'Dienstplan „{name}“',
@@ -647,12 +658,14 @@ export default defineI18nLocale(async locale => {
           statistics: 'Statistik',
           pdf: 'PDF',
           csv: 'CSV',
+          close: 'Schließen',
           delete: 'Löschen'
         },
         state: {
           draft: 'In Vorbereitung',
           open: 'Offen',
-          published: 'Veröffentlicht'
+          published: 'Veröffentlicht',
+          closed: 'Geschlossen'
         },
         assignees: 'Anzahl',
         saveSuccess: 'Dienstplan erfolgreich gespeichert',
@@ -1872,7 +1885,7 @@ export default defineI18nLocale(async locale => {
           slug: 'Kurzadresse',
           slugHint: 'Kennzeichen des Vereins in Adressen. Es lässt sich später nicht ändern.',
           slugInvalid: 'Nur Kleinbuchstaben, Ziffern und einzelne Bindestriche dazwischen.',
-          noWayBack: 'Sobald es einen zweiten Verein gibt, lässt sich die Anwendung nicht mehr auf den Stand vor der Einführung mehrerer Vereine zurücksetzen.',
+          modulesHint: 'Welche Bereiche nutzt der Verein? Wähle mindestens einen aus. Später änderst du das über „Module“.',
           notAdministered: 'Noch kein Admin',
           status: {
             ACTIVE: 'Aktiv',
@@ -1880,7 +1893,6 @@ export default defineI18nLocale(async locale => {
             DELETION_PENDING: 'Wird gelöscht'
           },
           creation: {
-            LOCKED: 'Weitere Vereine sind auf diesem Server noch nicht freigegeben. Freischalten kann sie, wer den Server betreibt.',
             ADMIN_SIGN_IN: 'Vereine anlegen und entsperren kannst du nur, wenn du dich über den Admin-Zugang angemeldet hast.'
           },
           disable: 'Sperren',

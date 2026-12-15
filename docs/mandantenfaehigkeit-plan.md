@@ -1,6 +1,6 @@
 # Aktionsplan: Mandantenfähigkeit (Vereine)
 
-Stand: 2026-12-14. Umgesetzt sind die Phasen 0 bis 8 (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)) bis auf den Abschluss (Phase 8, Punkt 12), der eine ausdrückliche Entscheidung braucht. Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
+Stand: 2026-12-15. **Die Mandantenfähigkeit ist abgeschlossen** (Entscheidung vom 2026-12-15): Alle Phasen 0 bis 8 sind umgesetzt, weitere Vereine können angelegt werden, einen Rückbau auf den Stand davor gibt es nicht mehr (siehe [Änderungen](#vorarbeiten-und-änderungen-am-plan)). Eingearbeitet sind die Vorarbeiten zu VF-API-Key, Sicherheitsfrage und dem Entfernen von FF4j, der Abgleich mit dem Code bis `V3.43` sowie neue Anforderungen: Super-Admin und Vereins-Admin, die Bugliste nur für Super-Admins, Module je Verein mit Rechten daran, ein Admin-Login ohne Vereinsflieger und die strikte Abschottung der Mitgliederdaten. Die Rückfragen vom 2026-12-10 sind beantwortet und eingearbeitet.
 
 Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benutzer, Einstellungen und Branding und kann nicht auf Daten anderer Vereine zugreifen.
 
@@ -27,7 +27,7 @@ Ziel: Mehrere Vereine nutzen eine Installation. Jeder Verein pflegt eigene Benut
 | Branding je Verein | Logo, Name und Kurzname, Primärfarbe (feste Palette), Favicon |
 | Bestand | alle vorhandenen Daten gehören dem Aero-Club Langenselbold, alle Benutzer werden dessen Mitglieder mit ihren bisherigen Rollen und Rechten; heutige `ROLE_ADMIN` werden Vereins-Admins von Langenselbold **und** Super-Admins |
 | Lebenszyklus | Vereine können (mit Karenzzeit) gelöscht werden; Datenexport je Verein |
-| Rollback | Bis zum ausdrücklichen Abschluss lässt sich das ganze System (Datenbank mit Daten, API, UI) auf den Stand vor der Mandantenfähigkeit zurücksetzen: Rückbauskript zu jeder Migration, Dump vor jedem Deploy, nichts wird gelöscht. So bleibt der alte Stand auch für die Arbeit in anderen Branches nutzbar. Siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung) |
+| Rollback | *(gilt seit dem Abschluss am 2026-12-15 nicht mehr)* Bis zum ausdrücklichen Abschluss lässt sich das ganze System (Datenbank mit Daten, API, UI) auf den Stand vor der Mandantenfähigkeit zurücksetzen: Rückbauskript zu jeder Migration, Dump vor jedem Deploy, nichts wird gelöscht. So bleibt der alte Stand auch für die Arbeit in anderen Branches nutzbar. Siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung) |
 | Hilfe | Die PDF-Anleitung für den Dienstplan wird gelöscht und durch eine HTML-Hilfe für die **ganze Anwendung** ersetzt, auf Deutsch und Englisch, Teil der App, jederzeit über „?“ erreichbar, Sprache umschaltbar. Sie wird mit jeder Änderung im selben PR angepasst und durch Tests aktuell gehalten. Siehe [Hilfe](#hilfe-anleitung-in-der-app) |
 
 ### Aufgelöste Widersprüche
@@ -282,6 +282,8 @@ Künftig:
 
 ## Rollback während der Umsetzung
 
+> **Historisch:** Dieser Abschnitt galt bis zum Abschluss am 2026-12-15. Skripte, Werkzeug und Test sind entfernt. Der Weg zurück ist seitdem der Dump, den `build-and-run.sh` vor jeder Migration zieht (README, „Dumps and going back“).
+
 Solange die Mandantenfähigkeit nicht abgeschlossen ist, muss sich das **gesamte System** jederzeit auf den Stand vor der Mandantenfähigkeit zurücksetzen lassen: Datenbank, Backend und Frontend. So bleibt der alte Stand nutzbar, lokal (Arbeit in einem anderen Branch, z. B. `main` oder ein Bugfix-Branch, gegen dieselbe Datenbank) und in Produktion (ein Deploy geht schief oder ein Fehler zeigt sich erst im Betrieb). Abgeschlossen ist die Mandantenfähigkeit erst mit einer ausdrücklichen Entscheidung (Eintrag in [Vorarbeiten und Änderungen am Plan](#vorarbeiten-und-änderungen-am-plan)); erst danach dürfen Schritte folgen, die nicht mehr zurückgehen.
 
 **Bezugspunkt:** der letzte Stand vor der ersten Migration der Mandantenfähigkeit (heute `V3.43`), als Git-Tag (`pre-tenancy`) und als Image-Tag von API und UI. Phase 0 ist im Ein-Verein-Betrieb nützlich und kann einzeln zurückgenommen werden; jeder ihrer PRs bekommt dafür einen eigenen Bezugspunkt (Tag vor dem PR).
@@ -310,7 +312,7 @@ Flyway kennt in der freien Version kein `undo`. Deshalb:
 
 ### Nach dem Abschluss
 
-Mit der Entscheidung „abgeschlossen“ werden Rückbauskripte, Werkzeug und Test entfernt, die nicht mehr gebrauchten Spalten und Tabellen gelöscht (eigene Migration, auch `common_settings.legacy_value`; `VFApiKeyStore` liest dann kein `v1:` mehr) und erst dann weitere Vereine angelegt. `CLAUDE.md` bekommt den Rückbau nur für die Dauer der Umsetzung (Abschnitt mit Befehl und der Regel „jede Migration mit `U`-Skript“), danach fliegt er wieder heraus.
+*(erledigt am 2026-12-15)* Mit der Entscheidung „abgeschlossen“ werden Rückbauskripte, Werkzeug und Test entfernt, die nicht mehr gebrauchten Spalten und Tabellen gelöscht (eigene Migration, auch `common_settings.legacy_value`; `VFApiKeyStore` liest dann kein `v1:` mehr) und erst dann weitere Vereine angelegt. `CLAUDE.md` bekommt den Rückbau nur für die Dauer der Umsetzung (Abschnitt mit Befehl und der Regel „jede Migration mit `U`-Skript“), danach fliegt er wieder heraus.
 
 ## Phase 0 – Vorarbeiten im Ein-Verein-Betrieb (`V3.x`, vor `V4`)
 
@@ -567,7 +569,7 @@ Ein eigener PR am Anfang von Phase 6, ohne Migration. Er gehört hierher, weil d
 | 4 Rollen, Module, Mitgliederdaten | `MemberDataIntegrationTest`, `RequestIntegrationTest`, `ModulesIntegrationTest`, `AdminAccessIntegrationTest`, `ClubUsersIntegrationTest` |
 | 5 Anmeldung, Plattform | `ClubSignInIntegrationTest`, `PlatformIntegrationTest`, `ClubExportIntegrationTest` |
 | 6 Entities | `TenantEntitiesUnitTest`, `TenantColumnsUnitTest` |
-| 7 Rollback | `MigrationRollbackPostgresTest`, `RollbackScriptsUnitTest`, `scripts/rollback-check.sh` |
+| 7 Rollback | bis zum Abschluss `MigrationRollbackPostgresTest`, `RollbackScriptsUnitTest`, `scripts/rollback-check.sh`; seitdem `MigrationDataPostgresTest` (nur noch vorwärts) |
 | 8 Hilfe | `tests/help/` |
 
 Abweichung zu 7: Statt der Integrationstests des Bezugspunkts startet `rollback-check.sh` dessen JAR auf der zurückgebauten Datenbank und ruft die wichtigsten Seiten ab. Die Integrationstests legen ihr Schema selbst an (`create-drop`) und würden über die zurückgebaute Datenbank nichts aussagen; dass das Schema gleich ist, prüft der Dump-Vergleich.
@@ -576,7 +578,7 @@ Es gibt keine CI im Repository: Die Tests laufen nur von Hand.
 
 ## Phase 8 – Umsetzungsreihenfolge (einzelne PRs)
 
-**Stand 2026-12-14:** Punkte 0 bis 11 sind erledigt. Offen ist nur Punkt 12, der Abschluss.
+**Stand 2026-12-15:** Alle Punkte sind erledigt.
 
 0. Rollback-Grundlage vor dem ersten PR mit Migration: Tag `pre-tenancy`, getaggte Images, Ordner `db/rollback`, Rückbauwerkzeug, Dump vor dem Deploy und der Rückbau-Test (siehe [Rollback während der Umsetzung](#rollback-während-der-umsetzung)). Jeder folgende PR mit Migration bringt sein Rückbauskript mit.
 1. Phase 0: Super-Admin (alle heutigen Admins), Bugliste mit Owner-Regeln (Lücken schließen), Admin-Login, zufällige Passwort-Hashes, Hilfe, Bereinigung der Zeitbehandlung – im Ein-Verein-Betrieb. Die Zeitbereinigung muss vor Phase 1 fertig sein (die `V4`-Migration fasst dieselben Tabellen an). Die Bugliste zuerst, sie schließt bestehende Lücken; die Hilfe am Ende von Phase 0, damit sie die neuen Rollen und den Admin-Login schon beschreibt.
@@ -601,9 +603,9 @@ Es gibt keine CI im Repository: Die Tests laufen nur von Hand.
     - Was muss je Modul eingerichtet sein, damit es sauber läuft (z. B. Dienste und Mitgliedsstatus für die Dienstpläne, Dienst der Windenfahrer für das Windenbuch, Vorlagen für die Checklisten, Passwort der Alarmanlage)?
     - Anmeldung über Vereinsflieger: Die Sicherheitsfrage ist Pflicht, weil die Anfragen an die Vereinsflieger-API limitiert sind. Eine falsche Antwort wird abgewiesen, bevor eine Anfrage hinausgeht.
     - Regel in `CLAUDE.md`: Die Doku wird bei wesentlichen Änderungen im selben PR in beiden Sprachen angepasst, wie die Hilfe.
-12. Abschluss: ausdrücklich entscheiden und eintragen, dann Rückbauskripte, Werkzeug und Test entfernen, überholte Spalten und Tabellen in einer eigenen Migration löschen, erst danach weitere Vereine in Produktion anlegen.
+12. *(erledigt am 2026-12-15)* Abschluss: ausdrücklich entscheiden und eintragen, dann Rückbauskripte, Werkzeug und Test entfernen, überholte Spalten und Tabellen in einer eigenen Migration löschen, erst danach weitere Vereine in Produktion anlegen.
 
-Vor der Migration in Produktion: Backup ziehen und Migration **und Rückbau** vorher an einer Kopie der Produktionsdaten testen: `schedule-api/scripts/rollback-check.sh --dump <datei>`, Ablauf im README unter „Deploying multi-club support“.
+Vor der Migration in Produktion wurden Migration und Rückbau an einer Kopie der Produktionsdaten geprobt (`rollback-check.sh --dump`, mit dem Abschluss entfernt).
 
 ## Vorarbeiten und Änderungen am Plan
 
@@ -647,3 +649,4 @@ Hier festhalten, welche vorbereitenden Anpassungen umgesetzt wurden und welche A
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase7`): Phase 7 Tests und Absicherung.** Keine Migration. Neue Tests siehe [Phase 7](#phase-7--tests-und-absicherung). **Dabei gefunden und behoben:** (1) `/plan/list`, `/plan/fetch`, `/plan/participantAvailability/fetch` und `/participant/fetchByMail` lieferten jedem Mitglied den Registrierungsschlüssel, die E-Mail und das Geburtsdatum der anderen Mitglieder des eigenen Vereins; mit dem Schlüssel konnte man sich als noch nicht registriertes Mitglied anmelden. Pläne tragen nur noch Namen und Dienste, `fetchByMail` gibt es ohne Recht nur für die eigene Adresse. (2) Jedes Mitglied konnte die Verfügbarkeiten anderer überschreiben (jetzt `403`). (3) IDs von Planeinträgen, Dienstterminen, Verfügbarkeiten und Dienstzeiträumen eines anderen Vereins ergaben `409` statt der Antwort für unbekannte IDs (Daten waren nicht betroffen). |
 | 2026-12-14 | **Neu geplant: Doku „Erste Schritte“** für Administratoren neuer Vereine (de/en), zum Abschluss von Phase 8, mit Pflegeregel in `CLAUDE.md`. |
 | 2026-12-14 | **Umgesetzt (Branch `tenancy_phase8`): Phase 8 bis auf den Abschluss.** Keine Migration. **Probe mit Produktionsdaten:** `rollback-check.sh --dump <datei>` spielt einen Dump in einen eigenen Container ein, migriert hoch, ruft 28 Seiten ab, vergleicht die Zeilenzahlen, baut zurück, vergleicht jede Zeile und startet den alten Stand darauf. Bestanden mit dem Dump vom 2026-12-12 (Produktion auf `V3.40`): `3.40 → 3.43 → 4.10 → 3.43`, keine Zeile verloren, Schema gleich, VF-Key in beide Richtungen lesbar. Einzige Abweichungen nach dem Rückbau: die Plangrenzen stehen auf Mitternacht (so gewollt, `U3.48`), und der VF-Key ist neu verschlüsselt. **Doku:** Hilfethema „Erste Schritte für neue Vereine“ (de/en), verlinkt aus Startseite, Einstellungen und der Einladung des ersten Admins; Deploy-Anleitung im README; Pflegeregel in `CLAUDE.md`. **Ergänzend:** (1) „Erste Schritte“ ist Teil der Hilfe und keine eigene Datei, damit neue Admins es in der Anwendung finden und die Tests beide Sprachen vergleichen. (2) `build-and-run.sh` baut nicht, solange `application-docker.properties` `spring.datasource.username=schedule` enthält; sonst fiele das erst auf, wenn die alte API schon steht. (3) Dumps im Wurzelverzeichnis ignoriert Git. **Offen:** Punkt 12. Er setzt voraus, dass der neue Stand in Produktion läuft und sich bewährt hat, denn danach gibt es keinen Rückweg mehr. | 8 (Punkte 10 und 11 erledigt) |
+| 2026-12-15 | **Entscheidung: Die Mandantenfähigkeit ist abgeschlossen.** Der neue Stand läuft in Produktion ohne Auffälligkeiten. **Entfernt:** Rückbauskripte (`db/rollback`), `rollback-check.sh`, der Befehl `rollback` von `build-and-run.sh`, die Rückbau-Tests; aus `db-rollback.sh` wird `db.sh` (`dump`, `version`, `create`). **`V4.11`** löscht `auth_role`, `auth_user_roles`, `auth_user_permissions`, `auth_user.kiosk_pin`/`display_name`, `request.participant_id` und `common_settings.legacy_value`. `VFApiKeyStore` liest nur noch `v2:`; liegt der Key noch im alten Format vor, bricht `V4.11` mit einer Meldung ab und ändert nichts (einmal den Stand `a211db4` starten, siehe README). **Weitere Vereine** sind freigegeben: `app.severalClubs` und der Zustand `LOCKED` entfallen. **Neu:** Beim Anlegen eines Vereins sind alle Module aus, mindestens eines muss gewählt werden (bisher bekam er alle). | 8 (Punkt 12 erledigt) |

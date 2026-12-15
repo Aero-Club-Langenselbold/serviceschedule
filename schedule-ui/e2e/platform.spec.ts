@@ -10,9 +10,11 @@ test.describe('Plattform', () => {
     await page.locator('[data-club-name]').fill('Alpenflieger Süd')
     await expect(page.locator('[data-club-slug]')).toHaveValue('alpenflieger-sued')
     await page.locator('[data-club-short-name]').fill('AFS')
+    await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled()
+    await page.getByRole('switch', { name: 'Windenbuch' }).click()
     await page.getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(toast(page, 'Der Verein ist angelegt')).toBeVisible()
-    expect(api.sent('POST', '/platform/tenants')[0]!.body).toEqual({ name: 'Alpenflieger Süd', shortName: 'AFS', slug: 'alpenflieger-sued' })
+    expect(api.sent('POST', '/platform/tenants')[0]!.body).toEqual({ name: 'Alpenflieger Süd', shortName: 'AFS', slug: 'alpenflieger-sued', modules: ['WINCH'] })
 
     const club = page.locator('[data-club="t2"]')
     await expect(club).toContainText('Noch kein Admin')

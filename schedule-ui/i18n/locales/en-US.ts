@@ -612,6 +612,17 @@ export default defineI18nLocale(async locale => {
           published: 'This plan is already published. The members will then see a new assignment.',
           confirm: 'Generate now'
         },
+        closeInfo: 'Close the service plan, it cannot be changed afterwards',
+        closeSuccess: 'Service plan closed.',
+        closeError: 'The service plan could not be closed.',
+        closedHint: 'This service plan is closed and can no longer be changed.',
+        closeConfirm: {
+          title: 'Close the service plan?',
+          description: 'Service plan "{name}"',
+          text: 'After that the plan can no longer be generated again, changed or deleted. Everybody can still view and download it.',
+          final: 'This cannot be undone. First check that all services are staffed correctly.',
+          confirm: 'Close for good'
+        },
         unfilled: {
           title: 'Unfilled services',
           description: 'Service plan "{name}"',
@@ -647,12 +658,14 @@ export default defineI18nLocale(async locale => {
           statistics: 'Statistics',
           pdf: 'PDF',
           csv: 'CSV',
+          close: 'Close',
           delete: 'Delete'
         },
         state: {
           draft: 'In preparation',
           open: 'Open',
-          published: 'Published'
+          published: 'Published',
+          closed: 'Closed'
         },
         assignees: 'Count',
         saveSuccess: 'Service plan saved successfully',
@@ -1872,7 +1885,7 @@ export default defineI18nLocale(async locale => {
           slug: 'Short address',
           slugHint: 'Identifies the club in addresses. It cannot be changed later.',
           slugInvalid: 'Only lower case letters, digits and single hyphens in between.',
-          noWayBack: 'Once there is a second club, the application can no longer be reset to the version from before several clubs were introduced.',
+          modulesHint: 'Which areas does the club use? Choose at least one. You can change this later with "Modules".',
           notAdministered: 'No administrator yet',
           status: {
             ACTIVE: 'Active',
@@ -1880,7 +1893,6 @@ export default defineI18nLocale(async locale => {
             DELETION_PENDING: 'To be deleted'
           },
           creation: {
-            LOCKED: 'Further clubs have not been released on this server yet. Whoever runs the server can do so.',
             ADMIN_SIGN_IN: 'You can only add and enable clubs if you logged in with your admin access.'
           },
           disable: 'Disable',

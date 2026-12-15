@@ -1,6 +1,6 @@
 <template>
   <AppPage :title="$t('plan.details')" :description="plan?.name" :error-message="errorMessage" :success-message="successMessage">
-    <template #actions>
+    <template v-if="!plan?.closed" #actions>
       <UPopover>
         <UButton color="neutral" variant="outline" icon="i-lucide-calendar-plus">
           {{ selectedDate ? df.format(selectedDate.toDate(getLocalTimeZone())) : t('plan.addDate') }}
@@ -10,6 +10,8 @@
         </template>
       </UPopover>
     </template>
+
+    <UAlert v-if="plan?.closed" color="neutral" variant="subtle" icon="i-lucide-lock" :description="$t('plan.closedHint')" class="mb-4" data-plan-closed />
 
     <Spinner v-if="loading" />
 
@@ -71,6 +73,7 @@
       <span class="hidden sm:inline">{{ $t('plan.backToList') }}</span>
     </UButton>
     <UButton
+      v-if="!plan?.closed"
       icon="i-lucide-save"
       size="xl"
       :loading="isSaving"

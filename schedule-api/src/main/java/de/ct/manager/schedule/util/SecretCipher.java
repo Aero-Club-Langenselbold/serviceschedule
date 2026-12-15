@@ -69,11 +69,6 @@ public class SecretCipher {
         return encrypt(TENANT_PREFIX, plainText, tenantContext(tenantId, context));
     }
 
-    /** Whether the value is bound to a club, so written by {@link #encryptForTenant}. */
-    public static boolean isBoundToTenant(String stored) {
-        return stored != null && stored.startsWith(TENANT_PREFIX);
-    }
-
     private static String tenantContext(String tenantId, String context) {
         return tenantId + ":" + context;
     }

@@ -93,8 +93,6 @@ class VFApiKeyStoreUnitTest {
         assertThat(saved.getValue().getSettingKey()).isEqualTo(SettingConstants.VF_API_KEY);
         assertThat(saved.getValue().getSettingValue()).doesNotContain("new-key");
         assertThat(CIPHER.decryptForTenant(saved.getValue().getSettingValue(), TestTenant.ID, SettingConstants.VF_API_KEY)).isEqualTo("new-key");
-        // for the rollback
-        assertThat(CIPHER.decrypt(saved.getValue().getLegacyValue(), SettingConstants.VF_API_KEY)).isEqualTo("new-key");
     }
 
     @Test
@@ -104,35 +102,12 @@ class VFApiKeyStoreUnitTest {
         assertThat(store(CIPHER).isUnreadable()).isTrue();
     }
 
+    /** Secrets of accounts have that format; V4.11 makes sure that no key is left in it. */
     @Test
-    void testAKeyFromBeforeTheClubsIsBoundToTheClubAtTheStart() {
-        CommonSettings setting = new CommonSettings(SettingConstants.VF_API_KEY, CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
-        when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.of(setting));
-        VFApiKeyStore store = store(CIPHER);
-        assertThat(store.currentKey()).contains("stored-key");
+    void testAKeyNotBoundToAClubIsUnreadable() {
+        stored(CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY));
 
-        store.atStart();
-
-        verify(repository).save(setting);
-        assertThat(setting.getSettingValue()).startsWith("v2:");
-        assertThat(CIPHER.decrypt(setting.getLegacyValue(), SettingConstants.VF_API_KEY)).isEqualTo("stored-key");
-        assertThat(store.currentKey()).contains("stored-key");
-        // once
-        String bound = setting.getSettingValue();
-        store.atStart();
-        assertThat(setting.getSettingValue()).isEqualTo(bound);
-    }
-
-    @Test
-    void testAnUnreadableKeyFromBeforeTheClubsStaysAsItIs() {
-        String former = OTHER_CIPHER.encrypt("stored-key", SettingConstants.VF_API_KEY);
-        CommonSettings setting = new CommonSettings(SettingConstants.VF_API_KEY, former);
-        when(repository.findSettingByKey(SettingConstants.VF_API_KEY)).thenReturn(Optional.of(setting));
-
-        store(CIPHER).atStart();
-
-        verify(repository, never()).save(any());
-        assertThat(setting.getSettingValue()).isEqualTo(former);
+        assertThat(store(CIPHER).isUnreadable()).isTrue();
     }
 
     @Test

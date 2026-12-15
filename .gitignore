@@ -31,9 +31,9 @@ replay_pid*
 # local deploy script
 /deploy.sh
 
-# database dumps of scripts/db-rollback.sh and build-and-run.sh, kept builds of build-and-run.sh
+# database dumps of scripts/db.sh and build-and-run.sh, kept builds of build-and-run.sh
 /backups
-# dumps of production for scripts/rollback-check.sh --dump: personal data, never commit them
+# dumps of production: personal data, never commit them
 /*.sql
 /*.sql.gz
 /builds

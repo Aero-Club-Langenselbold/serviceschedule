@@ -3,8 +3,7 @@
 #
 # Every build is kept under an id (short commit hash, "-dirty" for uncommitted changes): images
 # localhost/schedule-api:<id> and localhost/schedule-ui:<id>, the static UI in builds/<id>/ui. Git tags on the commit
-# name the same build (image tag and builds/<tag> link), so an earlier state can be started again with --tag, e.g.
-# after a rollback of the database (tenancy work, see docs/mandantenfaehigkeit-plan.md).
+# name the same build (image tag and builds/<tag> link), so an earlier state can be started again with --tag.
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
@@ -27,14 +26,10 @@ Commands:
   logs     Follow the container logs
   status   Show the container status
   builds   List the kept builds and the git tags naming them
-  rollback [--to <version>] [--tag <git ref>]
-           Stop the API, dump the database and roll it back to <version> (tenancy work, see
-           schedule-api/scripts/db-rollback.sh). With --tag the stack of that state is started afterwards;
-           without --to the newest migration of that state is the target.
 
 Options for up:
   --no-build      Start the last started build again
-  --tag <ref>     Start the build of a git tag or commit, e.g. pre-tenancy; built from a git worktree
+  --tag <ref>     Start the build of a git tag or commit; built from a git worktree
                   the first time (the configuration files not in git are copied from here)
   --tests         Run the backend tests during the build
   --prod          Build the UI against the API URL from .env.production
@@ -219,7 +214,7 @@ cmd_builds() {
 # --- database -------------------------------------------------------------------------------------------------------
 
 db_tool() {
-    bash schedule-api/scripts/db-rollback.sh "$@" --compose-file docker-compose.yml
+    bash schedule-api/scripts/db.sh "$@" --compose-file docker-compose.yml
 }
 
 start_database() {
@@ -242,36 +237,16 @@ check_database_version() {
     start_database
     db_version="$(db_tool version 2>/dev/null | tail -n 1)"
     if [[ -n "$db_version" ]] && is_newer "$db_version" "$code_version"; then
-        die "the database is at $db_version, build $build_id only knows up to $code_version. Roll it back first:
-  ./build-and-run.sh rollback --to $code_version${start_ref:+ --tag $start_ref}"
+        die "the database is at $db_version, build $build_id only knows up to $code_version. Start a newer build or restore a dump
+of that version from backups/ (bash schedule-api/scripts/db.sh --help)."
     fi
 }
 
-# Until the tenancy work is finished every migration has to be reversible: dump the database right before new code
-# migrates it (the rollback scripts are the normal way back, the dump the second one).
+# Migrations cannot be undone: the dump from right before is the way back if a deployment goes wrong.
 backup_before_migration() {
     if [[ -n "$db_version" ]] && is_newer "$code_version" "$db_version"; then
         log "Build $build_id migrates the database from $db_version to $code_version, dumping it first"
         db_tool dump >/dev/null
-    fi
-}
-
-cmd_rollback() {
-    require_command podman
-    ensure_podman_socket
-    if [[ -z "$rollback_target" && -n "$start_ref" ]]; then
-        rollback_target="$(newest_migration "$start_ref")"
-    fi
-    [[ -n "$rollback_target" ]] || die "rollback needs --to <version> or --tag <git ref>"
-    log "Stopping the API"
-    compose stop schedule-api || true
-    start_database
-    db_tool rollback --to "$rollback_target"
-    if [[ -n "$start_ref" ]]; then
-        build=false
-        cmd_up
-    else
-        printf 'Start the matching state, e.g.: ./build-and-run.sh --tag pre-tenancy\n'
     fi
 }
 
@@ -322,7 +297,6 @@ command_name="up"
 build=true
 run_tests=false
 ui_env_file=".env"
-rollback_target=""
 start_ref=""
 build_id=""
 code_version=""
@@ -330,8 +304,7 @@ db_version=""
 
 while (($# > 0)); do
     case "$1" in
-        up | stop | logs | status | rollback | builds) command_name="$1" ;;
-        --to) rollback_target="${2:-}"; shift ;;
+        up | stop | logs | status | builds) command_name="$1" ;;
         --tag) start_ref="${2:-}"; [[ -n "$start_ref" ]] || die "--tag needs a git tag or commit"; shift ;;
         --no-build) build=false ;;
         --tests) run_tests=true ;;
@@ -348,5 +321,4 @@ case "$command_name" in
     logs) compose logs -f ;;
     status) compose ps -a ;;
     builds) cmd_builds ;;
-    rollback) cmd_rollback ;;
 esac

@@ -90,7 +90,11 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 **Deleting a club:** only a disabled one, after the admin sign in and with its name typed in (**Plattform › Löschen**). It is deleted by the nightly job (`schedule.club-deletion.cron`, default 04:00, `-` switches it off) once `app.clubDeletionGraceDays` (default 30) are over, until then it can be taken back. All of its data goes, and the accounts that belong to no other club are anonymised. Database dumps (`backups/`) still contain the club, remove them yourself.
 
-**Several clubs** are still locked: once there is a second club, the version before the multi-club work (`pre-tenancy`) can no longer be restored. To try it on a copy of the database, start the API with `APP_SEVERALCLUBS=true` (property `app.severalClubs`), sign in with the admin access and use **Plattform › Verein anlegen**, then **Admin einladen**.
+**Creating a club:** sign in with the admin access (with several clubs a Vereinsflieger session does not carry the platform role), then use **Plattform › Verein anlegen**. Choose the modules the club uses: none is preselected and at least one is needed. They can be changed later with **Module**. **Admin einladen** then creates the one-time link for its first administrator, for whom the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`).
+
+## Closing a service plan
+
+Administrators and holders of the right for the schedules close a generated plan with **Schließen** in the plan list. Everybody can still read and export it, but nobody can change it any more: no new generation, no changes of entries, days, day comments or availabilities, and it cannot be deleted. A service with dates in a closed plan cannot be deleted either. **Closing is final**, there is no button to open the plan again.
 
 ## Using the bug list
 
@@ -121,10 +125,8 @@ cd schedule-ui && pnpm help:screenshots -g plan-details  # one picture
 cd schedule-api && ./mvnw test      # backend: unit and integration tests against H2, no database needed
 # they run with the JVM in a far time zone on purpose (Pacific/Kiritimati, UTC+14); another one:
 ./mvnw test -Dtests.timezone=Pacific/Honolulu
-# tests against a real PostgreSQL (Testcontainers, e.g. the rollback test); with Podman:
+# tests against a real PostgreSQL (Testcontainers, e.g. the migrations and the row level security); with Podman:
 DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
-bash schedule-api/scripts/rollback-check.sh   # migrate up and roll back, then start the old version against it (Podman)
-                                              # --dump <file>: the same with a dump of production, see Deploying
 cd schedule-ui && pnpm test         # frontend: Vitest, API mocked
 cd schedule-ui && pnpm test:e2e     # E2E: Playwright against a production build, API mocked
                                     # (once: pnpm exec playwright install chromium webkit)
@@ -147,14 +149,14 @@ cd schedule-ui && pnpm exec nuxt generate --dotenv .env.production   # against t
 ./build-and-run.sh --tests      # run the backend tests during the build
 ./build-and-run.sh --prod       # build the UI against the API URL from schedule-ui/.env.production
 ./build-and-run.sh --no-build   # start the last build
-./build-and-run.sh --tag pre-tenancy   # build (first time, from a git worktree) and start another git tag or commit
+./build-and-run.sh --tag <ref>     # build (first time, from a git worktree) and start another git tag or commit
 ./build-and-run.sh builds       # list the kept builds
 ./build-and-run.sh stop | logs | status
 ```
 
 Every build is kept: images `localhost/schedule-api:<commit>` / `localhost/schedule-ui:<commit>` (suffix `-dirty` for uncommitted changes, plus `:latest`) and the static UI in `builds/<commit>/`. Remove old images with `podman rmi` when no longer needed.
 
-Before a start the script compares the database with the code: a database migrated further than the code is refused (with the command to roll it back), and when the code brings new migrations the database is dumped to `backups/` first.
+Before a start the script compares the database with the code: a database migrated further than the code is refused, and when the code brings new migrations the database is dumped to `backups/` first.
 
 This needs two files that are not in the repository:
 
@@ -167,37 +169,35 @@ The application uses two database roles: Flyway signs in as the owner `schedule`
 
 The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2__maintenance.sql` for the maintenance module) run automatically the next time the API starts.
 
-## Deploying multi-club support
+## Deploying a new version
 
-The first deployment of multi-club support changes nearly every table, so rehearse it with the data of production:
-
-1. **Rehearse with a fresh dump** (`pg_dump` in plain format, `.sql` or `.sql.gz`). Put it in the root directory, where git ignores it: it holds personal data. Delete it afterwards.
-   ```bash
-   SETTINGS_ENCRYPTION_KEY=<app.settingsEncryptionKey of production> \
-     bash schedule-api/scripts/rollback-check.sh --dump <dump.sql>
-   ```
-   In a container of its own, the script migrates the dump up, opens the main pages, compares the number of rows, rolls everything back, compares every row and starts the former version on it. It prints tables and numbers only. The key is optional; with it the stored Vereinsflieger API key is checked too. The running database is never touched.
-2. **Check `application-docker.properties`:**
+1. **Check `application-docker.properties`:**
    - `spring.datasource.username` must not be `schedule` (remove the line). `build-and-run.sh` refuses to build otherwise. The second database role `schedule_app` is created by itself (see above).
    - `app.settingsEncryptionKey` is mandatory: API keys and admin accesses are stored encrypted with it. Keep it with the database backups.
    - `app.bootstrapSuperAdmin` is only needed for empty installations. Leave it empty otherwise (`app.bootstrapSuperAdmin=`), as `application.properties` holds an example address.
-   - Leave `app.severalClubs` unset until the multi-club work is declared finished.
-3. **Deploy** with `./build-and-run.sh`. It dumps the database to `backups/` before migrating.
-4. **Afterwards** everybody has to sign in once more. All former administrators are super administrators now. At least two of them should set up their admin access right away (**Meine Einstellungen › Admin-Zugang**).
+   - `app.severalClubs` no longer exists, remove the line.
+2. **Deploy** with `./build-and-run.sh`. It dumps the database to `backups/` before migrating.
 
-If something goes wrong, go back as described in the next section.
+**Databases from before multi-club support** (older than `V4.10`) with a stored Vereinsflieger API key need a step in between: the version of commit `a211db4` converts the key at its start, later ones only read the new format. Without it migration `V4.11` stops with a message and changes nothing. Start that version once (`./build-and-run.sh --tag a211db4`, or `git checkout a211db4` and `./mvnw spring-boot:run` for the local database), then the current one. Or delete the key (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`) and enter it again in the settings.
 
-**Further clubs:** a super administrator creates the club under **Plattform** and invites its first administrator. For them the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`), which covers everything from the invitation link to the settings of each module.
+## Dumps and going back
 
-## Going back to the version before multi-club support (temporary)
-
-While multi-club support is being built (branch `tenancy_phase0` and following), the database can be returned to the state of the git tag `pre-tenancy` (migration `V3.43`), including data created since, as far as the old schema can hold it:
+Migrations cannot be undone. The way back after a failed deployment is the dump from right before it; what was entered since is lost:
 
 ```bash
-./build-and-run.sh rollback --tag pre-tenancy    # container stack: stop the API, dump, roll back, start the old version
-bash schedule-api/scripts/db-rollback.sh pending           # local database: which migrations a rollback would undo
-bash schedule-api/scripts/db-rollback.sh rollback --to 3.43   # dumps to backups/ first, then git checkout pre-tenancy
-bash schedule-api/scripts/db-rollback.sh dump | version
+./build-and-run.sh stop
+podman compose up -d db
+gunzip -c backups/<file>.sql.gz | podman compose exec -T db psql -U schedule -d postgres   # drops and recreates the database
+./build-and-run.sh --tag <former git tag or commit>
 ```
 
-To try something on a copy of the local database: `bash schedule-api/scripts/db-rollback.sh create --from schedule --db schedule_copy`, then start the backend with `SCHEDULE_DB_NAME=schedule_copy ./mvnw spring-boot:run`.
+`schedule-api/scripts/db.sh` works on the local database (`--compose-file docker-compose.yml` for the one of the stack):
+
+```bash
+bash schedule-api/scripts/db.sh dump       # to backups/<database>-V<version>-<time>.sql.gz
+bash schedule-api/scripts/db.sh version    # newest migration of the database
+bash schedule-api/scripts/db.sh create --from schedule --db schedule_copy   # a copy to try something on
+cd schedule-api && SCHEDULE_DB_NAME=schedule_copy ./mvnw spring-boot:run     # start the backend with it
+```
+
+Dumps hold personal data and clubs deleted since: never pass them on and remove old ones.

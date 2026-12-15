@@ -23,14 +23,7 @@
         </div>
         <template v-else>
           <p class="text-sm text-default">{{ $t('platform.modules.description') }}</p>
-          <ul class="divide-y divide-default rounded-lg border border-default">
-            <li v-for="module in CLUB_MODULES" :key="module" class="px-3 py-2.5">
-              <USwitch
-                :model-value="chosen.includes(module)" :label="$t(`settings.club.moduleNames.${module}`)" :description="$t(`platform.modules.hints.${module}`)"
-                :data-module="module" @update:model-value="toggle(module, $event)"
-              />
-            </li>
-          </ul>
+          <PlatformModuleSwitches v-model="chosen" />
         </template>
       </div>
     </template>
@@ -76,10 +69,6 @@ watch(open, (isOpen) => {
     errorMessage.value = null
   }
 })
-
-const toggle = (module: ClubModule, on: boolean) => {
-  chosen.value = CLUB_MODULES.filter(item => item === module ? on : chosen.value.includes(item))
-}
 
 const next = async () => {
   if (!removed.value.length) {

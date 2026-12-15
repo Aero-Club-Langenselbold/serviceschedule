@@ -80,6 +80,13 @@ public class PlanController {
         return ResponseEntity.ok(planService.generatePlan(id));
     }
 
+    /** For good: there is no way to open a closed plan again. */
+    @PostMapping("/close/{id}")
+    @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
+    public ResponseEntity<Plan> closePlan(@PathVariable String id) {
+        return ResponseEntity.ok(planService.closePlan(id));
+    }
+
     @GetMapping("/unfilled/{id}")
     @PreAuthorize("hasAuthority('PERMISSION_SCHEDULE_MANAGE')")
     public ResponseEntity<List<UnfilledServiceDate>> getUnfilledServiceDates(@PathVariable String id) {

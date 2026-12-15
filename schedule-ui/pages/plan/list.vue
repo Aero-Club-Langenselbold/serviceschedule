@@ -36,7 +36,7 @@
               />
             </UTooltip>
             <ConfirmationDialog
-              v-if="canManageSchedule"
+              v-if="canManageSchedule && !plan.closed"
               color="error"
               variant="ghost"
               icon="i-lucide-trash"
@@ -78,6 +78,24 @@
       </template>
     </UModal>
 
+    <UModal v-model:open="closeOpen" :title="$t('plan.closeConfirm.title')" :description="closingPlan ? $t('plan.closeConfirm.description', { name: closingPlan.name }) : undefined">
+      <template #actions>
+        <HelpButton topic="schedules/generate#close" dialog />
+      </template>
+      <template #body>
+        <div class="flex flex-col gap-3 text-sm text-default" data-close-confirm>
+          <p>{{ $t('plan.closeConfirm.text') }}</p>
+          <UAlert color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="$t('plan.closeConfirm.final')" />
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <UButton :label="$t('plan.cancel')" color="neutral" variant="outline" @click="closeOpen = false" />
+          <UButton :label="$t('plan.closeConfirm.confirm')" icon="i-lucide-lock" data-close-confirm-button @click="closePlan" />
+        </div>
+      </template>
+    </UModal>
+
     <PlanUnfilledDialog v-if="unfilledPlan" v-model:open="unfilledOpen" :plan-id="unfilledPlan.id" :plan-name="unfilledPlan.name" :items="unfilled" />
   </AppPage>
 </template>
@@ -100,6 +118,9 @@ const listData = ref<Plan[]>([])
 const formatDate = (day: string | null) => formatDay(day, locale.value)
 
 const stateOf = (plan: Plan) => {
+  if (plan.closed) {
+    return { label: t('plan.state.closed'), color: 'neutral' as const }
+  }
   if (plan.published) {
     return { label: t('plan.state.published'), color: 'success' as const }
   }
@@ -153,7 +174,7 @@ const actionsFor = (plan: Plan) => {
     icon: 'i-lucide-users',
     disabled: !hasServiceDates,
     onClick: () => navigateTo(`/plan/availabilities/${plan.id}`)
-  }, {
+  }, ...(plan.closed ? [] : [{
     label: t('plan.actionLabels.generate'),
     tooltip: t('plan.generateInfo'),
     icon: 'i-lucide-sparkles',
@@ -161,7 +182,7 @@ const actionsFor = (plan: Plan) => {
     primary: hasServiceDates && !plan.published,
     loading: generating.value === plan.id,
     onClick: () => askGenerate(plan)
-  }, finalPlan, {
+  }]), finalPlan, {
     label: t('plan.actionLabels.statistics'),
     tooltip: t('plan.statisticsInfo'),
     icon: 'i-lucide-chart-bar',
@@ -173,7 +194,13 @@ const actionsFor = (plan: Plan) => {
     icon: 'i-lucide-file-text',
     disabled: !plan.published,
     onClick: () => downloadCsv(plan.id)
-  }]
+  }, ...(plan.published && !plan.closed ? [{
+    label: t('plan.actionLabels.close'),
+    tooltip: t('plan.closeInfo'),
+    icon: 'i-lucide-lock',
+    loading: closing.value === plan.id,
+    onClick: () => askClose(plan)
+  }] : [])]
 }
 
 const fetchData = async () => {
@@ -210,6 +237,30 @@ const confirmGenerate = () => {
   if (confirmPlan.value) {
     generatePlan(confirmPlan.value.id)
   }
+}
+
+// closing is for good: nothing changes the plan afterwards, so ask first
+const closing = ref<string | null>(null)
+const closingPlan = ref<Plan | null>(null)
+const closeOpen = ref(false)
+const askClose = (plan: Plan) => {
+  closingPlan.value = plan
+  closeOpen.value = true
+}
+const closePlan = async () => {
+  closeOpen.value = false
+  if (!closingPlan.value || closing.value) {
+    return
+  }
+  closing.value = closingPlan.value.id
+  const { error } = await useAPI(`/plan/close/${closingPlan.value.id}`, { method: 'POST' })
+  closing.value = null
+  if (error.value) {
+    errorMessage.value = t('plan.closeError')
+    return
+  }
+  await fetchData()
+  successMessage.value = t('plan.closeSuccess')
 }
 
 const deleting = ref<string | null>(null)

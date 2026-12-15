@@ -8,7 +8,6 @@
     <template #body>
       <form :id="formId" class="space-y-5" @submit.prevent="save">
         <Messages :error-message="errorMessage" :success-message="null" />
-        <UAlert v-if="!club" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="$t('platform.clubs.noWayBack')" />
         <UFormField :label="$t('settings.club.name')" required>
           <UInput v-model="name" maxlength="100" class="w-full" data-club-name />
         </UFormField>
@@ -18,6 +17,11 @@
         <UFormField v-if="!club" :label="$t('platform.clubs.slug')" :help="$t('platform.clubs.slugHint')" :error="slug && !isSlug(slug) ? $t('platform.clubs.slugInvalid') : undefined" required>
           <UInput :model-value="slug" maxlength="50" autocapitalize="none" class="w-full" data-club-slug @update:model-value="value => typedSlug = String(value)" />
         </UFormField>
+        <div v-if="!club" class="space-y-2" data-club-form-modules>
+          <p class="text-sm font-medium text-default">{{ $t('platform.modules.button') }}<span class="ml-0.5 text-error" aria-hidden="true">*</span></p>
+          <p class="text-sm text-muted">{{ $t('platform.clubs.modulesHint') }}</p>
+          <PlatformModuleSwitches v-model="modules" />
+        </div>
       </form>
     </template>
     <template #footer>
@@ -30,6 +34,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { ClubModule } from '~/composables/useModules'
 import type { PlatformClub, PlatformClubList } from '~/types/platform'
 
 /** Creates a club or, with club, changes its names; the short address stays what it was created with. */
@@ -48,12 +53,16 @@ const shortName = ref('')
 const typedSlug = ref<string | null>(null)
 const slug = computed(() => typedSlug.value ?? slugOf(name.value))
 
-const complete = computed(() => !!name.value.trim() && !!shortName.value.trim() && (!!props.club || isSlug(slug.value)))
+// what a new club uses: nothing is preselected, so somebody decides
+const modules = ref<ClubModule[]>([])
+
+const complete = computed(() => !!name.value.trim() && !!shortName.value.trim() && (!!props.club || (isSlug(slug.value) && modules.value.length > 0)))
 
 const reset = () => {
   name.value = props.club?.name ?? ''
   shortName.value = props.club?.shortName ?? ''
   typedSlug.value = null
+  modules.value = []
   errorMessage.value = null
 }
 
@@ -66,7 +75,7 @@ const save = async () => {
   const names = { name: name.value.trim(), shortName: shortName.value.trim() }
   const { data, error } = props.club
     ? await useAPI<PlatformClubList>(`/platform/tenants/${props.club.id}`, { method: 'PUT', body: names })
-    : await useAPI<PlatformClubList>('/platform/tenants', { method: 'POST', body: { ...names, slug: slug.value } })
+    : await useAPI<PlatformClubList>('/platform/tenants', { method: 'POST', body: { ...names, slug: slug.value, modules: modules.value } })
   saving.value = false
   if (error.value || !data.value) {
     errorMessage.value = t(error.value?.statusCode !== 409 ? 'platform.clubs.saveError' : props.club ? 'platform.clubs.nameTaken' : 'platform.clubs.taken')

@@ -54,6 +54,7 @@ const plan = ref<Plan>({
   dateFrom: null,
   dateUntil: null,
   published: false,
+  closed: false,
   entries: [],
   serviceDates: []
 })

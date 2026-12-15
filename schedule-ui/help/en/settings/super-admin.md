@@ -26,11 +26,10 @@ You can see whether you hold the role in your user account at the top right and 
 
 1. Tap {{t:platform.clubs.add}}.
 2. Enter the name and the short name. The {{t:platform.clubs.slug}} is suggested and cannot be changed later.
-3. Save, then invite the [first administrator](help:settings/super-admin#first-admin).
+3. Switch on the modules the club uses. None is on at first, and it has to be at least one. You can change this later under [Modules](help:settings/super-admin#modules).
+4. Save, then invite the [first administrator](help:settings/super-admin#first-admin).
 
-The new club starts with all modules and the usual defaults, but without members. If {{t:platform.clubs.add}} is greyed out, the reason is shown above it: either further clubs have not been released on the server yet, or you did not log in with your admin access.
-
-> Think twice about the second club: after that the application can no longer be reset to the version from before several clubs were introduced.
+The new club starts with the chosen modules and the usual defaults, but without members. If {{t:platform.clubs.add}} is greyed out, you did not log in with your [admin access](help:login/admin).
 
 {{t:platform.clubs.rename}} changes the name and the short name. With {{t:platform.clubs.disable}} nobody gets into the club any more, its data is kept. {{t:platform.clubs.enable}} reverts this. The last active club cannot be disabled.
 

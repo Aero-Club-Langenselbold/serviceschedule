@@ -20,10 +20,10 @@ export interface LostRight {
   members: number
 }
 
-/** creation: LOCKED until the installation is released for several clubs, ADMIN_SIGN_IN = only after the admin sign in. */
+/** creation: ADMIN_SIGN_IN = only after the admin sign in. */
 export interface PlatformClubList {
   clubs: PlatformClub[]
-  creation: 'ALLOWED' | 'LOCKED' | 'ADMIN_SIGN_IN'
+  creation: 'ALLOWED' | 'ADMIN_SIGN_IN'
   /** null: deletions are only planned after the admin sign in */
   deletionGraceDays: number | null
 }

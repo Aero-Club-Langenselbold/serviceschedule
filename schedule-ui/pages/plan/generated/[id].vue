@@ -3,6 +3,7 @@
     <Spinner v-if="loading" />
 
     <div v-else class="space-y-4">
+      <UAlert v-if="closed && canManageSchedule" color="neutral" variant="subtle" icon="i-lucide-lock" :description="$t('plan.closedHint')" data-plan-closed />
       <DataTable
         ref="table"
         v-model:pagination="pagination"
@@ -38,6 +39,9 @@ const { t, locale } = useI18n()
 
 const userStore = useUserStore()
 const { canManageSchedule } = storeToRefs(userStore)
+// a closed plan is only read, also by schedule administrators
+const closed = ref(false)
+const canEdit = computed(() => canManageSchedule.value && !closed.value)
 
 const UButton = resolveComponent('UButton')
 const UIcon = resolveComponent('UIcon')
@@ -192,7 +196,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
               ])
             : null
         ]),
-        canManageSchedule.value
+        canEdit.value
           ? h(UButton, {
               color: 'neutral',
               variant: 'ghost',
@@ -376,7 +380,7 @@ const columns = computed<TableColumn<PlanTableEntryRow>[]>(() => [
             hours ? h('p', { class: 'mb-1 text-xs text-muted' }, hours) : null,
             ...participants.map(participant => h('p', { class: participant.removed ? 'text-sm text-muted' : 'text-sm' }, participant.fullname))
           ]),
-          canManageSchedule.value ? editButton : null
+          canEdit.value ? editButton : null
         ])
       }
 
@@ -418,7 +422,9 @@ const fetchData = async () => {
     // fetch the plan details and all services
     const { data: planData, error: planError } = await useAPI<Plan>(`/plan/fetch/` + id, { method: 'GET' })
 
-    if (canManageSchedule.value) {
+    closed.value = planData.value?.closed ?? false
+
+    if (canEdit.value) {
       const { data: ad, error: availabilityError } = await useAPI<ParticipantAvailability[]>(`/plan/participantAvailability/fetch/` + id, { method: 'GET' })
 
       if (availabilityError?.value?.message === 'error') {

@@ -1,5 +1,5 @@
--- Data only the state of the tenancy work writes, loaded by scripts/rollback-check.sh after migrating up and before
--- the rollback. Extend it with what a new migration makes possible.
+-- Data of the current version, loaded by MigrationDataPostgresTest after migrating data-v3.43.sql. Extend it with the tables
+-- and columns a new migration adds, so that deleting a club is tested with them.
 
 -- V4.5: rows without a club get the one of the session
 SET app.tenant_id = '7e0a0000-0000-4000-8000-000000000001';
@@ -16,7 +16,7 @@ INSERT INTO tenant_invitation (id, version, user_id, purpose, token_hash, create
 UPDATE participant_winch_role SET totals_set_at = TIMESTAMP WITH TIME ZONE '2026-12-01 10:00:00+05' WHERE id = 'wr-student';
 
 -- V3.48: a plan with plain days
-INSERT INTO plan (id, version, name, date_from, date_until, published) VALUES ('plan-new', 0, 'Zweites Halbjahr', '2026-07-01', '2026-10-31', true);
+INSERT INTO plan (id, version, name, date_from, date_until, published, closed) VALUES ('plan-new', 0, 'Zweites Halbjahr', '2026-07-01', '2026-10-31', true, true);
 
 -- V4.1: a notification names the club
 INSERT INTO user_notification (id, version, user_id, type, defect_id, created_at, tenant_id) VALUES
@@ -32,9 +32,8 @@ INSERT INTO tenant_membership (id, version, user_id, display_name, kiosk_pin) VA
 INSERT INTO tenant_membership_role (membership_id, role) VALUES ('m-new', 'ROLE_USER');
 INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('m-new', 'PERMISSION_ALARM_MANAGE');
 
--- V4.4: a secret bound to the club, with its former format for the old code (not as vf_api_key: the old code would sign in
--- through Vereinsflieger then)
-INSERT INTO common_settings (id, version, setting_key, setting_value, legacy_value) VALUES ('s-key', 0, 'a_secret', 'v2:bound', 'v1:former');
+-- V4.4: a secret bound to the club
+INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('s-key', 0, 'a_secret', 'v2:bound');
 
 -- V4.6: a comment with the name of its author
 INSERT INTO request_comment (id, version, request_id, author_id, author_name, content, created_at) VALUES

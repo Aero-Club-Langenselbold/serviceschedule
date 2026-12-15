@@ -55,7 +55,7 @@ public class ClubExport {
 
     /** Whatever opens something. The raw messages of the alarm system would undo the masking of its keys. */
     static final Set<String> WITHHELD_COLUMNS = Set.of("tenant_membership.password", "tenant_membership.kiosk_pin", "participant.registration_key",
-            "participant_aud.registration_key", "common_settings.legacy_value", "alarm.raw_data",
+            "participant_aud.registration_key", "alarm.raw_data",
             // an account of the platform, the name is enough
             "platform_audit_log.actor_user_id");
 

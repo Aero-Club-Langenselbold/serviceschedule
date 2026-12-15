@@ -5,12 +5,14 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.plan.PlanService;
 import de.ct.manager.schedule.util.SavedEntities;
 
 @org.springframework.stereotype.Service
@@ -56,8 +58,11 @@ public class ServiceService {
         return serviceRepository.save(service);
     }
 
+    /** Its service dates go along, so not while a closed plan has some ({@code 409}). */
     public void deleteService(String id) {
-        serviceRepository.delete(getService(id));
+        Service service = getService(id);
+        serviceDateRepository.findByServiceId(id).orElse(List.of()).stream().map(ServiceDate::getPlan).filter(Objects::nonNull).forEach(PlanService::requireOpen);
+        serviceRepository.delete(service);
     }
 
     private static void validate(ServiceSettings settings) {

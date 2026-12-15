@@ -26,11 +26,10 @@ Ob du die Rolle hast, siehst du in deinem Benutzerkonto oben rechts und unter [M
 
 1. Tippe auf {{t:platform.clubs.add}}.
 2. Gib Name und Kurzname ein. Die {{t:platform.clubs.slug}} wird vorgeschlagen und lässt sich später nicht mehr ändern.
-3. Speichere und lade danach den [ersten Admin](help:settings/super-admin#first-admin) ein.
+3. Schalte die Module ein, die der Verein nutzt. Am Anfang ist keines an, mindestens eines muss es sein. Später änderst du das unter [Module](help:settings/super-admin#modules).
+4. Speichere und lade danach den [ersten Admin](help:settings/super-admin#first-admin) ein.
 
-Der neue Verein startet mit allen Modulen und den üblichen Vorgaben, aber ohne Mitglieder. Ist {{t:platform.clubs.add}} ausgegraut, steht der Grund darüber: Entweder sind weitere Vereine auf dem Server noch nicht freigegeben, oder du hast dich nicht über den Admin-Zugang angemeldet.
-
-> Überlege dir den zweiten Verein gut: Danach lässt sich die Anwendung nicht mehr auf den Stand vor der Einführung mehrerer Vereine zurücksetzen.
+Der neue Verein startet mit den gewählten Modulen und den üblichen Vorgaben, aber ohne Mitglieder. Ist {{t:platform.clubs.add}} ausgegraut, hast du dich nicht über den [Admin-Zugang](help:login/admin) angemeldet.
 
 Mit {{t:platform.clubs.rename}} änderst du Name und Kurzname. Mit {{t:platform.clubs.disable}} kommt niemand mehr in den Verein, seine Daten bleiben erhalten. {{t:platform.clubs.enable}} macht das rückgängig. Der letzte aktive Verein lässt sich nicht sperren.
 

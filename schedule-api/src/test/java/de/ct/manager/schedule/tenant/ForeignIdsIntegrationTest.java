@@ -90,6 +90,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("GET /settings/holidays/{planId}", null, "plan");
         path("GET /plan/fetch/{id}", null, "plan");
         path("POST /plan/generate/{id}", null, "plan");
+        path("POST /plan/close/{id}", null, "plan");
         path("GET /plan/unfilled/{id}", null, "plan");
         path("POST /plan/updatePlanEntry/{id}", "[]", "plan");
         path("GET /plan/download/pdf/{id}", null, "plan");
