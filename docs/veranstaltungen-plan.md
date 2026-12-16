@@ -1,0 +1,335 @@
+# Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
+
+Stand: 2026-12-16. **Status: fachlich entschieden, noch nichts umgesetzt.** Die Umsetzung beginnt erst nach ausdrücklicher Freigabe.
+
+CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
+
+Übernommen werden die fachlichen Regeln und die Oberfläche, nicht das Programm als Ganzes: CAAVT arbeitet ohne Konten, ACL CMT mit angemeldeten Mitgliedern je Verein. Der Code wird deshalb auf die Konventionen dieses Repositorys umgeschrieben.
+
+> Vor jeder Phase den Plan gegen den aktuellen Code prüfen und Abweichungen unter [Änderungen am Plan](#änderungen-am-plan) eintragen.
+
+## Entscheidungen (2026-12-16)
+
+| Thema | Entscheidung |
+|---|---|
+| Name | Modul `EVENTS` „Veranstaltungen“, Recht `PERMISSION_EVENT_MANAGE` „Veranstaltungs-Admin“, eigener Menüpunkt „Veranstaltungen“ |
+| Teilnehmer | nur Mitglieder, keine Gäste und keine öffentlichen Seiten; selbst beitreten kann, wer angemeldet ist |
+| Ohne Smartphone oder Konto | Der Veranstaltungs-Admin trägt Anwesende aus der Mitgliederliste ein und erfasst ihre Stimmen als Summe je Antwort |
+| Vorzeitig gegangen | Teilnehmer lassen sich als gegangen markieren und zählen dann nicht mehr zur Beschlussfähigkeit |
+| Beitritt | je Veranstaltung wählbar: nur mit Code/QR-Code (Voreinstellung) oder auch aus der Liste, z. B. für Online-Versammlungen |
+| Stimmrecht | nach Mitgliedsstatus, Dauer der Mitgliedschaft **und** Alter, alles je Verein einstellbar |
+| Jugend | Je Verein einstellbar, ab welchem Alter ein Mitglied nicht mehr als jugendlich gilt. Jugendliche haben dann keine eigene Stimme, sondern wahlweise gemeinsam eine. Wer sie abgibt, wird je Veranstaltung festgelegt; das kann jedes Mitglied sein, auch ein Erwachsener. Status, Wartezeit und Alter der Vertretung spielen dafür keine Rolle |
+| Verwaltung | wer das Recht hat, verwaltet alle Veranstaltungen des Vereins; Vereins-Admins haben es automatisch |
+| Sichtbarkeit | Abstimmungen und Ergebnisse sehen nur Teilnehmer, auch nach dem Ende. Anwesenheitsliste und Protokoll bekommt nur der Veranstaltungs-Admin. Andere Mitglieder sehen Name, Termin und Ort |
+| Antworten | Ja/Nein/Enthaltung oder 2–20 eigene Antworten mit einer Höchstzahl an Kreuzen (Voreinstellung 1), Enthaltung optional |
+| Beschlussfähigkeit | je Veranstaltung eine Zahl oder ein Prozentsatz der stimmberechtigten Mitglieder; nur Anzeige und Warnung, keine Sperre |
+| Aufbewahrung | Frist je Verein einstellbar, Voreinstellung 90 Tage, auch „nie automatisch löschen“ |
+| Neu gegenüber CAAVT | Termin und Ort, Beschlussfähigkeit, eigene Antworten, Benachrichtigungen |
+| Bestandsdaten | keine; das Modul startet leer, das CAAVT-Repository bleibt als Referenz |
+
+### Bestätigte Annahmen
+
+1. **Start per Knopf:** Eine Veranstaltung durchläuft Entwurf → Geplant → Läuft → Beendet. Beitreten und abstimmen kann man nur, während sie läuft. Sonst stünde jemand als anwesend im Protokoll, der schon am Vortag geklickt hat. CAAVT kennt nur „aktiv“ und „beendet“.
+2. **Kein vorbelegtes Stimmrecht:** Zu Beginn ist kein Status stimmberechtigt, denn das regelt die Satzung. Solange keiner gewählt ist, warnt die Verwaltung.
+3. **Grundmenge der Beschlussfähigkeit:** alle Mitglieder der Mitgliederliste mit Stimmrecht (Status, Wartezeit und Alter, gerechnet am Tag der Veranstaltung), auch ohne Konto. Die Jugend zählt mit einer gemeinsamen Stimme als eins. Prozentwerte werden aufgerundet.
+4. **Beschreibung** (z. B. die Tagesordnung) sehen nur Teilnehmer und Admins, weil für andere nur Name, Termin und Ort vereinbart sind.
+5. **Benachrichtigungen:** Beim Veröffentlichen werden alle Mitglieder benachrichtigt, die sich schon einmal angemeldet haben, beim Öffnen einer Abstimmung nur die stimmberechtigten Teilnehmer.
+6. **Modul zunächst aus:** Auch für Langenselbold schaltet ein Super-Admin das Modul ein. So können Zwischenstände ausgeliefert werden, ohne dass Mitglieder sie sehen.
+7. **Keine E-Mail-Adressen im Protokoll**, nur Namen. Es sind jetzt bekannte Mitglieder.
+
+## Rechtliche Anforderungen
+
+Geprüft am 2026-12-16 anhand der Gesetzestexte und der unten genannten Leitfäden. **Das ersetzt keine Rechtsberatung, und die Satzung des Vereins wurde nicht geprüft.** Sie geht in vielen Punkten vor (§ 40 BGB).
+
+Ein Verbot digitaler Abstimmungen im Verein oder eine Zulassungspflicht für die Software hat die Prüfung nicht ergeben. Der Verein muss aber einiges regeln, und das Modul muss einiges können.
+
+### Was der Verein vor der Nutzung klären muss
+
+| Punkt | Grundlage | Was zu tun ist |
+|---|---|---|
+| Stimmrecht nach Status, Wartezeit und Alter, gemeinsame Stimme der Jugend | § 32, § 38, § 40 BGB | Mitglieder haben grundsätzlich Stimmrecht. Einschränkungen gehören in die **Satzung**; die Einstellung in der App bildet sie nur ab und schafft sie nicht. Das gilt auch dafür, dass die Jugend nur eine Stimme hat und wie ihre Vertretung bestimmt wird |
+| Teilnahme von außerhalb des Raums | § 32 Abs. 2 BGB | Hybrid kann schon die Einladung vorsehen. Rein virtuell braucht einen Beschluss der Mitglieder oder eine Satzungsregel. In beiden Fällen muss die Einladung sagen, wie man die Rechte elektronisch ausübt |
+| Gegenstand der Beschlüsse | § 32 Abs. 1 BGB | Er muss in der Einladung stehen, sonst ist der Beschluss ungültig. Eine spontan angelegte Abstimmung heilt das nicht. Die Benachrichtigung der App ersetzt die Einladung nur, wenn die Satzung das zulässt |
+| Form der Abstimmung | Satzung, ggf. Wahlordnung | prüfen, ob elektronisch abgestimmt werden darf und wann geheim gewählt werden muss |
+| Beurkundung | § 58 Nr. 4 BGB, Satzung | Das Protokoll wird von den in der Satzung genannten Personen unterschrieben. Das PDF ist eine Vorlage dafür |
+| Information der Mitglieder | Art. 13 DSGVO | Datenschutzhinweise ergänzen: Zweck, Rechtsgrundlage, Empfänger, Speicherdauer, Rechte |
+| Verzeichnis der Verarbeitungstätigkeiten | Art. 30 DSGVO | Eintrag „Veranstaltungen und Abstimmungen“; laut Aufsichtsbehörde auch für kleine Vereine Pflicht |
+| Auftragsverarbeitung | Art. 28 DSGVO | Vertrag mit dem Hoster. Nutzen weitere Vereine die Installation, braucht auch jeder von ihnen einen Vertrag mit dem Betreiber |
+| Datenschutzbeauftragter | § 38 BDSG | nur ab in der Regel 20 ständig mit der Verarbeitung Beschäftigten; das Modul ändert daran voraussichtlich nichts |
+| Aufbewahrung | Satzung, § 147 AO, § 71 BGB | Das unterschriebene Protokoll **außerhalb der App** dauerhaft ablegen. Eine Frist speziell für Versammlungsprotokolle fand sich nicht; steuerlich bedeutsame Unterlagen sind 6 bis 10 Jahre aufzubewahren. Für Eintragungen im Vereinsregister wird eine Abschrift gebraucht |
+
+**Zur Datenschutzseite:** In der Oberfläche von ACL CMT gibt es bisher keine Datenschutzhinweise und kein Impressum. Das betrifft die ganze Anwendung, nicht nur dieses Modul. Die Datenschutzhinweise braucht der Verein spätestens zum Start des Moduls, ob eine Impressumspflicht besteht, wurde nicht geprüft. Eine Einwilligung der Teilnehmer ist nicht vorgesehen: Die Verarbeitung dient der Mitgliedschaft (Art. 6 Abs. 1 Buchst. b DSGVO). Im Browser wird nur gespeichert, was der Dienst braucht (§ 25 Abs. 2 TDDDG).
+
+### Was das Modul können muss
+
+| Anforderung | Grundlage | Umsetzung | Phase |
+|---|---|---|---|
+| **Enthaltungen zählen nicht** | Mehrheit der *abgegebenen* Stimmen, § 32 Abs. 1 BGB; BGH, 25.01.1982, II ZR 164/81 | Prozentwerte nur aus den übrigen Stimmen, Enthaltungen als eigene Zahl. CAAVT rechnet sie ein, das wird **nicht** übernommen. Hinweis in der Hilfe, dass eine Satzung abweichen kann | 4 |
+| **Befangene stimmen nicht mit** | § 34 BGB: kein Stimmrecht bei Rechtsgeschäft oder Rechtsstreit mit dem Verein | Der Admin schließt vor dem Öffnen einzelne Teilnehmer von einer Abstimmung aus, mit Vermerk im Protokoll | 4 |
+| **Persönliche Stimmabgabe** | § 38 BGB | Beitritt und Stimme sind beim Arbeiten als anderer Benutzer gesperrt; Vollmachten bleiben außen vor. Die Jugendvertretung ist keine Vollmacht, sondern gibt die eine Stimme der Jugend ab. Dass das auch ein Erwachsener mit eigener Stimme darf, muss die Satzung oder Jugendordnung hergeben | 3, 4 |
+| **Niemand wird ausgeschlossen** | Stimmrecht der Anwesenden ohne Gerät; das Protokoll nennt die Erschienenen | Eintragen durch den Admin, Stimmen außerhalb der App | 3, 4 |
+| **Vollständiges Protokoll** | Leitfaden des Hessischen Justizministeriums | zusätzliche Angaben: Versammlungsleitung, Schriftführung, satzungsgemäße Einberufung, Tagesordnung und ob sie angekündigt war, sonstiger Verlauf. Dazu genaue Stimmenzahlen, Art der Abstimmung, ob eine Wahl angenommen wurde, Unterschriftenzeilen | 2, 5 |
+| **Keine überraschende Löschung** | Nachweis der Beschlüsse | Gelöscht wird erst, wenn das endgültige Protokoll heruntergeladen oder darauf verzichtet wurde. Hinweis an Admins 14 Tage vorher. Ist die Frist ohne beides abgelaufen, bleibt die Veranstaltung und der Hinweis wird wiederholt | 5, 6 |
+| **Hinweis bei Teilnahme ohne Code** | § 32 Abs. 2 BGB | Wählt der Admin „Beitritt auch aus der Liste“, weist das Formular auf Einladung und Satzung hin | 2 |
+| **Datenschutzhinweise** | Art. 13 DSGVO | Adresse der Datenschutzhinweise je Verein, verlinkt vor dem Beitritt; ohne Adresse warnt die Verwaltung | 2, 3 |
+| **Anonymität ehrlich beschreiben** | Satzungen mit geheimer Wahl | Die Hilfe nennt die Grenze (Vollzugriff auf den Server). Ob das für eine geheime Wahl genügt, entscheidet der Verein; im Zweifel Stimmzettel | 7 |
+
+Für Satzungsänderungen und die Auflösung gelten Dreiviertelmehrheiten, eine Änderung des Zwecks braucht die Zustimmung aller Mitglieder (§§ 33, 41 BGB). Die App stellt deshalb kein „angenommen“ fest, sondern nur Zahlen.
+
+### Quellen
+
+- [§ 32](https://www.gesetze-im-internet.de/bgb/__32.html), [§ 33](https://www.gesetze-im-internet.de/bgb/__33.html), [§ 34](https://www.gesetze-im-internet.de/bgb/__34.html), [§ 38](https://www.gesetze-im-internet.de/bgb/__38.html), [§ 40](https://www.gesetze-im-internet.de/bgb/__40.html), [§ 58](https://www.gesetze-im-internet.de/bgb/__58.html), [§ 71 BGB](https://www.gesetze-im-internet.de/bgb/__71.html), [§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [§ 38 BDSG](https://www.gesetze-im-internet.de/bdsg_2018/__38.html), [§ 25 TDDDG](https://www.gesetze-im-internet.de/ttdsg/__25.html)
+- [Hessisches Ministerium der Justiz: Das Vereinsrecht](https://justizministerium.hessen.de/sites/justizministerium.hessen.de/files/2023-04/230425_vereinsrecht_online.pdf) (Enthaltungen, Beschlussfähigkeit, Inhalt des Protokolls)
+- [LfDI Baden-Württemberg: Datenschutz im Verein, Praxisratgeber](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2020/06/Praxisratgeber-für-Vereine.pdf) (Stand 2020: Informationspflichten, Verzeichnis, Auftragsverarbeitung, Muster)
+- [BGH, II ZR 164/81](https://www.anwalt24.de/urteile/bgh/1982-01-25/ii-zr-164_81) (Enthaltungen; nur über die Zusammenfassung der Suche geprüft)
+- Art. 6, 13, 28 und 30 DSGVO sowie § 41 BGB wurden nicht im Wortlaut nachgeschlagen
+
+## Was übernommen wird und was entfällt
+
+| CAAVT | Im Modul |
+|---|---|
+| Events ohne Konto, geheimer Admin-Link | entfällt, ersetzt durch das Recht |
+| Beitritt mit Name und E-Mail, Geräte-Token, Einwilligung | entfällt, die Identität kommt aus der Anmeldung |
+| Teilnahme-Link und QR-Code (PNG/SVG, Vollbild) | bleibt; die Bibliothek `qrcode` ist schon vorhanden |
+| Live-Anwesenheitsliste | bleibt |
+| Öffentliche Abstimmung (namentlich, änderbar solange offen) | bleibt |
+| Anonyme Abstimmung (endgültig, nicht zuordenbar) | bleibt, für mehrere Kreuze erweitert |
+| Zeitlimit nach Serverzeit, verlängerbar | bleibt (30 Sekunden bis 24 Stunden) |
+| Niemand sieht Zwischenstände, auch der Admin nicht | bleibt |
+| Entwürfe anlegen, bearbeiten, sortieren | bleibt |
+| PDF-Protokoll de/en, vorläufig und endgültig | bleibt, neu umgesetzt mit iText |
+| Löschfrist und Lösch-Job | bleibt, Frist je Verein |
+| Rate Limiting, CSP, Caddy, Nitro-Proxy, SSR, eigenes Compose | entfällt, hier gilt der Betrieb von ACL CMT |
+| Startseite, Impressum, Datenschutzseite, „Meine Events“ im Browser | entfällt |
+
+## Rechte
+
+| Aktion | Mitglied | Teilnehmer | Veranstaltungs-Admin |
+|---|---|---|---|
+| Liste mit Name, Termin, Ort (ohne Entwürfe) | ja | ja | ja, auch Entwürfe |
+| Beitreten (nur während sie läuft) | ja | – | ja, als Mitglied |
+| Beschreibung, Anzahl der Anwesenden, Abstimmungen, Ergebnisse | – | ja | ja |
+| Sich abmelden | – | ja | ja |
+| Abstimmen | – | wenn stimmberechtigt oder Vertretung der Jugend | nur als stimmberechtigter Teilnehmer |
+| Namen zu öffentlichen Stimmen (nach dem Schließen) | – | ja | ja |
+| Anwesenheitsliste, Beitrittscode, Protokoll | – | – | ja |
+| Anlegen, ändern, starten, beenden, löschen, Abstimmungen verwalten | – | – | ja |
+| Anwesende eintragen, als gegangen markieren, Jugendvertretung festlegen, Stimmen außerhalb der App erfassen | – | – | ja |
+| Einstellungen des Moduls | – | – | ja |
+
+- Wer ein Konto, aber keinen Eintrag in der Mitgliederliste hat (z. B. ein reiner Verwaltungszugang), kann verwalten, aber nicht beitreten (`403`).
+- **Beitreten und Abstimmen sind gesperrt, während ein Admin als Mitglied oder ein Super-Admin als Verein arbeitet (`403`).** Sonst könnte ein Admin im Namen anderer abstimmen. Das ist eine neue Anforderung, die es in CAAVT nicht gab.
+- Kiosk-Sitzungen erreichen das Modul nicht; die bestehende Regel in `WebSecurityConfig` schließt neue Pfade schon aus.
+
+## Datenmodell
+
+Migrationen ab `V4.15` (nächste freie Nummer beim Start prüfen), Row Level Security jeweils in `db/vendor/postgresql`. Alle Tabellen bekommen `tenant_id` nach den Regeln in `CLAUDE.md`. Das Präfix `club_event` verhindert Verwechslungen mit `participant` und `maintenance_defect_event`.
+
+| Tabelle | Inhalt |
+|---|---|
+| `club_event` | Name, Beschreibung, Beginn, Ende (optional), Ort, Status, Beitrittsart (`CODE`/`LIST`), Beitrittscode, Beschlussfähigkeit (Art und Wert), Angaben fürs Protokoll (Leitung, Schriftführung, Einberufung, Verlauf), Jugendvertretung, Start- und Endzeitpunkt, letzte Aktivität, wann das endgültige Protokoll heruntergeladen oder darauf verzichtet wurde |
+| `club_event_attendee` | Veranstaltung, Mitglied (`SET NULL` beim Löschen), Name, Status, Stimmrecht und Grund beim Beitritt, Zeitpunkt, selbst beigetreten oder eingetragen (von wem), gegangen um; eindeutig je Veranstaltung und Mitglied |
+| `club_event_poll` | Position, Frage, Erläuterung, öffentlich/anonym, Status, Antwortart, Höchstzahl Kreuze, Zeitlimit, Zeitpunkte, Grund des Schließens, Beschlussfähigkeit beim Öffnen, Stimmberechtigte beim Schließen, Anzahl der Stimmzettel außerhalb der App, wann das Ergebnis festgestellt wurde |
+| `club_event_poll_option` | Antworten: Art (`YES`/`NO`/`ABSTAIN`/`CUSTOM`), Text, Position, Stimmen außerhalb der App, Ergebnis |
+| `club_event_public_vote` | Abstimmung, Teilnehmer, eigene Stimme oder die der Jugend, Antwort; eine Zeile je Kreuz |
+| `club_event_poll_participation` | wer an einer anonymen Abstimmung teilgenommen hat, für sich oder für die Jugend, ohne Antwort und Zeitpunkt |
+| `club_event_ballot` | anonyme Kreuze: zufällige id, Abstimmung, Antwort, sonst nichts |
+| `club_event_poll_exclusion` | nach § 34 BGB von einer Abstimmung ausgeschlossene Teilnehmer |
+| `club_event_voting_status` | stimmberechtigte Mitgliedsstatus des Vereins |
+| `club_event_setting` | Löschfrist (leer = nie), Wartezeit bis zum Stimmrecht in Monaten, Alter ab dem man nicht mehr jugendlich ist (leer = keine Jugendregel), Stimme der Jugend (`JOINT` gemeinsam eine / `NONE` keine), Adresse der Datenschutzhinweise; ohne Zeile gelten 90 Tage, keine Wartezeit und keine Jugendregel |
+
+Erweitert werden außerdem die Check-Constraints von `tenant_module`, `tenant_membership_permission` und `user_notification` (Typen, dazu `event_id` und `poll_id` mit `CASCADE`).
+
+- **Wartezeit:** 0 bis 120 Monate ab `participant.member_since` („Mitglied seit“). Stimmberechtigt ist, wer am Tag des Beitritts `member_since` plus Wartezeit erreicht hat („heute“ aus `ClubClock`). Bei Eintritt am 31. August und sechs Monaten gilt der letzte Tag im Februar.
+- **Fehlendes Eintrittsdatum:** Das Feld ist optional; der CSV-Import füllt es nicht, der Import aus Vereinsflieger schon. Mit Wartezeit gilt ein Mitglied ohne Datum als **nicht** stimmberechtigt. Damit das nicht erst in der Versammlung auffällt, nennen Einstellungen und Verwaltung die betroffenen Mitglieder mit sonst passendem Status und verweisen auf die Mitgliederliste.
+- **Alter:** gerechnet am Tag des Beitritts aus dem Geburtsdatum, das in der Mitgliederliste Pflicht ist. Wer an diesem Tag Geburtstag hat und das Alter erreicht, ist nicht mehr jugendlich.
+- **Begründung anzeigen:** Wer nicht abstimmen darf, sieht den Grund (Status, Wartezeit mit Datum „stimmberechtigt ab …“, fehlendes Eintrittsdatum oder „Die Jugend stimmt gemeinsam ab“ mit dem Namen der Vertretung), der Admin sieht ihn in der Anwesenheitsliste.
+- **Stimmrecht:** Es wird beim Beitritt festgehalten, damit sich die Zahl der Stimmberechtigten nicht nachträglich ändert. Korrigiert der Verein danach einen Status oder ein Eintrittsdatum, prüft der Admin es mit „Stimmrecht neu prüfen“ für alle Teilnehmer neu (`409`, solange eine Abstimmung offen ist). Status werden mit `MemberStatus#key` verglichen. Die eigene Tabelle lässt die Einstellungen der Dienstpläne unberührt, die ein anderes Recht verwaltet.
+- **Gelöschte Mitglieder:** Name und Stimmen bleiben bis zum Ablauf der Frist, wie bei den Planeinträgen.
+- **Zeiten:** Beginn und Ende sind örtliche Zeiten des Vereins, alles andere `Instant`. „Jetzt“ kommt aus `ClubClock`.
+
+### Stimme der Jugend
+
+- Der Admin wählt die Vertretung je Veranstaltung aus allen Mitgliedern, vorab oder während sie läuft. Abstimmen kann sie, sobald sie auf der Anwesenheitsliste steht.
+- Die Stimme der Jugend ist unabhängig vom eigenen Stimmrecht der Vertretung. Ein Jugendlicher gibt nur sie ab. **Ein stimmberechtigter Erwachsener, z. B. der Jugendleiter, gibt zwei getrennte Stimmen ab:** die eigene und die der Jugend. Sie dürfen verschieden ausfallen, und die Oberfläche fragt sie einzeln und deutlich beschriftet ab.
+- Ist die Vertretung nach § 34 BGB von einer Abstimmung ausgeschlossen, gilt das für beide Stimmen. Der Admin kann vor dem Öffnen eine andere Vertretung festlegen.
+- Stimmt die Vertretung ohne Smartphone ab, gehört die Stimme der Jugend zu den Stimmen außerhalb der App. Alle anderen Jugendlichen stehen auf der Anwesenheitsliste und sehen Abstimmungen und Ergebnisse, stimmen aber nicht ab.
+- **Wechsel:** jederzeit möglich, außer solange eine Abstimmung offen ist (`409`). So gibt es je Abstimmung nie zwei Stimmen der Jugend. Frühere Stimmen bleiben bestehen.
+- Beschlussfähigkeit: Die Jugend zählt in der Grundmenge als eine Stimme, sofern der Verein jugendliche Mitglieder hat, und als anwesend, solange die Vertretung anwesend ist. Ein stimmberechtigter Erwachsener zählt zusätzlich für sich selbst. Fehlt die Vertretung, warnt die Verwaltung.
+- Im Protokoll und bei öffentlichen Stimmen steht der Name mit dem Zusatz „für die Jugend“. Anonyme Stimmen bleiben auch hier ohne Bezug.
+
+### Anwesende ohne Smartphone
+
+- Der Admin sucht sie in der Mitgliederliste und trägt sie ein, solange die Veranstaltung läuft. Es gelten dieselben Regeln für das Stimmrecht. Die Liste zeigt, wer selbst beigetreten ist und wer eingetragen wurde.
+- **Stimmen erfassen:** Sie stimmen per Handzeichen oder Stimmzettel ab. Nach dem Schließen gibt der Admin die Summe je Antwort ein, **bevor** er das digitale Ergebnis sieht. Erst dann stellt er das Ergebnis fest, und alle sehen es. Gibt es keine anwesenden Eingetragenen mit eigener Stimme oder der Stimme der Jugend, entfällt der Schritt.
+- **Grenzen:** höchstens so viele Stimmzettel wie eingetragene Stimmberechtigte, die anwesend und nicht ausgeschlossen sind, plus einer, wenn die Vertretung der Jugend eingetragen wurde, und höchstens die erlaubte Zahl an Kreuzen je Stimmzettel (`400`). Ein Fehler lässt sich bis zum Ende der Veranstaltung mit Vermerk im Protokoll korrigieren.
+- **Keine doppelte Stimme:** Meldet sich ein Eingetragener später doch selbst an, wird er zum normalen Teilnehmer. Während einer offenen Abstimmung gilt das erst ab der nächsten.
+- **Anonymität:** Bei anonymen Abstimmungen zeigen Ergebnis und Protokoll nur die Gesamtzahlen, denn die Teilsumme weniger Stimmzettel könnte jemanden verraten. Bei öffentlichen steht die Teilsumme „außerhalb der App“ dabei, ohne Namen.
+- Beenden ist erst möglich, wenn jedes Ergebnis festgestellt ist (`409`). Beim Beenden noch offene Abstimmungen mit Eingetragenen müssen deshalb vorher geschlossen werden.
+
+### Gegangene Teilnehmer
+
+- Teilnehmer melden sich selbst ab oder werden vom Admin als gegangen markiert, mit Uhrzeit. Sie bleiben im Protokoll, frühere Stimmen gelten weiter.
+- Danach zählen sie nicht mehr zu den Anwesenden und können nicht abstimmen. Erneutes Beitreten oder Eintragen macht das rückgängig.
+- Die Beschlussfähigkeit wird bei jedem Öffnen einer Abstimmung festgehalten. Als stimmberechtigt zählt, wer während der Abstimmung anwesend war.
+
+### Anonyme Abstimmungen
+
+Die Regeln aus ADR-006 von CAAVT gelten weiter: Teilnahme und Stimme sind getrennt gespeichert, und bei jeder Stimme werden alle Stimmzettel gemischt und mit neuen ids neu geschrieben. Hinzu kommt:
+
+- **Mehrere Kreuze** werden einzeln und ohne Verbindung zueinander gespeichert, denn eine auffällige Kombination könnte jemanden verraten. Wie viele abgestimmt haben, ergibt sich aus der Teilnahme.
+- **Datenexport des Vereins:** Er enthält sonst automatisch jede Tabelle mit `tenant_id`. Während einer offenen Abstimmung ließen sich damit Zwischenstände abrufen und mehrere Exporte vergleichen. Deshalb kommen Stimmzettel und Teilnahme in `WITHHELD_TABLES`, öffentliche Stimmen werden nur für geschlossene Abstimmungen exportiert, und das Ergebnis steht beim Schließen an der Antwort. Auch der Beitrittscode bleibt draußen.
+- **Keine Spuren im Log:** Beim Abstimmen werden weder Antwort noch Person protokolliert; keine Envers-Historie für diese Tabellen.
+- Unter drei Stimmen zeigt die Oberfläche wie bisher einen Hinweis auf die eingeschränkte Anonymität.
+
+Grenze wie in CAAVT: Wer Vollzugriff auf den Datenbankserver hat und ihn laufend beobachtet, kann Stimmen trotzdem zuordnen.
+
+## Backend
+
+Paket `event`, API unter `/api/v1/events`, jeder Controller mit `@RequiresModule(ClubModule.EVENTS)`.
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /events`, `GET /events/{id}` | Liste und Einzelansicht, Umfang je nach Rolle |
+| `POST /events`, `PUT`/`DELETE /events/{id}` | anlegen, ändern, löschen |
+| `POST /events/{id}/publish`, `/start`, `/end` | Status weiterschalten |
+| `POST /events/{id}/join`, `POST /events/join` `{ code }` | beitreten aus der Liste oder mit Code |
+| `POST /events/{id}/code` | Beitrittscode erneuern |
+| `GET /events/{id}/attendees`, `POST …/attendees/recheck` | Anwesenheitsliste, Stimmrecht neu prüfen |
+| `GET`/`POST /events/{id}/polls`, `PUT`/`DELETE …/polls/{pollId}`, `PUT …/polls/order` | Abstimmungen und Entwürfe |
+| `POST …/polls/{pollId}/open`, `/extend`, `/close` | Ablauf einer Abstimmung |
+| `PUT …/polls/{pollId}/vote` `{ optionIds, youth }` | abstimmen, für sich oder für die Jugend |
+| `PUT …/polls/{pollId}/external-votes` `{ ballots, counts }` | Stimmen außerhalb der App erfassen und Ergebnis feststellen |
+| `GET /events/{id}/candidates?search=`, `POST …/attendees` `{ participantId }` | Mitglieder suchen und als anwesend eintragen |
+| `POST …/leave`, `PUT …/attendees/{attendeeId}/left` `{ left }` | sich abmelden, als gegangen markieren |
+| `PUT /events/{id}/youth-representative` `{ participantId }` | Vertretung der Jugend festlegen (`400`, wenn der Verein keine gemeinsame Stimme der Jugend eingestellt hat) |
+| `GET /events/{id}/stream` | Live-Signale |
+| `GET /events/{id}/protocol?lang=` | PDF |
+| `PUT …/polls/{pollId}/exclusions` `{ attendeeIds }` | Befangene ausschließen (nur im Entwurf) |
+| `GET`/`PUT /events/settings` | stimmberechtigte Status, Wartezeit, Jugendregel, Löschfrist, Datenschutzhinweise |
+
+- **Beitrittscode:** 8 gut lesbare Zeichen, jederzeit erneuerbar. Nach 20 falschen Codes wird ein Konto 15 Minuten gesperrt (`429`). Der Code steht lesbar in der Datenbank, weil der Admin ihn wiederholt anzeigt.
+- **Sperren statt PostgreSQL-Sonderwege:** CAAVT nutzt `ON CONFLICT`, `DELETE … RETURNING` und verzögerte Constraints. Unsere Tests laufen auf H2, deshalb wird stattdessen die Zeile der Abstimmung gesperrt und danach normal geprüft und geschrieben. Reihenfolge der Sperren: erst Veranstaltung, dann Abstimmung. Anonymität und gleichzeitige Stimmen werden zusätzlich gegen PostgreSQL getestet (`-Ppostgres`).
+- **Zeitlimit:** Ein Job schließt alle 5 Sekunden fällige Abstimmungen, je Verein mit `Tenants#forEachActive`. Verbindlich ist die Prüfung bei jeder Stimme, späte Stimmen werden also auch vorher abgelehnt.
+- **Löschen:** Ein nächtlicher Job je Verein. Die Frist zählt ab dem Ende, bei nie beendeten Veranstaltungen ab dem späteren Zeitpunkt aus Termin und letzter Aktivität, damit eine geplante Veranstaltung nicht vorab verschwindet. Beide Jobs laufen auch, wenn das Modul abgeschaltet ist.
+- **Protokoll:** Kopf mit Logo und Verein wie beim Dienstplan (`PlanPdfHeader` wird dafür verallgemeinert), Termin, Ort, Beschlussfähigkeit, Anwesende, Abstimmungen mit Ergebnis und bei öffentlichen die Namen, dazu die Angaben aus [Was das Modul können muss](#was-das-modul-können-muss). Umsetzung mit dem vorhandenen iText statt einer zweiten PDF-Bibliothek. Die Schrift Noto Sans wird mitgeliefert, sonst fehlen Zeichen wie in „Łukasiewicz“. Entwürfe erscheinen nie, Zwischenstände offener Abstimmungen auch nicht.
+
+### Live-Aktualisierung
+
+CAAVT schickt Daten per Server-Sent Events in getrennten Kanälen für Admin und Teilnehmer. Hier sendet der Server nur Signale wie „Abstimmungen geändert“ und die Zahl der Anwesenden; den Inhalt lädt die Seite über die normale API nach. So prüft jede Abfrage Verein, Modul und Rechte neu, und über den Kanal gehen keine Namen oder Stimmen.
+
+Risiken in diesem Projekt, die Phase 0 klären muss:
+
+1. **Datenbankverbindungen:** Die Hibernate-Sitzung bleibt bis zum Ende der Anfrage offen und behält ihre Verbindung. Ein Live-Kanal über Minuten könnte so je Teilnehmer eine Verbindung belegen und die ganze Anwendung blockieren. Der Kanal darf deshalb kein Hibernate nutzen; ein Test öffnet mehr Kanäle, als der Pool Verbindungen hat.
+2. **Spring Security** prüft beim Beenden eines Kanals erneut, dann ohne Anmeldung. Das braucht eine Ausnahme für den Dispatcher-Typ `ASYNC`.
+3. **nginx vor der API:** Der vorhandene nginx genügt, ein weiterer Proxy ist nicht nötig. Standardmäßig sammelt nginx Antworten, bevor er sie weitergibt, und bricht nach 60 Sekunden ohne Daten ab. Beides löst die API selbst: Sie sendet im Live-Kanal `X-Accel-Buffering: no` und alle 15 Sekunden ein Lebenszeichen. Geändert werden muss nginx nur, wenn seine Konfiguration das übersteuert (`proxy_ignore_headers X-Accel-Buffering`, `proxy_read_timeout` unter 20 Sekunden). Die `nginx.conf` im Repository liefert nur die Oberfläche aus; die Konfiguration vor der API liegt außerhalb und wird in Phase 0 geprüft. Falls nötig:
+
+   ```nginx
+   # vor dem allgemeinen Block für /api/, proxy_pass wie dort
+   location ~ ^/api/v1/events/[^/]+/stream$ {
+       proxy_pass http://<api>;
+       proxy_buffering off;
+       proxy_read_timeout 60s;
+   }
+   ```
+4. **Entzogene Rechte:** Kanäle enden nach 5 Minuten und spätestens mit dem Token; der Browser verbindet sich neu.
+
+**Rückfallebene:** Kommt kein Kanal zustande, lädt die Seite alle 10 Sekunden neu. Das Modul funktioniert also auch, wenn nginx nicht mitspielt.
+
+## Oberfläche
+
+| Seite | Inhalt |
+|---|---|
+| `/events` | laufende, geplante und vergangene Veranstaltungen, Feld für den Code, für Admins „Neue Veranstaltung“ |
+| `/events/<id>` | Teilnehmersicht: beitreten, abstimmen, Ergebnisse |
+| `/events/<id>/manage` | Verwaltung: Ablauf, QR-Code, Anwesenheit, Beschlussfähigkeit, Abstimmungen, Protokoll |
+| `/events/join?club=<id>&code=<code>` | Ziel des QR-Codes |
+| `/settings?tab=events` | stimmberechtigte Status, Wartezeit, Jugendregel, Löschfrist, Datenschutzhinweise |
+
+- **Menü:** „Veranstaltungen“ als eigener Bereich neben Dienstplänen, Wartung und Betrieb. Dazu eine Kachel auf der Startseite und in `stores/user.ts` `canManageEvents`.
+- **Rückkehr nach der Anmeldung:** Die Anmeldung führt heute immer zur Startseite. Wer den QR-Code ohne Sitzung scannt, muss danach beim Beitritt landen. Erlaubt sind nur Pfade der Anwendung selbst. Das nützt auch allen anderen Links.
+- **Mehrere Vereine:** Der Link nennt den Verein. Die Anmeldung wählt ihn vor, und wer gerade in einem anderen Verein angemeldet ist, bekommt den Wechsel angeboten.
+- **Wiederverwendung:** Die Komponenten für Abstimmungskarte, Countdown, Ergebnisse, QR-Code, Formular und Verbindungshinweis werden übernommen und auf `AppPage`, `useAPI`, `ConfirmationDialog`, i18n-Schlüssel dieses Projekts und englische Kommentare umgestellt. Die Barrierefreiheit (Live-Regionen, Tastatur, Fokus) bleibt erhalten.
+
+## Phasen
+
+Jede Phase ist ein eigener PR mit Tests, Hilfe in beiden Sprachen, README und `CLAUDE.md`. Solange das Modul aus ist, sieht kein Mitglied einen Zwischenstand.
+
+### Phase 0: Technische Klärung
+- Live-Kanal als Prototyp im vollständigen Container-Stack; die vier Risiken oben prüfen
+- nginx vor der Produktions-API prüfen: Konfiguration auf die oben genannten Einstellungen durchsehen, danach den Kanal mit `curl -N` testen
+- Rückkehr nach der Anmeldung umsetzen, für alle Anmeldewege
+
+**Fertig, wenn** mehr Kanäle als Datenbankverbindungen offen sein können und feststeht, ob die Produktion live oder im 10-Sekunden-Takt aktualisiert.
+
+### Phase 1: Modul, Recht, Menü
+- `ClubModule.EVENTS`, `UserPermission.PERMISSION_EVENT_MANAGE`, Rollenhierarchie, Check-Constraints
+- Modulschalter der Plattform, Rechtevergabe auf der Benutzerseite, Menü, Middleware, Hilfe-Bereich `events`
+
+**Fertig, wenn** ein Super-Admin das Modul schalten und ein Vereins-Admin das Recht vergeben kann und beides beim Abschalten verschwindet.
+
+### Phase 2: Veranstaltungen und Einstellungen
+- Anlegen, ändern, veröffentlichen, starten, beenden, löschen; Termin, Ort, Beitrittsart, Beschlussfähigkeit
+- Liste für Mitglieder, Verwaltungsseite
+- Einstellungen: stimmberechtigte Status, Wartezeit, Jugendregel, Löschfrist, Datenschutzhinweise
+- Angaben fürs Protokoll, Hinweis bei Beitritt ohne Code
+
+**Fertig, wenn** Mitglieder veröffentlichte Veranstaltungen mit Name, Termin und Ort sehen, aber keine Entwürfe.
+
+### Phase 3: Beitritt und Anwesenheit
+- Beitritt mit Code, QR-Code oder aus der Liste; Sperre beim Arbeiten als anderer Benutzer
+- Live-Anwesenheitsliste, Stimmrecht nach Status, Wartezeit und Alter mit Begründung, Anzeige der Beschlussfähigkeit
+- Anwesende eintragen, als gegangen markieren, Jugendvertretung festlegen
+
+**Fertig, wenn** ein abgemeldetes Mitglied den QR-Code scannt, sich anmeldet und danach auf der Liste steht, und ein Mitglied einen Tag vor Ablauf der Wartezeit noch nicht, am Tag selbst aber stimmberechtigt ist.
+
+### Phase 4: Abstimmungen
+- 4a: Ja/Nein/Enthaltung, öffentlich und anonym, Entwürfe, Zeitlimit, Ergebnisse
+- 4b: eigene Antworten und mehrere Kreuze
+- 4c: Stimmen außerhalb der App und Feststellen des Ergebnisses
+- gemeinsame Stimme der Jugend, Ausschluss Befangener, Prozentwerte ohne Enthaltungen
+
+Das Datenmodell ist ab 4a für beides ausgelegt. Bei mehreren Kreuzen bezieht sich der Prozentwert auf die abgegebenen Stimmzettel ohne Enthaltungen, die Summe kann über 100 % liegen. Die Anwendung zählt nur aus und stellt nicht fest, ob ein Antrag angenommen ist; nötige Mehrheiten regelt die Satzung.
+
+**Fertig, wenn** die Tests gegen PostgreSQL zeigen, dass keine anonyme Stimme zuzuordnen ist und gleichzeitige Stimmen nie doppelt zählen, und die Jugend je Abstimmung höchstens eine Stimme hat, auch nach einem Wechsel der Vertretung oder wenn ein Erwachsener für sich und die Jugend stimmt.
+
+### Phase 5: Protokoll und Löschung
+- Beenden schließt offene Abstimmungen und sperrt alle Änderungen
+- PDF-Protokoll mit Unterschriftenzeilen, Lösch-Job erst nach Download oder Verzicht, Anzeige des Löschdatums, Regeln für den Datenexport
+
+**Fertig, wenn** nach Ablauf der Frist und gesichertem Protokoll in keiner Tabelle eine Zeile übrig bleibt und nicht fällige Veranstaltungen unberührt sind.
+
+### Phase 6: Benachrichtigungen
+- Typen `EVENT_PUBLISHED` und `EVENT_POLL_OPENED`; ungelesene Hinweise auf eine Abstimmung verschwinden beim Schließen
+- `EVENT_DELETION_DUE` an die Veranstaltungs-Admins, 14 Tage vor der Löschung
+
+### Phase 7: Abnahme
+- Durchgängiger E2E-Test: anlegen, beitreten, eintragen, abstimmen (auch außerhalb der App und für die Jugend), beenden, Protokoll
+- Last: 200 Teilnehmer gleichzeitig im Live-Kanal und beim Abstimmen
+- „Erste Schritte für neue Vereine“ ergänzen, Hilfebilder aufnehmen
+- Hilfe-Thema mit der Checkliste für Vereine aus [Rechtliche Anforderungen](#rechtliche-anforderungen)
+- Probelauf ohne bindende Beschlüsse mit wenigen Mitgliedern, erst danach das Modul für den Verein einschalten
+
+## Tests
+
+Neben den Tests je Phase schlagen diese bestehenden Prüfungen bei neuen Tabellen, Endpunkten oder Seiten an und müssen ergänzt werden:
+
+- Backend: `ModulesIntegrationTest`, `ForeignIdsIntegrationTest`, `ClubReadsIntegrationTest`, `TenantEntitiesUnitTest`, `TenantColumnsUnitTest`, `RowLevelSecurityPostgresTest`, `MigrationDataPostgresTest` mit `data-current.sql`, `AbstractTwoClubsIntegrationTest`
+- Frontend: `page-modules.spec.ts`, `locales.spec.ts`, `help.spec.ts`, `tests/setup.ts`, `e2e/support/mock-api.ts`
+
+Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen als Vorlage und werden fachlich übernommen.
+
+## Nicht enthalten (mögliche Folgearbeiten)
+
+- Gäste und Beitritt am Kiosk-Tablet
+- Vollmachten und gewichtete Stimmen
+- Auswertungen in der Statistik, Trophäen, ICS-Export der Termine
+
+## Änderungen am Plan
+
+| Datum | Änderung |
+|---|---|
+| 2026-12-16 | erster Entwurf, Rückfragen eingearbeitet |
+| 2026-12-16 | Annahmen bestätigt; Wartezeit bis zum Stimmrecht; rechtliche Anforderungen geprüft und eingearbeitet (Enthaltungen, Befangenheit, Protokollinhalt, Löschung, Datenschutz) |
+| 2026-12-16 | Entscheidung „ohne Smartphone kein Eintrag“ geändert: Admins tragen Anwesende ein und erfassen ihre Stimmen; Teilnehmer können als gegangen markiert werden; Altersgrenze und gemeinsame Stimme der Jugend; Anforderungen an nginx geklärt |
+| 2026-12-16 | Vertretung der Jugend kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme; Status und Wartezeit der Vertretung werden nicht geprüft |
