@@ -1,5 +1,5 @@
 <template>
-  <UCard :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-vf-api-key>
+  <UCard :ui="{ root: 'rounded-xl' }" data-vf-api-key>
     <div class="space-y-5">
       <div class="space-y-1">
         <div class="flex items-center gap-1">

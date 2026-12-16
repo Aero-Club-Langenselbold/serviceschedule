@@ -96,7 +96,7 @@ export default defineI18nLocale(async locale => {
         club: {
           label: 'Verein',
           placeholder: 'Verein wählen',
-          choose: 'Du bist in mehreren Vereinen Mitglied. In welchen möchtest du? Dieses Gerät merkt sich die Wahl, wechseln kannst du später über dein Benutzerkonto.',
+          choose: 'Du bist in mehreren Vereinen Mitglied. Mit welchem möchtest du arbeiten? Dieses Gerät merkt sich die Auswahl, wechseln kannst du später über dein Benutzerkonto.',
           missing: 'Wähle zuerst deinen Verein.',
           back: 'Zurück',
           withVereinsflieger: 'Mit Vereinsflieger anmelden',
@@ -107,20 +107,20 @@ export default defineI18nLocale(async locale => {
           kiosk: 'Kiosk'
         },
         kiosk: {
-          hint: 'Anmeldung am gemeinsamen Tablet mit E-Mail-Adresse und Kiosk-PIN. Die PIN legst du nach einer regulären Anmeldung unter „Meine Einstellungen“ fest.',
+          hint: 'Anmeldung mit E-Mail-Adresse und Kiosk-PIN. Die PIN kann nach der Anmeldung unter „Meine Einstellungen“ festgelegt werden.',
           username: 'E-Mail-Adresse',
           pin: 'Kiosk-PIN',
           submit: 'Im Kiosk-Modus anmelden',
           invalid: 'E-Mail-Adresse oder PIN falsch – oder für dieses Konto ist keine Kiosk-PIN festgelegt.',
           locked: 'Zu viele Fehlversuche. Die Kiosk-Anmeldung ist für dieses Konto für 15 Minuten gesperrt.',
-          chooseOperation: 'Wähle zuerst, für welchen Betrieb dieses Gerät genutzt wird.'
+          chooseOperation: 'Wähle aus, für welchen Betrieb dieses Gerät genutzt wird.'
         },
         admin: {
           link: 'Zugang für Vereins-Admins',
           title: 'Admin-Anmeldung',
-          description: 'Für Administratoren: mit eigenem Passwort und Authenticator-App, unabhängig von Vereinsflieger.',
+          description: 'Für Administratoren: mit eigenem Passwort und Authenticator-App.',
           code: 'Code der Authenticator-App',
-          codeHint: 'Sechs Ziffern. Jeder Code gilt nur einmal.',
+          codeHint: 'Jeder Code ist einmalig gültig.',
           noAccess: 'Noch kein Admin-Zugang? Richte ihn nach einer regulären Anmeldung unter „Meine Einstellungen“ ein oder lass dir von einem anderen Administrator einen Link geben. Passwort oder App verloren: Ein Super-Admin kann den Zugang zurücksetzen.',
           withLink: 'Melde dich mit deinem vorhandenen Admin-Zugang an. Dein Link öffnet dir damit den Verein.',
           platform: 'Ohne Verein (nur Super-Admins)',
@@ -132,7 +132,7 @@ export default defineI18nLocale(async locale => {
         setup: {
           title: 'Admin-Zugang einrichten',
           resetTitle: 'Admin-Zugang zurücksetzen',
-          description: 'Lege ein Passwort fest und verbinde eine Authenticator-App. Mit beidem meldest du dich künftig als Administrator an, auch ohne Vereinsflieger.',
+          description: 'Lege ein Passwort fest und verbinde eine Authenticator-App. Mit beidem meldest du dich künftig als Administrator an.',
           resetDescription: 'Lege ein neues Passwort fest und verbinde deine Authenticator-App neu. Passwort und App von bisher gelten danach nicht mehr.',
           submit: 'Speichern und anmelden',
           invalid: 'Dieser Link ist ungültig, abgelaufen oder wurde schon benutzt. Lass dir einen neuen geben.',
@@ -166,7 +166,7 @@ export default defineI18nLocale(async locale => {
         qrCode: 'QR-Code für die Authenticator-App',
         manual: 'Oder gib diesen Schlüssel ein:',
         firstCode: 'Code aus der App',
-        firstCodeHint: 'Die sechs Ziffern, die die App jetzt anzeigt. So ist sicher, dass sie funktioniert.',
+        firstCodeHint: 'Die sechs Ziffern, die die App jetzt anzeigt.',
         wrongCode: 'Der Code aus der App stimmt nicht, oder das Passwort entspricht deiner E-Mail-Adresse. Prüfe auch die Uhrzeit deines Geräts.',
         expired: 'Das hat zu lange gedauert. Bitte scanne den neuen QR-Code.',
         invitation: {
@@ -187,7 +187,7 @@ export default defineI18nLocale(async locale => {
       },
       achievements: {
         title: 'Meine Trophäen',
-        description: 'Trophäen, die du im Verein erspielt hast. Gesperrte bleiben verborgen, bis du sie erhältst.',
+        description: 'Trophäen, die du im Verein erspielt hast.',
         summary: {
           unlocked: 'Freigeschaltet',
           unlockedValue: '{unlocked} von {total}',
@@ -712,6 +712,21 @@ export default defineI18nLocale(async locale => {
       },
       settings: {
         title: 'Einstellungen',
+        sectionsLabel: 'Bereiche der Einstellungen',
+        sections: {
+          general: 'Allgemein',
+          signIn: 'Anmeldung',
+          admins: 'Administratoren',
+          alarm: 'Alarmanlage',
+          statuses: 'Mitgliedsstatus',
+          export: 'Datenexport',
+          log: 'Protokoll',
+          plans: 'Feiertage und Werte',
+          links: 'Verknüpfungen',
+          ropes: 'Seile',
+          incidentTypes: 'Vorfälle',
+          texts: 'Texte im Logbuch'
+        },
         tabs: {
           club: 'Verein',
           schedule: 'Dienstplan-Administration',
@@ -1519,7 +1534,6 @@ export default defineI18nLocale(async locale => {
         },
         settings: {
           title: 'Windenbuch-Einstellungen',
-          description: 'Seile der Winde und die Vorfälle, die im Windenbuch erfasst werden können.',
           ropes: 'Seile',
           ropesHint: 'Die Seile der Winde, in dieser Reihenfolge im Windenbuch. „Starts gesamt“ ist der Zählerstand des Seils; jeder gezählte Start erhöht ihn. Hier lässt er sich auf einen Wert setzen, z. B. auf 0 nach einem Seiltausch. Die Starts der einzelnen Tage bleiben im Windenbuch erhalten.',
           launchTotal: 'Starts gesamt',
@@ -1550,6 +1564,8 @@ export default defineI18nLocale(async locale => {
           noWinchDriverService: 'Kein Dienst gewählt',
           winchDriverServiceSaved: 'Dienst der Windenfahrer gespeichert',
           logbookTexts: {
+            groupsLabel: 'Bereiche der Texte',
+            groups: { day: 'Tag und Seile', incidents: 'Vorfälle', training: 'Ausbildung', retirement: 'Seil ausbuchen' },
             title: 'Texte im Logbuch',
             hint: 'Mit diesen Vorlagen schreibt das Windenbuch jeden Tag ins Logbuch der Winde (solange es mit dem Mängelbuch verknüpft ist), eine Vorlage je Zeile. Nach dem Speichern werden alle Einträge des Windenbuchs im Logbuch neu geschrieben.',
             syntax: {

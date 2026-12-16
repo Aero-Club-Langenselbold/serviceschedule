@@ -712,6 +712,21 @@ export default defineI18nLocale(async locale => {
       },
       settings: {
         title: 'Settings',
+        sectionsLabel: 'Sections of the settings',
+        sections: {
+          general: 'General',
+          signIn: 'Sign in',
+          admins: 'Administrators',
+          alarm: 'Alarm system',
+          statuses: 'Member status',
+          export: 'Data export',
+          log: 'Log',
+          plans: 'Holidays and values',
+          links: 'Links',
+          ropes: 'Ropes',
+          incidentTypes: 'Incidents',
+          texts: 'Logbook texts'
+        },
         tabs: {
           club: 'Club',
           schedule: 'Service plan administration',
@@ -1519,7 +1534,6 @@ export default defineI18nLocale(async locale => {
         },
         settings: {
           title: 'Winch book settings',
-          description: 'The ropes of the winch and the incidents that can be recorded in the winch book.',
           ropes: 'Ropes',
           ropesHint: 'The ropes of the winch, in this order in the winch book. "Total launches" is the counter of the rope; every counted launch adds to it. It can be set to a value here, e.g. to 0 after the rope was replaced. The launches of the single days stay in the winch book.',
           launchTotal: 'Total launches',
@@ -1550,6 +1564,8 @@ export default defineI18nLocale(async locale => {
           noWinchDriverService: 'No service chosen',
           winchDriverServiceSaved: 'Service of the winch drivers saved',
           logbookTexts: {
+            groupsLabel: 'Sections of the texts',
+            groups: { day: 'Day and ropes', incidents: 'Incidents', training: 'Training', retirement: 'Retiring a rope' },
             title: 'Texts in the logbook',
             hint: 'With these templates the winch book writes every day into the logbook of the winch (as long as it is linked to the defect book), one template per line. Saving writes every entry of the winch book in the logbook again.',
             syntax: {

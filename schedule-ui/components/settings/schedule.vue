@@ -1,5 +1,5 @@
 <template>
-  <UCard :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-schedule-settings>
+  <UCard :ui="{ root: 'rounded-xl' }" data-schedule-settings>
     <form class="space-y-5" @submit.prevent="onSubmit">
       <Messages :error-message="errorMessage" :success-message="successMessage" />
       <p class="text-sm text-muted">{{ $t('settings.holidayInfo') }}</p>

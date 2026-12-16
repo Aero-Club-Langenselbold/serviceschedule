@@ -19,7 +19,7 @@ test.describe('Module des Vereins', () => {
 
   test('zeigt den Admins des Vereins das Protokoll', async ({ page, loginAs }) => {
     await loginAs('admin')
-    await page.goto('/settings?tab=club')
+    await page.goto('/settings?tab=club&section=log')
     const log = page.locator('[data-club-log]')
     await expect(log).toContainText('ein: Windenbuch')
     await expect(log).not.toContainText('/participant/page')

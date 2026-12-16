@@ -33,6 +33,8 @@ Auf der Seite {{t:nav.users}} erzeugst du mit {{t:adminAccess.invitation.button}
 1. Tippe auf {{t:adminAccess.invitation.create}}.
 2. Kopiere den Link und gib ihn persönlich auf einem sicheren Weg weiter. Er wird nur dieses eine Mal angezeigt, die Anwendung verschickt keine E-Mails.
 
+Super-Admins erstellen Links für andere Super-Admins auf der [Plattform](help:settings/super-admin#grant).
+
 Der Link gilt 72 Stunden und nur einmal. Links von Administratoren richten nur einen neuen Zugang ein. Einen vorhandenen Zugang zurücksetzen kann nur der Link eines Super-Admins. Auch wer zu mehreren Vereinen gehört, braucht den Link eines Super-Admins.
 
 > Wer den Link öffnet, kann den Zugang einrichten. Schicke ihn nicht in eine Gruppe.

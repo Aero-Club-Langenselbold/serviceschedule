@@ -81,7 +81,9 @@ On the tab {{t:platform.tabs.admins}} you appoint further super administrators b
 
 > First make sure that the account really belongs to this person. Club administrators can add accounts for e-mail addresses of others.
 
-If somebody shows {{t:platform.admins.noAccess}}, they should set one up. Ideally at least two super administrators have an admin access, so that one can help the other.
+If somebody shows {{t:platform.admins.noAccess}}, create a [one-time link](help:login/admin#invitation) with {{t:adminAccess.invitation.button}} and pass it on to them. With it they choose their password and set up the authenticator app themselves, even if they have only logged in through Vereinsflieger so far. If somebody has lost their password or app, such a link resets the access. You cannot create one for yourself.
+
+Ideally at least two super administrators have an admin access, so that one can help the other.
 
 ## Protection of the role {#protection}
 

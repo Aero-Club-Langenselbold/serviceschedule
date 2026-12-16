@@ -4,7 +4,7 @@ test.describe('Einstellungen', () => {
   test('lädt Land, Bundesland und allgemeine Einstellungen', async ({ page, loginAs }) => {
     await loginAs('admin')
     // the administration keeps the common settings
-    await page.goto('/settings')
+    await page.goto('/settings?tab=club&section=signIn')
     await expect(page.getByText('Sicherheitsfrage', { exact: true })).toBeVisible()
 
     // country, state and the minimum number of days are in the tab of the service plans
@@ -36,7 +36,7 @@ test.describe('Einstellungen', () => {
 
   test('lädt die Daten des Vereins herunter', async ({ page, api, loginAs }) => {
     await loginAs('admin')
-    await page.goto('/settings?tab=club')
+    await page.goto('/settings?tab=club&section=export')
     const download = page.waitForEvent('download')
     await page.locator('[data-export-button]').click()
     expect((await download).suggestedFilename()).toMatch(/^[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.zip$/)
@@ -63,6 +63,8 @@ test.describe('Einstellungen', () => {
     await loginAs('admin')
     api.fail('POST', /^\/settings\/common-settings$/)
     await page.goto('/settings')
+    await page.locator('[data-settings-section="alarm"]').click()
+    await expect(page).toHaveURL(/section=alarm/)
     await expect(page.locator('[data-setting="alarm_password"]')).toHaveValue('geheim')
     await page.locator('[data-admin-settings]').getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(page.getByText('Fehler beim Speichern der Einstellungen')).toBeVisible()
@@ -71,7 +73,7 @@ test.describe('Einstellungen', () => {
   test('speichert den Vereinsflieger-API-Key nach Sicherheitsfrage und Testanmeldung und stellt die Anmeldung um', async ({ page, api, loginAs }) => {
     api.state.vfApiKey = { ...api.state.vfApiKey, securityQuestion: null, securityAnswer: null }
     await loginAs('admin')
-    await page.goto('/settings')
+    await page.goto('/settings?tab=club&section=signIn')
     const card = page.locator('[data-vf-api-key]')
     await expect(card.getByText('Kein API-Key: lokale Anmeldung')).toBeVisible()
 

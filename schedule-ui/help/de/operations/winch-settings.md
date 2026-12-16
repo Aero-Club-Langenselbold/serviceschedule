@@ -6,7 +6,7 @@ order: 5
 audience: winchBook
 modules: WINCH
 ---
-Wartungs- und Betriebsadmins finden alles unter {{t:nav.settings}} im Reiter {{t:settings.tabs.winch}}.
+Wartungs- und Betriebsadmins finden alles unter {{t:nav.settings}} im Reiter {{t:settings.tabs.winch}}. Er ist in die Bereiche {{t:settings.sections.links}}, {{t:settings.sections.ropes}}, {{t:settings.sections.incidentTypes}} und {{t:settings.sections.texts}} geteilt.
 
 ## Verknüpfungen {#links}
 
@@ -32,6 +32,8 @@ Arten, die schon verwendet wurden, werden beim Löschen nur ausgeblendet.
 Wähle, womit sich ein Vorfall beheben lässt. Dann steht beim Erfassen nur dieses Material zur Wahl. Ohne Auswahl ist es das ganze Inventar.
 
 ## Texte im Logbuch {#texts}
+
+Die Vorlagen sind nach Themen gruppiert. Ein rot markiertes Thema enthält einen Fehler, erst ohne Fehler lässt sich speichern.
 
 Aus diesen Vorlagen schreibt das Windenbuch die Einträge im Logbuch. Wörter in geschweiften Klammern sind Platzhalter, zum Beispiel für den Namen des Seils. Was in eckigen Klammern steht, entfällt, wenn die Angabe fehlt. Unter jedem Feld stehen die erlaubten Platzhalter und eine Vorschau.
 

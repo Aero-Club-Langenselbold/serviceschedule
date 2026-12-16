@@ -33,6 +33,8 @@ On the page {{t:nav.users}} you create a link for another administrator with {{t
 1. Tap {{t:adminAccess.invitation.create}}.
 2. Copy the link and pass it on personally in a secure way. It is shown only this once, the application does not send e-mails.
 
+Super administrators create links for other super administrators on the [platform](help:settings/super-admin#grant).
+
 The link is valid for 72 hours and works once. Links created by administrators only set up a new access. Only the link of a super administrator can reset an existing one. Anyone who belongs to several clubs also needs the link of a super administrator.
 
 > Whoever opens the link can set up the access. Do not post it in a group.

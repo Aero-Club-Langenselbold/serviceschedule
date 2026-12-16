@@ -10,7 +10,7 @@ modules: SCHEDULE
 
 ## Feiertage {#holidays}
 
-Wähle Land und Bundesland. Danach richten sich die Feiertage, an denen neue Dienstpläne [Dienste](help:schedules/services#settings) vorschlagen.
+Wähle unter {{t:settings.sections.plans}} Land und Bundesland. Danach richten sich die Feiertage, an denen neue Dienstpläne [Dienste](help:schedules/services#settings) vorschlagen.
 
 ## Werte für die Pläne {#values}
 

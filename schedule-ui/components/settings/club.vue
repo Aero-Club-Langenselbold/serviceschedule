@@ -1,5 +1,5 @@
 <template>
-  <UCard :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-club-settings>
+  <UCard :ui="{ root: 'rounded-xl' }" data-club-settings>
     <div class="space-y-5">
       <div class="space-y-1">
         <div class="flex items-center gap-1">

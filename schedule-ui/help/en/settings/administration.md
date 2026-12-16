@@ -7,6 +7,8 @@ audience: admin
 ---
 Are you just setting up your club? [Getting started with a new club](help:settings/getting-started) takes you through everything step by step.
 
+The tab {{t:settings.tabs.club}} is divided into sections, on the left on a computer, above the content on a phone. Changing the section keeps what you have not saved yet. Changing the tab loses it.
+
 ![The settings of the club](settings-club.png)
 
 ## Name, colour and logo {#club}

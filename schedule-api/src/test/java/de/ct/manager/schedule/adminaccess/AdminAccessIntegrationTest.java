@@ -602,6 +602,30 @@ class AdminAccessIntegrationTest extends AbstractIntegrationTest {
         expect(HttpStatus.OK, call(HttpMethod.POST, "user/" + USER_ID + "/admin-invitation", token, null));
     }
 
+    /** From the platform page: the creator works without a club, the invited one belongs to none. */
+    @Test
+    void testSuperAdministratorsInviteEachOtherWithoutAClub() {
+        grant(ADMIN_ID, ROLE_SUPER_ADMIN);
+        grant(SECOND_ID, ROLE_SUPER_ADMIN);
+        jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id = ?", SECOND_ID);
+        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id = ?", SECOND_ID);
+        String inClub = session(ADMIN, LoginMethod.ADMIN);
+        String platformOnly;
+        try (var none = TenantContext.enter(null)) {
+            platformOnly = session(ADMIN, LoginMethod.ADMIN);
+        }
+
+        for (String creator : java.util.List.of(inClub, platformOnly)) {
+            jdbcTemplate.update("UPDATE auth_user SET totp_secret = NULL, totp_last_step = NULL WHERE id = ?", SECOND_ID);
+            String link = json(call(HttpMethod.POST, "user/" + SECOND_ID + "/admin-invitation", creator, null)).get("token").asText();
+            JsonNode info = json(check(link));
+            Assertions.assertThat(info.get("changeable").asBoolean()).isTrue();
+            JsonNode session = json(complete(link, PASSWORD, info.get("enrolment")));
+            expect(HttpStatus.OK, call(HttpMethod.GET, "platform/super-admins", session.get("token").asText(), null));
+            nextCode();
+        }
+    }
+
     @Test
     void testDeletingAUserRemovesTheAccess() {
         setUp(SECOND);

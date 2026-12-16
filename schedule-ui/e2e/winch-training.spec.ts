@@ -155,7 +155,8 @@ test.describe('Windenausbildung', () => {
 
   test('Windenbuch-Admins legen die Texte im Logbuch mit Platzhaltern fest', async ({ page, api, loginAs }) => {
     await loginAs('operations')
-    await page.goto('/settings?tab=winch')
+    await page.goto('/settings?tab=winch&section=texts')
+    await page.locator('[data-logbook-group="training"]').click()
     const training = page.locator('[data-logbook-text="TRAINING"]')
     await expect(training.locator('[data-placeholder="student"]')).toContainText('Pflicht')
     await expect(training.locator('[data-placeholder="instructor"]')).toContainText('optional')

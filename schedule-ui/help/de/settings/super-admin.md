@@ -81,7 +81,9 @@ Auf dem Tab {{t:platform.tabs.admins}} ernennst du weitere Super-Admins mit ihre
 
 > Prüfe vorher, dass das Konto wirklich dieser Person gehört. Vereins-Admins können Konten für fremde E-Mail-Adressen anlegen.
 
-Steht bei jemandem {{t:platform.admins.noAccess}}, sollte die Person einen einrichten. Am besten haben mindestens zwei Super-Admins einen Admin-Zugang, damit einer dem anderen helfen kann.
+Steht bei jemandem {{t:platform.admins.noAccess}}, erstelle mit {{t:adminAccess.invitation.button}} einen [Einmal-Link](help:login/admin#invitation) und gib ihn der Person. Damit legt sie Passwort und Authenticator-App selbst fest, auch wenn sie sich bisher nur über Vereinsflieger angemeldet hat. Hat jemand Passwort oder App verloren, setzt ein solcher Link den Zugang zurück. Dir selbst kannst du keinen erstellen.
+
+Am besten haben mindestens zwei Super-Admins einen Admin-Zugang, damit einer dem anderen helfen kann.
 
 ## Schutz der Rolle {#protection}
 

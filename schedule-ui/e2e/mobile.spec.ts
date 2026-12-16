@@ -19,6 +19,8 @@ const pages: [Role, string][] = [
   ['admin', '/service/list'],
   ['admin', '/service/add'],
   ['admin', '/settings'],
+  ['admin', '/settings?tab=winch&section=ropes'],
+  ['admin', '/settings?tab=winch&section=texts'],
   ['super', '/platform'],
   ['super', '/platform?tab=admins'],
   ['super', '/platform?tab=log'],

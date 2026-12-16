@@ -41,6 +41,7 @@ test.describe('Windenbuch', () => {
     await expectPath(page, '/settings')
     // only the winch book, the administration is for administrators
     await expect(page.getByRole('tab')).toHaveText(['Windenbuch'])
+    await page.locator('[data-settings-section="ropes"]').click()
     await expect(page.locator('[data-option-list="ropes"]')).toBeVisible()
 
     // the former address leads there too
@@ -225,7 +226,7 @@ test.describe('Windenbuch', () => {
 
   test('Windenbuch-Admins legen Pflichtfragen je Vorfallart fest', async ({ page, api, loginAs }) => {
     await loginAs('operations')
-    await page.goto('/settings?tab=winch')
+    await page.goto('/settings?tab=winch&section=incidentTypes')
     const types = page.locator('[data-option-list="incident-types"]')
     await expect(types.locator('[data-option="t1"] [data-questions]')).toContainText('Wurde der Seilriss behoben?')
 
@@ -257,6 +258,7 @@ test.describe('Windenbuch', () => {
     await expect(page.getByRole('tab', { name: 'Windenbuch' })).toHaveAttribute('aria-selected', 'true')
 
     const ropes = page.locator('[data-option-list="ropes"]')
+    await page.locator('[data-settings-section="ropes"]').click()
     await ropes.locator('[data-new-option]').fill('Seil 3')
     await ropes.getByRole('button', { name: 'Hinzufügen' }).click()
     await expect(ropes.locator('[data-option-name]')).toHaveCount(3)
@@ -265,6 +267,7 @@ test.describe('Windenbuch', () => {
     await expect(toast(page, 'Diese Bezeichnung gibt es schon.')).toBeVisible()
 
     const types = page.locator('[data-option-list="incident-types"]')
+    await page.locator('[data-settings-section="incidentTypes"]').click()
     await types.locator('[data-new-option]').fill('Seilverschleiß')
     await types.getByRole('button', { name: 'Hinzufügen' }).click()
     await expect(types.locator('[data-option-name]')).toHaveCount(6)
@@ -279,6 +282,7 @@ test.describe('Windenbuch', () => {
     api.state.winch.days[`${year}-04-01`] = { remark: null, remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, photos: [], incidents: [],
       drivers: [{ id: 'u-ben', name: 'Becker, Ben' }], launches: { r1: { count: 25, by: { id: 'u-ben', name: 'Becker, Ben' } } } }
     await page.reload()
+    await page.locator('[data-settings-section="ropes"]').click()
     await expect(ropes.locator('[data-option="r1"] [data-launch-total-input]')).toHaveValue('25')
     await ropes.locator('[data-option="r1"] [data-launch-total-input]').fill('0')
     await ropes.locator('[data-option="r1"]').getByRole('button', { name: 'Speichern' }).click()

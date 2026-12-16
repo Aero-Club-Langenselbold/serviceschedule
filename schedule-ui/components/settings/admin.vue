@@ -1,5 +1,5 @@
 <template>
-  <UCard v-if="shown.length || errorMessage" :ui="{ root: 'rounded-xl' }" class="max-w-xl" data-admin-settings>
+  <UCard v-if="shown.length || errorMessage" :ui="{ root: 'rounded-xl' }" data-admin-settings>
     <form class="space-y-5" @submit.prevent="onSubmit">
       <div class="flex items-center gap-1">
         <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.commonTitle') }}</h2>

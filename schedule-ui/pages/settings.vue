@@ -6,33 +6,50 @@
       :ui="{ list: 'overflow-x-auto overflow-y-hidden', trigger: 'shrink-0 grow-0', label: 'whitespace-nowrap overflow-visible' }"
       data-settings-tabs
     />
-    <div v-if="tab === 'club'" class="space-y-6">
-      <SettingsClub />
-      <SettingsVfApiKey />
-      <SettingsAdminAccesses />
-      <SettingsAdmin />
-      <!-- belongs to the members; without service plans there is no tab for it -->
-      <SettingsMemberStatuses v-if="!canManageSchedule" />
-      <SettingsClubExport />
-      <SettingsClubLog />
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <nav class="flex flex-wrap gap-1 lg:sticky lg:top-4 lg:w-56 lg:shrink-0 lg:flex-col" :aria-label="$t('settings.sectionsLabel')" data-settings-sections>
+        <UButton
+          v-for="item in sections" :key="item" :label="$t(`settings.sections.${item}`)" :icon="SECTION_ICONS[item]" color="neutral"
+          class="lg:justify-start" :variant="item === section ? 'soft' : 'ghost'" :aria-current="item === section ? 'true' : undefined" :data-settings-section="item"
+          @click="openSection(item)"
+        />
+      </nav>
+      <!-- only hidden, so what was typed into another section stays -->
+      <div class="w-full min-w-0 max-w-3xl">
+        <template v-if="tab === 'club'">
+          <SettingsClub v-show="section === 'general'" />
+          <SettingsVfApiKey v-show="section === 'signIn'" />
+          <SettingsAdminAccesses v-show="section === 'admins'" />
+          <SettingsAdmin v-if="sections.includes('alarm')" v-show="section === 'alarm'" />
+          <!-- belongs to the members; without service plans there is no tab for it -->
+          <SettingsMemberStatuses v-if="sections.includes('statuses')" v-show="section === 'statuses'" />
+          <SettingsClubExport v-show="section === 'export'" />
+          <SettingsClubLog v-show="section === 'log'" />
+        </template>
+        <template v-else-if="tab === 'schedule'">
+          <SettingsSchedule v-show="section === 'plans'" />
+          <SettingsMemberStatuses v-show="section === 'statuses'" />
+        </template>
+        <SettingsWinch v-else-if="tab === 'winch'" :section="section" />
+      </div>
     </div>
-    <div v-else-if="tab === 'schedule'" class="space-y-6">
-      <SettingsSchedule />
-      <SettingsMemberStatuses />
-    </div>
-    <SettingsWinch v-else-if="tab === 'winch'" />
   </AppPage>
 </template>
 
 <script lang="ts" setup>
+import type { WinchSettingsSection } from '~/types/winch'
+
 /**
  * Settings, one tab per area the user administers (the backend checks the same rights): the club for its
  * administrators, the service plans for schedule administrators and the winch book for maintenance and operations
- * administrators. The tab lives in the URL (?tab=).
+ * administrators. Every tab is divided into sections, one is shown at a time. Both live in the URL (?tab=&section=, the
+ * first section without).
  */
 type SettingsTab = 'club' | 'schedule' | 'winch'
+type SettingsSection = 'general' | 'signIn' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection
 
 const { t } = useI18n()
+const { uses } = useClubsStore()
 const route = useRoute()
 const router = useRouter()
 const { isAdmin, canManageSchedule, canManageWinch } = storeToRefs(useUserStore())
@@ -54,7 +71,44 @@ const tabItems = computed(() => tabs.value.map(value => ({ label: t(`settings.ta
 const wanted = (route.query.tab === 'admin' ? 'club' : route.query.tab) as SettingsTab
 const tab = ref<SettingsTab | undefined>(tabs.value.includes(wanted) ? wanted : tabs.value[0])
 
-watch(tab, value => router.replace({ query: { ...route.query, tab: value } }))
+const SECTION_ICONS: Record<SettingsSection, string> = {
+  general: 'i-lucide-building-2',
+  signIn: 'i-lucide-log-in',
+  admins: 'i-lucide-key-round',
+  alarm: 'i-lucide-siren',
+  statuses: 'i-lucide-users',
+  export: 'i-lucide-download',
+  log: 'i-lucide-history',
+  plans: 'i-lucide-calendar-days',
+  links: 'i-lucide-link',
+  ropes: 'i-lucide-cable',
+  incidentTypes: 'i-lucide-triangle-alert',
+  texts: 'i-lucide-notebook-pen'
+}
+const sections = computed<SettingsSection[]>(() => {
+  switch (tab.value) {
+    case 'club':
+      return ['general', 'signIn', 'admins', ...(uses('ALARM') ? ['alarm' as const] : []), ...(canManageSchedule.value ? [] : ['statuses' as const]), 'export', 'log']
+    case 'schedule':
+      return ['plans', 'statuses']
+    case 'winch':
+      return ['links', 'ropes', 'incidentTypes', ...(uses('LOGBOOK') ? ['texts' as const] : [])]
+    default:
+      return []
+  }
+})
+const chosen = ref(route.query.section as SettingsSection | undefined)
+const section = computed(() => chosen.value && sections.value.includes(chosen.value) ? chosen.value : sections.value[0])
+
+const openSection = (value: SettingsSection) => {
+  chosen.value = value
+  router.replace({ query: { ...route.query, tab: tab.value, section: value } })
+}
+
+watch(tab, (value) => {
+  chosen.value = undefined
+  router.replace({ query: { ...route.query, tab: value, section: undefined } })
+})
 
 // the help of the tab shown
 useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')

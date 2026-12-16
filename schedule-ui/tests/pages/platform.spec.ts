@@ -172,6 +172,18 @@ describe('super administrators', () => {
     await flushPromises()
     expect(page.find('[data-super-admin="s2"]').exists()).toBe(false)
   })
+
+  it('create links for the admin access of the others, not for themselves', async () => {
+    answers({ 'GET /platform/super-admins': [own, other] })
+    const page = await mount('admins')
+    expect(page.find('[data-admin-invitation="s1"]').exists()).toBe(false)
+
+    await page.find('[data-admin-invitation="s2"]').trigger('click')
+    await vi.waitFor(() => expect(inBody('[data-create-invitation]')).not.toBeNull())
+    expect(document.body.textContent).toContain('Other, Olga')
+    inBody('[data-create-invitation]')!.click()
+    await vi.waitFor(() => expect(calls().find(call => call.url === '/user/s2/admin-invitation')?.options.method).toBe('POST'))
+  })
 })
 
 it('Shows the log with translated actions', async () => {

@@ -209,3 +209,6 @@ export type WinchTrainingOverview = {
     /** The service winch instructors need, chosen in the settings of the winch book; null if none. */
     winchDriverService: WinchServiceRef | null
 }
+
+/** The sections of the tab of the winch book in the settings. */
+export type WinchSettingsSection = 'links' | 'ropes' | 'incidentTypes' | 'texts'

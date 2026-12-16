@@ -1,5 +1,5 @@
 <template>
-  <section class="min-w-0 rounded-xl border border-default bg-default p-4 lg:col-span-2" data-logbook-texts>
+  <section class="min-w-0 rounded-xl border border-default bg-default p-4" data-logbook-texts>
     <div class="flex items-center gap-1">
       <h2 class="text-lg font-semibold text-highlighted">{{ $t('winch.settings.logbookTexts.title') }}</h2>
       <HelpButton topic="operations/winch-settings#texts" />
@@ -15,8 +15,15 @@
       <li>{{ $t('winch.settings.logbookTexts.syntax.brackets') }}</li>
     </ul>
 
-    <ul class="mt-4 divide-y divide-default rounded-lg border border-default">
-      <li v-for="text in texts" :key="text.key" class="space-y-2 p-3" :data-logbook-text="text.key">
+    <div class="mt-4 flex flex-wrap gap-1" role="group" :aria-label="$t('winch.settings.logbookTexts.groupsLabel')" data-logbook-groups>
+      <UButton
+        v-for="item in groups" :key="item" :label="$t(`winch.settings.logbookTexts.groups.${item}`)" size="sm" :color="hasError(item) ? 'error' : 'neutral'"
+        :icon="hasError(item) ? 'i-lucide-circle-alert' : undefined" :variant="item === group ? 'soft' : 'ghost'" :aria-pressed="item === group"
+        :data-logbook-group="item" @click="group = item"
+      />
+    </div>
+    <ul class="mt-3 divide-y divide-default rounded-lg border border-default">
+      <li v-for="text in texts" v-show="groupOf(text.key) === group" :key="text.key" class="space-y-2 p-3" :data-logbook-text="text.key">
         <div>
           <p class="font-medium text-highlighted">{{ $t(`winch.settings.logbookTexts.keys.${text.key}.label`) }}</p>
           <p class="text-xs text-muted">{{ $t(`winch.settings.logbookTexts.keys.${text.key}.hint`) }}</p>
@@ -58,7 +65,8 @@
       </li>
     </ul>
 
-    <div class="mt-4 flex flex-wrap justify-end gap-2">
+    <!-- always in reach, the texts are long -->
+    <div class="sticky bottom-0 -mx-4 -mb-4 mt-4 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-default bg-default p-4">
       <UButton
         :label="$t('winch.settings.logbookTexts.discard')" color="neutral" variant="ghost" :disabled="!changed || saving" data-discard-logbook-texts
         @click="discard"
@@ -106,6 +114,26 @@ const errorOf = (text: WinchLogbookText) => {
   const result = parsed.value[text.key]
   return result && 'error' in result ? t(`winch.settings.logbookTexts.errors.${result.error.code}`, { name: result.error.name ?? '' }) : null
 }
+
+/** The texts by what they are about; only one group is shown. */
+type TextGroup = 'day' | 'incidents' | 'training' | 'retirement'
+const GROUPS: TextGroup[] = ['day', 'incidents', 'training', 'retirement']
+const groupOf = (key: WinchLogbookTextKey): TextGroup => {
+  if (key.startsWith('ROPE_RETIRED')) {
+    return 'retirement'
+  }
+  if (key.startsWith('TRAINING')) {
+    return 'training'
+  }
+  return /^(INCIDENT|ANSWER|INCOMPATIBLE)/.test(key) ? 'incidents' : 'day'
+}
+const groups = computed(() => GROUPS.filter(item => props.texts.some(text => groupOf(text.key) === item)))
+const selected = ref<TextGroup>('day')
+const group = computed({
+  get: () => groups.value.includes(selected.value) ? selected.value : groups.value[0]!,
+  set: (value) => { selected.value = value }
+})
+const hasError = (item: TextGroup) => props.texts.some(text => groupOf(text.key) === item && errorOf(text) !== null)
 
 const invalid = computed(() => Object.values(parsed.value).some(result => 'error' in result))
 const changed = computed(() => props.texts.some(text => drafts[text.key] !== text.template))

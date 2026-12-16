@@ -10,7 +10,7 @@ modules: SCHEDULE
 
 ## Public holidays {#holidays}
 
-Choose country and state. They decide on which public holidays new service plans suggest [services](help:schedules/services#settings).
+Under {{t:settings.sections.plans}} choose country and state. They decide on which public holidays new service plans suggest [services](help:schedules/services#settings).
 
 ## Values for the plans {#values}
 

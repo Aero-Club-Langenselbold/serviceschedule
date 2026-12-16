@@ -19,13 +19,16 @@
               :label="$t(admin.adminAccess ? 'platform.admins.access' : 'platform.admins.noAccess')"
             />
           </div>
-          <span v-if="admin.username !== user?.username" :data-revoke="admin.id">
-            <ConfirmationDialog
-              variant="outline" color="error" icon="i-lucide-shield-off" :loading="saving" :button-label="$t('platform.admins.revoke')" button-class=""
-              :tooltip="$t('platform.admins.revoke')" :modal-title="$t('platform.admins.revokeConfirm', { name: admin.name ?? admin.username })"
-              :confirm-label="$t('platform.admins.revoke')" :abort-label="$t('common.cancel')" :on-confirm="() => revoke(admin)"
-            />
-          </span>
+          <div v-if="admin.username !== user?.username" class="flex flex-wrap gap-2">
+            <AdminAccessInvitation :user-id="admin.id" :user-label="admin.name ?? admin.username" />
+            <span :data-revoke="admin.id">
+              <ConfirmationDialog
+                variant="outline" color="error" icon="i-lucide-shield-off" :loading="saving" :button-label="$t('platform.admins.revoke')" button-class=""
+                :tooltip="$t('platform.admins.revoke')" :modal-title="$t('platform.admins.revokeConfirm', { name: admin.name ?? admin.username })"
+                :confirm-label="$t('platform.admins.revoke')" :abort-label="$t('common.cancel')" :on-confirm="() => revoke(admin)"
+              />
+            </span>
+          </div>
           <UBadge v-else color="neutral" variant="subtle" :label="$t('platform.admins.you')" />
         </li>
       </ul>
@@ -45,7 +48,10 @@
 <script lang="ts" setup>
 import type { SuperAdmin } from '~/types/platform'
 
-/** Who holds the platform role. Nobody takes it from themselves here, so at least one always stays. */
+/**
+ * Who holds the platform role. Nobody takes it from themselves here, so at least one always stays. The others get a link
+ * for their admin access: accounts of the Vereinsflieger sign in know no password to set it up themselves.
+ */
 const { t } = useI18n()
 const toast = useToast()
 const { user } = storeToRefs(useUserStore())

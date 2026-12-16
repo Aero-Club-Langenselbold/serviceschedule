@@ -7,6 +7,8 @@ audience: admin
 ---
 Richtest du deinen Verein gerade erst ein? [Erste Schritte für neue Vereine](help:settings/getting-started) führt dich der Reihe nach durch alles.
 
+Der Reiter {{t:settings.tabs.club}} ist in Bereiche geteilt, am Computer links, am Handy über dem Inhalt. Wechselst du den Bereich, bleiben nicht gespeicherte Eingaben stehen. Beim Wechsel des Reiters gehen sie verloren.
+
 ![Die Einstellungen des Vereins](settings-club.png)
 
 ## Name, Farbe und Logo {#club}

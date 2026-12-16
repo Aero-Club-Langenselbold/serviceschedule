@@ -6,7 +6,7 @@ order: 5
 audience: winchBook
 modules: WINCH
 ---
-Maintenance and operations administrators find everything under {{t:nav.settings}} in the tab {{t:settings.tabs.winch}}.
+Maintenance and operations administrators find everything under {{t:nav.settings}} in the tab {{t:settings.tabs.winch}}. It is divided into the sections {{t:settings.sections.links}}, {{t:settings.sections.ropes}}, {{t:settings.sections.incidentTypes}} and {{t:settings.sections.texts}}.
 
 ## Links {#links}
 
@@ -32,6 +32,8 @@ Kinds that were already used are only hidden when you delete them.
 Choose what an incident can be fixed with. Only this material is then offered when recording it. Without a choice it is the whole inventory.
 
 ## Texts in the logbook {#texts}
+
+The templates are grouped by subject. A subject marked in red contains an error, and you can only save without errors.
 
 The winch book writes its entries in the logbook from these templates. Words in curly brackets are placeholders, for the name of the rope for example. Anything in square brackets is left out if the detail is missing. Below every field you see the placeholders allowed and a preview.
 
