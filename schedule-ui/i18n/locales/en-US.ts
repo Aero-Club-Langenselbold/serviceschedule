@@ -66,6 +66,7 @@ export default defineI18nLocale(async locale => {
           members: 'Members and users',
           maintenance: 'Maintenance',
           operations: 'Operations',
+          events: 'Events',
           alarm: 'Alarm system',
           statistics: 'Statistics',
           settings: 'Settings'
@@ -365,6 +366,7 @@ export default defineI18nLocale(async locale => {
           winch: 'Winch book',
           training: 'Winch training'
         },
+        events: 'Events',
         alarms: {
           menu: 'Alarm system',
           list: 'Event log'
@@ -785,7 +787,7 @@ export default defineI18nLocale(async locale => {
           modulesHint: 'What your club uses. Everything else is hidden. Only super administrators can change it.',
           moduleNames: {
             SCHEDULE: 'Service plans', MAINTENANCE: 'Maintenance', DEFECTS: 'Defect book', LOGBOOK: 'Logbook', INVENTORY: 'Inventory', CHECKLISTS: 'Checklists',
-            WINCH: 'Winch book', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
+            WINCH: 'Winch book', EVENTS: 'Events', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
           }
         },
         clubExport: {
@@ -923,6 +925,12 @@ export default defineI18nLocale(async locale => {
             REJECTED: 'Entry rejected'
           }
         }
+      },
+      events: {
+        title: 'Events',
+        description: 'Meetings and other dates of your club',
+        empty: 'No events yet',
+        emptyHint: 'This area is still being built.'
       },
       myServices: {
         title: 'My services',
@@ -1902,6 +1910,7 @@ export default defineI18nLocale(async locale => {
             INVENTORY: 'Consumables and spare parts',
             CHECKLISTS: 'Lists for the start and end of operations',
             WINCH: 'Launches, incidents and winch training',
+            EVENTS: 'Meetings, attendance and votes (being built)',
             ALARM: 'Events of the alarm system',
             STATISTICS: 'Evaluations of the areas in use',
             ACHIEVEMENTS: 'Awards for members'
@@ -2075,7 +2084,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_ALARM_MANAGE: 'Manage alarm system',
           PERMISSION_MAINTENANCE_MANAGE: 'Manage maintenance',
           PERMISSION_OPERATIONS_MANAGE: 'Operations admin',
-          PERMISSION_MEMBER_MANAGE: 'Member admin'
+          PERMISSION_MEMBER_MANAGE: 'Member admin',
+          PERMISSION_EVENT_MANAGE: 'Event admin'
         }
       },
       statistics: {

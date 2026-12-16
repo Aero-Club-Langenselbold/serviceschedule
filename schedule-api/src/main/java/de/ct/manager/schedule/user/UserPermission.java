@@ -18,7 +18,9 @@ public enum UserPermission {
     /** "Betriebsadmin": manages the start/end of operations checklists, approves completed ones and reads the archive. */
     PERMISSION_OPERATIONS_MANAGE(ClubModule.CHECKLISTS, ClubModule.WINCH),
     /** "Mitglieder-Admin": the member list, adding and importing members (schedule administrators may do the same). No module, every club has members. */
-    PERMISSION_MEMBER_MANAGE;
+    PERMISSION_MEMBER_MANAGE,
+    /** "Veranstaltungs-Admin": manages every event of the club with its attendance and votes. */
+    PERMISSION_EVENT_MANAGE(ClubModule.EVENTS);
 
     private final Set<ClubModule> modules;
 

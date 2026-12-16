@@ -66,6 +66,7 @@ const tiles = computed(() => [
     ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : [])
   ]),
   ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-check', to: '/operations' }] : []),
+  ...(uses('EVENTS') ? [{ label: t('nav.events'), icon: 'i-lucide-vote', to: '/events' }] : []),
   ...(canManageAlarm.value ? [
     { label: t('nav.alarms.list'), icon: 'i-lucide-bell', to: '/alarm/list' }
   ] : []),

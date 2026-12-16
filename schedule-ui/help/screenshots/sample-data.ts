@@ -43,6 +43,8 @@ const MARIA = { id: 'u-user', name: 'Muster, Maria' }
 const MEMBERS = [['Clara', 'Claasen', 'Aktiv'], ['David', 'Dorn', 'Aktiv'], ['Emil', 'Ebert', 'Passiv'], ['Greta', 'Graf', 'Aktiv'], ['Hugo', 'Hahn', 'Aktiv']]
 
 function fill(state: MockApi['state']) {
+  // still being built (docs/veranstaltungen-plan.md): in the pictures from phase 7 on
+  state.modules = state.modules.filter(module => module !== 'EVENTS')
   const [anna, ben, maria] = state.participants as any[]
   Object.assign(maria, { firstname: 'Maria', lastname: 'Muster', fullname: 'Maria Muster' })
   state.participants.splice(3, 0, ...MEMBERS.map(([firstname, lastname, memberStatus], index) => ({

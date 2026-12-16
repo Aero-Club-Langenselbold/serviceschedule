@@ -28,6 +28,7 @@ Alle Änderungen gelten sofort. {{t:users.roleNames.ROLE_ADMIN}} darf alles im V
 - {{t:users.permissionNames.PERMISSION_MEMBER_MANAGE}}: Mitgliederliste, Import und Rollen der Windenausbildung
 - {{t:users.permissionNames.PERMISSION_MAINTENANCE_MANAGE}}: Flugzeuge, Aufgaben, Vorlagen, Abnahmen, Inventar und Windenbuch
 - {{t:users.permissionNames.PERMISSION_OPERATIONS_MANAGE}}: Checklisten freigeben, Archiv, Windenbuch und Windenausbildung
+- {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}}: Veranstaltungen des Vereins verwalten (im Aufbau)
 - {{t:users.permissionNames.PERMISSION_ALARM_MANAGE}}: Ereignisprotokoll der Alarmanlage
 
 Den eigenen Administrator-Status kannst du nicht entziehen.

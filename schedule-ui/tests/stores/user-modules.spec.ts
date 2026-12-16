@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { forgetModules, useOnly } from '../support-modules'
 
 const RIGHTS = ['canManageSchedule', 'canManageServices', 'canManageMembers', 'canManageAlarm', 'canManageMaintenance', 'canManageOperations', 'canManageAircraft',
-  'canManageWinch', 'canManageWinchTraining', 'canUseWinch', 'canSeeStatistics', 'canSeeSettings'] as const
+  'canManageWinch', 'canManageWinchTraining', 'canManageEvents', 'canUseWinch', 'canSeeStatistics', 'canSeeSettings'] as const
 
 afterEach(forgetModules)
 
@@ -18,6 +18,8 @@ it('counts the rights of an administrator only with the modules of the club', as
   expect(held()).toEqual(['canManageServices', 'canManageMembers', 'canManageMaintenance', 'canManageOperations', 'canManageAircraft', 'canManageWinch', 'canManageWinchTraining', 'canUseWinch', 'canSeeSettings'])
   useOnly('INVENTORY')
   expect(held()).toEqual(['canManageMembers', 'canManageMaintenance', 'canSeeSettings'])
+  useOnly('EVENTS')
+  expect(held()).toEqual(['canManageMembers', 'canManageEvents', 'canSeeSettings'])
 })
 
 it('offers the evaluations of the used modules, none without statistics', async () => {

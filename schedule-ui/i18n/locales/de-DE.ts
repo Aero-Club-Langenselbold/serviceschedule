@@ -66,6 +66,7 @@ export default defineI18nLocale(async locale => {
           members: 'Mitglieder und Benutzer',
           maintenance: 'Wartung',
           operations: 'Betrieb',
+          events: 'Veranstaltungen',
           alarm: 'Alarmanlage',
           statistics: 'Statistik',
           settings: 'Einstellungen'
@@ -365,6 +366,7 @@ export default defineI18nLocale(async locale => {
           winch: 'Windenbuch',
           training: 'Windenausbildung'
         },
+        events: 'Veranstaltungen',
         alarms: {
           menu: 'Alarmanlage',
           list: 'Ereignisprotokoll'
@@ -785,7 +787,7 @@ export default defineI18nLocale(async locale => {
           modulesHint: 'Das nutzt dein Verein. Alles andere ist ausgeblendet. Ändern können es nur die Super-Admins.',
           moduleNames: {
             SCHEDULE: 'Dienstpläne', MAINTENANCE: 'Wartung', DEFECTS: 'Mängelbuch', LOGBOOK: 'Logbuch', INVENTORY: 'Inventar', CHECKLISTS: 'Checklisten',
-            WINCH: 'Windenbuch', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
+            WINCH: 'Windenbuch', EVENTS: 'Veranstaltungen', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
           }
         },
         clubExport: {
@@ -923,6 +925,12 @@ export default defineI18nLocale(async locale => {
             REJECTED: 'Eintrag abgewiesen'
           }
         }
+      },
+      events: {
+        title: 'Veranstaltungen',
+        description: 'Versammlungen und andere Termine deines Vereins',
+        empty: 'Noch keine Veranstaltungen',
+        emptyHint: 'Dieser Bereich ist noch im Aufbau.'
       },
       myServices: {
         title: 'Meine Dienste',
@@ -1902,6 +1910,7 @@ export default defineI18nLocale(async locale => {
             INVENTORY: 'Verbrauchsmaterial und Ersatzteile',
             CHECKLISTS: 'Listen für Beginn und Ende des Betriebs',
             WINCH: 'Starts, Vorfälle und Windenausbildung',
+            EVENTS: 'Versammlungen, Anwesenheit und Abstimmungen (im Aufbau)',
             ALARM: 'Ereignisse der Alarmanlage',
             STATISTICS: 'Auswertungen der genutzten Bereiche',
             ACHIEVEMENTS: 'Auszeichnungen für Mitglieder'
@@ -2075,7 +2084,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_ALARM_MANAGE: 'Alarmanlage verwalten',
           PERMISSION_MAINTENANCE_MANAGE: 'Wartung verwalten',
           PERMISSION_OPERATIONS_MANAGE: 'Betriebsadmin',
-          PERMISSION_MEMBER_MANAGE: 'Mitglieder-Admin'
+          PERMISSION_MEMBER_MANAGE: 'Mitglieder-Admin',
+          PERMISSION_EVENT_MANAGE: 'Veranstaltungs-Admin'
         }
       },
       statistics: {

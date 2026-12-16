@@ -25,6 +25,7 @@ const pages: [Role, string][] = [
   ['super', '/platform?tab=admins'],
   ['super', '/platform?tab=log'],
   ['admin', '/alarm/list'],
+  ['user', '/events'],
   ['user', '/permission-denied'],
   ['user', '/help'],
   ['user', '/help/operations/winch'],

@@ -469,6 +469,8 @@ mockNuxtImport('useAPI', () => {
                             ? ['PERMISSION_OPERATIONS_MANAGE']
                             : options.body.username === 'testmemberadmin'
                             ? ['PERMISSION_MEMBER_MANAGE']
+                            : options.body.username === 'testeventadmin'
+                            ? ['PERMISSION_EVENT_MANAGE']
                             : [],
                         token: 'testtoken',
                         type: 'Bearer'
@@ -633,7 +635,7 @@ mockNuxtImport('useAPI', () => {
             const [path, query] = url.split('?')
             return { data: { value: statistics(path!.split('/')[2]!, new URLSearchParams(query)) }, error: {} }
         } else if (url === '/user/permissions') {
-            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE'] }, error: {} }
+            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE'] }, error: {} }
         } else if (/^\/user\/[^/]+\/permissions$/.test(url)) {
             return { data: { value: { permissions: options.body } }, error: {} }
         } else if (/^\/request\/[^/]+\/comments$/.test(url)) {

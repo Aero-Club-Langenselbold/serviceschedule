@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -53,16 +54,19 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
     private ClubDeletionJob deletionJob;
 
     private String originalName;
+    private Set<ClubModule> originalModules;
 
     @BeforeEach
     void makeSuperAdmin() {
+        originalModules = tenants.modules(TestTenant.ID);
+        tenants.setModules(TestTenant.ID, EnumSet.allOf(ClubModule.class));
         originalName = jdbcTemplate.queryForObject("SELECT name FROM tenant WHERE id = ?", String.class, TestTenant.ID);
         jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE username = ?", SUPER);
     }
 
     @AfterEach
     void cleanUp() {
-        tenants.setModules(TestTenant.ID, EnumSet.allOf(ClubModule.class));
+        tenants.setModules(TestTenant.ID, originalModules);
         jdbcTemplate.update("DELETE FROM tenant_membership_permission");
         jdbcTemplate.update("DELETE FROM platform_audit_log");
         jdbcTemplate.update("DELETE FROM tenant_invitation");

@@ -100,6 +100,8 @@ export const useUserStore = defineStore('user', () => {
     // the winch training (roles instructor/student, overview): operations and member administrators, never in kiosk sessions
     const canManageWinchTraining = computed(() => !isKiosk.value && uses('WINCH')
         && (holds('PERMISSION_OPERATIONS_MANAGE') || holds('PERMISSION_MEMBER_MANAGE')))
+    // "Veranstaltungs-Admin": the events with their attendance and votes, never in kiosk sessions
+    const canManageEvents = computed(() => !isKiosk.value && uses('EVENTS') && holds('PERMISSION_EVENT_MANAGE'))
     // The settings page has a tab for administrators, one for the service plans and one for the winch book (never in
     // kiosk sessions).
     const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value))
@@ -289,5 +291,5 @@ export const useUserStore = defineStore('user', () => {
         winchAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canManageEvents, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, canUseWinch, refreshWinchAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
 })

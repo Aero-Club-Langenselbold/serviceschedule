@@ -40,7 +40,7 @@ describe('Users Page', () => {
 
         const adminRow = wrapper.findAll('tr').find(row => row.text().includes('testadmin'))!
         const checkboxes = adminRow.findAll('button[data-permission]')
-        expect(checkboxes).toHaveLength(5)
+        expect(checkboxes).toHaveLength(6)
         checkboxes.forEach(checkbox => expect(checkbox.attributes('disabled')).toBeDefined())
     })
 

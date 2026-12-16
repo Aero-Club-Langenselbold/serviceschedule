@@ -128,7 +128,7 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
         mockMvc.perform(get("/user/permissions").header("Authorization", bearer(UserRole.ROLE_ADMIN)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", contains("PERMISSION_SCHEDULE_MANAGE", "PERMISSION_ALARM_MANAGE", "PERMISSION_MAINTENANCE_MANAGE",
-                "PERMISSION_OPERATIONS_MANAGE", "PERMISSION_MEMBER_MANAGE")));
+                "PERMISSION_OPERATIONS_MANAGE", "PERMISSION_MEMBER_MANAGE", "PERMISSION_EVENT_MANAGE")));
     }
 
     @Test

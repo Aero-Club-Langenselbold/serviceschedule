@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-16. **Status: freigegeben, Phase 0 umgesetzt bis auf die Messung in der Produktion.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-16. **Status: Phase 0 und 1 umgesetzt, als Nächstes Phase 2.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -272,7 +272,7 @@ Alle Phasen entstehen nacheinander auf dem Branch `events`, jede mit Tests, Hilf
 | nginx | Mit Standardkonfiguration (nginx 1.31) kommen Signale sofort und Lebenszeichen alle 15 s an, das Ende nach 5 Minuten ist sauber. Ein `proxy_read_timeout` von 10 s trennt wie erwartet |
 | Token, Herunterfahren | Der Kanal endet mit dem Token; die API fährt trotz offener Kanäle sofort herunter |
 | Anmeldung | Rückkehr zur aufgerufenen Seite für lokale, Vereinsflieger-, Admin- und Kiosk-Anmeldung, auch über die Registrierung |
-| **Produktion** | **offen:** Von außen ist nur HTTP/2 zu sehen und ein Cookie `DYNSRV`, also möglicherweise ein weiterer Proxy vor oder statt nginx. Gemessen wird nach der nächsten Auslieferung mit `GET /platform/live-test` (README, „Live channel through a reverse proxy“) |
+| Produktion | Der Live-Kanal funktioniert (nach der Auslieferung mit `GET /platform/live-test` geprüft): Die Seiten aktualisieren live, der 10-Sekunden-Takt bleibt Rückfallebene |
 
 Für Phase 3: `EventSource` kann das Token nicht mitschicken, deshalb liest die Seite den Kanal mit `fetch`. Signale dürfen erst nach dem Commit gesendet werden.
 
@@ -281,6 +281,13 @@ Für Phase 3: `EventSource` kann das Token nicht mitschicken, deshalb liest die 
 - Modulschalter der Plattform, Rechtevergabe auf der Benutzerseite, Menü, Middleware, Hilfe-Bereich `events`
 
 **Fertig, wenn** ein Super-Admin das Modul schalten und ein Vereins-Admin das Recht vergeben kann und beides beim Abschalten verschwindet.
+
+**Umgesetzt (2026-12-16)**, Migration `V4.15`. In Phase 2 zu ergänzen:
+- `/events` zeigt nur, dass es noch keine Veranstaltungen gibt, und fragt den Server nicht. `middleware/event-admin.ts` wartet auf die Verwaltungsseite
+- `ModulesIntegrationTest#NO_ENDPOINTS` schlägt beim ersten Controller fehl und wird dann aufgelöst
+- Zielgruppe `events` der Hilfe mit dem ersten Thema für Admins
+
+Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf der Seite und in der Hilfe, dazu den Filter in `help/screenshots/sample-data.ts`, der das Modul aus den Hilfebildern hält.
 
 ### Phase 2: Veranstaltungen und Einstellungen
 - Anlegen, ändern, veröffentlichen, starten, beenden, löschen; Termin, Ort, Beitrittsart, Beschlussfähigkeit
@@ -348,3 +355,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Entscheidung „ohne Smartphone kein Eintrag“ geändert: Admins tragen Anwesende ein und erfassen ihre Stimmen; Teilnehmer können als gegangen markiert werden; Altersgrenze und gemeinsame Stimme der Jugend; Anforderungen an nginx geklärt |
 | 2026-12-16 | Vertretung der Jugend kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme; Status und Wartezeit der Vertretung werden nicht geprüft |
 | 2026-12-16 | Phase 0: Ergebnisse eingetragen; fünftes Risiko (Modulprüfung am Kanalende) gefunden und behoben; ein Branch `events` für alle Phasen |
+| 2026-12-16 | Produktion gemessen: Live-Kanal funktioniert. Phase 1 umgesetzt |

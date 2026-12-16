@@ -67,7 +67,7 @@ How members sign in depends on whether a Vereinsflieger API key is stored (**Set
    ```
    For the platform role set `app.bootstrapSuperAdmin=admin@example.org` as well (see below).
 
-Administrators then grant further rights (schedules, members, alarm system, maintenance, operations) in the app under **Users** and assign `ROLE_ADMIN` there.
+Administrators then grant further rights (schedules, members, alarm system, maintenance, operations, events) in the app under **Users** and assign `ROLE_ADMIN` there.
 
 **Switching to the Vereinsflieger sign in** (administrators, **Settings › Administration**): set `app.settingsEncryptionKey` in `application-docker.properties` first (`openssl rand -base64 32`, keep it with the database backups), then set the security question and answer, then store the API key. The key is only stored after a test sign in at Vereinsflieger with your own account, whose e-mail must be your username here, so a wrong key cannot lock everybody out. From then on the login page asks for the Vereinsflieger credentials. Accounts created by this sign in have no local password. If the key is deleted, those members cannot sign in until it is stored again; administrators use their admin access (below). Passwords of members who registered locally before are kept.
 
@@ -92,7 +92,7 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 **Deleting a club:** only a disabled one, after the admin sign in and with its name typed in (**Plattform › Löschen**). It is deleted by the nightly job (`schedule.club-deletion.cron`, default 04:00, `-` switches it off) once `app.clubDeletionGraceDays` (default 30) are over, until then it can be taken back. All of its data goes, and the accounts that belong to no other club are anonymised. Database dumps (`backups/`) still contain the club, remove them yourself.
 
-**Creating a club:** sign in with the admin access (with several clubs a Vereinsflieger session does not carry the platform role), then use **Plattform › Verein anlegen**. Choose the modules the club uses: none is preselected and at least one is needed. They can be changed later with **Module**. **Admin einladen** then creates the one-time link for its first administrator, for whom the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`).
+**Creating a club:** sign in with the admin access (with several clubs a Vereinsflieger session does not carry the platform role), then use **Plattform › Verein anlegen**. Choose the modules the club uses: none is preselected and at least one is needed. They can be changed later with **Module**. The module **Veranstaltungen** (events) is still being built and has no functions yet, so leave it off. **Admin einladen** then creates the one-time link for its first administrator, for whom the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`).
 
 ## Closing a service plan
 
@@ -188,10 +188,10 @@ The API can keep a connection open and send signals to a page (server-sent event
 
 ```bash
 read -rs TOKEN   # paste the token, so it does not end up in the history of the shell
-curl -N -H "Authorization: Bearer $TOKEN" https://<host>/api/v1/platform/live-test | while IFS= read -r line; do echo "$(date +%T) $line"; done
+curl -sSN -H "Authorization: Bearer $TOKEN" https://<host>/api/v1/platform/live-test | while IFS= read -r line || [ -n "$line" ]; do echo "$(date +%T) $line"; done
 ```
 
-It is fine if `event:connected` appears at once, a line with `:` follows every 15 seconds and the connection ends by itself after 5 minutes. Nothing for a long time means that the proxy collects the answer (`proxy_buffering off;`), an earlier end that its timeout is too short (`proxy_read_timeout` of at least 30 seconds).
+It is fine if `event:connected` appears at once, a line with `:` follows every 15 seconds and the connection ends by itself after 5 minutes. Nothing for a long time means that the proxy collects the answer (`proxy_buffering off;`), an earlier end that its timeout is too short (`proxy_read_timeout` of at least 30 seconds). An answer with `"status":401` is no statement about the proxy: the token is missing, incomplete or expired (sign in again and copy it without quotation marks; `echo ${#TOKEN}` shows whether it was pasted), or the proxy drops the header `Authorization`.
 
 ## Dumps and going back
 

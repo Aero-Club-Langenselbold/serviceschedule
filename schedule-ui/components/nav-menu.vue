@@ -122,6 +122,10 @@ const menu = computed(() => {
       ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]
       : [])
   ])
+  // every member sees the events of the club
+  if (uses('EVENTS')) {
+    items.push({ label: t('nav.events'), icon: 'i-lucide-vote', to: '/events' })
+  }
   if (canManageAlarm.value) {
     addMenu(t('nav.alarms.menu'), 'i-lucide-bell', [{ label: t('nav.alarms.list'), icon: 'i-lucide-list', to: '/alarm/list' }])
   }
@@ -145,10 +149,11 @@ const menu = computed(() => {
 })
 
 // In the header bar some entries show only their icon; the label stays for screen readers and as hover title.
-// The slideover menu on small screens keeps all labels.
+// Below 2xl the others show only their label, with every module the bar would be too wide for the window otherwise.
+// The slideover menu on small screens keeps all labels and icons.
 const barMenu = computed(() => menu.value.map(({ iconOnly, ...item }) => iconOnly
   ? { ...item, title: item.label, ui: { linkLabel: 'sr-only' } }
-  : item))
+  : { ...item, ui: { linkLeadingIcon: 'max-2xl:hidden' } }))
 
 const clubsStore = useClubsStore()
 const { own } = storeToRefs(clubsStore)

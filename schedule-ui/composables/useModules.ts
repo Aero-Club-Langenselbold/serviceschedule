@@ -2,7 +2,7 @@
 // use; the UI hides it: pages name their modules in definePageMeta (middleware/modules.global.ts), rights only count
 // with a module they are for (stores/user.ts), everything else asks useClubsStore().uses(…).
 
-export const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS'] as const
+export const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS'] as const
 export type ClubModule = typeof CLUB_MODULES[number]
 
 /** The equipment (aircraft, vehicles, the winch) is shared by these modules, one is enough. */

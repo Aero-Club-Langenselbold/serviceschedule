@@ -18,6 +18,8 @@ public enum ClubModule {
     CHECKLISTS,
     /** Winch book and winch training. */
     WINCH,
+    /** Events of the club: attendance and votes. */
+    EVENTS,
     ALARM,
     ACHIEVEMENTS,
     /** The evaluations of the modules the club uses. */

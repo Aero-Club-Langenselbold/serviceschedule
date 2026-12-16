@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -61,6 +62,9 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
             ClubModule.ACHIEVEMENTS, List.of("achievements", "achievements/unseen", "achievements/leaderboard", "achievements/users/" + MEMBER),
             ClubModule.STATISTICS, List.of("statistics/winch", "statistics/defects", "statistics/schedule")));
 
+    /** Still without endpoints (docs/veranstaltungen-plan.md, phase 2): its first controller fails the test until it is moved to {@link #ENDPOINTS}. */
+    private static final Set<ClubModule> NO_ENDPOINTS = EnumSet.of(ClubModule.EVENTS);
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
     @Autowired
@@ -75,9 +79,12 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
     private ClubClock clock;
 
     private final List<String> emptyBefore = new ArrayList<>();
+    private Set<ClubModule> modulesBefore;
 
     @BeforeEach
     void aircraft() {
+        modulesBefore = tenants.modules(TestTenant.ID);
+        tenants.setModules(TestTenant.ID, ALL);
         emptyBefore.clear();
         jdbcTemplate.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'PUBLIC' AND table_type = 'BASE TABLE'", String.class).stream()
                 .filter(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM \"" + table + "\"", Integer.class) == 0).forEach(emptyBefore::add);
@@ -87,7 +94,7 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        tenants.setModules(TestTenant.ID, ALL);
+        tenants.setModules(TestTenant.ID, modulesBefore);
         jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY FALSE");
         emptyBefore.forEach(table -> jdbcTemplate.update("DELETE FROM \"" + table + "\""));
         jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
@@ -131,7 +138,12 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheEndpointsOfAModuleAreClosedWithoutIt() {
-        Assertions.assertThat(ENDPOINTS.keySet()).isEqualTo(ALL);
+        Set<ClubModule> withEndpoints = EnumSet.noneOf(ClubModule.class);
+        context.getBeansWithAnnotation(RestController.class).values().stream()
+                .map(controller -> AnnotatedElementUtils.findMergedAnnotation(ClassUtils.getUserClass(controller), RequiresModule.class)).filter(Objects::nonNull)
+                .forEach(required -> withEndpoints.addAll(List.of(required.value())));
+        Assertions.assertThat(withEndpoints).doesNotContainAnyElementsOf(NO_ENDPOINTS);
+        Assertions.assertThat(ENDPOINTS.keySet()).isEqualTo(EnumSet.complementOf(EnumSet.copyOf(NO_ENDPOINTS)));
         ENDPOINTS.values().stream().flatMap(List::stream).distinct().forEach(path -> Assertions.assertThat(get(path)).as(path).isEqualTo(HttpStatus.OK));
 
         ENDPOINTS.forEach((module, paths) -> {
@@ -224,6 +236,22 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
         // granted anew by the administrators of the club, not by itself
         Assertions.assertThat(moduleService.setModules(ALL)).isEmpty();
         Assertions.assertThat(permissions()).containsExactly("PERMISSION_MEMBER_MANAGE");
+    }
+
+    @Test
+    void testTheRightForEventsComesAndGoesWithTheirModule() {
+        String right = "[\"PERMISSION_EVENT_MANAGE\"]";
+        tenants.setModules(TestTenant.ID, without(ClubModule.EVENTS));
+        Assertions.assertThat(admin(HttpMethod.GET, "user/permissions", null).getBody()).doesNotContain("PERMISSION_EVENT_MANAGE");
+        Assertions.assertThat(admin(HttpMethod.PUT, "user/" + MEMBER + "/permissions", right).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        moduleService.setModules(ALL);
+        Assertions.assertThat(admin(HttpMethod.GET, "user/permissions", null).getBody()).contains("PERMISSION_EVENT_MANAGE");
+        Assertions.assertThat(admin(HttpMethod.PUT, "user/" + MEMBER + "/permissions", right).getStatusCode()).isEqualTo(HttpStatus.OK);
+        Assertions.assertThat(permissions()).containsExactly("PERMISSION_EVENT_MANAGE");
+
+        Assertions.assertThat(moduleService.setModules(without(ClubModule.EVENTS))).containsExactly(new RevokedRight(MEMBER, UserPermission.PERMISSION_EVENT_MANAGE));
+        Assertions.assertThat(permissions()).isEmpty();
     }
 
     @Test

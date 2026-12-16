@@ -53,7 +53,7 @@ describe('clubs', () => {
 
     // nothing is preselected, and without a choice the club can not be saved
     const switches = () => [...document.body.querySelectorAll('[data-club-form-modules] button[role="switch"]')] as HTMLButtonElement[]
-    expect(switches()).toHaveLength(10)
+    expect(switches()).toHaveLength(11)
     expect(switches().every(button => button.getAttribute('aria-checked') === 'false')).toBe(true)
     expect(inBody<HTMLButtonElement>('[data-save-club]')!.disabled).toBe(true)
     switches()[0]!.click()

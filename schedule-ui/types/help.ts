@@ -20,7 +20,7 @@ export type HelpBlock =
   | { type: 'image', src: string, alt: HelpInline[] }
   | HelpList
 
-export const HELP_SECTIONS = ['login', 'start', 'schedules', 'members', 'maintenance', 'operations', 'alarm', 'statistics', 'settings'] as const
+export const HELP_SECTIONS = ['login', 'start', 'schedules', 'members', 'maintenance', 'operations', 'events', 'alarm', 'statistics', 'settings'] as const
 export type HelpSection = typeof HELP_SECTIONS[number]
 
 /** Who can use what a topic describes; everybody may read every topic once signed in. */

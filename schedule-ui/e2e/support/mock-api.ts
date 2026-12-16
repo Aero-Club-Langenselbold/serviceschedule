@@ -31,7 +31,7 @@ const LOGBOOK_TEXTS = [
   { key: 'ROPE_RETIRED_COMMENT', template: 'Grund: {comment}', required: ['comment'], optional: [], numbers: [] },
 ]
 
-const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
+const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
 
 export type RecordedRequest = { method: string, path: string, query: URLSearchParams, body: any }
 
@@ -789,7 +789,7 @@ export class MockApi {
       s.users.push(added)
       return added
     }
-    if (key === 'GET /user/permissions') return ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE']
+    if (key === 'GET /user/permissions') return ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE']
     if (key === 'GET /user/page') {
       const search = (query.get('search') ?? '').toLowerCase()
       return page_(s.users.filter(u => `${u.username} ${u.fullname}`.toLowerCase().includes(search)), query)
