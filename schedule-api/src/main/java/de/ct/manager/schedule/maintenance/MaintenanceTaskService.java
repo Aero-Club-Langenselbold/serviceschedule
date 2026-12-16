@@ -21,6 +21,8 @@ import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ChecklistItemResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRef;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.DocumentRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.DocumentResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.HistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.NoteResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskDetail;
@@ -116,7 +118,7 @@ public class MaintenanceTaskService {
     }
 
     /**
-     * A new task on the same board (aircraft and workshop visit) with title, description, level, duration, deadline and
+     * A new task on the same board (aircraft and workshop visit) with title, description, documents, level, duration, deadline and
      * the steps of the checklist of the original. It starts open with no step ticked, without notes, material, sign-off
      * and defect (a defect is resolved by one task only) and is not counted as created from a template.
      * Signed off tasks may be duplicated too: the original is only read.
@@ -131,6 +133,8 @@ public class MaintenanceTaskService {
         copy.setWorkshopSlot(original.getWorkshopSlot());
         copy.setTitle(title == null ? original.getTitle() : title);
         copy.setDescription(original.getDescription());
+        // the copy has no template, so it takes over the documents of it too
+        original.allDocuments().forEach(link -> copy.getDocuments().add(new DocumentLink(link.getTitle(), link.getUrl())));
         copy.setLevel(original.getLevel());
         copy.setDurationMinutes(original.getDurationMinutes());
         copy.setDeadline(original.getDeadline());
@@ -362,9 +366,22 @@ public class MaintenanceTaskService {
         return checklist == null ? List.of() : checklist.stream().filter(Objects::nonNull).map(String::strip).filter(text -> !text.isEmpty()).toList();
     }
 
+    /** Replaces the content, Hibernate tracks the collection instance. Anything that is no http(s) address is {@code 400}. */
+    static void replaceDocuments(List<DocumentLink> documents, List<DocumentRequest> requested) {
+        List<DocumentLink> links = requested == null ? List.of()
+                : requested.stream().map(link -> new DocumentLink(blankToNull(link.title()), MaintenanceInventoryService.website(link.url()))).toList();
+        documents.clear();
+        documents.addAll(links);
+    }
+
+    static List<DocumentResponse> documents(List<DocumentLink> documents) {
+        return documents.stream().map(link -> new DocumentResponse(link.getTitle(), link.getUrl())).toList();
+    }
+
     private void apply(MaintenanceTask task, TaskRequest request) {
         task.setTitle(request.title().strip());
         task.setDescription(blankToNull(request.description()));
+        replaceDocuments(task.getDocuments(), request.documents());
         task.setLevel(request.level());
         task.setDurationMinutes(request.durationMinutes());
         task.setDeadline(request.deadline());
@@ -506,7 +523,8 @@ public class MaintenanceTaskService {
         MaintenanceAircraft aircraft = task.getAircraft();
 
         return new TaskDetail(task.getId(), aircraft.getId(), aircraft.getType() + " · " + aircraft.getRegistration(), aircraft.getType(), aircraft.getCategory(), slotId(task),
-                task.getTitle(), task.getDescription(), task.getLevel(), task.getStatus(), task.getDurationMinutes(), task.getDeadline(),
+                task.getTitle(), task.getDescription(),
+                documents(task.getTemplate() == null ? List.of() : task.getTemplate().getDocuments()), documents(task.getDocuments()), task.getLevel(), task.getStatus(), task.getDurationMinutes(), task.getDeadline(),
                 task.getTemplate() != null, defectRef(task.getDefect()),
                 names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt(),
                 task.getChecklist().stream()

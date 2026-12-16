@@ -58,3 +58,11 @@ INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_nam
 INSERT INTO platform_audit_log (id, created_at, action, actor_user_id, actor_name, tenant_id, tenant_name) VALUES
     ('log-planned', now(), 'CLUB_DELETION_PLANNED', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold'),
     ('log-cancelled', now(), 'CLUB_DELETION_CANCELLED', 'u-admin', 'admin@club.de', '7e0a0000-0000-4000-8000-000000000001', 'Aero-Club Langenselbold');
+
+-- V4.13: documents of a template and of a task
+INSERT INTO maintenance_template (id, version, title, skill_level, category) VALUES ('tpl-doc', 0, 'Rumpf reinigen', 'BEGINNER', 'AIRCRAFT');
+INSERT INTO maintenance_aircraft (id, version, category, aircraft_type, registration) VALUES ('ac-doc', 0, 'AIRCRAFT', 'ASK 21', 'D-DOCS');
+INSERT INTO maintenance_task (id, version, aircraft_id, template_id, title, skill_level, status, created_at) VALUES
+    ('task-doc', 0, 'ac-doc', 'tpl-doc', 'Rumpf reinigen', 'BEGINNER', 'OPEN', now());
+INSERT INTO maintenance_template_document (template_id, position, title, url) VALUES ('tpl-doc', 0, 'Handbuch', 'https://example.com/a');
+INSERT INTO maintenance_task_document (task_id, position, url) VALUES ('task-doc', 0, 'https://example.com/b');

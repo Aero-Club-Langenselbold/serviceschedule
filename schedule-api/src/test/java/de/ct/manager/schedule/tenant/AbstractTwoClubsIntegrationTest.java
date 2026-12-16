@@ -35,7 +35,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String DEFECT = "{\"title\":\"x\",\"priority\":\"LOW\"%s}";
     protected static final String ITEM = "{\"name\":\"x\",\"kind\":\"CONSUMABLE\",\"counting\":\"COUNT\",\"quantity\":1%s}";
     protected static final String LOGBOOK = "{\"aircraftId\":\"%s\",\"date\":\"2026-01-01\",\"kind\":\"REPAIR\",\"summary\":\"x\",\"performerIds\":[\"%s\"]%s}";
-    protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\"}";
+    protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\",\"documents\":[{\"url\":\"https://example.com/x\"}]}";
     protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
     protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
     protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";

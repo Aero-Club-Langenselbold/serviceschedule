@@ -1030,6 +1030,17 @@ export default defineI18nLocale(async locale => {
           existing: 'Already on the board',
           create: 'Create tasks | Create 1 task | Create {count} tasks'
         },
+        documents: {
+          title: 'Documents',
+          name: 'Name',
+          titlePlaceholder: 'Name (optional)',
+          url: 'Web address',
+          urlPlaceholder: 'e.g. https://www.example.com/manual.pdf',
+          add: 'Add link',
+          remove: 'Remove link',
+          invalid: 'Not a valid link. Enter a web address, e.g. https://www.example.com/manual.pdf.',
+          open: 'Open document'
+        },
         task: {
           add: 'Add task',
           edit: 'Edit task',
@@ -1041,6 +1052,7 @@ export default defineI18nLocale(async locale => {
           titlePlaceholder: 'e.g. Grease elevator connections',
           description: 'Description',
           descriptionPlaceholder: 'What needs to be done? What should one watch out for?',
+          templateDocuments: 'From the template (change them there): {documents}',
           deadline: 'Due date',
           checklist: 'Checklist',
           checklistHint: 'One step per line. Ticked steps stay ticked as long as their text stays the same.',
@@ -1385,6 +1397,7 @@ export default defineI18nLocale(async locale => {
           category: 'Applies to category',
           aircraftTypes: 'Applies to types',
           aircraftTypesHint: 'Leave empty so the template applies to every type of the category.',
+          documentHint: 'All tasks from the template show these links. Changes apply at once, also to tasks already created.',
           allTypes: 'all types',
           steps: 'No steps | 1 step | {count} steps'
         }

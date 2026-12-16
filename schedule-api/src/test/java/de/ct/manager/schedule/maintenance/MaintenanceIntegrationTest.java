@@ -211,6 +211,71 @@ class MaintenanceIntegrationTest extends AbstractIntegrationTest {
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
+    private static Map<String, Object> document(String title, String url) {
+        Map<String, Object> document = new HashMap<>();
+        document.put("title", title);
+        document.put("url", url);
+        return document;
+    }
+
+    private static List<String> urls(JsonNode documents) {
+        return documents.valueStream().map(document -> document.get("url").asText()).toList();
+    }
+
+    @Test
+    void testTasksAlwaysShowTheDocumentsOfTheirTemplate() throws Exception {
+        String aircraft = createAircraft("ASK 21", "D-1234");
+        Map<String, Object> request = template("Rumpf reinigen", List.of());
+        request.put("documents", List.of(document(" Handbuch ", " www.example.com/a.pdf#page=3 "), document(" ", "http://example.com/b")));
+        JsonNode template = json(call(HttpMethod.POST, "templates", ADMIN, request));
+        Assertions.assertThat(urls(template.get("documents"))).containsExactly("https://www.example.com/a.pdf#page=3", "http://example.com/b");
+        Assertions.assertThat(template.get("documents").get(0).get("title").asText()).isEqualTo("Handbuch");
+        Assertions.assertThat(template.get("documents").get(1).get("title").isNull()).isTrue();
+        String templateId = template.get("id").asText();
+        importTemplates(aircraft, null, List.of(templateId));
+        String task = json(call(HttpMethod.GET, "aircraft/" + aircraft + "/tasks", USER, null)).get(0).get("id").asText();
+
+        // further ones of the task itself
+        Map<String, Object> changed = task("Rumpf reinigen", List.of());
+        changed.put("documents", List.of(document(null, "https://example.com/own")));
+        JsonNode detail = json(call(HttpMethod.PUT, "tasks/" + task, ADMIN, changed));
+        Assertions.assertThat(urls(detail.get("templateDocuments"))).containsExactly("https://www.example.com/a.pdf#page=3", "http://example.com/b");
+        Assertions.assertThat(urls(detail.get("documents"))).containsExactly("https://example.com/own");
+
+        // a change of the template shows on the existing task at once, also on a signed off one
+        for (String step : List.of("start", "finish", "sign")) {
+            Assertions.assertThat(call(HttpMethod.POST, "tasks/" + task + "/" + step, ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
+        request.put("documents", List.of(document("Neu", "https://example.com/new")));
+        Assertions.assertThat(call(HttpMethod.PUT, "templates/" + templateId, ADMIN, request).getStatusCode()).isEqualTo(HttpStatus.OK);
+        detail = json(call(HttpMethod.GET, "tasks/" + task, USER, null));
+        Assertions.assertThat(urls(detail.get("templateDocuments"))).containsExactly("https://example.com/new");
+        Assertions.assertThat(urls(detail.get("documents"))).containsExactly("https://example.com/own");
+
+        // a copy and a task whose template is deleted have no template, they keep all documents as their own
+        JsonNode copy = json(call(HttpMethod.POST, "tasks/" + task + "/duplicate", ADMIN, null));
+        Assertions.assertThat(copy.get("templateDocuments")).isEmpty();
+        Assertions.assertThat(urls(copy.get("documents"))).containsExactly("https://example.com/new", "https://example.com/own");
+        Assertions.assertThat(call(HttpMethod.DELETE, "templates/" + templateId, ADMIN, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        detail = json(call(HttpMethod.GET, "tasks/" + task, USER, null));
+        Assertions.assertThat(detail.get("fromTemplate").asBoolean()).isFalse();
+        Assertions.assertThat(detail.get("templateDocuments")).isEmpty();
+        Assertions.assertThat(urls(detail.get("documents"))).containsExactly("https://example.com/new", "https://example.com/own");
+    }
+
+    @Test
+    void testDocumentsHaveToBeWebAddresses() throws Exception {
+        String aircraft = createAircraft("ASK 21", "D-1234");
+        for (String invalid : List.of("", "javascript:alert(1)", "file:///etc/passwd", "handbuch", "https://example.com/" + "x".repeat(2000))) {
+            Map<String, Object> task = task("Rumpf reinigen", List.of());
+            task.put("documents", List.of(document(null, invalid)));
+            Map<String, Object> template = template("Rumpf reinigen", List.of());
+            template.put("documents", List.of(document(null, invalid)));
+            Assertions.assertThat(call(HttpMethod.POST, "aircraft/" + aircraft + "/tasks", ADMIN, task).getStatusCode()).as(invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+            Assertions.assertThat(call(HttpMethod.POST, "templates", ADMIN, template).getStatusCode()).as(invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @Test
     void testDeletingATemplateKeepsItsTasks() throws Exception {
         String aircraft = createAircraft("ASK 21", "D-1234");

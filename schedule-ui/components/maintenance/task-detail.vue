@@ -43,6 +43,27 @@
 
         <p v-if="task.description" class="whitespace-pre-line text-default">{{ task.description }}</p>
 
+        <section v-if="documents.length" class="space-y-2">
+          <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.documents.title') }}</h3>
+          <ul class="space-y-2">
+            <li v-for="(link, index) in documents" :key="index">
+              <a
+                :href="link.url" target="_blank" rel="noopener noreferrer" data-task-document
+                class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <UIcon name="i-lucide-file-text" class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium text-highlighted [overflow-wrap:anywhere]">{{ link.title ?? $t('maintenance.documents.open') }}</span>
+                  <span class="block truncate text-xs text-muted">{{ link.url }}</span>
+                </span>
+                <UIcon name="i-lucide-external-link" class="size-4 shrink-0 text-muted" />
+              </a>
+            </li>
+          </ul>
+        </section>
+
         <NuxtLink
           v-if="task.defect && uses('DEFECTS')" :to="`/maintenance/defects?defect=${task.defect.id}`"
           class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
@@ -153,6 +174,7 @@ const busy = ref(false)
 const noteDraft = ref('')
 
 const locked = computed(() => !!task.value?.signedAt)
+const documents = computed(() => [...(task.value?.templateDocuments ?? []), ...(task.value?.documents ?? [])])
 const checkedCount = computed(() => task.value?.checklist.filter(item => item.done).length ?? 0)
 const personName = (person: Person | null) => person?.name ?? t('maintenance.task.unknownUser')
 

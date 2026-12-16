@@ -17,8 +17,11 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import lombok.ToString;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.ColumnDefault;
 
 /** Blueprint for tasks; administrators create the tasks of an aircraft from the templates that apply to its type. */
@@ -57,6 +60,15 @@ public class MaintenanceTemplate extends AbstractTenantEntity {
     @OrderColumn(name = "position")
     @Column(name = "text", length = 500, nullable = false)
     private List<String> checklist = new ArrayList<>();
+
+    /** Links to documents; the tasks created from the template show them as they are now. */
+    @ElementCollection
+    @CollectionTable(name = "maintenance_template_document", joinColumns = @JoinColumn(name = "template_id"))
+    @OrderColumn(name = "position")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<DocumentLink> documents = new ArrayList<>();
 
     public boolean appliesTo(MaintenanceAircraft aircraft) {
         return category == aircraft.getCategory()

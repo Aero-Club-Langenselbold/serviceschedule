@@ -1,4 +1,4 @@
-import type { Aircraft, Defect, DefectPriority, DefectStatus, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectPriority, DefectStatus, DocumentLink, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -58,6 +58,18 @@ export const fromDuration = (minutes: number) => minutes || null
 
 /** One checklist step per line, blank lines dropped. */
 export const splitLines = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
+
+/** The same rule as the server: an http(s) address with a host name, https:// is added when missing. */
+const WEBSITE = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/i
+export const isWebsite = (address: string) => WEBSITE.test(/^https?:\/\//i.test(address) ? address : `https://${address}`)
+
+/** A link to a document while editing it. */
+export type DocumentDraft = { title: string, url: string }
+export const toDocumentDrafts = (links: DocumentLink[] | null | undefined): DocumentDraft[] => (links ?? []).map(link => ({ title: link.title ?? '', url: link.url }))
+/** A row with a name needs an address too, an empty row is fine (dropped when saving). */
+export const isDocumentInvalid = ({ title, url }: DocumentDraft) => url.trim() ? !isWebsite(url.trim()) : !!title.trim()
+export const documentsToSave = (links: DocumentDraft[]): DocumentLink[] =>
+    links.filter(link => link.url.trim()).map(link => ({ title: link.title.trim() || null, url: link.url.trim() }))
 
 const LEVEL_COLORS: Record<SkillLevel, BadgeColor> = { BEGINNER: 'success', EXPERIENCED: 'info', WORKSHOP_LEAD: 'secondary' }
 const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROGRESS: 'warning', DONE: 'success' }

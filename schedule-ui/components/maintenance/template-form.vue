@@ -26,6 +26,9 @@
         <UFormField :label="$t('maintenance.task.description')">
           <UTextarea v-model="description" :rows="2" autoresize class="w-full" :placeholder="$t('maintenance.task.descriptionPlaceholder')" />
         </UFormField>
+        <UFormField :label="$t('maintenance.documents.title')" :help="$t('maintenance.templates.documentHint')">
+          <MaintenanceDocumentLinks v-model="documents" />
+        </UFormField>
         <UFormField :label="$t('maintenance.task.checklist')" :help="$t('maintenance.task.checklistHint')">
           <UTextarea v-model="checklist" :rows="3" autoresize class="w-full" />
         </UFormField>
@@ -34,7 +37,7 @@
     <template #footer>
       <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <UButton color="neutral" variant="outline" :label="$t('common.cancel')" @click="open = false" />
-        <UButton type="submit" form="template-form" :label="$t('common.save')" :loading="saving" :disabled="!form.title.trim()" />
+        <UButton type="submit" form="template-form" :label="$t('common.save')" :loading="saving" :disabled="!form.title.trim() || documentsInvalid" />
       </div>
     </template>
   </UModal>
@@ -42,6 +45,7 @@
 
 <script lang="ts" setup>
 import type { AircraftTypeOption, EquipmentCategory, TaskTemplate, TaskTemplateInput } from '~/types/maintenance'
+import type { DocumentDraft } from '~/composables/useMaintenance'
 
 const props = defineProps<{ template?: TaskTemplate | null, aircraftTypes: AircraftTypeOption[] }>()
 const emit = defineEmits<{ saved: [template: TaskTemplate] }>()
@@ -51,9 +55,11 @@ const { t } = useI18n()
 const toast = useToast()
 const { durationItems, levelItems, categoryItems } = useMaintenance()
 
-const empty = (): TaskTemplateInput => ({ title: '', description: null, level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [] })
+const empty = (): TaskTemplateInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [] })
 const form = ref<TaskTemplateInput>(empty())
 const description = ref('')
+const documents = ref<DocumentDraft[]>([])
+const documentsInvalid = computed(() => documents.value.some(isDocumentInvalid))
 const checklist = ref('')
 const createdTypes = ref<string[]>([])
 const saving = ref(false)
@@ -83,6 +89,7 @@ watch(open, (isOpen) => {
   if (isOpen) {
     form.value = props.template ? { ...props.template, aircraftTypes: [...props.template.aircraftTypes] } : empty()
     description.value = props.template?.description ?? ''
+    documents.value = toDocumentDrafts(props.template?.documents)
     checklist.value = (props.template?.checklist ?? []).join('\n')
     createdTypes.value = []
   }
@@ -97,11 +104,11 @@ const addType = (type: string) => {
 }
 
 const save = async () => {
-  if (!form.value.title.trim()) {
+  if (!form.value.title.trim() || documentsInvalid.value) {
     return
   }
   saving.value = true
-  const body = { ...form.value, description: description.value, checklist: splitLines(checklist.value) }
+  const body = { ...form.value, description: description.value, documents: documentsToSave(documents.value), checklist: splitLines(checklist.value) }
   const { data, error } = props.template
     ? await useAPI<TaskTemplate>(`/maintenance/templates/${props.template.id}`, { method: 'PUT', body })
     : await useAPI<TaskTemplate>('/maintenance/templates', { method: 'POST', body })

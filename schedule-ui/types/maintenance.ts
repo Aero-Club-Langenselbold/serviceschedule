@@ -129,10 +129,17 @@ type InventoryHistoryEntry = {
     createdAt: string
 }
 
+/** Link to a document, e.g. a maintenance manual; the server only stores http(s), safe to link. */
+type DocumentLink = {
+    title: string | null
+    url: string
+}
+
 type TaskTemplate = {
     id: string
     title: string
     description: string | null
+    documents: DocumentLink[]
     level: SkillLevel
     durationMinutes: number | null
     /** The template applies to aircraft/equipment of this category … */
@@ -192,6 +199,10 @@ type TaskHistoryEntry = {
 
 type TaskDetail = Omit<TaskSummary, 'templateId' | 'checklistTotal' | 'checklistDone' | 'noteCount'> & {
     aircraftLabel: string
+    /** Documents of the template as they are now, changed there only. */
+    templateDocuments: DocumentLink[]
+    /** Documents of the task itself. */
+    documents: DocumentLink[]
     aircraftType: string
     aircraftCategory: EquipmentCategory
     checklist: ChecklistItem[]
@@ -203,6 +214,7 @@ type TaskDetail = Omit<TaskSummary, 'templateId' | 'checklistTotal' | 'checklist
 type TaskInput = {
     title: string
     description: string | null
+    documents: DocumentLink[]
     level: SkillLevel
     durationMinutes: number | null
     deadline: string | null
@@ -335,6 +347,6 @@ export type {
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
-    TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
+    DocumentLink, TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail
 }

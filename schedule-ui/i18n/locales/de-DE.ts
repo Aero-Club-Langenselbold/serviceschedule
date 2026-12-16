@@ -1030,6 +1030,17 @@ export default defineI18nLocale(async locale => {
           existing: 'Schon auf dem Board',
           create: 'Aufgaben anlegen | 1 Aufgabe anlegen | {count} Aufgaben anlegen'
         },
+        documents: {
+          title: 'Dokumente',
+          name: 'Bezeichnung',
+          titlePlaceholder: 'Bezeichnung (optional)',
+          url: 'Webadresse',
+          urlPlaceholder: 'z. B. https://www.example.com/handbuch.pdf',
+          add: 'Link hinzufügen',
+          remove: 'Link entfernen',
+          invalid: 'Kein gültiger Link. Gib eine Webadresse ein, z. B. https://www.example.com/handbuch.pdf.',
+          open: 'Dokument öffnen'
+        },
         task: {
           add: 'Aufgabe anlegen',
           edit: 'Aufgabe bearbeiten',
@@ -1041,6 +1052,7 @@ export default defineI18nLocale(async locale => {
           titlePlaceholder: 'z. B. Höhenruder-Anschlüsse schmieren',
           description: 'Beschreibung',
           descriptionPlaceholder: 'Was ist zu tun? Worauf muss man achten?',
+          templateDocuments: 'Aus der Vorlage (dort zu ändern): {documents}',
           deadline: 'Frist',
           checklist: 'Checkliste',
           checklistHint: 'Ein Schritt pro Zeile. Abgehakte Schritte bleiben abgehakt, solange ihr Text gleich bleibt.',
@@ -1385,6 +1397,7 @@ export default defineI18nLocale(async locale => {
           category: 'Gilt für Kategorie',
           aircraftTypes: 'Gilt für Muster/Typen',
           aircraftTypesHint: 'Leer lassen, damit die Vorlage für alle Muster/Typen der Kategorie gilt.',
+          documentHint: 'Alle Aufgaben aus der Vorlage zeigen diese Links. Änderungen gelten sofort, auch für schon angelegte Aufgaben.',
           allTypes: 'alle Muster',
           steps: 'Keine Schritte | 1 Schritt | {count} Schritte'
         }

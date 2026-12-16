@@ -25,6 +25,12 @@
         <UFormField :label="$t('maintenance.task.description')">
           <UTextarea v-model="description" :rows="2" autoresize class="w-full" :placeholder="$t('maintenance.task.descriptionPlaceholder')" />
         </UFormField>
+        <UFormField :label="$t('maintenance.documents.title')">
+          <p v-if="task?.templateDocuments.length" class="mb-2 text-sm text-muted" data-template-documents>
+            {{ $t('maintenance.task.templateDocuments', { documents: task.templateDocuments.map(link => link.title ?? link.url).join(', ') }) }}
+          </p>
+          <MaintenanceDocumentLinks v-model="documents" />
+        </UFormField>
         <UFormField :label="$t('maintenance.task.checklist')" :help="$t('maintenance.task.checklistHint')">
           <UTextarea v-model="checklist" :rows="3" autoresize class="w-full" />
         </UFormField>
@@ -36,7 +42,7 @@
     <template #footer>
       <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <UButton color="neutral" variant="outline" :label="$t('common.cancel')" @click="open = false" />
-        <UButton type="submit" form="task-form" :label="$t('common.save')" :loading="saving" :disabled="!form.title.trim()" />
+        <UButton type="submit" form="task-form" :label="$t('common.save')" :loading="saving" :disabled="!form.title.trim() || documentsInvalid" />
       </div>
     </template>
   </UModal>
@@ -44,6 +50,7 @@
 
 <script lang="ts" setup>
 import type { Defect, TaskDetail, TaskInput, WorkshopSlot } from '~/types/maintenance'
+import type { DocumentDraft } from '~/composables/useMaintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /** Creates a task or (with task) edits one; with defect, prefilled from a defect/finding. */
@@ -65,9 +72,11 @@ const { t } = useI18n()
 const toast = useToast()
 const { durationItems, levelItems, formatPeriod } = useMaintenance()
 
-const empty = (): TaskInput => ({ title: '', description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [] })
+const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [] })
 const form = ref<TaskInput>(empty())
 const description = ref('')
+const documents = ref<DocumentDraft[]>([])
+const documentsInvalid = computed(() => documents.value.some(isDocumentInvalid))
 const checklist = ref('')
 const deadline = ref('')
 const saving = ref(false)
@@ -94,13 +103,14 @@ watch(open, (isOpen) => {
   }
   const task = props.task
   if (task) {
-    form.value = { title: task.title, description: task.description, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [] }
+    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [] }
   } else if (props.defect) {
     form.value = { ...empty(), title: props.defect.title, level: 'EXPERIENCED', defectId: props.defect.id }
   } else {
     form.value = empty()
   }
   description.value = task?.description ?? props.defect?.description ?? ''
+  documents.value = toDocumentDrafts(task?.documents)
   checklist.value = (task?.checklist ?? []).map(item => item.text).join('\n')
   deadline.value = task?.deadline ?? ''
 }, { immediate: true })
@@ -114,11 +124,11 @@ const defectItems = computed(() => [
 ])
 
 const save = async () => {
-  if (!form.value.title.trim()) {
+  if (!form.value.title.trim() || documentsInvalid.value) {
     return
   }
   saving.value = true
-  const body = { ...form.value, description: description.value, deadline: deadline.value || null, checklist: splitLines(checklist.value) }
+  const body = { ...form.value, description: description.value, documents: documentsToSave(documents.value), deadline: deadline.value || null, checklist: splitLines(checklist.value) }
   const { data, error } = props.task
     ? await useAPI<TaskDetail>(`/maintenance/tasks/${props.task.id}`, { method: 'PUT', body })
     : await useAPI<TaskDetail>(`/maintenance/aircraft/${props.aircraftId}/tasks`, { method: 'POST', body })

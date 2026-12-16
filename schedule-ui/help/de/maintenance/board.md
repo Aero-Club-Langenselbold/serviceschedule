@@ -21,6 +21,8 @@ Tippe auf eine Karte, um sie zu öffnen.
 3. Hat eine Aufgabe keine Checkliste, tippe auf {{t:maintenance.task.finish}}. Bei einer Checkliste hakt dieser Knopf alle übrigen Schritte mit ab.
 4. Schreibe Auffälligkeiten unter {{t:maintenance.task.notes}} auf.
 
+Unter {{t:maintenance.documents.title}} findest du verlinkte Anleitungen. Sie öffnen sich in einem neuen Tab.
+
 Am Computer kannst du Karten auch in eine andere Spalte ziehen. Unter {{t:maintenance.task.history}} steht, wer wann was gemacht hat.
 
 ## Verbrauchtes Material {#material}
@@ -33,7 +35,7 @@ Wartungs-Admins prüfen erledigte Aufgaben und bestätigen sie mit {{t:maintenan
 
 ## Aufgabe anlegen {#create}
 
-Wartungs-Admins legen Aufgaben auf dem gewählten Board an. In der Checkliste steht ein Schritt pro Zeile. {{t:maintenance.task.defect}} verknüpft die Aufgabe mit einem Mangel desselben Flugzeugs oder Geräts. {{t:maintenance.task.duplicate}} legt eine Kopie ohne Haken, Notizen und Material an.
+Wartungs-Admins legen Aufgaben auf dem gewählten Board an. In der Checkliste steht ein Schritt pro Zeile. Unter {{t:maintenance.documents.title}} verlinkst du Anleitungen, zusätzlich zu denen der Vorlage. {{t:maintenance.task.defect}} verknüpft die Aufgabe mit einem Mangel desselben Flugzeugs oder Geräts. {{t:maintenance.task.duplicate}} legt eine Kopie ohne Haken, Notizen und Material an.
 
 ## Aus Vorlagen anlegen {#templates}
 

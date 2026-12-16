@@ -230,11 +230,10 @@ watch(open, (isOpen) => {
 
 // the same rules as the server: digits and + ( ) / . - and spaces; a website with a host name (https:// is added when missing)
 const PHONE = /^[0-9+()/ .-]*$/
-const WEBSITE = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/i
 const phoneError = computed(() => PHONE.test(master.value.supplierPhone) ? undefined : t('maintenance.inventory.supplierPhoneInvalid'))
 const websiteError = computed(() => {
   const website = master.value.supplierWebsite.trim()
-  return !website || WEBSITE.test(/^https?:\/\//i.test(website) ? website : `https://${website}`) ? undefined : t('maintenance.inventory.supplierWebsiteInvalid')
+  return !website || isWebsite(website) ? undefined : t('maintenance.inventory.supplierWebsiteInvalid')
 })
 
 const stockTotal = computed(() => stocks.value.reduce((sum, stock) => sum + (stock.quantity ?? 0), 0))

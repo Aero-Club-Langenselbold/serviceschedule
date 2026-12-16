@@ -85,7 +85,7 @@ it ('Opens the task form for a defect coming from the defect book', async () => 
 it ('Opens the copy of a duplicated task for editing right away', async () => {
   const page = await mountBoard('testmaintenanceadmin', '/maintenance/a1?task=k1')
   const copy = { id: 'k-copy', aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
-    title: 'Reifen prüfen (copy)', description: 'Luftdruck laut Handbuch', level: 'EXPERIENCED', status: 'OPEN', durationMinutes: 30, deadline: null,
+    title: 'Reifen prüfen (copy)', description: 'Luftdruck laut Handbuch', templateDocuments: [], documents: [], level: 'EXPERIENCED', status: 'OPEN', durationMinutes: 30, deadline: null,
     fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null,
     checklist: [{ id: 'c1', text: 'Vorne', done: false, doneBy: null, doneAt: null }, { id: 'c2', text: 'Hinten', done: false, doneBy: null, doneAt: null }],
     notes: [], materials: [], history: [] }

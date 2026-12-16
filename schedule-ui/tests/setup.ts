@@ -66,7 +66,8 @@ const withOperationsCopy = (overview: { today: string, aircraft: any[] }) => {
 // A task of the board a1/s1 as the detail dialog loads it: k1 open with two steps, one ticked; k2 done and signed off.
 const taskDetail = (id: string) => ({
     id, aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
-    title: id === 'k2' ? 'Haube polieren' : 'Reifen prüfen', description: 'Luftdruck laut Handbuch', level: 'EXPERIENCED',
+    title: id === 'k2' ? 'Haube polieren' : 'Reifen prüfen', description: 'Luftdruck laut Handbuch', templateDocuments: id === 'k1' ? [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }] : [],
+    documents: id === 'k1' ? [{ title: null, url: 'https://www.example.com/eigenes.pdf' }] : [], level: 'EXPERIENCED',
     status: id === 'k2' ? 'DONE' : 'IN_PROGRESS', durationMinutes: 30, deadline: null, fromTemplate: false, defect: null,
     doneBy: id === 'k2' ? { id: '1', name: 'testuser' } : null, doneAt: id === 'k2' ? '2026-11-10T09:00:00Z' : null,
     signedBy: id === 'k2' ? { id: 'u2', name: 'testadmin' } : null, signedAt: id === 'k2' ? '2026-11-10T10:00:00Z' : null,
@@ -818,8 +819,8 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/templates') {
             return {
                 data: { value: [
-                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'] },
-                    { id: 't2', title: 'Haube polieren', description: null, level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [] }
+                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', documents: [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'] },
+                    { id: 't2', title: 'Haube polieren', description: null, documents: [], level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [] }
                 ] },
                 error: {}
             }

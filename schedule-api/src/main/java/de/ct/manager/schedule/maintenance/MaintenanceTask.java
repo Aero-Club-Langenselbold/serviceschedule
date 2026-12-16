@@ -10,6 +10,9 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -124,6 +127,22 @@ public class MaintenanceTask extends AbstractTenantEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<MaintenanceTaskHistory> history = new ArrayList<>();
+
+    /** Links to documents of the task itself, in addition to the ones of its template ({@link #allDocuments}). */
+    @ElementCollection
+    @CollectionTable(name = "maintenance_task_document", joinColumns = @JoinColumn(name = "task_id"))
+    @OrderColumn(name = "position")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<DocumentLink> documents = new ArrayList<>();
+
+    /** The documents of the template followed by the own ones. */
+    public List<DocumentLink> allDocuments() {
+        List<DocumentLink> all = new ArrayList<>(template == null ? List.of() : template.getDocuments());
+        all.addAll(documents);
+        return all;
+    }
 
     /** Signed off tasks are locked until an administrator withdraws the sign-off. */
     public boolean isSigned() {

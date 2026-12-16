@@ -29,6 +29,8 @@ public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask
     @Query("SELECT t.template.id FROM MaintenanceTask t WHERE t.aircraft = :aircraft AND t.workshopSlot IS NULL AND t.template IS NOT NULL")
     List<String> findUnscheduledTemplateIdsByAircraft(MaintenanceAircraft aircraft);
 
+    List<MaintenanceTask> findAllByTemplate(MaintenanceTemplate template);
+
     /** Per aircraft: number of tasks without workshop period. */
     @Query("SELECT t.aircraft.id AS aircraftId, COUNT(t) AS total FROM MaintenanceTask t WHERE t.workshopSlot IS NULL GROUP BY t.aircraft.id")
     List<UnscheduledCounts> countUnscheduledByAircraft();

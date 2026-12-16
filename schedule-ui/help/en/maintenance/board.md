@@ -21,6 +21,8 @@ Tap a card to open it.
 3. If a task has no checklist, tap {{t:maintenance.task.finish}}. If it has one, this button ticks all remaining steps.
 4. Write down anything noticeable under {{t:maintenance.task.notes}}.
 
+Under {{t:maintenance.documents.title}} you find linked instructions. They open in a new tab.
+
 On a computer you can also drag cards to another column. {{t:maintenance.task.history}} shows who did what and when.
 
 ## Material used {#material}
@@ -33,7 +35,7 @@ Maintenance administrators check finished tasks and confirm them with {{t:mainte
 
 ## Creating a task {#create}
 
-Maintenance administrators create tasks on the chosen board. The checklist has one step per line. {{t:maintenance.task.defect}} links the task to a defect of the same aircraft or equipment. {{t:maintenance.task.duplicate}} creates a copy without ticks, notes and material.
+Maintenance administrators create tasks on the chosen board. The checklist has one step per line. Under {{t:maintenance.documents.title}} you link instructions, in addition to the ones of the template. {{t:maintenance.task.defect}} links the task to a defect of the same aircraft or equipment. {{t:maintenance.task.duplicate}} creates a copy without ticks, notes and material.
 
 ## Creating from templates {#templates}
 

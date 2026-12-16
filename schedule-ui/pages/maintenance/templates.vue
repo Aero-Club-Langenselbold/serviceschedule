@@ -17,6 +17,10 @@
             <span class="inline-flex items-center gap-1" data-testid="template-applies"><UIcon :name="categoryIcon(template.category)" class="size-3.5" />{{ appliesToLabel(template) }}</span>
             <span v-if="template.durationMinutes" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-3.5" />{{ formatDuration(template.durationMinutes) }}</span>
             <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-checks" class="size-3.5" />{{ $t('maintenance.templates.steps', template.checklist.length) }}</span>
+            <a
+              v-for="(link, index) in template.documents" :key="index" :href="link.url" target="_blank" rel="noopener noreferrer" data-testid="template-document"
+              class="inline-flex items-center gap-1 text-primary hover:underline"
+            ><UIcon name="i-lucide-file-text" class="size-3.5" />{{ link.title ?? $t('maintenance.documents.open') }}</a>
           </p>
         </div>
         <div class="flex shrink-0 gap-1">

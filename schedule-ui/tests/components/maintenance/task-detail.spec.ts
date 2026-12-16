@@ -34,3 +34,17 @@ it ('Duplicates a task, also a signed off one, and hands the copy over for editi
   expect(copy.checklist.map(item => item.done)).toEqual([false, false])
   wrapper.unmount()
 })
+
+it ('Opens the documents of the template and the own ones in a new tab', async () => {
+  const wrapper = await mountDetail('k1')
+  const links = [...document.body.querySelectorAll<HTMLAnchorElement>('[data-task-document]')]
+  expect(links.map(link => link.getAttribute('href'))).toEqual(['https://www.example.com/handbuch.pdf', 'https://www.example.com/eigenes.pdf'])
+  expect(links.every(link => link.target === '_blank' && link.rel.includes('noopener'))).toBe(true)
+  expect(links[0]!.textContent).toContain('Handbuch')
+  expect(links[1]!.textContent).toContain('Open document')
+  wrapper.unmount()
+
+  const without = await mountDetail('k2')
+  expect(document.body.querySelector('[data-task-document]')).toBeNull()
+  without.unmount()
+})

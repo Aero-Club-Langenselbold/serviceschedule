@@ -85,11 +85,21 @@ public final class MaintenanceDtos {
     public record ImportResponse(int created) {
     }
 
+    // --- documents
+
+    /** Link to a document with an optional name; "www.example.com/manual.pdf" gets https://. */
+    public record DocumentRequest(@Size(max = 100) String title, @NotBlank @Size(max = 2000) String url) {
+    }
+
+    public record DocumentResponse(String title, String url) {
+    }
+
     // --- templates
 
     public record TemplateRequest(
             @NotBlank @Size(max = 255) String title,
             @Size(max = 5000) String description,
+            @Valid List<@NotNull DocumentRequest> documents,
             @NotNull SkillLevel level,
             @Positive @Max(10000) Integer durationMinutes,
             /** The template applies to aircraft/equipment of this category, … */
@@ -103,6 +113,7 @@ public final class MaintenanceDtos {
             String id,
             String title,
             String description,
+            List<DocumentResponse> documents,
             SkillLevel level,
             Integer durationMinutes,
             EquipmentCategory category,
@@ -115,6 +126,7 @@ public final class MaintenanceDtos {
     public record TaskRequest(
             @NotBlank @Size(max = 255) String title,
             @Size(max = 5000) String description,
+            @Valid List<@NotNull DocumentRequest> documents,
             @NotNull SkillLevel level,
             @Positive @Max(10000) Integer durationMinutes,
             LocalDate deadline,
@@ -169,6 +181,10 @@ public final class MaintenanceDtos {
             String workshopId,
             String title,
             String description,
+            /** Documents of the template as they are now, changed there only. */
+            List<DocumentResponse> templateDocuments,
+            /** Documents of the task itself. */
+            List<DocumentResponse> documents,
             SkillLevel level,
             TaskStatus status,
             Integer durationMinutes,

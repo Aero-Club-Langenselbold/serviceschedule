@@ -19,9 +19,11 @@ import lombok.extern.slf4j.Slf4j;
 public class MaintenanceTemplateService {
 
     private final MaintenanceTemplateRepository templateRepository;
+    private final MaintenanceTaskRepository taskRepository;
 
-    public MaintenanceTemplateService(MaintenanceTemplateRepository templateRepository) {
+    public MaintenanceTemplateService(MaintenanceTemplateRepository templateRepository, MaintenanceTaskRepository taskRepository) {
         this.templateRepository = templateRepository;
+        this.taskRepository = taskRepository;
     }
 
     @Transactional(readOnly = true)
@@ -38,7 +40,7 @@ public class MaintenanceTemplateService {
         return toResponse(saved);
     }
 
-    /** Existing tasks stay as they are, a template only shapes tasks created from it later. */
+    /** Existing tasks stay as they are, except for the documents: they always show the current ones of their template. */
     @Transactional
     public TemplateResponse update(String id, TemplateRequest request, UserDetailsImpl currentUser) {
         MaintenanceTemplate template = find(id);
@@ -47,10 +49,16 @@ public class MaintenanceTemplateService {
         return toResponse(templateRepository.save(template));
     }
 
-    /** Tasks created from the template are kept, they only lose the link. */
+    /** Tasks created from the template are kept with its documents, they only lose the link. */
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceTemplate template = find(id);
+        for (MaintenanceTask task : taskRepository.findAllByTemplate(template)) {
+            List<DocumentLink> documents = task.allDocuments().stream().map(link -> new DocumentLink(link.getTitle(), link.getUrl())).toList();
+            task.getDocuments().clear();
+            task.getDocuments().addAll(documents);
+            task.setTemplate(null);
+        }
         templateRepository.delete(template);
         log.info("User {} deleted template {}", currentUser.getUsername(), template.getTitle());
     }
@@ -62,6 +70,7 @@ public class MaintenanceTemplateService {
     private static void apply(MaintenanceTemplate template, TemplateRequest request) {
         template.setTitle(request.title().strip());
         template.setDescription(MaintenanceTaskService.blankToNull(request.description()));
+        MaintenanceTaskService.replaceDocuments(template.getDocuments(), request.documents());
         template.setLevel(request.level());
         template.setDurationMinutes(request.durationMinutes());
         template.setCategory(request.category());
@@ -76,7 +85,7 @@ public class MaintenanceTemplateService {
     }
 
     private static TemplateResponse toResponse(MaintenanceTemplate template) {
-        return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), template.getLevel(),
+        return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), MaintenanceTaskService.documents(template.getDocuments()), template.getLevel(),
                 template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()));
     }
 }
