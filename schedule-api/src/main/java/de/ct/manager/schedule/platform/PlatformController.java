@@ -17,8 +17,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import de.ct.manager.schedule.authentication.JwtResponse;
+import de.ct.manager.schedule.live.LiveChannels;
 import de.ct.manager.schedule.platform.PlatformClubService.AdminInvited;
 import de.ct.manager.schedule.platform.PlatformClubService.AdminRequest;
 import de.ct.manager.schedule.platform.PlatformClubService.ClubNames;
@@ -48,12 +50,14 @@ public class PlatformController {
     private final PlatformAudit audit;
     private final ClubWorkService clubWork;
     private final JwtUtils jwtUtils;
+    private final LiveChannels liveChannels;
 
-    public PlatformController(PlatformClubService clubs, PlatformAudit audit, ClubWorkService clubWork, JwtUtils jwtUtils) {
+    public PlatformController(PlatformClubService clubs, PlatformAudit audit, ClubWorkService clubWork, JwtUtils jwtUtils, LiveChannels liveChannels) {
         this.clubWork = clubWork;
         this.clubs = clubs;
         this.audit = audit;
         this.jwtUtils = jwtUtils;
+        this.liveChannels = liveChannels;
     }
 
     @GetMapping("/tenants")
@@ -123,6 +127,15 @@ public class PlatformController {
     @GetMapping("/audit-log")
     public ResponseEntity<Page<PlatformAudit.Entry>> auditLog(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(audit.entries(PageRequest.of(Math.max(0, page), Math.clamp(size, 1, MAX_PAGE_SIZE))));
+    }
+
+    /**
+     * A live channel without content, to check with {@code curl -N} whether the proxies of an installation pass the signals
+     * on at once and keep quiet connections open (README, Live channel).
+     */
+    @GetMapping("/live-test")
+    public ResponseEntity<SseEmitter> testLiveChannel(HttpServletRequest http) {
+        return liveChannels.open("live-test", http);
     }
 
     private LoginMethod loginMethod(HttpServletRequest http) {

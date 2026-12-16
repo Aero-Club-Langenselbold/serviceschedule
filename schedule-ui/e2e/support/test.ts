@@ -63,3 +63,9 @@ export const openAccountMenu = (page: Page) => page.getByRole('button', { name: 
 
 /** Waits until a navigation triggered by the client-side router has settled on the given path. */
 export const expectPath = (page: Page, path: string) => expect(page).toHaveURL(new RegExp(`${path.replace(/[/\[\]]/g, '\\$&')}$`))
+
+/** The login page with the page to come back to; the home page is none. */
+export const expectLogin = (page: Page, from = '/') => expect.poll(() => {
+  const url = new URL(page.url())
+  return [url.pathname, url.searchParams.get('redirect')]
+}).toEqual(['/login', from === '/' ? null : from])

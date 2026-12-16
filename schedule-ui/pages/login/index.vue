@@ -88,7 +88,8 @@
           color="neutral"
           variant="outline"
           :label="$t('login.register')"
-          to="/register"
+          :to="signInPath('/register', route.query)"
+          data-register-link
         />
         <!-- clubs with and without Vereinsflieger share the installation -->
         <UButton
@@ -97,7 +98,7 @@
           :label="throughVf ? $t('login.club.withPassword') : $t('login.club.withVereinsflieger')" data-login-method @click="changeMethod"
         />
         <div class="border-t border-default pt-4 text-center text-sm">
-          <ULink to="/login/admin" data-admin-login-link>{{ $t('login.admin.link') }}</ULink>
+          <ULink :to="signInPath('/login/admin', route.query)" data-admin-login-link>{{ $t('login.admin.link') }}</ULink>
         </div>
       </form>
     </UCard>
@@ -193,7 +194,7 @@ const signIn = async (club?: string) => {
     if (found) {
       choices.value = found
     } else if (isLoggedIn.value) {
-      await navigateTo('/')
+      await navigateTo(afterSignIn(route.query))
     }
   } catch (error) {
     console.error('Login error:', error)
@@ -244,8 +245,8 @@ const onKioskSubmit = async () => {
   working.value = true
   try {
     await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value }, several.value ? kioskClub.value : undefined)
-    // the start page of the operation: winch book, checklists or workshop schedule
-    await navigateTo(kioskStartPath(kioskOperation.value, userStore.canUseWinch, clubsStore.modules))
+    // the start page of the operation (winch book, checklists or workshop schedule) or the page that asked for the sign in
+    await navigateTo(afterSignIn(route.query))
   } catch (error) {
     loginError.value = error instanceof KioskLoginError && error.reason === 'locked' ? t('login.kiosk.locked') : t('login.kiosk.invalid')
     pin.value = []

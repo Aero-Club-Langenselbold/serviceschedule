@@ -12,6 +12,8 @@ public: true
 
 Der Verein entscheidet, wie sich die Mitglieder anmelden. Du erkennst es am Anmeldefenster: Steht unter dem Passwort eine Sicherheitsfrage, meldest du dich mit deinem Vereinsflieger-Konto an. Sonst gilt das Passwort, das du bei der Registrierung festgelegt hast.
 
+Hast du vor der Anmeldung schon eine bestimmte Seite geöffnet, zum Beispiel über einen Link oder einen QR-Code, landest du nach der Anmeldung dort, sonst auf der Startseite.
+
 ## Mit Vereinsflieger anmelden {#vereinsflieger}
 
 1. Wähle oben {{t:login.modes.regular}}.

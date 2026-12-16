@@ -13,6 +13,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -33,7 +34,8 @@ public class ModuleInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) {
-        if (handler instanceof HandlerMethod method) {
+        // the end of a live channel comes by again, by then without the club; it was checked when the channel was opened
+        if (request.getDispatcherType() != DispatcherType.ASYNC && handler instanceof HandlerMethod method) {
             RequiresModule ofController = AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), RequiresModule.class);
             RequiresModule ofMethod = method.getMethodAnnotation(RequiresModule.class);
             if (ofController != null || ofMethod != null) {

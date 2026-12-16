@@ -11,6 +11,6 @@ export default defineNuxtRouteMiddleware((to) => {
 
     const id = [to.params.topic ?? []].flat().join('/')
     if (!userStore.isLoggedIn && id && !findHelpTopic('de', id)?.public) {
-        return navigateTo('/login')
+        return navigateTo(loginPath(to.fullPath))
     }
 })

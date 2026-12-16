@@ -1,4 +1,4 @@
-import { expect, expectPath, field, openAccountMenu, test } from './support/test'
+import { expect, expectLogin, expectPath, field, openAccountMenu, test } from './support/test'
 
 test.describe('Anmeldung', () => {
   const fill = async (page: any, username: string, password: string) => {
@@ -49,13 +49,45 @@ test.describe('Anmeldung', () => {
     await expectPath(page, '/login')
     expect(await page.evaluate(() => localStorage.getItem('session'))).toBeNull()
     await page.goto('/plan/list')
-    await expectPath(page, '/login')
+    await expectLogin(page, '/plan/list')
+  })
+
+  test('führt nach der Anmeldung zur aufgerufenen Seite, auch nach einem falschen Passwort', async ({ page }) => {
+    await page.goto('/maintenance/defects?status=all')
+    await expectLogin(page, '/maintenance/defects?status=all')
+    await fill(page, 'user@example.org', 'wrong')
+    await expect(page.getByText('Ungültige Anmeldeinformationen')).toBeVisible()
+    await page.reload()
+    await fill(page, 'user@example.org', 'geheim')
+    await expect(page).toHaveURL(/\/maintenance\/defects\?status=all$/)
+  })
+
+  test('führt nie zu einer fremden Adresse', async ({ page }) => {
+    for (const target of ['//example.org/x', 'https://example.org/x', '/%5Cexample.org/x']) {
+      await page.goto('/login')
+      await page.evaluate(() => localStorage.removeItem('session'))
+      await page.goto(`/login?redirect=${target}`)
+      await fill(page, 'user@example.org', 'geheim')
+      await expect(page).toHaveURL(/^http:\/\/[^/]+\/$/)
+    }
+  })
+
+  test('behält das Ziel über Registrierung und Admin-Anmeldung', async ({ page }) => {
+    await page.goto('/plan/mine')
+    await page.getByRole('link', { name: 'Registrieren' }).click()
+    await expect(page).toHaveURL(/\/register\?redirect=\/plan\/mine$/)
+    await page.getByRole('banner').getByRole('link', { name: 'Anmelden' }).click()
+    await expectLogin(page, '/plan/mine')
+    await page.locator('[data-admin-login-link]').click()
+    await expect(page).toHaveURL(/\/login\/admin\?redirect=\/plan\/mine$/)
+    await page.locator('[data-admin-login-back]').click()
+    await expectLogin(page, '/plan/mine')
   })
 
   test('leitet ohne Sitzung auf die Anmeldung um', async ({ page }) => {
     for (const path of ['/', '/plan/list', '/members/list', '/service/list', '/alarm/list', '/settings', '/request/list']) {
       await page.goto(path)
-      await expectPath(page, '/login')
+      await expectLogin(page, path)
     }
   })
 
@@ -63,7 +95,7 @@ test.describe('Anmeldung', () => {
     await loginAs('admin')
     api.fail('GET', /^\/plan\/list$/, 401)
     await page.goto('/plan/list')
-    await expectPath(page, '/login')
+    await expectLogin(page, '/plan/list')
   })
 
   test('leitet auf die Anmeldung um, wenn der Zugang zum Verein endet, aber nicht bei einem fehlenden Recht', async ({ page, api, loginAs }) => {
@@ -75,7 +107,7 @@ test.describe('Anmeldung', () => {
 
     api.fail('GET', /^\/service\/list$/, 403, { error: 'No access to the club', code: 'TENANT_ACCESS' })
     await page.goto('/service/list')
-    await expectPath(page, '/login')
+    await expectLogin(page, '/service/list')
   })
 
   test('fragt ohne Vereinsflieger-API-Key weder Sicherheitsfrage noch 2FA-Code ab', async ({ page }) => {

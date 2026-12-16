@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-16. **Status: fachlich entschieden, noch nichts umgesetzt.** Die Umsetzung beginnt erst nach ausdrücklicher Freigabe.
+Stand: 2026-12-16. **Status: freigegeben, Phase 0 umgesetzt bis auf die Messung in der Produktion.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -218,7 +218,7 @@ Paket `event`, API unter `/api/v1/events`, jeder Controller mit `@RequiresModule
 
 CAAVT schickt Daten per Server-Sent Events in getrennten Kanälen für Admin und Teilnehmer. Hier sendet der Server nur Signale wie „Abstimmungen geändert“ und die Zahl der Anwesenden; den Inhalt lädt die Seite über die normale API nach. So prüft jede Abfrage Verein, Modul und Rechte neu, und über den Kanal gehen keine Namen oder Stimmen.
 
-Risiken in diesem Projekt, die Phase 0 klären muss:
+Risiken in diesem Projekt, in Phase 0 geprüft (Ergebnisse siehe [Phase 0](#phase-0-technische-klärung)):
 
 1. **Datenbankverbindungen:** Die Hibernate-Sitzung bleibt bis zum Ende der Anfrage offen und behält ihre Verbindung. Ein Live-Kanal über Minuten könnte so je Teilnehmer eine Verbindung belegen und die ganze Anwendung blockieren. Der Kanal darf deshalb kein Hibernate nutzen; ein Test öffnet mehr Kanäle, als der Pool Verbindungen hat.
 2. **Spring Security** prüft beim Beenden eines Kanals erneut, dann ohne Anmeldung. Das braucht eine Ausnahme für den Dispatcher-Typ `ASYNC`.
@@ -253,7 +253,7 @@ Risiken in diesem Projekt, die Phase 0 klären muss:
 
 ## Phasen
 
-Jede Phase ist ein eigener PR mit Tests, Hilfe in beiden Sprachen, README und `CLAUDE.md`. Solange das Modul aus ist, sieht kein Mitglied einen Zwischenstand.
+Alle Phasen entstehen nacheinander auf dem Branch `events`, jede mit Tests, Hilfe in beiden Sprachen, README und `CLAUDE.md`. Solange das Modul aus ist, sieht kein Mitglied einen Zwischenstand.
 
 ### Phase 0: Technische Klärung
 - Live-Kanal als Prototyp im vollständigen Container-Stack; die vier Risiken oben prüfen
@@ -261,6 +261,20 @@ Jede Phase ist ein eigener PR mit Tests, Hilfe in beiden Sprachen, README und `C
 - Rückkehr nach der Anmeldung umsetzen, für alle Anmeldewege
 
 **Fertig, wenn** mehr Kanäle als Datenbankverbindungen offen sein können und feststeht, ob die Produktion live oder im 10-Sekunden-Takt aktualisiert.
+
+**Ergebnis (2026-12-16):**
+
+| Punkt | Ergebnis |
+|---|---|
+| Datenbankverbindungen | Risiko bestätigt: Bei 3 Verbindungen scheiterte der 4. Kanal. Gelöst, `LiveChannels` schließt die Hibernate-Sitzung der Anfrage. Im Container-Stack liefen 200 Kanäle bei 5 Verbindungen, normale Anfragen brauchten dabei unter 0,1 s |
+| Spring Security | bestätigt und gelöst (Ausnahme für `ASYNC`) |
+| Modulprüfung (neu gefunden) | Auch `ModuleInterceptor` läuft am Ende eines Kanals noch einmal, dann ohne Verein, und antwortete mit `404`. Gelöst |
+| nginx | Mit Standardkonfiguration (nginx 1.31) kommen Signale sofort und Lebenszeichen alle 15 s an, das Ende nach 5 Minuten ist sauber. Ein `proxy_read_timeout` von 10 s trennt wie erwartet |
+| Token, Herunterfahren | Der Kanal endet mit dem Token; die API fährt trotz offener Kanäle sofort herunter |
+| Anmeldung | Rückkehr zur aufgerufenen Seite für lokale, Vereinsflieger-, Admin- und Kiosk-Anmeldung, auch über die Registrierung |
+| **Produktion** | **offen:** Von außen ist nur HTTP/2 zu sehen und ein Cookie `DYNSRV`, also möglicherweise ein weiterer Proxy vor oder statt nginx. Gemessen wird nach der nächsten Auslieferung mit `GET /platform/live-test` (README, „Live channel through a reverse proxy“) |
+
+Für Phase 3: `EventSource` kann das Token nicht mitschicken, deshalb liest die Seite den Kanal mit `fetch`. Signale dürfen erst nach dem Commit gesendet werden.
 
 ### Phase 1: Modul, Recht, Menü
 - `ClubModule.EVENTS`, `UserPermission.PERMISSION_EVENT_MANAGE`, Rollenhierarchie, Check-Constraints
@@ -333,3 +347,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Annahmen bestätigt; Wartezeit bis zum Stimmrecht; rechtliche Anforderungen geprüft und eingearbeitet (Enthaltungen, Befangenheit, Protokollinhalt, Löschung, Datenschutz) |
 | 2026-12-16 | Entscheidung „ohne Smartphone kein Eintrag“ geändert: Admins tragen Anwesende ein und erfassen ihre Stimmen; Teilnehmer können als gegangen markiert werden; Altersgrenze und gemeinsame Stimme der Jugend; Anforderungen an nginx geklärt |
 | 2026-12-16 | Vertretung der Jugend kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme; Status und Wartezeit der Vertretung werden nicht geprüft |
+| 2026-12-16 | Phase 0: Ergebnisse eingetragen; fünftes Risiko (Modulprüfung am Kanalende) gefunden und behoben; ein Branch `events` für alle Phasen |

@@ -12,6 +12,8 @@ public: true
 
 The club decides how its members log in. The login window tells you: if there is a security question below the password, you log in with your Vereinsflieger account. Otherwise you use the password you chose when you registered.
 
+If you opened a certain page before logging in, for example through a link or a QR code, you get there after logging in, otherwise to the home page.
+
 ## Logging in with Vereinsflieger {#vereinsflieger}
 
 1. Choose {{t:login.modes.regular}} at the top.

@@ -80,6 +80,8 @@ Administrators then grant further rights (schedules, members, alarm system, main
 
 It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin accesses can no longer be read either. While the Vereinsflieger sign in also depends on it, nobody gets in; then delete the stored API key in the database (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`), sign in on the normal login page with your admin password and set up the admin access and the API key again. The name shown in the authenticator app can be changed with `app.totpIssuer` (default `ACL CMT`; accesses set up before keep the name they were added with).
 
+**Links and QR codes:** whoever opens a page without being signed in gets to it after signing in, whichever way they sign in (`/login?redirect=<path>`, only pages of the application). On a kiosk tablet this is limited to the areas of the chosen operation.
+
 **Kiosk:** members who set a 6-digit PIN under their profile sign in on a shared tablet with e-mail and PIN (tab **Kiosk** on the login page); kiosk sessions only reach maintenance and operations.
 
 **Super administrators** run the platform (menu entry **Plattform**: clubs, super administrators, log, the modules a club uses) and the bug list. They see their role in the account menu and under **Meine Einstellungen**. Every administrator became one with migration `V3.44`. On an empty installation, set `app.bootstrapSuperAdmin=<e-mail>` (e.g. in `application-docker.properties`): the user with this e-mail gets the role at start as long as nobody holds it. Super administrators grant or revoke the role of others on the tab **Super-Admins**. The role is never shown or assignable on the **Users** page and grants nothing within the club.
@@ -179,6 +181,17 @@ The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2
 2. **Deploy** with `./build-and-run.sh`. It dumps the database to `backups/` before migrating.
 
 **Databases from before multi-club support** (older than `V4.10`) with a stored Vereinsflieger API key need a step in between: the version of commit `a211db4` converts the key at its start, later ones only read the new format. Without it migration `V4.11` stops with a message and changes nothing. Start that version once (`./build-and-run.sh --tag a211db4`, or `git checkout a211db4` and `./mvnw spring-boot:run` for the local database), then the current one. Or delete the key (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`) and enter it again in the settings.
+
+## Live channel through a reverse proxy
+
+The API can keep a connection open and send signals to a page (server-sent events, for the coming module for events). A proxy in front of it must pass them on at once and must not close the connection while it is quiet. The API asks nginx for it itself (`X-Accel-Buffering: no`, a sign of life every 15 seconds), so the default configuration of nginx is enough. To check an installation, sign in as super administrator, copy the token in the browser console (`JSON.parse(localStorage.session).token`) and run:
+
+```bash
+read -rs TOKEN   # paste the token, so it does not end up in the history of the shell
+curl -N -H "Authorization: Bearer $TOKEN" https://<host>/api/v1/platform/live-test | while IFS= read -r line; do echo "$(date +%T) $line"; done
+```
+
+It is fine if `event:connected` appears at once, a line with `:` follows every 15 seconds and the connection ends by itself after 5 minutes. Nothing for a long time means that the proxy collects the answer (`proxy_buffering off;`), an earlier end that its timeout is too short (`proxy_read_timeout` of at least 30 seconds).
 
 ## Dumps and going back
 

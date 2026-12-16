@@ -19,7 +19,7 @@
         </UFormField>
         <UButton block size="lg" :label="$t('login.submit')" type="submit" :loading="working" :disabled="!complete" />
         <p class="text-xs text-muted">{{ $t('login.admin.noAccess') }}</p>
-        <UButton block variant="link" color="neutral" icon="i-lucide-arrow-left" :label="$t('login.admin.back')" to="/login" />
+        <UButton block variant="link" color="neutral" icon="i-lucide-arrow-left" :label="$t('login.admin.back')" :to="signInPath('/login', route.query)" data-admin-login-back />
       </form>
     </UCard>
   </div>
@@ -68,7 +68,7 @@ const onSubmit = async () => {
   try {
     await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value), ...(invitation ? { invitation } : {}) }, several.value && club.value !== NO_CLUB ? club.value : undefined)
     // the used link does not stay in the history
-    await navigateTo('/', { replace: !!invitation })
+    await navigateTo(afterSignIn(route.query), { replace: !!invitation })
   } catch (error) {
     const reason = error instanceof AdminLoginError ? error.reason : 'unavailable'
     errorMessage.value = t(`login.admin.${reason}`)

@@ -99,6 +99,19 @@ describe('regular sign in', () => {
         expect(mockNavigateTo).not.toHaveBeenCalled()
     })
 
+    it('leads back to the page that asked for the sign in and keeps it on the way to the other sign in pages', async () => {
+        const page = await mountSuspended(Login, { route: '/login?redirect=/maintenance/defects?defect=d1' })
+        const query = `redirect=${'/maintenance/defects?defect=d1'}`
+        for (const [link, path] of [['[data-admin-login-link]', '/login/admin'], ['[data-register-link]', '/register']]) {
+            expect(decodeURIComponent(page.find(link!).attributes('href')!)).toBe(`${path}?${query}`)
+        }
+        await page.find('input[type="email"]').setValue('testuser')
+        await page.find('input[type="password"]').setValue('secret')
+        await page.find('form').trigger('submit')
+        await flushPromises()
+        expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/defects?defect=d1')
+    })
+
     it('reports wrong credentials as before', async () => {
         const page = await signIn('anna@example.org', 'wrong')
         expect(page.text()).toContain('Invalid credentials')

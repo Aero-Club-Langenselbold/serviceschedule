@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.security;
 
 import java.security.Key;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -156,6 +157,10 @@ public class JwtUtils {
 
     public String getUserNameFromJwtToken(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public Instant getExpiration(String token) {
+        return parseClaims(token).getExpiration().toInstant();
     }
 
     public String getImpersonatorFromJwtToken(String token) {

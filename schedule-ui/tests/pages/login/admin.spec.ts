@@ -36,6 +36,17 @@ describe('admin sign in', () => {
     expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: false })
   })
 
+  it('leads back to the page that asked for the sign in', async () => {
+    const page = await mountSuspended(AdminLogin, { route: '/login/admin?redirect=/users/list' })
+    expect(decodeURIComponent(page.find('[data-admin-login-back]').attributes('href')!)).toBe('/login?redirect=/users/list')
+    await page.find('input[data-admin-username]').setValue('admin@example.org')
+    await page.find('input[data-admin-password]').setValue(PASSWORD)
+    await page.find('input[data-admin-code]').setValue('123456')
+    await page.find('form').trigger('submit')
+    await flushPromises()
+    expect(mockNavigateTo).toHaveBeenCalledWith('/users/list', { replace: false })
+  })
+
   it.each([
     ['wrong', 'Wrong e-mail address, password or code'],
     ['locked', 'Too many failed attempts'],

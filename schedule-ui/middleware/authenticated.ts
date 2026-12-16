@@ -1,4 +1,4 @@
-export default defineNuxtRouteMiddleware(() => {
+export default defineNuxtRouteMiddleware((to) => {
     if (import.meta.server) {
         return
     }
@@ -8,8 +8,8 @@ export default defineNuxtRouteMiddleware(() => {
 
     validate()
 
-    // redirect the user to the login screen if they're not authenticated
+    // redirect the user to the login screen if they're not authenticated, and back afterwards
     if (!isLoggedIn.value) {
-        return navigateTo('/login')
+        return navigateTo(loginPath(to.fullPath))
     }
 })

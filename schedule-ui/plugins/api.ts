@@ -28,7 +28,16 @@ export default defineNuxtPlugin((nuxtApp) => {
             // the membership ended or the club is disabled, unlike a 403 for a missing right
             const noAccess = response.status === 403 && response._data?.code === 'TENANT_ACCESS'
             if (signedOut || noAccess) {
-                await nuxtApp.runWithContext(() => navigateTo('/login'))
+                await nuxtApp.runWithContext(async () => {
+                    const current = useRouter().currentRoute.value
+                    // the page of the first start is not there yet
+                    const from = current.matched.length ? current.fullPath : window.location.pathname + window.location.search
+                    // a wrong password is a 401 too: the sign in pages stay as they are, with the way back
+                    if (!isSignInPage(from)) {
+                        // the next member at a shared tablet starts anew, not where the last one was
+                        await navigateTo(userStore.isKiosk ? '/login' : loginPath(from))
+                    }
+                })
             }
         }
     })

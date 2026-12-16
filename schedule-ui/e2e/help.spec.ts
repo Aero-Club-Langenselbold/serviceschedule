@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Role } from './support/mock-api'
-import { expect, expectPath, isMobile, test } from './support/test'
+import { expect, expectLogin, expectPath, isMobile, test } from './support/test'
 
 const panel = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('[data-help-content], [data-help-topics]') })
 
@@ -102,7 +102,7 @@ test.describe('Hilfe', () => {
     await page.goto('/help/login/regular')
     await expect(page.locator('[data-help-content]')).toBeVisible()
     await page.goto('/help/maintenance/defects')
-    await expectPath(page, '/login')
+    await expectLogin(page, '/help/maintenance/defects')
   })
 
   test('ist im Kiosk erreichbar, ohne einen zweiten Tab zu öffnen', async ({ page }) => {

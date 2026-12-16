@@ -23,7 +23,7 @@
           <span class="hidden max-w-44 truncate 2xl:inline">{{ user?.username }}</span>
         </UButton>
       </UDropdownMenu>
-      <UButton v-else-if="route.path !== '/login'" to="/login" icon="i-lucide-log-in" color="neutral" variant="ghost" :label="$t('nav.login')" />
+      <UButton v-else-if="route.path !== '/login'" :to="signInPath('/login', route.query)" icon="i-lucide-log-in" color="neutral" variant="ghost" :label="$t('nav.login')" />
     </template>
 
     <template #body>

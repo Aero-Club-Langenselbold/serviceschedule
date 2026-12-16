@@ -155,7 +155,8 @@ public class WebSecurityConfig {
                     .requestMatchers("/api-docs/**").permitAll()
                     .requestMatchers("/actuator/**").permitAll()
                     .requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
-                    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                    // ASYNC: the end of an answer that was let in before (live channels), by then without its session
+                    .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                     // kiosk sessions (shared tablet) reach only maintenance, operations, their own trophies and what their club uses, every other API is
                     // closed to them (granting trophies needs ROLE_ADMIN, which kiosk sessions never have)
                     .requestMatchers("/maintenance/**", "/operations/**", "/achievements/**", "/tenant/current").authenticated()
