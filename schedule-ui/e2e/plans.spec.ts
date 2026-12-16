@@ -173,12 +173,14 @@ test.describe('Dienstplanliste', () => {
     expect(api.sent('GET', '/plan/download/pdf/plan-published')).toHaveLength(1)
   })
 
-  test('lädt je Dienst eine CSV-Datei herunter', async ({ page, loginAs }) => {
+  test('lädt je Dienst eine CSV-Datei herunter', async ({ page, loginAs, browserName }) => {
     await loginAs('admin')
     await page.goto('/plan/list')
 
     const names: string[] = []
-    page.on('download', d => names.push(d.suggestedFilename().normalize('NFC')))
+    // WebKit on Linux suggests underscores instead of the spaces
+    const fileName = (name: string) => (browserName === 'webkit' ? name.replaceAll('_', ' ') : name).normalize('NFC')
+    page.on('download', d => names.push(fileName(d.suggestedFilename())))
     await action(page, 'Herbstplan', CSV).click()
 
     await expect.poll(() => names.sort()).toEqual(['SFV - Frühdienst.csv', 'SFV - Spätdienst.csv'].map(name => name.normalize('NFC')))

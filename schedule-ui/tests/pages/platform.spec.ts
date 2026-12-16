@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Index from '~/pages/index.vue'
 import Platform from '~/pages/platform.vue'
@@ -35,6 +35,8 @@ afterEach(() => {
   delete (globalThis as any).__platformRoleWithheld
   document.body.innerHTML = ''
 })
+// registered last, so it runs before the body is emptied: what stays mounted would follow the next sign in without its elements
+enableAutoUnmount(afterEach)
 
 describe('clubs', () => {
   it('are created with a suggested short address', async () => {

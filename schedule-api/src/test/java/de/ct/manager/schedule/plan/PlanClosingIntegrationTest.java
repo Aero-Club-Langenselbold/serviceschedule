@@ -2,6 +2,7 @@ package de.ct.manager.schedule.plan;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,20 @@ class PlanClosingIntegrationTest extends AbstractIntegrationTest {
         return objectMapper.readTree(call(HttpMethod.GET, "fetch/" + PLAN, UserRole.ROLE_ADMIN, null).getBody());
     }
 
+    /** Every value of the plan by its path, entries and service dates by their id: they are sets, so their order may differ between two answers. */
+    private Map<String, JsonNode> planContent() {
+        Map<String, JsonNode> content = new TreeMap<>();
+        plan().properties().forEach(field -> {
+            if (field.getValue().isArray()) {
+                content.put(field.getKey() + ".size", objectMapper.valueToTree(field.getValue().size()));
+                field.getValue().forEach(item -> content.put(field.getKey() + "." + item.get("id").asString(), item));
+            } else {
+                content.put(field.getKey(), field.getValue());
+            }
+        });
+        return content;
+    }
+
     private Map<String, Object> planBody(String name) {
         return Map.of("id", PLAN, "version", 0, "name", name, "dateFrom", "2020-01-01", "dateUntil", "2020-07-01", "published", true, "closed", true);
     }
@@ -78,7 +93,7 @@ class PlanClosingIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO common_settings (id, version, setting_key, setting_value) VALUES ('min', 0, 'min_participation_count', '1')");
         call(HttpMethod.PUT, PLAN + "/day-comments/2020-01-02", UserRole.ROLE_ADMIN, Map.of("comment", "Kept"));
         Assertions.assertThat(statusOf(HttpMethod.POST, "close/" + PLAN, null)).isEqualTo(HttpStatus.OK);
-        String before = plan().toString();
+        Map<String, JsonNode> before = planContent();
 
         Map<String, Object> entry = Map.of("startTime", "2020-01-01T10:00:00", "endTime", "2020-01-01T12:00:00", "service", Map.of("id", "5111"), "participant", Map.of("id", "4712"));
         Map<String, Object> answer = Map.of("date", "2020-01-05", "participant", Map.of("id", "4711"));
@@ -93,7 +108,7 @@ class PlanClosingIntegrationTest extends AbstractIntegrationTest {
         // its service dates would go with the service
         Assertions.assertThat(statusOf(HttpMethod.DELETE, "/service/delete/5114", null)).isEqualTo(HttpStatus.CONFLICT);
 
-        Assertions.assertThat(plan().toString()).isEqualTo(before);
+        Assertions.assertThat(planContent()).isEqualTo(before);
         Assertions.assertThat(call(HttpMethod.GET, PLAN + "/day-comments", UserRole.ROLE_USER, null).getBody()).contains("Kept").doesNotContain("Changed");
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM date_participant_availability WHERE plan_id = ?", Integer.class, PLAN)).isZero();
         // everybody still reads it

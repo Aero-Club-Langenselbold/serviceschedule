@@ -130,7 +130,7 @@ test.describe('Kiosk-Modus', () => {
     await field(page, 'E-Mail-Adresse').fill('user@example.org')
     await pinFields(page).first().click()
     await page.keyboard.type('123456')
-    await expect(page.getByText('Wähle zuerst, für welchen Betrieb dieses Gerät genutzt wird.')).toBeVisible()
+    await expect(page.getByText('Wähle aus, für welchen Betrieb dieses Gerät genutzt wird.')).toBeVisible()
     await expectPath(page, '/login')
 
     await chooseOperation(page, 'workshop')

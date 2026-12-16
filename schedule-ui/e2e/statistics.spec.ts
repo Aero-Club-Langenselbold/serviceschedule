@@ -48,6 +48,9 @@ test.describe('Statistik', () => {
     test.skip(isMobile(page), 'das Menü wird auf kleinen Bildschirmen anders geöffnet')
     await loginAs('user')
     await page.goto('/')
+    // the menu has to be there before something can be missing in it, and the next page must not interrupt the first one
+    await expect(page.getByRole('navigation').getByRole('link').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Statistik' })).toHaveCount(0)
     await page.goto('/statistics')
     await expectPath(page, '/permission-denied')
