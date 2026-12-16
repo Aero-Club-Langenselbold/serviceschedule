@@ -6,7 +6,6 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -50,20 +49,18 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
             "SettingsController"));
 
     /** An endpoint of every module that answers an administrator without any data. */
-    private static final Map<ClubModule, List<String>> ENDPOINTS = new EnumMap<>(Map.of(
-            ClubModule.SCHEDULE, List.of("plan/list", "plan/mine", "settings/schedule", "settings/countries", "statistics/schedule"),
-            ClubModule.MAINTENANCE, List.of("maintenance/templates", "maintenance/workshop", "maintenance/aircraft/a1/tasks", "statistics/maintenance"),
-            ClubModule.DEFECTS, List.of("maintenance/defects", "statistics/defects"),
-            ClubModule.INVENTORY, List.of("maintenance/inventory", "statistics/inventory"),
-            ClubModule.LOGBOOK, List.of("maintenance/logbook"),
-            ClubModule.CHECKLISTS, List.of("operations/overview", "statistics/checklists"),
-            ClubModule.WINCH, List.of("maintenance/winch/days/today", "maintenance/winch/access", "winch-training", "statistics/winch"),
-            ClubModule.ALARM, List.of("alarm/page", "statistics/alarm"),
-            ClubModule.ACHIEVEMENTS, List.of("achievements", "achievements/unseen", "achievements/leaderboard", "achievements/users/" + MEMBER),
-            ClubModule.STATISTICS, List.of("statistics/winch", "statistics/defects", "statistics/schedule")));
-
-    /** Still without endpoints (docs/veranstaltungen-plan.md, phase 2): its first controller fails the test until it is moved to {@link #ENDPOINTS}. */
-    private static final Set<ClubModule> NO_ENDPOINTS = EnumSet.of(ClubModule.EVENTS);
+    private static final Map<ClubModule, List<String>> ENDPOINTS = new EnumMap<>(Map.ofEntries(
+            Map.entry(ClubModule.SCHEDULE, List.of("plan/list", "plan/mine", "settings/schedule", "settings/countries", "statistics/schedule")),
+            Map.entry(ClubModule.MAINTENANCE, List.of("maintenance/templates", "maintenance/workshop", "maintenance/aircraft/a1/tasks", "statistics/maintenance")),
+            Map.entry(ClubModule.DEFECTS, List.of("maintenance/defects", "statistics/defects")),
+            Map.entry(ClubModule.INVENTORY, List.of("maintenance/inventory", "statistics/inventory")),
+            Map.entry(ClubModule.LOGBOOK, List.of("maintenance/logbook")),
+            Map.entry(ClubModule.CHECKLISTS, List.of("operations/overview", "statistics/checklists")),
+            Map.entry(ClubModule.WINCH, List.of("maintenance/winch/days/today", "maintenance/winch/access", "winch-training", "statistics/winch")),
+            Map.entry(ClubModule.EVENTS, List.of("events", "events/settings")),
+            Map.entry(ClubModule.ALARM, List.of("alarm/page", "statistics/alarm")),
+            Map.entry(ClubModule.ACHIEVEMENTS, List.of("achievements", "achievements/unseen", "achievements/leaderboard", "achievements/users/" + MEMBER)),
+            Map.entry(ClubModule.STATISTICS, List.of("statistics/winch", "statistics/defects", "statistics/schedule"))));
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -138,12 +135,7 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheEndpointsOfAModuleAreClosedWithoutIt() {
-        Set<ClubModule> withEndpoints = EnumSet.noneOf(ClubModule.class);
-        context.getBeansWithAnnotation(RestController.class).values().stream()
-                .map(controller -> AnnotatedElementUtils.findMergedAnnotation(ClassUtils.getUserClass(controller), RequiresModule.class)).filter(Objects::nonNull)
-                .forEach(required -> withEndpoints.addAll(List.of(required.value())));
-        Assertions.assertThat(withEndpoints).doesNotContainAnyElementsOf(NO_ENDPOINTS);
-        Assertions.assertThat(ENDPOINTS.keySet()).isEqualTo(EnumSet.complementOf(EnumSet.copyOf(NO_ENDPOINTS)));
+        Assertions.assertThat(ENDPOINTS.keySet()).isEqualTo(ALL);
         ENDPOINTS.values().stream().flatMap(List::stream).distinct().forEach(path -> Assertions.assertThat(get(path)).as(path).isEqualTo(HttpStatus.OK));
 
         ENDPOINTS.forEach((module, paths) -> {

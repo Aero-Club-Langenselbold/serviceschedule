@@ -66,3 +66,9 @@ INSERT INTO maintenance_task (id, version, aircraft_id, template_id, title, skil
     ('task-doc', 0, 'ac-doc', 'tpl-doc', 'Rumpf reinigen', 'BEGINNER', 'OPEN', now());
 INSERT INTO maintenance_template_document (template_id, position, title, url) VALUES ('tpl-doc', 0, 'Handbuch', 'https://example.com/a');
 INSERT INTO maintenance_task_document (task_id, position, url) VALUES ('task-doc', 0, 'https://example.com/b');
+
+-- V4.16: an event with the settings of the module
+INSERT INTO club_event (id, version, name, starts_at, ends_at, status, quorum_type, quorum_value, last_activity_at) VALUES
+    ('ev-1', 0, 'Jahreshauptversammlung', '2027-03-05 19:00:00', '2027-03-05 22:00:00', 'PLANNED', 'PERCENT', 25, now());
+INSERT INTO club_event_setting (id, version, retention_days, waiting_months, youth_age) VALUES ('evs-1', 0, NULL, 6, 18);
+INSERT INTO club_event_voting_status (setting_id, name) VALUES ('evs-1', 'Aktiv');

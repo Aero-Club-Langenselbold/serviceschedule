@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.tenant;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\",\"documents\":[{\"url\":\"https://example.com/x\"}]}";
     protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
     protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
+    protected static final String EVENT = "{\"name\":\"x\",\"startsAt\":\"2026-01-03T19:00:00\",\"version\":0}";
     protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
 
     @Autowired
@@ -46,6 +48,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected ClubClock clock;
 
     protected final List<String> emptyBefore = new ArrayList<>();
+    /** The modules that are off for the first club by default, on for these tests. */
+    private final List<String> switchedOn = new ArrayList<>();
     protected Map<String, String> own;
     protected Map<String, String> foreign;
 
@@ -56,6 +60,10 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         emptyBefore.clear();
         emptyBefore.addAll(tables().stream().filter(table -> jdbcTemplate.queryForObject("SELECT count(*) FROM \"" + table + "\"", Integer.class) == 0).toList());
         jdbcTemplate.update("INSERT INTO tenant (id, slug, name, short_name) VALUES (?, 'other', 'Other club', 'Other')", OTHER);
+        List<String> before = jdbcTemplate.queryForList("SELECT module FROM tenant_module WHERE tenant_id = ?", String.class, TestTenant.ID);
+        switchedOn.clear();
+        Arrays.stream(ClubModule.values()).map(Enum::name).filter(module -> !before.contains(module)).forEach(switchedOn::add);
+        switchedOn.forEach(module -> jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, ?)", TestTenant.ID, module));
         jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) SELECT ?, module FROM tenant_module WHERE tenant_id = ?", OTHER, TestTenant.ID);
         // the administrator works in both clubs, two accounts are only members of one of them
         try (var club = TenantContext.enter(OTHER)) {
@@ -80,6 +88,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member')");
         jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
         jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", OTHER);
+        switchedOn.forEach(module -> jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ? AND module = ?", TestTenant.ID, module));
         jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
         jdbcTemplate.execute("SET REFERENTIAL_INTEGRITY TRUE");
     }
@@ -134,6 +143,11 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO alarm (id, version, tenant_id, alarm_timestamp, system_timestamp, rfid_id, status, armed, disarmed, sabotage, fault, alarm, "
                 + "zone1, zone2, zone3, zone4, zone5, zone6, zone7, zone8) VALUES (?, 0, ?, '2026-01-03 09:00:00', '2026-01-03 09:00:00', ?, 0, true, false, false, false, "
                 + "true, true, false, false, false, false, false, false, false)", p + "-alarm", tenantId, "KEY-" + p);
+        jdbcTemplate.update("INSERT INTO club_event (id, version, tenant_id, name, starts_at, status, join_mode, duly_convened, agenda_announced, last_activity_at) "
+                + "VALUES (?, 0, ?, ?, '2026-01-03 19:00:00', 'DRAFT', 'CODE', false, false, CURRENT_TIMESTAMP)", p + "-event", tenantId, "Meeting " + p);
+        ids.put("event", p + "-event");
+        jdbcTemplate.update("INSERT INTO club_event_setting (id, version, tenant_id, retention_days, waiting_months, youth_vote) VALUES (?, 0, ?, 30, 6, 'JOINT')", p + "-event-setting", tenantId);
+        jdbcTemplate.update("INSERT INTO club_event_voting_status (setting_id, name) VALUES (?, ?)", p + "-event-setting", "Status " + p);
         jdbcTemplate.update("INSERT INTO request (id, version, tenant_id, headline, description, type, status, author_user_id, author_name, created_at) "
                 + "VALUES (?, 0, ?, ?, 'x', 'BUG', 'OPEN', ?, 'Paul', CURRENT_TIMESTAMP)", p + "-request", tenantId, "Wish " + p, p + "-user");
 

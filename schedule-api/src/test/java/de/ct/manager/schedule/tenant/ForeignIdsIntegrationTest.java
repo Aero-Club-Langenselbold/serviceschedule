@@ -186,6 +186,13 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         for (String action : List.of("submit", "approve", "reopen")) {
             path("POST /operations/checklists/{id}/" + action, null, "checklist");
         }
+
+        path("GET /events/{id}", null, "event");
+        path("PUT /events/{id}", EVENT, "event");
+        path("DELETE /events/{id}", null, "event");
+        for (String action : List.of("publish", "start", "end")) {
+            path("POST /events/{id}/" + action, null, "event");
+        }
     }
 
     /** Requests about the own club with one id of another one: {@code <kind>} is an own id, {@code >kind<} the foreign one. */

@@ -1,17 +1,17 @@
 ---
 title: Events
-summary: Where to find the events of your club and who manages them.
+summary: Where to find the meetings and other dates of your club.
 section: events
 order: 1
 audience: member
 modules: EVENTS
 ---
-> This area is still being built. You cannot create or join events or vote yet.
+> This area is still being built: you cannot join events or vote yet.
 
-## Opening the events {#open}
+## Finding events {#open}
 
-You find them in the menu at the top and on the home page under [{{t:nav.events}}](/events).
+[{{t:nav.events}}](/events) lists every event with name, time and place: the running ones first, then the planned ones and the past ones at the bottom.
 
 ## Who manages them {#rights}
 
-Administrators grant the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} on the page [{{t:nav.users}}](help:members/users#permissions). They hold it themselves automatically.
+Event administrators [create](help:events/manage#create) and publish them. Administrators grant the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} on the page [{{t:nav.users}}](help:members/users#permissions). They hold it themselves automatically.

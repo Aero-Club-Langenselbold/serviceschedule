@@ -24,7 +24,7 @@ export const HELP_SECTIONS = ['login', 'start', 'schedules', 'members', 'mainten
 export type HelpSection = typeof HELP_SECTIONS[number]
 
 /** Who can use what a topic describes; everybody may read every topic once signed in. */
-export const HELP_AUDIENCES = ['member', 'winch', 'schedule', 'members', 'maintenance', 'checklists', 'winchBook', 'training', 'alarm', 'statistics', 'admin', 'super'] as const
+export const HELP_AUDIENCES = ['member', 'winch', 'schedule', 'members', 'maintenance', 'checklists', 'winchBook', 'training', 'events', 'alarm', 'statistics', 'admin', 'super'] as const
 export type HelpAudience = typeof HELP_AUDIENCES[number]
 
 export type HelpLanguage = 'de' | 'en'

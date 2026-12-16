@@ -102,9 +102,9 @@ export const useUserStore = defineStore('user', () => {
         && (holds('PERMISSION_OPERATIONS_MANAGE') || holds('PERMISSION_MEMBER_MANAGE')))
     // "Veranstaltungs-Admin": the events with their attendance and votes, never in kiosk sessions
     const canManageEvents = computed(() => !isKiosk.value && uses('EVENTS') && holds('PERMISSION_EVENT_MANAGE'))
-    // The settings page has a tab for administrators, one for the service plans and one for the winch book (never in
-    // kiosk sessions).
-    const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value))
+    // The settings page has a tab for administrators, one for the service plans, one for the winch book and one for
+    // the events (never in kiosk sessions).
+    const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value || canManageEvents.value))
     // The statistics page is for the administrators of any area (never for kiosk sessions, see middleware/kiosk.global.ts).
     // The evaluations (tabs) follow the rights of the backend and the modules they are about.
     const statisticsAreas = computed(() => isKiosk.value || !uses('STATISTICS') ? [] : STATISTICS_AREAS.filter(area => ({

@@ -6,8 +6,8 @@ export default defineNuxtRouteMiddleware(() => {
 
     validate()
 
-    // the settings are for administrators (platform), schedule administrators (service plans) and maintenance/operations
-    // administrators (winch book); which tabs they see depends on their rights
+    // the settings are for administrators (platform), schedule administrators (service plans), maintenance/operations
+    // administrators (winch book) and event administrators; which tabs they see depends on their rights
     if (isLoggedIn.value && user.value && !canSeeSettings.value) {
         return navigateTo('/permission-denied')
     }

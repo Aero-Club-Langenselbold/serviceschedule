@@ -36,6 +36,8 @@ class TimeColumnsUnitTest {
         Assertions.assertThat(columns).containsExactlyInAnyOrder(
             // the times of a plan are the wall clock of the club
             "plan_entry.start_time", "plan_entry.end_time", "plan_entry_aud.start_time", "plan_entry_aud.end_time",
+            // so are the ones of an event
+            "club_event.starts_at", "club_event.ends_at",
             // UTC as received, and the time the device sends
             "alarm.alarm_timestamp", "alarm.system_timestamp");
     }

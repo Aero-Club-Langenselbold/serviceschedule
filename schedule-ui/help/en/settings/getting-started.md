@@ -82,6 +82,10 @@ If you share a tablet, every winch driver sets their [kiosk PIN](help:start/prof
 
 Set the [password of the alarm system](help:settings/administration#common) and enter the same one in the alarm system. Until then no messages arrive.
 
+### {{t:settings.club.moduleNames.EVENTS}} {#events}
+
+Choose in the [settings of the events](help:events/settings#voting) which member statuses may vote according to your bylaws, otherwise nobody has the right to vote. Also enter the address of your privacy notice there.
+
 ### Ready to use {#nothing-to-do}
 
 Defect book, logbook, statistics and trophies need no further settings.

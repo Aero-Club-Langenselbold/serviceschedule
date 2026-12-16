@@ -664,6 +664,35 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { content: shown, totalElements: shown.length, totalPages: 1, number: 0, size: 20 } }, error: {} }
         } else if (url === '/participant/save') {
             return { data: { value: options.body }, error: {} }
+        } else if (url === '/events/settings') {
+            const settings = {
+                statuses: [{ name: 'Aktiv', members: 12, voting: true }, { name: 'Passiv', members: 3, voting: false }], waitingMonths: 3, youthAge: null, youthVote: 'JOINT',
+                retentionDays: 90, privacyUrl: null, votes: 11, withoutEntryDate: ['Becker, Ben']
+            }
+            if (options.method === 'PUT') {
+                const { votingStatuses, ...changed } = options.body
+                return { data: { value: { ...settings, ...changed, withoutEntryDate: [], statuses: settings.statuses.map(status => ({ ...status, voting: votingStatuses.includes(status.name) })) } }, error: {} }
+            }
+            return { data: { value: settings }, error: {} }
+        } else if (url.startsWith('/events')) {
+            // tests with their own events set globalThis.__events, globalThis.__eventsStatus is the status of a refused change
+            const management = {
+                version: 4, description: 'Tagesordnung folgt', joinMode: 'CODE', quorumType: 'PERCENT', quorumValue: 25, votes: 11, quorum: 3, chairperson: 'Anna Albers', minuteTaker: null,
+                convocation: null, dulyConvened: true, agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null, noVotingStatus: false, noPrivacyUrl: true
+            }
+            const events = (globalThis as any).__events ?? []
+            const [, , id, action] = url.split('/')
+            const refused = (globalThis as any).__eventsStatus
+            if (refused && options.method !== 'GET') return { data: { value: null }, error: { value: Object.assign(new Error('refused'), { statusCode: refused }) } }
+            if (!id) return { data: { value: options.method === 'POST' ? { id: 'ev-new', status: 'DRAFT', ...options.body, management } : events }, error: {} }
+            const found = events.find((event: any) => event.id === id)
+            if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
+            const detail = { ...found, management: { ...management, ...found.management } }
+            if (action) return { data: { value: { ...detail, status: { publish: 'PLANNED', start: 'RUNNING', end: 'ENDED' }[action] } }, error: {} }
+            if (options.method === 'DELETE') return { data: { value: null }, error: {} }
+            if (options.method !== 'PUT') return { data: { value: detail }, error: {} }
+            const { name, startsAt, endsAt, location, ...rest } = options.body
+            return { data: { value: { ...detail, name, startsAt, endsAt, location, management: { ...detail.management, ...rest, version: rest.version + 1 } } }, error: {} }
         } else if (url === '/settings/member-statuses') {
             // like the backend: names once (ignoring case), not blank; "Ehrenmitglied" is a status only members have
             if (options.method === 'PUT') {

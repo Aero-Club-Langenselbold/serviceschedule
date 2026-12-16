@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-16. **Status: Phase 0 und 1 umgesetzt, als Nächstes Phase 2.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-16. **Status: Phase 0 bis 2 umgesetzt, als Nächstes Phase 3.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -282,10 +282,7 @@ Für Phase 3: `EventSource` kann das Token nicht mitschicken, deshalb liest die 
 
 **Fertig, wenn** ein Super-Admin das Modul schalten und ein Vereins-Admin das Recht vergeben kann und beides beim Abschalten verschwindet.
 
-**Umgesetzt (2026-12-16)**, Migration `V4.15`. In Phase 2 zu ergänzen:
-- `/events` zeigt nur, dass es noch keine Veranstaltungen gibt, und fragt den Server nicht. `middleware/event-admin.ts` wartet auf die Verwaltungsseite
-- `ModulesIntegrationTest#NO_ENDPOINTS` schlägt beim ersten Controller fehl und wird dann aufgelöst
-- Zielgruppe `events` der Hilfe mit dem ersten Thema für Admins
+**Umgesetzt (2026-12-16)**, Migration `V4.15`.
 
 Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf der Seite und in der Hilfe, dazu den Filter in `help/screenshots/sample-data.ts`, der das Modul aus den Hilfebildern hält.
 
@@ -296,6 +293,12 @@ Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf d
 - Angaben fürs Protokoll, Hinweis bei Beitritt ohne Code
 
 **Fertig, wenn** Mitglieder veröffentlichte Veranstaltungen mit Name, Termin und Ort sehen, aber keine Entwürfe.
+
+**Umgesetzt (2026-12-16)**, Migrationen `V4.16` und `V4.17` (Row Level Security). Für die nächsten Phasen offen:
+- Tests nach Phase 3 nachholen: `pnpm test` und `pnpm test:e2e` vollständig. Der e2e-Lauf wurde nach etwa 560 von 1312 Tests abgebrochen; die zwei gefundenen Fehler lagen in den Tests (`events.spec.ts`, `navigation.spec.ts`) und sind korrigiert, aber nicht erneut gelaufen
+- Phase 3: Beitrittscode, Jugendvertretung und die Seite `/events/<id>` für Mitglieder; die Karten der Liste führen bisher nur Veranstaltungs-Admins weiter. `VotingRights` liefert die Begründung schon mit
+- Phase 4: Beenden muss offene Abstimmungen schließen
+- Phase 5: Die Löschfrist wird gespeichert, aber noch nichts gelöscht (steht so in der Hilfe); Spalten für Download und Verzicht auf das Protokoll
 
 ### Phase 3: Beitritt und Anwesenheit
 - Beitritt mit Code, QR-Code oder aus der Liste; Sperre beim Arbeiten als anderer Benutzer
@@ -356,3 +359,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Vertretung der Jugend kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme; Status und Wartezeit der Vertretung werden nicht geprüft |
 | 2026-12-16 | Phase 0: Ergebnisse eingetragen; fünftes Risiko (Modulprüfung am Kanalende) gefunden und behoben; ein Branch `events` für alle Phasen |
 | 2026-12-16 | Produktion gemessen: Live-Kanal funktioniert. Phase 1 umgesetzt |
+| 2026-12-16 | Phase 2 umgesetzt. Abweichungen: Spalten für Code, Jugendvertretung und Protokoll-Download kommen mit den Phasen, die sie brauchen. Eine laufende Veranstaltung lässt sich nicht löschen, sie muss erst beendet werden. Veröffentlichen, Starten und Beenden lassen sich nicht zurücknehmen |

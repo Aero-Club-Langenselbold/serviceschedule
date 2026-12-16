@@ -13,7 +13,7 @@ const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role=
 
 it ('Shows administrators every tab and starts with the club', async () => {
   const page = await mountAs('testadmin')
-  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book'])
+  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book', 'Events'])
   expect(page.find('[data-club-settings]').exists()).toBe(true)
   await vi.waitFor(() => expect(page.find('[data-admin-settings]').exists()).toBe(true))
   expect(page.find('[data-winch-settings]').exists()).toBe(false)

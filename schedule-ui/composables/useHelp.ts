@@ -60,6 +60,7 @@ export function useHelpAudience() {
       case 'checklists': return store.canManageChecklists
       case 'winchBook': return store.canManageWinch
       case 'training': return store.canManageWinchTraining
+      case 'events': return store.canManageEvents
       case 'alarm': return store.canManageAlarm
       case 'statistics': return store.canSeeStatistics
       case 'admin': return store.isAdmin

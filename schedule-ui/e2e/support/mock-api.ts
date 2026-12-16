@@ -138,6 +138,15 @@ function createState() {
       { id: 'ms2', name: 'Passiv', addToSchedule: true, defaultAvailable: false },
       { id: 'ms3', name: 'Fördernd', addToSchedule: false, defaultAvailable: false },
     ] as { id: string, name: string, addToSchedule: boolean, defaultAvailable: boolean }[],
+    events: [
+      { id: 'ev1', name: 'Jahreshauptversammlung', startsAt: '2027-03-05T19:00:00', endsAt: '2027-03-05T22:00:00', location: 'Vereinsheim', status: 'PLANNED', version: 1,
+        description: '1. Begrüßung\n2. Berichte', joinMode: 'CODE', quorumType: 'PERCENT', quorumValue: 25, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
+        agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
+      { id: 'ev2', name: 'Sommerfest', startsAt: '2027-07-10T15:00:00', endsAt: null, location: null, status: 'DRAFT', version: 0,
+        description: null, joinMode: 'LIST', quorumType: null, quorumValue: null, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
+        agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
+    ] as any[],
+    eventSettings: { votingStatuses: [], waitingMonths: 0, youthAge: null, youthVote: 'JOINT', retentionDays: 90, privacyUrl: null } as any,
     plans: [openPlan, publishedPlan, emptyPlan] as any[],
     availabilities: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
@@ -633,6 +642,48 @@ export class MockApi {
         }
       }
       return { created, updated, usersCreated: created + (body.userEmails?.length ?? 0) }
+    }
+    // events: rules as in the backend, members only see published ones and no management data
+    if (path.startsWith('/events')) {
+      const manages = (ROLES[this.caller] ?? []).includes('ROLE_ADMIN')
+      if (path === '/events/settings') {
+        if (!manages) return new HttpError(403)
+        if (method === 'PUT') s.eventSettings = { ...body }
+        const { votingStatuses, ...settings } = s.eventSettings
+        return { ...settings, votes: votingStatuses.length ? 2 : 0, withoutEntryDate: [],
+          statuses: s.memberStatuses.map(status => ({ name: status.name, members: 1, voting: votingStatuses.includes(status.name) })) }
+      }
+      const answer = ({ id, name, startsAt, endsAt, location, status, ...management }: any, detail = true) => ({
+        id, name, startsAt, endsAt, location, status,
+        ...(detail && { management: manages ? { ...management, votes: 2, quorum: management.quorumType ? 1 : null,
+          noVotingStatus: !s.eventSettings.votingStatuses.length, noPrivacyUrl: !s.eventSettings.privacyUrl } : null }),
+      })
+      const visible = s.events.filter(event => manages || event.status !== 'DRAFT')
+      if (key === 'GET /events') return visible.map(event => answer(event, false)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      if (method !== 'GET' && !manages) return new HttpError(403)
+      if (key === 'POST /events') {
+        s.events.push({ ...body, id: `ev${s.events.length + 1}`, version: 0, status: 'DRAFT', startedAt: null, endedAt: null })
+        return answer(s.events.at(-1))
+      }
+      const [, , id, action] = path.split('/')
+      const event = visible.find(candidate => candidate.id === id)
+      if (!event) return new HttpError(404)
+      if (method === 'DELETE') {
+        if (event.status === 'RUNNING') return new HttpError(409)
+        s.events.splice(s.events.indexOf(event), 1)
+        return null
+      }
+      if (method === 'PUT') {
+        if (event.status === 'ENDED' || body.version !== event.version) return new HttpError(409)
+        Object.assign(event, body, { version: event.version + 1 })
+      }
+      if (action) {
+        const [from, to] = ({ publish: ['DRAFT', 'PLANNED'], start: ['PLANNED', 'RUNNING'], end: ['RUNNING', 'ENDED'] } as Record<string, string[]>)[action]!
+        if (event.status !== from) return new HttpError(409)
+        Object.assign(event, { status: to, version: event.version + 1 })
+        if (action !== 'publish') event[action === 'start' ? 'startedAt' : 'endedAt'] = new Date().toISOString()
+      }
+      return answer(event)
     }
     if (key === 'GET /settings/member-statuses') {
       const configured = s.memberStatuses.map(status => ({ ...status, configured: true,

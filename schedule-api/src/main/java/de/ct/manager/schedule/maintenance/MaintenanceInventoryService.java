@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.util.WebAddress;
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.InventoryHistoryResponse;
@@ -426,17 +427,7 @@ public class MaintenanceInventoryService {
 
     /** A website as http(s) URL ("www.example.com" gets https://), so it can be linked safely; anything else {@code 400}. */
     static String website(String value) {
-        String website = blankToNull(value);
-        if (website == null) {
-            return null;
-        }
-        if (!website.matches("(?i)^https?://.*")) {
-            website = "https://" + website;
-        }
-        if (!website.matches("(?i)^https?://[^\\s/?#]+\\.[^\\s/?#]+(?:[/?#]\\S*)?$")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid website");
-        }
-        return website;
+        return WebAddress.check(value);
     }
 
     private static String blankToNull(String value) {

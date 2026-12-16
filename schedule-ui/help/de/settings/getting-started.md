@@ -82,6 +82,10 @@ Nutzt ihr ein gemeinsames Tablet, legt jeder Windenfahrer seine [Kiosk-PIN](help
 
 Lege das [Passwort der Alarmanlage](help:settings/administration#common) fest und trage dasselbe in der Anlage ein. Vorher kommen keine Meldungen an.
 
+### {{t:settings.club.moduleNames.EVENTS}} {#events}
+
+Lege in den [Einstellungen der Veranstaltungen](help:events/settings#voting) fest, welche Mitgliedsstatus laut Satzung abstimmen dürfen, sonst ist niemand stimmberechtigt. Trage dort auch die Adresse eurer Datenschutzhinweise ein.
+
 ### Läuft von selbst {#nothing-to-do}
 
 Mängelbuch, Logbuch, Statistik und Trophäen brauchen keine weiteren Einstellungen.
