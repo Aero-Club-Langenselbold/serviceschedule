@@ -140,10 +140,10 @@ function createState() {
     ] as { id: string, name: string, addToSchedule: boolean, defaultAvailable: boolean }[],
     events: [
       { id: 'ev1', name: 'Jahreshauptversammlung', startsAt: '2027-03-05T19:00:00', endsAt: '2027-03-05T22:00:00', location: 'Vereinsheim', status: 'PLANNED', version: 1,
-        description: '1. Begrüßung\n2. Berichte', joinMode: 'CODE', quorumType: 'PERCENT', quorumValue: 25, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
+        description: '1. Begrüßung\n2. Berichte', joinMode: 'CODE', joinCode: 'ABCD2345', quorumType: 'PERCENT', quorumValue: 25, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
         agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
       { id: 'ev2', name: 'Sommerfest', startsAt: '2027-07-10T15:00:00', endsAt: null, location: null, status: 'DRAFT', version: 0,
-        description: null, joinMode: 'LIST', quorumType: null, quorumValue: null, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
+        description: null, joinMode: 'LIST', joinCode: 'EFGH6789', quorumType: null, quorumValue: null, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
         agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
     ] as any[],
     eventSettings: { votingStatuses: [], waitingMonths: 0, youthAge: null, youthVote: 'JOINT', retentionDays: 90, privacyUrl: null } as any,
@@ -653,21 +653,72 @@ export class MockApi {
         return { ...settings, votes: votingStatuses.length ? 2 : 0, withoutEntryDate: [],
           statuses: s.memberStatuses.map(status => ({ name: status.name, members: 1, voting: votingStatuses.includes(status.name) })) }
       }
-      const answer = ({ id, name, startsAt, endsAt, location, status, ...management }: any, detail = true) => ({
+      // signals only without end; the pages fall back to asking every ten seconds
+      if (/\/stream$/.test(path)) return new HttpError(503)
+      if (key === 'GET /events/join') return { privacyUrl: s.eventSettings.privacyUrl }
+      const now = () => new Date().toISOString()
+      const isHere = (attendee: any) => !attendee.leftAt
+      const answer = ({ id, name, startsAt, endsAt, location, status, attendees = [], youthRepresentative, ...management }: any, detail = true) => ({
         id, name, startsAt, endsAt, location, status,
+        ...(detail && { joinFromList: management.joinMode === 'LIST', participation: attendees.filter((attendee: any) => attendee.name === this.caller).map((attendee: any) => ({
+          joinedAt: attendee.joinedAt, leftAt: attendee.leftAt, description: management.description, present: attendees.filter(isHere).length, votingReason: attendee.votingReason,
+          eligibleFrom: null, youthVote: 'JOINT', youthRepresentative: youthRepresentative?.name ?? null, representsYouth: false }))[0] ?? null }),
         ...(detail && { management: manages ? { ...management, votes: 2, quorum: management.quorumType ? 1 : null,
           noVotingStatus: !s.eventSettings.votingStatuses.length, noPrivacyUrl: !s.eventSettings.privacyUrl } : null }),
       })
       const visible = s.events.filter(event => manages || event.status !== 'DRAFT')
       if (key === 'GET /events') return visible.map(event => answer(event, false)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      if (method !== 'GET' && !manages) return new HttpError(403)
+      const join = (event: any) => {
+        if (event.status !== 'RUNNING') return new HttpError(409)
+        event.attendees ??= []
+        const there = event.attendees.find((attendee: any) => attendee.name === this.caller)
+        if (there) Object.assign(there, { leftAt: null, selfJoined: true })
+        else event.attendees.push({ id: `att${event.attendees.length + 1}`, name: this.caller, memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', eligibleFrom: null, joinedAt: now(), leftAt: null, selfJoined: true, addedBy: null, representsYouth: false })
+        return answer(event)
+      }
+      if (key === 'POST /events/join') {
+        const found = s.events.find(event => event.joinCode === body.code.replace(/[\s-]/g, '').toUpperCase())
+        return found ? join(found) : new HttpError(404)
+      }
+      if (method !== 'GET' && !manages && !/\/(join|leave)$/.test(path)) return new HttpError(403)
       if (key === 'POST /events') {
-        s.events.push({ ...body, id: `ev${s.events.length + 1}`, version: 0, status: 'DRAFT', startedAt: null, endedAt: null })
+        s.events.push({ ...body, joinCode: 'NEWC2345', id: `ev${s.events.length + 1}`, version: 0, status: 'DRAFT', startedAt: null, endedAt: null })
         return answer(s.events.at(-1))
       }
       const [, , id, action] = path.split('/')
       const event = visible.find(candidate => candidate.id === id)
       if (!event) return new HttpError(404)
+      if (action === 'join') return event.joinMode === 'LIST' ? join(event) : new HttpError(403)
+      if (action === 'leave') {
+        event.attendees.find((attendee: any) => attendee.name === this.caller).leftAt = now()
+        return answer(event)
+      }
+      if (action === 'code') {
+        Object.assign(event, { joinCode: 'WXYZ6789', version: event.version + 1 })
+        return answer(event)
+      }
+      if (action === 'candidates') {
+        const search = (query.get('search') ?? '').toLowerCase()
+        return s.participants.filter(person => person.fullname.toLowerCase().includes(search)).map(person => ({ id: person.id, name: person.fullname, memberStatus: person.memberStatus,
+          present: (event.attendees ?? []).some((attendee: any) => attendee.participantId === person.id && isHere(attendee)) }))
+      }
+      if (action === 'attendees' || action === 'youth-representative') {
+        if (!manages) return new HttpError(403)
+        const attendees = event.attendees ??= []
+        const person = s.participants.find(candidate => candidate.id === body?.participantId)
+        if (action === 'youth-representative') {
+          event.youthRepresentative = person ? { id: person.id, name: person.fullname } : null
+        } else if (path.endsWith('/left')) {
+          attendees.find((attendee: any) => attendee.id === path.split('/')[4]).leftAt = body.left ? now() : null
+        } else if (method === 'POST' && person) {
+          attendees.push({ id: `att${attendees.length + 1}`, participantId: person.id, name: person.fullname, memberStatus: person.memberStatus, votingReason: 'ELIGIBLE', eligibleFrom: null,
+            joinedAt: now(), leftAt: null, selfJoined: false, addedBy: this.caller, representsYouth: false })
+        }
+        const here = attendees.filter(isHere)
+        const youth = event.youthRepresentative
+        return { attendees, present: here.length, presentVotes: here.length, votes: 4, quorum: event.quorumType ? 1 : null, youthVote: s.eventSettings.youthAge !== null,
+          youthRepresentative: youth ? { ...youth, present: here.some((attendee: any) => attendee.participantId === youth.id) } : null }
+      }
       if (method === 'DELETE') {
         if (event.status === 'RUNNING') return new HttpError(409)
         s.events.splice(s.events.indexOf(event), 1)
@@ -681,6 +732,7 @@ export class MockApi {
         const [from, to] = ({ publish: ['DRAFT', 'PLANNED'], start: ['PLANNED', 'RUNNING'], end: ['RUNNING', 'ENDED'] } as Record<string, string[]>)[action]!
         if (event.status !== from) return new HttpError(409)
         Object.assign(event, { status: to, version: event.version + 1 })
+        if (action === 'end') event.joinCode = null
         if (action !== 'publish') event[action === 'start' ? 'startedAt' : 'endedAt'] = new Date().toISOString()
       }
       return answer(event)

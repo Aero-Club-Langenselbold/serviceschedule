@@ -56,7 +56,7 @@ const clubsStore = useClubsStore()
 const { clubs, several } = storeToRefs(clubsStore)
 await clubsStore.fetchClubs()
 const localClubs = computed(() => clubs.value.filter(item => !item.vfLogin))
-const club = ref<string | undefined>(localClubs.value.length === 1 ? localClubs.value[0]!.id : localClubs.value.find(item => item.id === lastClub())?.id)
+const club = ref<string | undefined>(localClubs.value.length === 1 ? localClubs.value[0]!.id : localClubs.value.find(item => item.id === (wantedClub(useRoute().query) ?? lastClub()))?.id)
 watch(club, value => { clubsStore.chosen = value ?? null }, { immediate: true })
 
 const errorMessage = ref<string | null>(null)

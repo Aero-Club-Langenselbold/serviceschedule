@@ -11,6 +11,10 @@
     </div>
 
     <div class="space-y-8">
+      <section v-if="running" class="rounded-xl border border-default bg-default p-4" data-event-join>
+        <h2 class="text-lg font-semibold text-highlighted">{{ $t('events.join.title') }}</h2>
+        <EventJoinForm class="mt-3" @joined="event => navigateTo(`/events/${event.id}`)" />
+      </section>
       <section v-for="group in groups" :key="group.status" :data-event-group="group.status">
         <h2 class="mb-3 text-lg font-semibold text-highlighted">{{ $t(`events.groups.${group.status}`) }}</h2>
         <ul class="space-y-3">
@@ -21,7 +25,9 @@
             >
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="font-semibold text-highlighted wrap-anywhere">{{ event.name }}</h3>
+                  <h3 class="font-semibold text-highlighted wrap-anywhere">
+                    <ULink :to="`/events/${event.id}`" class="hover:underline" data-open-event>{{ event.name }}</ULink>
+                  </h3>
                   <UBadge :color="statusColor(event.status)" variant="subtle" size="sm">{{ statusLabel(event.status) }}</UBadge>
                 </div>
                 <p class="flex items-center gap-1.5 text-sm text-default">
@@ -68,6 +74,7 @@ const formOpen = ref(false)
 
 // what matters now comes first; the past ones the other way round, the latest at the top
 const ORDER: EventStatus[] = ['RUNNING', 'PLANNED', 'DRAFT', 'ENDED']
+const running = computed(() => events.value.some(event => event.status === 'RUNNING'))
 const groups = computed(() => ORDER.map((status) => {
   const found = events.value.filter(event => event.status === status)
   return { status, events: status === 'ENDED' ? found.reverse() : found }

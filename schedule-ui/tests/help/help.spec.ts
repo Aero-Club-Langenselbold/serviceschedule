@@ -75,10 +75,11 @@ describe('help', () => {
   it('belongs to the modules of its pages', () => {
     // a topic is only left out for clubs that use none of its pages
     const wanted = new Map<string, Set<string> | null>()
-    for (const source of Object.values(pages)) {
+    for (const [path, source] of Object.entries(pages)) {
       const meta = source.match(/definePageMeta\(\{[\s\S]*?\n\s*\}\)/)?.[0] ?? ''
       const target = meta.match(/\bhelp: '([^'#]+)/)?.[1]
-      if (!target) continue
+      // the target of the QR code checks the module itself, it may lead to another club first
+      if (!target || path.endsWith('/events/join.vue')) continue
       const modules = [...(meta.match(/\bmodules: \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([A-Z]+)'/g)].map(match => match[1]!)
       const before = wanted.get(target)
       wanted.set(target, !modules.length || before === null ? null : new Set([...before ?? [], ...modules]))

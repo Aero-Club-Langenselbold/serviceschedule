@@ -73,10 +73,12 @@ const errorMessage = ref<string | null>(null)
 const joinModes = computed(() => (['CODE', 'LIST'] as const).map(value => ({ value, label: t(`events.joinMode.${value}`), description: t(`events.form.joinModeHint.${value}`) })))
 const quorumTypes = computed(() => [NO_QUORUM, 'COUNT', 'PERCENT'].map(value => ({ value, label: t(`events.form.quorumTypes.${value}`) })))
 
+// the event as it was when the form opened: the page follows it live, changes of somebody else have to be a conflict
+let base: EventDetail | null = null
 watch(open, (isOpen) => {
   if (!isOpen) return
   errorMessage.value = null
-  const { event } = props
+  const event = base = props.event ?? null
   form.value = event?.management
     ? {
         name: event.name,
@@ -108,15 +110,15 @@ const save = async () => {
   const { quorumType, quorumValue, ...fields } = form.value
   const minutes = { chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false, agendaAnnounced: false, proceedings: null }
   const body: EventInput = {
-    ...(props.event ? eventInput(props.event) : { version: null, ...minutes }),
+    ...(base ? eventInput(base) : { version: null, ...minutes }),
     ...fields,
     endsAt: fields.endsAt || null,
     quorumType: quorumType === NO_QUORUM ? null : quorumType,
     quorumValue: quorumType === NO_QUORUM ? null : Number(quorumValue)
   }
   saving.value = true
-  const { data, error } = props.event
-    ? await useAPI<EventDetail>(`/events/${props.event.id}`, { method: 'PUT', body })
+  const { data, error } = base
+    ? await useAPI<EventDetail>(`/events/${base.id}`, { method: 'PUT', body })
     : await useAPI<EventDetail>('/events', { method: 'POST', body })
   saving.value = false
   if (error.value || !data.value) {

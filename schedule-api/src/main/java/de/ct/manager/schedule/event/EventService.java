@@ -3,6 +3,7 @@ package de.ct.manager.schedule.event;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -14,14 +15,16 @@ import de.ct.manager.schedule.event.EventDtos.EventDetail;
 import de.ct.manager.schedule.event.EventDtos.EventManagement;
 import de.ct.manager.schedule.event.EventDtos.EventRequest;
 import de.ct.manager.schedule.event.EventDtos.EventSummary;
+import de.ct.manager.schedule.event.EventDtos.Participation;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserPermission;
 
 /**
- * The events of the club. Members see name, time and place of the published ones; event administrators manage all of
- * them. An event goes DRAFT → PLANNED → RUNNING → ENDED; once ended it only can be deleted.
+ * The events of the club. Members see name, time and place of the published ones, participants also what belongs to the
+ * meeting ({@link Participation}); event administrators manage all of them. An event goes DRAFT → PLANNED → RUNNING → ENDED; once ended it only can be deleted.
  */
 @Service
 public class EventService {
@@ -30,8 +33,13 @@ public class EventService {
     private final EventSettingsService settings;
     private final ParticipantRepository participants;
     private final MaintenanceAccess access;
+    private final ClubEventAttendeeRepository attendees;
+    private final EventChannels channels;
 
-    public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access) {
+    public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access,
+            ClubEventAttendeeRepository attendees, EventChannels channels) {
+        this.attendees = attendees;
+        this.channels = channels;
         this.repository = repository;
         this.settings = settings;
         this.participants = participants;
@@ -42,7 +50,7 @@ public class EventService {
         return access.holds(user, UserPermission.PERMISSION_EVENT_MANAGE);
     }
 
-    private static ResponseStatusException notFound() {
+    static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found");
     }
 
@@ -57,25 +65,50 @@ public class EventService {
                 .map(event -> new EventSummary(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus())).toList();
     }
 
-    /** A draft does not exist for members. */
     @Transactional(readOnly = true)
     public EventDetail get(String id, UserDetailsImpl user) {
         ClubEvent event = event(id);
-        boolean manager = canManage(user);
-        if (!manager && event.getStatus() == EventStatus.DRAFT) {
+        requireVisible(event, user);
+        return detail(event, user);
+    }
+
+    /** A draft does not exist for members. */
+    void requireVisible(ClubEvent event, UserDetailsImpl user) {
+        if (event.getStatus() == EventStatus.DRAFT && !canManage(user)) {
             throw notFound();
         }
-        return detail(event, manager);
     }
 
-    private EventDetail detail(ClubEvent event, boolean manager) {
-        return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus(), manager ? management(event) : null);
+    /** Which live channel somebody gets. */
+    @Transactional(readOnly = true)
+    public EventChannels.Viewer viewer(String id, UserDetailsImpl user) {
+        ClubEvent event = event(id);
+        requireVisible(event, user);
+        return canManage(user) ? EventChannels.Viewer.MANAGER : attendee(event, user).isPresent() ? EventChannels.Viewer.ATTENDEE : EventChannels.Viewer.MEMBER;
     }
 
-    private EventManagement management(ClubEvent event) {
+    private Optional<ClubEventAttendee> attendee(ClubEvent event, UserDetailsImpl user) {
+        return participants.findFirstByEmailIgnoreCase(user.getUsername()).flatMap(member -> attendees.findByEventIdAndParticipantId(event.getId(), member.getId()));
+    }
+
+    EventDetail detail(ClubEvent event, UserDetailsImpl user) {
         ClubEventSetting setting = settings.current();
+        return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus(),
+                event.getJoinMode() == JoinMode.LIST, attendee(event, user).map(attendee -> participation(event, attendee, setting)).orElse(null),
+                canManage(user) ? management(event, setting) : null);
+    }
+
+    private Participation participation(ClubEvent event, ClubEventAttendee attendee, ClubEventSetting setting) {
+        boolean together = new VotingRights(setting).youthVotesTogether();
+        Participant representative = together ? event.getYouthRepresentative() : null;
+        return new Participation(attendee.getJoinedAt(), attendee.getLeftAt(), event.getDescription(), attendees.countByEventIdAndLeftAtIsNull(event.getId()),
+                attendee.getVotingReason(), attendee.getEligibleFrom(), setting.getYouthVote(), representative == null ? null : representative.getFullname(),
+                attendee.isOf(representative));
+    }
+
+    private EventManagement management(ClubEvent event, ClubEventSetting setting) {
         int votes = new VotingRights(setting).votes(participants.findAll(), event.getStartsAt().toLocalDate());
-        return new EventManagement(event.getVersion(), event.getDescription(), event.getJoinMode(), event.getQuorumType(), event.getQuorumValue(), votes, quorum(event, votes),
+        return new EventManagement(event.getVersion(), event.getDescription(), event.getJoinMode(), event.getJoinCode(), event.getQuorumType(), event.getQuorumValue(), votes, quorum(event, votes),
                 event.getChairperson(), event.getMinuteTaker(), event.getConvocation(), event.isDulyConvened(), event.isAgendaAnnounced(), event.getProceedings(),
                 event.getStartedAt(), event.getEndedAt(), setting.getVotingStatuses().isEmpty(), setting.getPrivacyUrl() == null);
     }
@@ -89,14 +122,15 @@ public class EventService {
     }
 
     @Transactional
-    public EventDetail create(EventRequest request) {
+    public EventDetail create(EventRequest request, UserDetailsImpl user) {
         ClubEvent event = new ClubEvent();
         apply(event, request);
-        return detail(repository.saveAndFlush(event), true);
+        event.setJoinCode(newCode());
+        return detail(repository.saveAndFlush(event), user);
     }
 
     @Transactional
-    public EventDetail update(String id, EventRequest request) {
+    public EventDetail update(String id, EventRequest request, UserDetailsImpl user) {
         ClubEvent event = event(id);
         if (!Objects.equals(event.getVersion(), request.version())) {
             throw new ObjectOptimisticLockingFailureException(ClubEvent.class, id);
@@ -105,7 +139,7 @@ public class EventService {
             throw conflict("The event has ended");
         }
         apply(event, request);
-        return save(event);
+        return save(event, user);
     }
 
     private static void apply(ClubEvent event, EventRequest request) {
@@ -133,22 +167,43 @@ public class EventService {
 
     /** Members see it from now on. */
     @Transactional
-    public EventDetail publish(String id) {
-        return save(step(id, EventStatus.DRAFT, EventStatus.PLANNED));
+    public EventDetail publish(String id, UserDetailsImpl user) {
+        return save(step(id, EventStatus.DRAFT, EventStatus.PLANNED), user);
     }
 
+    /** Members can join from now on. */
     @Transactional
-    public EventDetail start(String id) {
+    public EventDetail start(String id, UserDetailsImpl user) {
         ClubEvent event = step(id, EventStatus.PLANNED, EventStatus.RUNNING);
         event.setStartedAt(Instant.now());
-        return save(event);
+        if (event.getJoinCode() == null) {
+            event.setJoinCode(newCode()); // created before there were codes
+        }
+        return save(event, user);
     }
 
     @Transactional
-    public EventDetail end(String id) {
+    public EventDetail end(String id, UserDetailsImpl user) {
         ClubEvent event = step(id, EventStatus.RUNNING, EventStatus.ENDED);
         event.setEndedAt(Instant.now());
-        return save(event);
+        event.setJoinCode(null);
+        return save(event, user);
+    }
+
+    /** The former code and QR code no longer work; who joined with them stays. */
+    @Transactional
+    public EventDetail renewCode(String id, UserDetailsImpl user) {
+        ClubEvent event = event(id);
+        if (event.getStatus() == EventStatus.ENDED) {
+            throw conflict("The event has ended");
+        }
+        event.setJoinCode(newCode());
+        return save(event, user);
+    }
+
+    private String newCode() {
+        String code = JoinCode.create();
+        return repository.findIdByJoinCode(code).isEmpty() ? code : newCode();
     }
 
     private ClubEvent step(String id, EventStatus from, EventStatus to) {
@@ -160,9 +215,11 @@ public class EventService {
         return event;
     }
 
-    private EventDetail save(ClubEvent event) {
+    private EventDetail save(ClubEvent event, UserDetailsImpl user) {
         event.setLastActivityAt(Instant.now());
-        return detail(repository.saveAndFlush(event), true);
+        repository.saveAndFlush(event);
+        channels.changed(event.getId());
+        return detail(event, user);
     }
 
     /** A running event has to be ended first, so nobody loses it in the middle of a meeting. */
@@ -173,6 +230,7 @@ public class EventService {
             throw conflict("The event is running");
         }
         repository.delete(event);
+        channels.changed(id);
     }
 
     private static String blankToNull(String value) {

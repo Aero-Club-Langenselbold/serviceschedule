@@ -109,7 +109,7 @@ describe('regular sign in', () => {
         await page.find('input[type="password"]').setValue('secret')
         await page.find('form').trigger('submit')
         await flushPromises()
-        expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/defects?defect=d1')
+        expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/defects?defect=d1', { replace: true })
     })
 
     it('reports wrong credentials as before', async () => {
@@ -199,7 +199,7 @@ describe('kiosk mode', () => {
 
         expect(calls().filter(call => call.url === '/auth/kiosk/signin').at(-1)!.options.body).toEqual({ username: 'anna@example.org', pin: '123456' })
         // winch operation: the winch book is the start page
-        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/winch'))
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/maintenance/winch', { replace: true }))
         expect(useUserStore().isKiosk).toBe(true)
     })
 
@@ -215,7 +215,7 @@ describe('kiosk mode', () => {
         await page.find('[data-kiosk-login]').trigger('submit')
         await flushPromises()
 
-        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith(start))
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith(start, { replace: true }))
     })
 
     it('opens the tiles instead of the winch book for members who are no winch drivers', async () => {
@@ -228,7 +228,7 @@ describe('kiosk mode', () => {
         await page.find('[data-kiosk-login]').trigger('submit')
         await flushPromises()
 
-        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/kiosk'))
+        await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/kiosk', { replace: true }))
         expect(useUserStore().canUseWinch).toBe(false)
     })
 

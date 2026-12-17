@@ -37,7 +37,6 @@
 </template>
 
 <script lang="ts" setup>
-import type { OwnClub } from '~/stores/clubs'
 
 const route = useRoute()
 const { t, setLocale, locale } = useI18n()
@@ -45,7 +44,7 @@ const localeStore = useLocaleStore()
 const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
-const { logout, hasRole, stopImpersonation, switchClub } = userStore
+const { logout, hasRole, stopImpersonation } = userStore
 const { isLoggedIn, isImpersonating, isAsClub, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
 const toast = useToast()
 // only what the club uses
@@ -160,22 +159,7 @@ const { own } = storeToRefs(clubsStore)
 // asked anew with every session (sign in, sign out, working as another user)
 watch(() => session.value?.token, () => clubsStore.fetchOwn(), { immediate: true })
 
-const changeClub = async (club: OwnClub) => {
-  if (!club.open) {
-    // the club has its own sign in (Vereinsflieger)
-    await logout()
-    await navigateTo({ path: '/login', query: { club: club.id } })
-    return
-  }
-  try {
-    await switchClub(club.id)
-  } catch {
-    toast.add({ title: t('nav.clubError'), icon: 'i-lucide-bomb', color: 'error' })
-    return
-  }
-  // a full start, so that no page or store keeps anything of the former club
-  reloadNuxtApp({ path: '/', force: true })
-}
+const changeClub = useClubChange()
 
 const { achievementsEnabled } = useAchievements()
 

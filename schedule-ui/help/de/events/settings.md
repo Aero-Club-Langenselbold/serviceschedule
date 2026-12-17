@@ -14,7 +14,7 @@ Du findest sie unter [{{t:nav.settings}}](/settings), Reiter {{t:settings.tabs.e
 
 - {{t:settings.events.statuses}}: Am Anfang ist kein Status gewählt, also darf niemand abstimmen.
 - {{t:settings.events.waiting}}: Es zählt das Datum in der [Mitgliederliste](help:members/list). Fehlt es, darf das Mitglied nicht abstimmen. Die Namen stehen nach dem Speichern darunter.
-- {{t:settings.events.youth}}: Wer am Tag der Veranstaltung jünger ist als angegeben, hat keine eigene Stimme. Wahlweise haben alle Jugendlichen zusammen eine, unabhängig von ihrem Status.
+- {{t:settings.events.youth}}: Wer am Tag der Veranstaltung jünger ist als angegeben, hat keine eigene Stimme. Wahlweise haben alle Jugendlichen zusammen eine, unabhängig von ihrem Status. Wer sie abgibt, legst du [bei jeder Veranstaltung](help:events/manage#youth) fest.
 
 ## Aufbewahrung und Datenschutz {#data}
 

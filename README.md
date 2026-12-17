@@ -92,7 +92,7 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 **Deleting a club:** only a disabled one, after the admin sign in and with its name typed in (**Plattform › Löschen**). It is deleted by the nightly job (`schedule.club-deletion.cron`, default 04:00, `-` switches it off) once `app.clubDeletionGraceDays` (default 30) are over, until then it can be taken back. All of its data goes, and the accounts that belong to no other club are anonymised. Database dumps (`backups/`) still contain the club, remove them yourself.
 
-**Creating a club:** sign in with the admin access (with several clubs a Vereinsflieger session does not carry the platform role), then use **Plattform › Verein anlegen**. Choose the modules the club uses: none is preselected and at least one is needed. They can be changed later with **Module**. The module **Veranstaltungen** (events) is still being built: events can be planned, but joining and voting do not work yet, so leave it off. **Admin einladen** then creates the one-time link for its first administrator, for whom the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`).
+**Creating a club:** sign in with the admin access (with several clubs a Vereinsflieger session does not carry the platform role), then use **Plattform › Verein anlegen**. Choose the modules the club uses: none is preselected and at least one is needed. They can be changed later with **Module**. The module **Veranstaltungen** (events) is still being built: events can be planned and members can join them with a code or QR code, but voting does not work yet, so leave it off. **Admin einladen** then creates the one-time link for its first administrator, for whom the help has the topic **Erste Schritte für neue Vereine** / **Getting started with a new club** (`/help/settings/getting-started`).
 
 ## Closing a service plan
 
@@ -184,7 +184,7 @@ The database files live in `volumes/postgres`. New Flyway migrations (e.g. `V3.2
 
 ## Live channel through a reverse proxy
 
-The API can keep a connection open and send signals to a page (server-sent events, for the coming module for events). A proxy in front of it must pass them on at once and must not close the connection while it is quiet. The API asks nginx for it itself (`X-Accel-Buffering: no`, a sign of life every 15 seconds), so the default configuration of nginx is enough. To check an installation, sign in as super administrator, copy the token in the browser console (`JSON.parse(localStorage.session).token`) and run:
+The API can keep a connection open and send signals to a page (server-sent events, for the pages of the events; without it they refresh every 10 seconds). A proxy in front of it must pass them on at once and must not close the connection while it is quiet. The API asks nginx for it itself (`X-Accel-Buffering: no`, a sign of life every 15 seconds), so the default configuration of nginx is enough. To check an installation, sign in as super administrator, copy the token in the browser console (`JSON.parse(localStorage.session).token`) and run:
 
 ```bash
 read -rs TOKEN   # paste the token, so it does not end up in the history of the shell

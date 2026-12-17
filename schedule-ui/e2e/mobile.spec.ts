@@ -28,6 +28,8 @@ const pages: [Role, string][] = [
   ['user', '/events'],
   ['admin', '/events'],
   ['admin', '/events/ev1/manage'],
+  ['user', '/events/ev1'],
+  ['user', '/events/join?code=ABCD2345'],
   ['admin', '/settings?tab=events'],
   ['admin', '/settings?tab=events&section=eventData'],
   ['user', '/permission-denied'],
@@ -47,6 +49,22 @@ test.describe('Darstellung', () => {
       expect(overflow).toBeLessThanOrEqual(0)
     })
   }
+
+  test('eine laufende Veranstaltung mit langen Namen läuft nicht über', async ({ page, api, loginAs }) => {
+    const name = 'Freifrau-von-Hohenstein-Wolkenburg, Maximiliane-Alexandra'
+    const attendee = { memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, selfJoined: false, addedBy: name, representsYouth: true }
+    Object.assign(api.state.events[0], { status: 'RUNNING', attendees: [{ ...attendee, id: 'att1', name }, { ...attendee, id: 'att2', name: 'user@example.org', leftAt: '2027-03-05T19:05:00Z' }],
+      youthRepresentative: { id: 'p9', name } })
+    api.state.eventSettings.youthAge = 18
+    await loginAs('admin')
+    for (const path of ['/events', '/events/ev1', '/events/ev1/manage']) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    }
+    await page.locator('[data-show-code]').click()
+    await expect(page.locator('[data-code-large]')).toBeInViewport()
+  })
 
   test('auch mit wenigen Modulen und als Verein läuft nichts über', async ({ page, api, loginAs }) => {
     api.state.modules = ['WINCH', 'LOGBOOK']

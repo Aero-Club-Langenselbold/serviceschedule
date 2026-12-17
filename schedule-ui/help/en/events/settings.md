@@ -14,7 +14,7 @@ You find them under [{{t:nav.settings}}](/settings), tab {{t:settings.tabs.event
 
 - {{t:settings.events.statuses}}: at first no status is chosen, so nobody may vote.
 - {{t:settings.events.waiting}}: the date in the [member list](help:members/list) counts. Without it the member may not vote. The names are listed below after saving.
-- {{t:settings.events.youth}}: whoever is younger than the given age on the day of the event has no vote of their own. If you like, all young members have one together, whatever their status.
+- {{t:settings.events.youth}}: whoever is younger than the given age on the day of the event has no vote of their own. If you like, all young members have one together, whatever their status. You choose who casts it [for each event](help:events/manage#youth).
 
 ## Retention and privacy {#data}
 

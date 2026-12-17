@@ -1,4 +1,4 @@
-import type { EventDetail, EventInput, EventMinutes, EventStatus } from '~/types/event'
+import type { EventDetail, EventInput, EventMinutes, EventStatus, VotingReason } from '~/types/event'
 
 export const EVENT_STATUSES: EventStatus[] = ['DRAFT', 'PLANNED', 'RUNNING', 'ENDED']
 
@@ -21,6 +21,15 @@ export const eventInput = (event: EventDetail): EventInput => ({
   ...minutesOf(event)
 })
 
+/** "ABCD 2345": easier to read out and to type in; the backend ignores the space. */
+export const formatJoinCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1 ')
+
+/** The target of the QR code: signs in if needed, in the right club, and joins with one tap. */
+export const joinUrl = (code: string, club: string | null) => {
+  const query = new URLSearchParams({ ...(club && { club }), code })
+  return `${window.location.origin}${useRuntimeConfig().app.baseURL.replace(/\/$/, '')}/events/join?${query}`
+}
+
 /** Texts and colours of the events. */
 export function useEvents() {
   const { t, locale } = useI18n()
@@ -41,5 +50,12 @@ export function useEvents() {
     return `${start} – ${format(event.endsAt, sameDay ? TIME : { ...DAY, ...TIME })}`
   }
 
-  return { statusLabel, statusColor, format, formatPeriod }
+  /** A point in time as date and time, or only the time. */
+  const formatInstant = (instant: string, timeOnly = false) => new Date(instant).toLocaleString(locale.value, timeOnly ? TIME : { dateStyle: 'short', timeStyle: 'short' })
+
+  /** Why somebody may vote or not, for the attendance list. */
+  const reasonLabel = ({ votingReason, eligibleFrom }: { votingReason: VotingReason, eligibleFrom: string | null }) =>
+    t(`events.reason.${votingReason}`, { date: eligibleFrom ? formatDay(eligibleFrom, locale.value) : '' })
+
+  return { statusLabel, statusColor, format, formatPeriod, formatInstant, reasonLabel }
 }

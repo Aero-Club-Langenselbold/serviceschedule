@@ -51,3 +51,13 @@ export function afterSignIn(query: Record<string, unknown>): string {
   // without a club there is only the platform
   return redirect && (!isPlatformOnly || /^\/platform(\/|$)/.test(path)) ? redirect : '/'
 }
+
+/** The club to sign in to: the one named by the sign in page itself or by the page to come back to (QR code of an event). */
+export function wantedClub(query: Record<string, unknown>): string | null {
+  const named = single(query.club)
+  if (typeof named === 'string' && named) {
+    return named
+  }
+  const redirect = signInReturn(query)
+  return redirect ? new URL(redirect, window.location.origin).searchParams.get('club') : null
+}

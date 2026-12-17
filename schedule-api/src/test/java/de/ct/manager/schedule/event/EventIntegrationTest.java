@@ -50,7 +50,7 @@ class EventIntegrationTest extends AbstractIntegrationTest {
     @AfterEach
     void cleanUp() {
         tenants.setModules(TestTenant.ID, modulesBefore);
-        for (String table : List.of("club_event", "club_event_voting_status", "club_event_setting", "participant", "member_status", "tenant_membership_permission")) {
+        for (String table : List.of("club_event_attendee", "club_event", "club_event_voting_status", "club_event_setting", "participant", "member_status", "tenant_membership_permission")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
     }

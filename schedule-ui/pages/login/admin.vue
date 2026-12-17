@@ -54,7 +54,7 @@ const NO_CLUB = 'none'
 const clubsStore = useClubsStore()
 const { clubs, several } = storeToRefs(clubsStore)
 await clubsStore.fetchClubs()
-const club = ref<string | undefined>(clubs.value.find(item => item.id === (route.query.club ?? lastClub()))?.id)
+const club = ref<string | undefined>(clubs.value.find(item => item.id === (wantedClub(route.query) ?? lastClub()))?.id)
 watch(club, value => { clubsStore.chosen = value ?? null }, { immediate: true })
 
 const complete = computed(() => (!several.value || !!club.value) && !!username.value.trim() && !!password.value && isTotp(totp.value))
@@ -68,7 +68,7 @@ const onSubmit = async () => {
   try {
     await loginAdmin({ username: username.value.trim(), password: password.value, totp: normalizeTotp(totp.value), ...(invitation ? { invitation } : {}) }, several.value && club.value !== NO_CLUB ? club.value : undefined)
     // the used link does not stay in the history
-    await navigateTo(afterSignIn(route.query), { replace: !!invitation })
+    await navigateTo(afterSignIn(route.query), { replace: true })
   } catch (error) {
     const reason = error instanceof AdminLoginError ? error.reason : 'unavailable'
     errorMessage.value = t(`login.admin.${reason}`)

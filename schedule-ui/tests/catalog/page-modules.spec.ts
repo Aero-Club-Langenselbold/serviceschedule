@@ -7,6 +7,8 @@ const pages = import.meta.glob('../../pages/**/*.vue', { query: '?raw', import: 
 const WITHOUT_MODULE = [
   'index.vue', 'settings.vue', 'platform.vue', 'profile.vue', 'kiosk.vue', 'register.vue', 'permission-denied.vue', 'users/list.vue', 'request/list.vue',
   'members/add.vue', 'members/import.vue', 'members/list.vue', 'login/admin.vue', 'login/index.vue', 'login/setup.vue', 'help/index.vue', 'help/[...topic].vue',
+  // the QR code may belong to another club than the session, the page checks the module itself
+  'events/join.vue',
   // only leads to the settings
   'maintenance/winch/settings.vue'
 ]

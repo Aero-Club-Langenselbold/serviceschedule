@@ -677,17 +677,34 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/events')) {
             // tests with their own events set globalThis.__events, globalThis.__eventsStatus is the status of a refused change
             const management = {
-                version: 4, description: 'Tagesordnung folgt', joinMode: 'CODE', quorumType: 'PERCENT', quorumValue: 25, votes: 11, quorum: 3, chairperson: 'Anna Albers', minuteTaker: null,
+                version: 4, description: 'Tagesordnung folgt', joinMode: 'CODE', joinCode: 'ABCD2345', quorumType: 'PERCENT', quorumValue: 25, votes: 11, quorum: 3, chairperson: 'Anna Albers', minuteTaker: null,
                 convocation: null, dulyConvened: true, agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null, noVotingStatus: false, noPrivacyUrl: true
             }
             const events = (globalThis as any).__events ?? []
+            const participation = () => ({ joinedAt: '2027-03-05T18:05:00Z', leftAt: null, description: 'Tagesordnung folgt', present: 12, votingReason: 'ELIGIBLE', eligibleFrom: null,
+                youthVote: 'JOINT', youthRepresentative: null, representsYouth: false })
             const [, , id, action] = url.split('/')
             const refused = (globalThis as any).__eventsStatus
             if (refused && options.method !== 'GET') return { data: { value: null }, error: { value: Object.assign(new Error('refused'), { statusCode: refused }) } }
+            if (id === 'join') {
+                if (options.method === 'GET') return { data: { value: { privacyUrl: 'https://verein.de/datenschutz' } }, error: {} }
+                return { data: { value: { ...events[0], joinFromList: false, participation: participation(), management: null } }, error: {} }
+            }
             if (!id) return { data: { value: options.method === 'POST' ? { id: 'ev-new', status: 'DRAFT', ...options.body, management } : events }, error: {} }
             const found = events.find((event: any) => event.id === id)
             if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
-            const detail = { ...found, management: { ...management, ...found.management } }
+            const detail = { joinFromList: false, participation: null, ...found, management: found.management === null ? null : { ...management, ...found.management } }
+            if (action === 'join') return { data: { value: { ...detail, participation: participation() } }, error: {} }
+            if (action === 'leave') return { data: { value: { ...detail, participation: { ...detail.participation, leftAt: '2027-03-05T19:30:00Z' } } }, error: {} }
+            if (action === 'code') return { data: { value: { ...detail, management: { ...detail.management, joinCode: 'WXYZ6789', version: 5 } } }, error: {} }
+            if (action === 'candidates') {
+                return { data: { value: [{ id: 'p1', name: 'Albers, Anna', memberStatus: 'Aktiv', present: true }, { id: 'p2', name: 'Becker, Ben', memberStatus: null, present: false }] }, error: {} }
+            }
+            if (action === 'attendees' || action === 'youth-representative') {
+                // tests set globalThis.__attendance and find the last change in globalThis.__attendanceCall
+                if (options.method !== 'GET') (globalThis as any).__attendanceCall = { url, method: options.method, body: options.body }
+                return { data: { value: { attendees: [], present: 0, presentVotes: 0, votes: 11, quorum: 3, youthVote: false, youthRepresentative: null, ...(globalThis as any).__attendance } }, error: {} }
+            }
             if (action) return { data: { value: { ...detail, status: { publish: 'PLANNED', start: 'RUNNING', end: 'ENDED' }[action] } }, error: {} }
             if (options.method === 'DELETE') return { data: { value: null }, error: {} }
             if (options.method !== 'PUT') return { data: { value: detail }, error: {} }

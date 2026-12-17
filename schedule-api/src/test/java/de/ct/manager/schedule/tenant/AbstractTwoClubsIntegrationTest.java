@@ -143,10 +143,13 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO alarm (id, version, tenant_id, alarm_timestamp, system_timestamp, rfid_id, status, armed, disarmed, sabotage, fault, alarm, "
                 + "zone1, zone2, zone3, zone4, zone5, zone6, zone7, zone8) VALUES (?, 0, ?, '2026-01-03 09:00:00', '2026-01-03 09:00:00', ?, 0, true, false, false, false, "
                 + "true, true, false, false, false, false, false, false, false)", p + "-alarm", tenantId, "KEY-" + p);
-        jdbcTemplate.update("INSERT INTO club_event (id, version, tenant_id, name, starts_at, status, join_mode, duly_convened, agenda_announced, last_activity_at) "
-                + "VALUES (?, 0, ?, ?, '2026-01-03 19:00:00', 'DRAFT', 'CODE', false, false, CURRENT_TIMESTAMP)", p + "-event", tenantId, "Meeting " + p);
+        jdbcTemplate.update("INSERT INTO club_event (id, version, tenant_id, name, starts_at, status, join_mode, join_code, duly_convened, agenda_announced, last_activity_at) "
+                + "VALUES (?, 0, ?, ?, '2026-01-03 19:00:00', 'RUNNING', 'LIST', ?, false, false, CURRENT_TIMESTAMP)", p + "-event", tenantId, "Meeting " + p, "CODE-" + p);
         ids.put("event", p + "-event");
-        jdbcTemplate.update("INSERT INTO club_event_setting (id, version, tenant_id, retention_days, waiting_months, youth_vote) VALUES (?, 0, ?, 30, 6, 'JOINT')", p + "-event-setting", tenantId);
+        jdbcTemplate.update("INSERT INTO club_event_attendee (id, version, tenant_id, event_id, participant_id, name, voting_reason, joined_at, self_joined) "
+                + "VALUES (?, 0, ?, ?, ?, ?, 'ELIGIBLE', CURRENT_TIMESTAMP, true)", p + "-attendee", tenantId, p + "-event", p + "-student", "Person-" + p);
+        ids.put("attendee", p + "-attendee");
+        jdbcTemplate.update("INSERT INTO club_event_setting (id, version, tenant_id, retention_days, waiting_months, youth_age, youth_vote) VALUES (?, 0, ?, 30, 6, 18, 'JOINT')", p + "-event-setting", tenantId);
         jdbcTemplate.update("INSERT INTO club_event_voting_status (setting_id, name) VALUES (?, ?)", p + "-event-setting", "Status " + p);
         jdbcTemplate.update("INSERT INTO request (id, version, tenant_id, headline, description, type, status, author_user_id, author_name, created_at) "
                 + "VALUES (?, 0, ?, ?, 'x', 'BUG', 'OPEN', ?, 'Paul', CURRENT_TIMESTAMP)", p + "-request", tenantId, "Wish " + p, p + "-user");

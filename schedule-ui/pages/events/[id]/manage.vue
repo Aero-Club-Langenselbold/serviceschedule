@@ -1,6 +1,7 @@
 <template>
   <AppPage :title="event?.name ?? $t('events.manageTitle')" :description="description" :error-message="errorMessage" width="md" back="/events" :back-label="$t('events.title')">
     <template v-if="event" #actions>
+      <UButton v-if="event.status !== 'DRAFT'" :to="`/events/${event.id}`" color="neutral" variant="outline" icon="i-lucide-eye" :label="$t('events.memberView')" data-member-view />
       <UButton v-if="event.status !== 'ENDED'" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('common.edit')" data-edit-event @click="formOpen = true" />
       <ConfirmationDialog
         v-if="event.status !== 'RUNNING'" variant="outline" color="error" icon="i-lucide-trash-2" :loading="deleting" :button-label="$t('common.delete')" button-class=""
@@ -21,8 +22,8 @@
           <div class="text-sm text-muted">
             <p>{{ $t(`events.statusHint.${event.status}`) }}</p>
             <p v-if="event.management.startedAt" class="mt-1" data-event-times>
-              {{ $t('events.startedAt', { time: formatTimestamp(event.management.startedAt) }) }}<template v-if="event.management.endedAt">
-                · {{ $t('events.endedAt', { time: formatTimestamp(event.management.endedAt) }) }}</template>
+              {{ $t('events.startedAt', { time: formatInstant(event.management.startedAt) }) }}<template v-if="event.management.endedAt">
+                · {{ $t('events.endedAt', { time: formatInstant(event.management.endedAt) }) }}</template>
             </p>
           </div>
           <UButton v-if="step" :icon="step.icon" :label="$t(`events.steps.${step.action}.button`)" class="shrink-0" data-event-step @click="stepOpen = true" />
@@ -41,6 +42,10 @@
           </template>
         </UAlert>
       </template>
+
+      <EventJoinCode v-if="event.status !== 'ENDED'" :event="event" @saved="event = $event" />
+      <EventAttendance ref="attendance" :event="event" />
+      <p v-if="delayed && event.status === 'RUNNING'" class="text-sm text-muted" data-delayed>{{ $t('events.delayed') }}</p>
 
       <section class="rounded-xl border border-default bg-default p-4" data-event-details>
         <h2 class="text-lg font-semibold text-highlighted">{{ $t('events.details') }}</h2>
@@ -83,11 +88,11 @@
 <script lang="ts" setup>
 import type { EventDetail } from '~/types/event'
 
-/** Management of one event: its way from draft to end, details and what the minutes need; for event administrators. */
-const { t, locale } = useI18n()
+/** Management of one event: its way from draft to end, code, attendance, details and what the minutes need. Follows the event live; for event administrators. */
+const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
-const { statusLabel, formatPeriod } = useEvents()
+const { statusLabel, formatPeriod, formatInstant } = useEvents()
 
 definePageMeta({
   help: 'events/manage',
@@ -102,10 +107,10 @@ const formOpen = ref(false)
 const stepOpen = ref(false)
 const stepping = ref(false)
 const deleting = ref(false)
+const attendance = ref<{ load: () => Promise<void> } | null>(null)
 const minutes = ref<{ saveIfDirty: () => Promise<boolean> } | null>(null)
 
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
-const formatTimestamp = (instant: string) => new Date(instant).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 
 const quorum = computed(() => {
   const { quorumType, quorumValue, quorum: needed } = event.value!.management!
@@ -126,8 +131,10 @@ const step = computed(() => {
 const load = async () => {
   const { data, error } = await useAPI<EventDetail>(path, { method: 'GET' })
   if (error.value || !data.value) {
-    errorMessage.value = t(error.value?.statusCode === 404 ? 'events.notFound' : 'events.loadError')
-    if (error.value?.statusCode === 404) event.value = null
+    const gone = error.value?.statusCode === 404
+    // what is shown stays while the network is away for a moment, with everything typed in
+    if (gone) event.value = null
+    if (gone || !event.value) errorMessage.value = t(gone ? 'events.notFound' : 'events.loadError')
     return
   }
   errorMessage.value = null
@@ -172,5 +179,23 @@ const remove = async () => {
   await navigateTo('/events')
 }
 
-onMounted(load)
+// many may join within a moment: one request at a time is enough
+let pending: ReturnType<typeof setTimeout> | undefined
+let eventToo = false
+const refresh = (event: boolean) => {
+  eventToo ||= event
+  pending ??= setTimeout(() => {
+    pending = undefined
+    attendance.value?.load()
+    if (eventToo) load()
+    eventToo = false
+  }, 500)
+}
+const { delayed, open } = useLiveChannel(`${path}/stream`, { refresh: () => refresh(true), onSignal: name => refresh(name === 'event') })
+onBeforeUnmount(() => clearTimeout(pending))
+
+onMounted(async () => {
+  await load()
+  if (event.value && event.value.status !== 'ENDED') open()
+})
 </script>

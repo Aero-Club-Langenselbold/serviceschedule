@@ -68,10 +68,19 @@ public final class VotingRights {
         return youthAge != null && member.getDateOfBirth() != null && member.getAgeAtDate(day) < youthAge;
     }
 
+    /** The rules give the youth one vote together. */
+    public boolean youthVotesTogether() {
+        return youthAge != null && youthVote == YouthVote.JOINT;
+    }
+
+    /** The youth has one vote together, as long as anybody belongs to it on that day. */
+    public boolean hasYouthVote(Collection<Participant> members, LocalDate day) {
+        return youthVotesTogether() && members.stream().anyMatch(member -> isYouth(member, day));
+    }
+
     /** The votes there are on a day, the base of the quorum: every member who may vote and one for the whole youth. */
     public int votes(Collection<Participant> members, LocalDate day) {
         int votes = (int) members.stream().filter(member -> of(member, day).eligible()).count();
-        boolean jointVote = youthVote == YouthVote.JOINT && members.stream().anyMatch(member -> isYouth(member, day));
-        return jointVote ? votes + 1 : votes;
+        return hasYouthVote(members, day) ? votes + 1 : votes;
     }
 }

@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.orm.jpa.EntityManagerFactoryUtils;
 import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -101,9 +102,28 @@ public class LiveChannels {
                 .body(emitter);
     }
 
-    /** Sends a signal to every open channel of a topic of the current club. Inside a transaction only after the commit, else the pages ask too early. */
+    /** Sends a signal to every open channel of a topic of the current club. Inside a transaction use {@link #sendAfterCommit}, else the pages ask too early. */
     public void send(String topicName, String signal, String data) {
-        channels.getOrDefault(new Topic(TenantContext.current(), topicName), Set.of()).forEach(signals -> signals.add(new Signal(signal, data)));
+        send(new Topic(TenantContext.current(), topicName), new Signal(signal, data));
+    }
+
+    /** Sends the signal once the running transaction is committed, never if it fails; without one at once. */
+    public void sendAfterCommit(String topicName, String signal, String data) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            send(topicName, signal, data);
+            return;
+        }
+        Topic topic = new Topic(TenantContext.current(), topicName);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                send(topic, new Signal(signal, data));
+            }
+        });
+    }
+
+    private void send(Topic topic, Signal signal) {
+        channels.getOrDefault(topic, Set.of()).forEach(signals -> signals.add(signal));
     }
 
     /** The server waits for running requests when it stops, so the channels must not stay open. */

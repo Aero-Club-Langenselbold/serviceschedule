@@ -128,7 +128,7 @@ const vfClubs = computed(() => clubs.value.filter(club => club.vfLogin))
 const localClubs = computed(() => clubs.value.filter(club => !club.vfLogin))
 
 // the club to start with: the one changing to from another club (needs its own sign in), else the last one of the device
-const preferredClub = clubs.value.find(club => club.id === route.query.club) ?? clubs.value.find(club => club.id === lastClub())
+const preferredClub = clubs.value.find(club => club.id === wantedClub(route.query)) ?? clubs.value.find(club => club.id === lastClub())
 const vfClub = ref<string | undefined>(preferredClub?.vfLogin ? preferredClub.id : vfClubs.value.length === 1 ? vfClubs.value[0]!.id : undefined)
 const kioskClub = ref<string | undefined>(preferredClub?.id)
 
@@ -187,14 +187,14 @@ const signIn = async (club?: string) => {
   loginError.value = null
   try {
     let found = await login(credentials, club)
-    const last = found?.find(choice => choice.id === lastClub())
+    const last = found?.find(choice => choice.id === wantedClub(route.query)) ?? found?.find(choice => choice.id === lastClub())
     if (last) {
       found = await login(credentials, last.id)
     }
     if (found) {
       choices.value = found
     } else if (isLoggedIn.value) {
-      await navigateTo(afterSignIn(route.query))
+      await navigateTo(afterSignIn(route.query), { replace: true })
     }
   } catch (error) {
     console.error('Login error:', error)
@@ -246,7 +246,7 @@ const onKioskSubmit = async () => {
   try {
     await loginKiosk({ username: kioskCredentials.username.trim(), pin: pinValue.value }, several.value ? kioskClub.value : undefined)
     // the start page of the operation (winch book, checklists or workshop schedule) or the page that asked for the sign in
-    await navigateTo(afterSignIn(route.query))
+    await navigateTo(afterSignIn(route.query), { replace: true })
   } catch (error) {
     loginError.value = error instanceof KioskLoginError && error.reason === 'locked' ? t('login.kiosk.locked') : t('login.kiosk.invalid')
     pin.value = []

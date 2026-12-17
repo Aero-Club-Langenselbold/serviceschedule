@@ -61,18 +61,28 @@ const reset = () => {
   loaded = JSON.stringify(form.value)
   dirty.value = false
 }
-watch(() => props.event, () => {
+// The event these details were read from. The page follows it live: once somebody else changed them while something is typed
+// in here, the former version stays, so that saving reports the conflict instead of overwriting them.
+let base = props.event
+let warned = false
+watch(() => props.event, (event) => {
+  const untouched = JSON.stringify(minutesOf(event)) === JSON.stringify(minutesOf(base))
+  if (!dirty.value || locked.value || untouched || warned) base = event
+  warned = false
   if (!dirty.value || locked.value) reset()
 })
 
 const save = async () => {
   saving.value = true
-  const { data, error } = await useAPI<EventDetail>(`/events/${props.event.id}`, { method: 'PUT', body: { ...eventInput(props.event), ...form.value } })
+  const { data, error } = await useAPI<EventDetail>(`/events/${props.event.id}`, { method: 'PUT', body: { ...eventInput(base), ...form.value } })
   saving.value = false
   if (error.value || !data.value) {
     const conflict = error.value?.statusCode === 409
     toast.add({ title: t(conflict ? 'events.conflictReloaded' : 'events.saveError'), icon: 'i-lucide-bomb', color: 'error' })
-    if (conflict) emit('conflict')
+    if (conflict) {
+      warned = true
+      emit('conflict')
+    }
     return false
   }
   dirty.value = false

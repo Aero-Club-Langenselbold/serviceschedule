@@ -33,7 +33,7 @@ describe('admin sign in', () => {
     // neither Vereinsflieger nor the security question is involved
     expect(calls().some(call => call.url === '/auth/login-options' || call.url === '/auth/signin')).toBe(false)
     expect(useUserStore().isAdmin).toBe(true)
-    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: false })
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
   it('leads back to the page that asked for the sign in', async () => {
@@ -44,7 +44,7 @@ describe('admin sign in', () => {
     await page.find('input[data-admin-code]').setValue('123456')
     await page.find('form').trigger('submit')
     await flushPromises()
-    expect(mockNavigateTo).toHaveBeenCalledWith('/users/list', { replace: false })
+    expect(mockNavigateTo).toHaveBeenCalledWith('/users/list', { replace: true })
   })
 
   it.each([

@@ -28,6 +28,8 @@ type EventManagement = EventMinutes & {
   version: number
   description: string | null
   joinMode: JoinMode
+  /** null once the event has ended */
+  joinCode: string | null
   quorumType: QuorumType | null
   quorumValue: number | null
   /** votes there are on the day of the event */
@@ -40,8 +42,56 @@ type EventManagement = EventMinutes & {
   noPrivacyUrl: boolean
 }
 
-/** management: only for event administrators */
-type EventDetail = EventSummary & { management: EventManagement | null }
+/** Why a member may vote or not (backend: VotingRights). */
+type VotingReason = 'ELIGIBLE' | 'YOUTH' | 'STATUS' | 'NO_ENTRY_DATE' | 'WAITING'
+
+/** What participants see, also after they left or the event ended. */
+type Participation = {
+  joinedAt: string
+  leftAt: string | null
+  description: string | null
+  present: number
+  votingReason: VotingReason
+  /** only for WAITING */
+  eligibleFrom: string | null
+  /** JOINT: the youth has one vote together */
+  youthVote: YouthVote
+  youthRepresentative: string | null
+  representsYouth: boolean
+}
+
+/** joinFromList: also without code. participation: only for participants, management: only for event administrators */
+type EventDetail = EventSummary & { joinFromList: boolean, participation: Participation | null, management: EventManagement | null }
+
+type Attendee = {
+  id: string
+  name: string
+  memberStatus: string | null
+  votingReason: VotingReason
+  eligibleFrom: string | null
+  joinedAt: string
+  /** null: present */
+  leftAt: string | null
+  /** with an own device, else entered by an event administrator */
+  selfJoined: boolean
+  addedBy: string | null
+  representsYouth: boolean
+}
+
+type Attendance = {
+  attendees: Attendee[]
+  present: number
+  /** of the votes there are */
+  presentVotes: number
+  votes: number
+  quorum: number | null
+  /** one of the votes belongs to the youth together */
+  youthVote: boolean
+  youthRepresentative: { id: string, name: string, present: boolean } | null
+}
+
+/** A member to enter or to represent the youth. */
+type EventCandidate = { id: string, name: string, memberStatus: string | null, present: boolean }
 
 type EventInput = EventMinutes & Pick<EventSummary, 'name' | 'startsAt' | 'endsAt' | 'location'>
   & Pick<EventManagement, 'description' | 'joinMode' | 'quorumType' | 'quorumValue'> & { version: number | null }
@@ -61,4 +111,4 @@ type EventSettings = {
 
 type EventSettingsSection = 'voting' | 'eventData'
 
-export type { EventStatus, JoinMode, QuorumType, YouthVote, EventSummary, EventMinutes, EventManagement, EventDetail, EventInput, VotingStatus, EventSettings, EventSettingsSection }
+export type { EventStatus, JoinMode, QuorumType, YouthVote, EventSummary, EventMinutes, EventManagement, EventDetail, EventInput, VotingStatus, EventSettings, EventSettingsSection, VotingReason, Participation, Attendee, Attendance, EventCandidate }

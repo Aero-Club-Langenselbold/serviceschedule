@@ -66,7 +66,7 @@ describe('login page', () => {
     await page.find('[data-club="t2"]').trigger('click')
     await flushPromises()
     expect(calls('/auth/signin').at(-1)!.options).toMatchObject({ query: { tenant: 't2' }, body: { username: 'several@example.org', password: 'secret' } })
-    expect(mockNavigateTo).toHaveBeenCalledWith('/')
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
   it('opens the last club of the device without asking', async () => {
@@ -75,7 +75,7 @@ describe('login page', () => {
     const page = await mountSuspended(Login, { route: '/login' })
     await submit(page, 'several@example.org')
     expect(calls('/auth/signin').map(call => call.options.query?.tenant)).toEqual([undefined, 't2'])
-    expect(mockNavigateTo).toHaveBeenCalledWith('/')
+    expect(mockNavigateTo).toHaveBeenCalledWith('/', { replace: true })
   })
 
   it('leads to the clubs with Vereinsflieger and asks the question of the chosen one', async () => {

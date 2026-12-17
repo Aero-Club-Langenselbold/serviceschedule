@@ -72,3 +72,9 @@ INSERT INTO club_event (id, version, name, starts_at, ends_at, status, quorum_ty
     ('ev-1', 0, 'Jahreshauptversammlung', '2027-03-05 19:00:00', '2027-03-05 22:00:00', 'PLANNED', 'PERCENT', 25, now());
 INSERT INTO club_event_setting (id, version, retention_days, waiting_months, youth_age) VALUES ('evs-1', 0, NULL, 6, 18);
 INSERT INTO club_event_voting_status (setting_id, name) VALUES ('evs-1', 'Aktiv');
+
+-- V4.18: the youth is represented, one attendee joined and one was entered
+UPDATE club_event SET join_code = 'ABCD2345', youth_representative_id = (SELECT min(id) FROM participant) WHERE id = 'ev-1';
+INSERT INTO club_event_attendee (id, version, event_id, participant_id, name, voting_reason, joined_at, self_joined) VALUES
+    ('att-1', 0, 'ev-1', (SELECT min(id) FROM participant), 'Muster, Max', 'ELIGIBLE', now(), true),
+    ('att-2', 0, 'ev-1', NULL, 'Ehemalig, Eva', 'STATUS', now(), false);

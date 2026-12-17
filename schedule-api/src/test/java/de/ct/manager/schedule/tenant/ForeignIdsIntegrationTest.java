@@ -190,9 +190,15 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("GET /events/{id}", null, "event");
         path("PUT /events/{id}", EVENT, "event");
         path("DELETE /events/{id}", null, "event");
-        for (String action : List.of("publish", "start", "end")) {
+        for (String action : List.of("publish", "start", "end", "code", "join", "leave", "attendees/recheck")) {
             path("POST /events/{id}/" + action, null, "event");
         }
+        path("GET /events/{id}/stream", null, "event");
+        path("GET /events/{id}/attendees", null, "event");
+        path("GET /events/{id}/candidates", null, "event");
+        path("POST /events/{id}/attendees", "{\"participantId\":\"x\"}", "event");
+        path("PUT /events/{id}/attendees/{attendeeId}/left", "{\"left\":true}", "event", "attendee");
+        path("PUT /events/{id}/youth-representative", "{}", "event");
     }
 
     /** Requests about the own club with one id of another one: {@code <kind>} is an own id, {@code >kind<} the foreign one. */
@@ -260,6 +266,9 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "DELETE", "maintenance/tasks/<task>/materials/>taskMaterial<", null },
             new String[] { "DELETE", "maintenance/defects/<defect>/comments/>defectComment<", null },
             new String[] { "DELETE", "maintenance/defects/<defect>/materials/>defectMaterial<", null },
+            new String[] { "PUT", "events/<event>/attendees/>attendee</left", "{\"left\":true}" },
+            new String[] { "POST", "events/<event>/attendees", "{\"participantId\":\">student<\"}" },
+            new String[] { "PUT", "events/<event>/youth-representative", "{\"participantId\":\">student<\"}" },
             new String[] { "PUT", "operations/checklists/<checklist>/items/>checklistItem<", "{\"result\":\"OK\"}" });
 
     /** Ids of parts saved along with an own record: a foreign one is never touched nor taken over, the answer is the one for an unknown id. */

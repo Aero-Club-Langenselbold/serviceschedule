@@ -49,6 +49,8 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             "/public/tenants", "/public/tenants/{slug}/branding", "/public/tenants/{slug}/branding/logo", "/public/tenants/{slug}/branding/favicon",
             // the public holidays are the same for all
             "/settings/states/{countryId}",
+            // only signals, and the answer takes minutes (EventAttendanceIntegrationTest)
+            "/events/{id}/stream",
             // the bug list belongs to the platform; the authors only get their own entries (RequestIntegrationTest)
             "/request/fetch/{id}", "/request/{requestId}/comments");
 
@@ -60,6 +62,7 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             "/maintenance/logbook?from=2020-01-01&to=2030-12-31", "/maintenance/logbook?kind=REPAIR&size=1",
             "/maintenance/defects?aircraftId=<aircraft>", "/maintenance/workshop?aircraftId=<aircraft>",
             "/operations/checklists?search=D-9999", "/operations/checklists?from=2020-01-01&to=2030-12-31",
+            "/events/<event>/candidates?search=person",
             "/alarm/page?rfidId=KEY", "/alarm/page?from=2020-01-01T00:00:00&to=2030-12-31T00:00:00",
             "/tenant/current/audit-log?requests=true",
             "/statistics/winch?from=2025-01-01&to=2030-12-31", "/statistics/checklists?from=2025-01-01&to=2030-12-31",

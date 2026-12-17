@@ -4,19 +4,33 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.OptimisticLock;
 
+import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
-/** An event of the club, e.g. a general meeting. */
+/**
+ * An event of the club, e.g. a general meeting. What changes along with the attendance is left out of the optimistic
+ * locking, so nobody editing the event gets a conflict when a member joins; therefore only changed columns are written.
+ */
 @Entity
-@Table(name = "club_event")
+@DynamicUpdate
+@Table(name = "club_event", uniqueConstraints = @UniqueConstraint(name = "club_event_join_code_unique", columnNames = { "tenant_id", "join_code" }))
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class ClubEvent extends AbstractTenantEntity {
@@ -54,6 +68,19 @@ public class ClubEvent extends AbstractTenantEntity {
     @ColumnDefault("'CODE'")
     @Column(name = "join_mode", length = 10, nullable = false)
     private JoinMode joinMode = JoinMode.CODE;
+
+    /** See {@link JoinCode}; {@code null} once the event has ended. */
+    @Column(name = "join_code", length = JoinCode.LENGTH)
+    private String joinCode;
+
+    /** Casts the common vote of the youth; any member, also a grown-up one. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "youth_representative_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @OptimisticLock(excluded = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Participant youthRepresentative;
 
     /** {@code null}, as {@link #quorumValue}: the event has no quorum. */
     @Enumerated(EnumType.STRING)
@@ -96,6 +123,7 @@ public class ClubEvent extends AbstractTenantEntity {
     private Instant endedAt;
 
     /** The last change, for the deletion of events that were never ended. */
+    @OptimisticLock(excluded = true)
     @Column(name = "last_activity_at", nullable = false)
     private Instant lastActivityAt = Instant.now();
 }

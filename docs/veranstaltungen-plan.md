@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-16. **Status: Phase 0 bis 2 umgesetzt, als Nächstes Phase 3.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-17. **Status: Phase 0 bis 3 umgesetzt, als Nächstes Phase 4.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -295,7 +295,7 @@ Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf d
 **Fertig, wenn** Mitglieder veröffentlichte Veranstaltungen mit Name, Termin und Ort sehen, aber keine Entwürfe.
 
 **Umgesetzt (2026-12-16)**, Migrationen `V4.16` und `V4.17` (Row Level Security). Für die nächsten Phasen offen:
-- Tests nach Phase 3 nachholen: `pnpm test` und `pnpm test:e2e` vollständig. Der e2e-Lauf wurde nach etwa 560 von 1312 Tests abgebrochen; die zwei gefundenen Fehler lagen in den Tests (`events.spec.ts`, `navigation.spec.ts`) und sind korrigiert, aber nicht erneut gelaufen
+- Tests nach Phase 3 nachgeholt: `pnpm test` und `pnpm test:e2e` vollständig. Der Lauf fand noch, dass die Anmeldeseite samt Code im Verlauf des Browsers blieb; sie wird jetzt durch die Zielseite ersetzt
 - Phase 3: Beitrittscode, Jugendvertretung und die Seite `/events/<id>` für Mitglieder; die Karten der Liste führen bisher nur Veranstaltungs-Admins weiter. `VotingRights` liefert die Begründung schon mit
 - Phase 4: Beenden muss offene Abstimmungen schließen
 - Phase 5: Die Löschfrist wird gespeichert, aber noch nichts gelöscht (steht so in der Hilfe); Spalten für Download und Verzicht auf das Protokoll
@@ -306,6 +306,11 @@ Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf d
 - Anwesende eintragen, als gegangen markieren, Jugendvertretung festlegen
 
 **Fertig, wenn** ein abgemeldetes Mitglied den QR-Code scannt, sich anmeldet und danach auf der Liste steht, und ein Mitglied einen Tag vor Ablauf der Wartezeit noch nicht, am Tag selbst aber stimmberechtigt ist.
+
+**Umgesetzt (2026-12-17)**, Migrationen `V4.18` und `V4.19` (Row Level Security). Für die nächsten Phasen offen:
+- Phase 4: Stimmrecht neu prüfen, Vertretung der Jugend wechseln und Beenden müssen bei offener Abstimmung `409` antworten (bisher gibt es keine). Meldet sich ein Eingetragener während einer offenen Abstimmung selbst an, darf das erst ab der nächsten gelten; bisher gilt es sofort
+- Phase 4: neue Signale für Abstimmungen in `EventChannels`, auch dort ohne Inhalt
+- Eine irrtümlich eingetragene Person lässt sich nur als gegangen markieren, nicht von der Liste entfernen. Vor Phase 5 entscheiden, weil sie sonst im Protokoll steht
 
 ### Phase 4: Abstimmungen
 - 4a: Ja/Nein/Enthaltung, öffentlich und anonym, Entwürfe, Zeitlimit, Ergebnisse
@@ -360,3 +365,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Phase 0: Ergebnisse eingetragen; fünftes Risiko (Modulprüfung am Kanalende) gefunden und behoben; ein Branch `events` für alle Phasen |
 | 2026-12-16 | Produktion gemessen: Live-Kanal funktioniert. Phase 1 umgesetzt |
 | 2026-12-16 | Phase 2 umgesetzt. Abweichungen: Spalten für Code, Jugendvertretung und Protokoll-Download kommen mit den Phasen, die sie brauchen. Eine laufende Veranstaltung lässt sich nicht löschen, sie muss erst beendet werden. Veröffentlichen, Starten und Beenden lassen sich nicht zurücknehmen |
+| 2026-12-17 | Phase 3 umgesetzt. Abweichungen: Der QR-Code öffnet den Beitritt mit ausgefülltem Code, beigetreten wird mit einem Tippen, weil davor die Datenschutzhinweise verlinkt sein müssen (`GET /events/join`). Drei Live-Kanäle statt zwei (Mitglied, Teilnehmer, Admin); die Zahl der Anwesenden steht im Signal, damit nicht jedes Gerät bei jedem Beitritt nachlädt. QR-Code nur als PNG zum Herunterladen. Der Beitrittscode wird beim Anlegen vergeben und beim Beenden gelöscht |
