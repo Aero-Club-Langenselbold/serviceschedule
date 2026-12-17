@@ -8,6 +8,8 @@ modules: EVENTS
 ---
 ## Veranstaltungen finden {#open}
 
+![Die Veranstaltungen](events.png)
+
 Unter [{{t:nav.events}}](/events) stehen alle Veranstaltungen mit Name, Termin und Ort: zuerst die laufenden, dann die geplanten und unten die vergangenen. Tippe auf den Namen, um eine zu öffnen.
 
 ## Beitreten {#join}
@@ -29,6 +31,8 @@ Du siehst die Beschreibung, wie viele anwesend sind und ob du stimmberechtigt bi
 
 ## Abstimmen {#vote}
 
+![Eine offene Abstimmung auf dem Smartphone](event-vote.png)
+
 Sobald eine Abstimmung geöffnet wird, erscheint sie von selbst auf der Seite der Veranstaltung. Bei einem Zeitlimit läuft dort die Zeit ab.
 
 - **{{t:events.polls.type.PUBLIC}}:** Tippe auf deine Antwort, sie ist sofort gespeichert. Bis zum Schließen kannst du sie ändern. Danach sehen alle Teilnehmer, wer wie gestimmt hat.
@@ -38,7 +42,7 @@ Sobald eine Abstimmung geöffnet wird, erscheint sie von selbst auf der Seite de
 
 Das Ergebnis erscheint nach dem Schließen. Stimmen auch Anwesende ohne Smartphone ab, kommt es erst, wenn ihre Stimmen eingetragen sind. Die Prozentwerte zählen Enthaltungen nicht mit.
 
-> Auch eine anonyme Abstimmung verrät manches: Stimmen alle gleich oder nur sehr wenige ab, lässt sich auf einzelne Stimmen schließen.
+> Auch eine anonyme Abstimmung verrät manches: Stimmen alle gleich oder nur sehr wenige ab, lässt sich auf einzelne Stimmen schließen. Wo sonst noch Grenzen liegen, steht in der [Checkliste für Vereine](help:events/club-checklist#secret).
 
 Nach dem Ende können nur die Teilnehmer die Einzelheiten noch ansehen.
 

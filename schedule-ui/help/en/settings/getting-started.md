@@ -84,7 +84,10 @@ Set the [password of the alarm system](help:settings/administration#common) and 
 
 ### {{t:settings.club.moduleNames.EVENTS}} {#events}
 
-Choose in the [settings of the events](help:events/settings#voting) which member statuses may vote according to your bylaws, otherwise nobody has the right to vote. Also enter the address of your privacy notice there.
+1. Go through the [checklist for clubs](help:events/club-checklist): bylaws, invitation, data protection.
+2. Choose in the [settings of the events](help:events/settings#voting) which member statuses may vote according to your bylaws, otherwise nobody has the right to vote. Also enter the address of your privacy notice there.
+3. Give the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} to everybody who chairs or prepares meetings.
+4. Do a [trial run](help:events/club-checklist#trial) without binding resolutions.
 
 ### Ready to use {#nothing-to-do}
 

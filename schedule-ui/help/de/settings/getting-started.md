@@ -84,7 +84,10 @@ Lege das [Passwort der Alarmanlage](help:settings/administration#common) fest un
 
 ### {{t:settings.club.moduleNames.EVENTS}} {#events}
 
-Lege in den [Einstellungen der Veranstaltungen](help:events/settings#voting) fest, welche Mitgliedsstatus laut Satzung abstimmen dürfen, sonst ist niemand stimmberechtigt. Trage dort auch die Adresse eurer Datenschutzhinweise ein.
+1. Geh die [Checkliste für Vereine](help:events/club-checklist) durch: Satzung, Einladung, Datenschutz.
+2. Lege in den [Einstellungen der Veranstaltungen](help:events/settings#voting) fest, welche Mitgliedsstatus laut Satzung abstimmen dürfen, sonst ist niemand stimmberechtigt. Trage dort auch die Adresse eurer Datenschutzhinweise ein.
+3. Gib das Recht {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} an alle, die Versammlungen leiten oder vorbereiten.
+4. Macht einen [Probelauf](help:events/club-checklist#trial) ohne bindende Beschlüsse.
 
 ### Läuft von selbst {#nothing-to-do}
 

@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-17. **Status: Phase 0 bis 6 umgesetzt, als Nächstes Phase 7.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-17. **Status: Phase 0 bis 7 umgesetzt. Offen ist nur noch der Probelauf im Verein, erst danach wird das Modul eingeschaltet.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -289,7 +289,7 @@ Für Phase 3: `EventSource` kann das Token nicht mitschicken, deshalb liest die 
 
 **Umgesetzt (2026-12-16)**, Migration `V4.15`.
 
-Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf der Seite und in der Hilfe, dazu den Filter in `help/screenshots/sample-data.ts`, der das Modul aus den Hilfebildern hält.
+*(erledigt in Phase 7)* Vor dem Einschalten entfernen: „im Aufbau“ im Modulschalter, auf der Seite und in der Hilfe, dazu den Filter in `help/screenshots/sample-data.ts`, der das Modul aus den Hilfebildern hält.
 
 ### Phase 2: Veranstaltungen und Einstellungen
 - Anlegen, ändern, veröffentlichen, starten, beenden, löschen; Termin, Ort, Beitrittsart, Beschlussfähigkeit
@@ -374,6 +374,16 @@ Für die nächsten Phasen offen:
 - Hilfe-Thema mit der Checkliste für Vereine aus [Rechtliche Anforderungen](#rechtliche-anforderungen)
 - Probelauf ohne bindende Beschlüsse mit wenigen Mitgliedern, erst danach das Modul für den Verein einschalten
 
+**Umgesetzt (2026-12-18)** bis auf den Probelauf, keine Migration:
+- Durchgängiger Test im Browser (`e2e/events.spec.ts`, „Abnahme: …“, alle vier Browserprofile): Ein Veranstaltungs-Admin legt an, startet und bereitet eine Abstimmung vor, ein Mitglied tritt auf einem zweiten Gerät mit dem Code bei, der Admin trägt jemanden ohne Smartphone ein und legt die Vertretung der Jugend fest, das Mitglied stimmt für sich und die Jugend, die Stimme aus dem Raum wird eingetragen, dann wird beendet und das Protokoll heruntergeladen. Die Oberfläche läuft dabei gegen die nachgebildete API; den Ablauf über die echte API mit dem Inhalt des PDFs prüft `EventProtocolIntegrationTest#testEverythingThatBelongsIntoTheMinutes`
+- Last (`EventLoadPostgresTest`, `-Ppostgres`, Datenbank-Pool wie in Produktion mit 10 Verbindungen, alles über HTTP auf einem Entwicklungsrechner): 200 Teilnehmer treten gleichzeitig bei (3,5 s für alle), öffnen ihren Live-Kanal (1,0 s) und stimmen im selben Augenblick anonym ab. Alle 200 Stimmen zählen, keine wird abgewiesen; zusammen 3,8 s, je Stimme im Mittel 1,8 s, die langsamste 3,8 s. Das Öffnen und Schließen der Abstimmung erreicht alle Kanäle in 0,2 s bzw. 0,06 s. Dass jede anonyme Stimme alle Stimmzettel neu schreibt, ist bei dieser Größe also kein Problem; die Stimmen warten aufeinander, weil jede die Abstimmung sperrt
+- Hilfe: Thema „Checkliste für Vereine“ (`events/club-checklist`) mit den Punkten aus [Rechtliche Anforderungen](#rechtliche-anforderungen), darin die Grenze der anonymen Abstimmung (Vollzugriff auf den Server); „Erste Schritte für neue Vereine“ ergänzt; vier Hilfebilder
+- „im Aufbau“ entfernt. Das Modul bleibt trotzdem aus, bis ein Super-Admin es für einen Verein einschaltet
+
+Offen, nicht mehr Teil der Umsetzung:
+- Probelauf im Verein ohne bindende Beschlüsse, danach das Modul einschalten
+- Die Last durch nginx in Produktion ist nicht gemessen; der Live-Kanal selbst wurde dort in Phase 0 geprüft
+
 ## Tests
 
 Neben den Tests je Phase schlagen diese bestehenden Prüfungen bei neuen Tabellen, Endpunkten oder Seiten an und müssen ergänzt werden:
@@ -404,3 +414,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-17 | Phase 4 umgesetzt, dazu das Entfernen irrtümlich Eingetragener. Abweichungen: Das Feststellen des Ergebnisses ist kein eigener Schritt, sondern geschieht mit dem Eintragen der Stimmen aus dem Raum, ohne solche Stimmen sofort beim Schließen. Signale `polls` für Teilnehmer und Admins, `voted` nur für Admins |
 | 2026-12-17 | Phase 5 umgesetzt. Abweichungen: Laufende Veranstaltungen löscht der Job nie, weil sonst Beschlüsse ohne endgültiges Protokoll verloren gingen; der Plan wollte sie nach Termin und letzter Aktivität löschen. Der Download gilt erst mit einer eigenen Meldung der Seite als erfolgt |
 | 2026-12-18 | Phase 6 umgesetzt. Abweichung: drei Arten von Erinnerungen an die Veranstaltungs-Admins statt einer, alle 14 Tage wiederholt, bis sich jemand kümmert |
+| 2026-12-18 | Phase 7 umgesetzt bis auf den Probelauf im Verein. Last mit 200 Teilnehmern gemessen; der durchgängige Browsertest läuft gegen die nachgebildete API, der Ablauf gegen die echte API ist im Test des Protokolls |

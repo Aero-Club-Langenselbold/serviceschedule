@@ -413,6 +413,9 @@ export class MockApi {
     const poll = polls.find(candidate => candidate.id === id)
     const attendees: any[] = event.attendees ?? []
     const me = attendees.find(attendee => attendee.name === this.caller)
+    // the vote of the youth is kept under "youth"; whoever represents it is a member with the e-mail of the caller
+    const representative = this.state.participants.find(person => person.id === event.youthRepresentative?.id)
+    const forYouth = !!me && representative?.email === this.caller
     const now = () => new Date().toISOString()
     const here = (selfJoined: boolean) => attendees.filter(attendee => !attendee.leftAt && attendee.selfJoined === selfJoined)
     const answer = () => ({ serverTime: now(), polls: polls.filter(candidate => manages || candidate.status !== 'DRAFT').map(({ votes, external, limit, exclusions, version, ...shown }) => {
@@ -425,14 +428,17 @@ export class MockApi {
       return { ...shown,
         own: me && shown.status !== 'DRAFT' ? { blocked: shown.status !== 'OPEN' ? null : exclusions.includes(me.id) ? 'EXCLUDED' : me.leftAt ? 'LEFT' : !me.selfJoined ? 'OUTSIDE' : null,
           voted: !!votes[me.id], optionIds: shown.type === 'PUBLIC' ? votes[me.id] ?? [] : [] } : null,
-        youth: null,
+        youth: forYouth && shown.youthVote && shown.status !== 'DRAFT' ? { blocked: shown.status !== 'OPEN' ? null : me.leftAt ? 'LEFT' : null, voted: !!votes.youth,
+          optionIds: shown.type === 'PUBLIC' ? votes.youth ?? [] : [] } : null,
         result: known ? { entitled: here(true).length + limit, ballots: cast, percentBase: cast - abstentions, externalBallots: shown.type === 'PUBLIC' && external ? external.ballots : null, options: counts, establishedAt: now(), correctedAt: null } : null,
         management: manages ? { version, exclusions, voted: shown.status === 'OPEN' ? ballots.length : null, entitled: shown.status === 'OPEN' ? here(true).length : null,
           external: shown.status === 'DRAFT' ? null : shown.status === 'OPEN' ? here(false).length : limit, quorumVotes: null, quorumNeeded: null } : null }
     }) })
     if (method === 'GET') {
       if (action !== 'votes') return answer()
-      return Object.entries(poll.votes).map(([attendee, optionIds]) => ({ name: attendees.find(({ id }) => id === attendee).name, youth: false, optionIds }))
+      return Object.entries(poll.votes).map(([attendee, optionIds]) => attendee === 'youth'
+        ? { name: representative?.fullname ?? null, youth: true, optionIds }
+        : { name: attendees.find(({ id }) => id === attendee).name, youth: false, optionIds })
     }
     if (id === 'order') {
       polls.sort((a, b) => body.pollIds.indexOf(a.id) - body.pollIds.indexOf(b.id))
@@ -440,8 +446,10 @@ export class MockApi {
     }
     if (id && !poll) return new HttpError(404)
     if (action === 'vote') {
-      if (poll.status !== 'OPEN' || (poll.type === 'ANONYMOUS' && poll.votes[me.id])) return new HttpError(409)
-      poll.votes[me.id] = body.optionIds
+      const key = body.youth ? 'youth' : me.id
+      if (body.youth && !forYouth) return new HttpError(403)
+      if (poll.status !== 'OPEN' || (poll.type === 'ANONYMOUS' && poll.votes[key])) return new HttpError(409)
+      poll.votes[key] = body.optionIds
       return answer()
     }
     if (!action && method !== 'DELETE') {
@@ -454,7 +462,7 @@ export class MockApi {
     }
     if (method === 'DELETE') polls.splice(polls.indexOf(poll), 1)
     if (action === 'exclusions') poll.exclusions = body.attendeeIds
-    if (action === 'open') Object.assign(poll, { status: 'OPEN', openedAt: now(), closesAt: poll.durationSeconds ? new Date(Date.now() + poll.durationSeconds * 1000).toISOString() : null })
+    if (action === 'open') Object.assign(poll, { status: 'OPEN', youthVote: !!event.youthRepresentative, openedAt: now(), closesAt: poll.durationSeconds ? new Date(Date.now() + poll.durationSeconds * 1000).toISOString() : null })
     if (action === 'extend') poll.closesAt = new Date(Date.parse(poll.closesAt) + body.seconds * 1000).toISOString()
     if (action === 'close') Object.assign(poll, { status: 'CLOSED', closedAt: now(), closeReason: 'MANUAL', limit: here(false).length })
     if (action === 'external-votes') poll.external = { ballots: body.ballots, ...Object.fromEntries(body.counts.map((count: any) => [count.optionId, count.votes])) }

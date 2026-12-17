@@ -10,6 +10,8 @@ You find them under [{{t:nav.settings}}](/settings), tab {{t:settings.tabs.event
 
 ## Right to vote {#voting}
 
+![The settings of the events](settings-events.png)
+
 > Your bylaws decide who may vote. The settings only reflect them.
 
 - {{t:settings.events.statuses}}: at first no status is chosen, so nobody may vote.

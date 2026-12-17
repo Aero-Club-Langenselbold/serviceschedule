@@ -2291,7 +2291,7 @@ export default defineI18nLocale(async locale => {
             INVENTORY: 'Consumables and spare parts',
             CHECKLISTS: 'Lists for the start and end of operations',
             WINCH: 'Launches, incidents and winch training',
-            EVENTS: 'Meetings, attendance and votes (being built)',
+            EVENTS: 'Meetings, attendance and votes',
             ALARM: 'Events of the alarm system',
             STATISTICS: 'Evaluations of the areas in use',
             ACHIEVEMENTS: 'Awards for members'

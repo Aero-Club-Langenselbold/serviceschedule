@@ -10,6 +10,8 @@ Du findest sie unter [{{t:nav.settings}}](/settings), Reiter {{t:settings.tabs.e
 
 ## Stimmrecht {#voting}
 
+![Die Einstellungen der Veranstaltungen](settings-events.png)
+
 > Wer abstimmen darf, entscheidet eure Satzung. Die Einstellungen bilden sie nur ab.
 
 - {{t:settings.events.statuses}}: Am Anfang ist kein Status gewählt, also darf niemand abstimmen.

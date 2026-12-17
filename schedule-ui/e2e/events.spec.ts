@@ -1,3 +1,4 @@
+import { sessionFor } from './support/mock-api'
 import { expect, expectLogin, expectPath, test, toast } from './support/test'
 
 test.describe('Veranstaltungen', () => {
@@ -250,5 +251,91 @@ test.describe('Veranstaltungen', () => {
     await expect(poll.locator('[data-voted]')).toHaveText('Deine Stimme ist abgegeben.')
     await expect(poll.getByRole('checkbox')).toHaveCount(0)
     expect(api.state.events[0].polls[0].votes).toEqual({ att1: ['o0', 'o1'] })
+  })
+
+  test('Abnahme: anlegen, beitreten, eintragen, abstimmen (auch im Raum und für die Jugend), beenden, Protokoll', async ({ page, api, loginAs, browser }) => {
+    api.state.eventSettings = { ...api.state.eventSettings, votingStatuses: ['Aktiv'], youthAge: 18, privacyUrl: 'https://verein.de/datenschutz' }
+    const anna = api.state.participants[0]
+    const uta = api.state.participants.find(person => person.email === 'user@example.org')!
+    await loginAs('admin')
+
+    // the event administrator prepares it with a poll
+    await page.goto('/events')
+    await page.locator('[data-add-event]').click()
+    await page.locator('[data-event-name]').fill('Mitgliederversammlung')
+    await page.locator('[data-event-starts]').fill('2027-04-02T18:30')
+    await page.locator('[data-save-event]').click()
+    await expectPath(page, '/events/ev3/manage')
+    await page.locator('[data-add-poll]').click()
+    await page.locator('[data-poll-question]').fill('Soll der Vorstand entlastet werden?')
+    await page.locator('[data-save-poll]').click()
+    for (const button of ['Veröffentlichen', 'Starten']) {
+      await page.locator('[data-event-step]', { hasText: button }).click()
+      await page.locator('[data-confirm-step]').click()
+    }
+    await expect(page.locator('[aria-current="step"]')).toHaveText('Läuft')
+    await expect(page.locator('[data-code]')).toHaveText('NEWC 2345')
+
+    // a member joins with the code on a device of their own
+    const device = await (await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 } })).newPage()
+    await api.install(device)
+    await device.addInitScript(({ user, session }) => {
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('session', JSON.stringify(session))
+    }, sessionFor('user'))
+    await device.goto('/events')
+    await device.locator('[data-join-code]').fill('newc 2345')
+    await device.locator('[data-join-submit]').click()
+    await expectPath(device, '/events/ev3')
+    await expect(device.locator('[data-voting-right]')).toContainText('Du bist stimmberechtigt')
+
+    // somebody without a smartphone is entered, the member also casts the vote of the youth
+    await page.reload()
+    await page.locator('[data-member-search-field]').fill(anna.lastname)
+    await page.locator(`[data-candidate="${anna.id}"] [data-choose-candidate]`).click()
+    await expect(page.locator('[data-attendee]')).toHaveCount(2)
+    await page.locator('[data-choose-youth]').click()
+    await page.getByRole('dialog').locator('[data-member-search-field]').fill(uta.lastname)
+    await page.getByRole('dialog').locator(`[data-candidate="${uta.id}"] [data-choose-candidate]`).click()
+    await expect(page.locator('[data-youth]')).toContainText(uta.fullname)
+
+    const poll = page.locator('[data-poll="poll1"]')
+    await poll.locator('[data-open-poll]').click()
+    await page.locator('[data-confirm-poll]').click()
+    await expect(poll.locator('[data-external-voters]')).toContainText('1 Person')
+
+    await device.reload()
+    const ballot = device.locator('[data-poll="poll1"]')
+    const own = ballot.locator('[data-ballot]:not([data-youth-ballot])')
+    const youth = ballot.locator('[data-youth-ballot]')
+    await own.getByRole('button', { name: 'Ja', exact: true }).click()
+    await expect(own.locator('[data-voted]')).toContainText('Gespeichert: Ja')
+    await youth.getByRole('button', { name: 'Nein' }).click()
+    await expect(youth.locator('[data-voted]')).toContainText('Gespeichert: Nein')
+    expect(api.state.events[2].polls[0].votes).toEqual({ att1: ['o0'], youth: ['o1'] })
+
+    // closed: the vote from the room makes the result
+    await poll.locator('[data-close-poll]').click()
+    await page.locator('[data-confirm-poll]').click()
+    await poll.locator('[data-enter-external]').click()
+    await page.locator('[data-external-option="o0"]').fill('1')
+    await page.locator('[data-save-external]').click()
+    await expect(poll.locator('[data-result="o0"]')).toContainText('66,7 %')
+    await poll.locator('[data-show-names]').click()
+    await expect(poll.locator('[data-names]')).toContainText(`${uta.fullname} (für die Jugend)`)
+
+    await page.locator('[data-event-step]', { hasText: 'Beenden' }).click()
+    await page.locator('[data-confirm-step]').click()
+    await expect(page.locator('[aria-current="step"]')).toHaveText('Beendet')
+    await page.reload()
+    const download = page.waitForEvent('download')
+    await page.locator('[data-protocol-download]').click()
+    expect((await download).suggestedFilename()).toBe('Protokoll-2027-04-02.pdf')
+    await expect(page.locator('[data-protocol-secured]')).toContainText('Heruntergeladen')
+
+    // the member sees the result too
+    await device.reload()
+    await expect(device.locator('[data-poll="poll1"] [data-result="o0"]')).toContainText('66,7 %')
+    await device.context().close()
   })
 })

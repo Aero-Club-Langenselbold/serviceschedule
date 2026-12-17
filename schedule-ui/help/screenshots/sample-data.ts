@@ -22,6 +22,9 @@ const ENGLISH: [string, string][] = [
   ['Jahresnachprüfung', 'Annual inspection'], ['Lackierung', 'Painting'],
   ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Bremsbeläge wechseln', 'Replace the brake pads'],
   ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
+  ['Jahreshauptversammlung', 'Annual general meeting'], ['Vereinsheim', 'Clubhouse'], ['Sommerfest', 'Summer party'], ['1. Begrüßung', '1. Welcome'],
+  ['2. Berichte', '2. Reports'], ['3. Entlastung', '3. Discharge'], ['4. Wahlen', '4. Elections'], ['Soll der Vorstand entlastet werden?', 'Shall the board be discharged?'],
+  ['Wer wird Kassenwart?', 'Who becomes treasurer?'], ['Beitrag um 10 Euro erhöhen?', 'Raise the fee by 10 euros?'], ['datenschutz', 'privacy'],
   ['Fördernd', 'Supporting'], ['Passiv', 'Passive'], ['Aktiv', 'Active'],
 ]
 
@@ -43,8 +46,6 @@ const MARIA = { id: 'u-user', name: 'Muster, Maria' }
 const MEMBERS = [['Clara', 'Claasen', 'Aktiv'], ['David', 'Dorn', 'Aktiv'], ['Emil', 'Ebert', 'Passiv'], ['Greta', 'Graf', 'Aktiv'], ['Hugo', 'Hahn', 'Aktiv']]
 
 function fill(state: MockApi['state']) {
-  // still being built (docs/veranstaltungen-plan.md): in the pictures from phase 7 on
-  state.modules = state.modules.filter(module => module !== 'EVENTS')
   const [anna, ben, maria] = state.participants as any[]
   Object.assign(maria, { firstname: 'Maria', lastname: 'Muster', fullname: 'Maria Muster' })
   state.participants.splice(3, 0, ...MEMBERS.map(([firstname, lastname, memberStatus], index) => ({
@@ -76,12 +77,42 @@ function fill(state: MockApi['state']) {
       checkedBy: position < 2 ? ANNA : null, checkedAt: position < 2 ? `${isoDay(0)}T07:10:00Z` : null, defect: null
     }))
   })
+  fillEvents(state)
   state.winch.defectAircraft = { id: 'w1', label: 'Winde 1 · Winde' }
   state.winch.days[isoDay(0)] = {
     remark: '', remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [MARIA], photos: [],
     launches: { r1: { count: 14, by: MARIA } },
     incidents: [{ id: 'wi1', ropeId: 'r1', typeId: 't2', driver: MARIA, createdAt: `${isoDay(0)}T11:20:00Z`, comment: 'Am Seilende gespleißt' }]
   }
+}
+
+/** A meeting going on tonight: one poll closed, one open, one prepared. */
+function fillEvents(state: MockApi['state']) {
+  const at = (hhmm: string) => new Date(`${isoDay(0)}T${hhmm}:00`).toISOString()
+  const attendee = (id: string, name: string, values: Record<string, unknown> = {}) => ({ id, name, memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', eligibleFrom: null,
+    joinedAt: at('18:5' + id.slice(-1)), leftAt: null, selfJoined: true, addedBy: null, representsYouth: false, ...values })
+  const yesNo = [{ id: 'o0', kind: 'YES', label: null }, { id: 'o1', kind: 'NO', label: null }, { id: 'o2', kind: 'ABSTAIN', label: null }]
+  const poll = { description: null, maxChoices: 1, durationSeconds: null, openedAt: null, closesAt: null, closedAt: null, closeReason: null, votes: {}, external: null, limit: 0,
+    exclusions: [], version: 0, youthVote: true }
+  Object.assign(state.events[0], {
+    status: 'RUNNING', startsAt: `${isoDay(0)}T19:00:00`, endsAt: `${isoDay(0)}T22:00:00`, startedAt: at('18:45'), version: 4,
+    description: '1. Begrüßung\n2. Berichte\n3. Entlastung\n4. Wahlen', chairperson: 'Anna Albers', minuteTaker: 'Ben Becker', dulyConvened: true, agendaAnnounced: true,
+    youthRepresentative: { id: 'p1', name: 'Anna Albers' },
+    attendees: [
+      attendee('att1', 'Muster, Maria'), attendee('att2', 'Albers, Anna', { representsYouth: true }), attendee('att3', 'Claasen, Clara'), attendee('att4', 'Dorn, David'),
+      attendee('att5', 'Ebert, Emil', { memberStatus: 'Passiv', votingReason: 'STATUS' }), attendee('att6', 'Becker, Ben', { selfJoined: false, addedBy: 'Muster, Maria' })
+    ],
+    polls: [
+      { ...poll, id: 'poll1', position: 0, question: 'Soll der Vorstand entlastet werden?', type: 'PUBLIC', answerType: 'YES_NO', options: yesNo, status: 'CLOSED',
+        openedAt: at('19:20'), closedAt: at('19:24'), closeReason: 'MANUAL', limit: 1, external: { ballots: 1, o0: 1 },
+        votes: { att1: ['o0'], att2: ['o0'], att3: ['o0'], att4: ['o2'], youth: ['o1'] } },
+      { ...poll, id: 'poll2', position: 1, question: 'Wer wird Kassenwart?', type: 'ANONYMOUS', answerType: 'CUSTOM', durationSeconds: 300, status: 'OPEN', openedAt: new Date(Date.now() - 60_000).toISOString(),
+        closesAt: new Date(Date.now() + 240_000).toISOString(), votes: { att3: ['o0'], att4: ['o1'] },
+        options: [{ id: 'o0', kind: 'CUSTOM', label: 'Clara Claasen' }, { id: 'o1', kind: 'CUSTOM', label: 'David Dorn' }, { id: 'o2', kind: 'ABSTAIN', label: null }] },
+      { ...poll, id: 'poll3', position: 2, question: 'Beitrag um 10 Euro erhöhen?', type: 'ANONYMOUS', answerType: 'YES_NO', options: yesNo, status: 'DRAFT' }
+    ]
+  })
+  Object.assign(state.eventSettings, { votingStatuses: ['Aktiv'], waitingMonths: 6, youthAge: 18, privacyUrl: 'https://example.org/datenschutz' })
 }
 
 const visits = () => [

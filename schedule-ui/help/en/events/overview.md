@@ -8,6 +8,8 @@ modules: EVENTS
 ---
 ## Finding events {#open}
 
+![The events](events.png)
+
 [{{t:nav.events}}](/events) lists every event with name, time and place: the running ones first, then the planned ones and the past ones at the bottom. Tap a name to open an event.
 
 ## Joining {#join}
@@ -29,6 +31,8 @@ You see the description, how many are present and whether you may vote. If not, 
 
 ## Voting {#vote}
 
+![An open vote on a smartphone](event-vote.png)
+
 As soon as a vote is opened, it appears by itself on the page of the event. With a time limit you see the time run down.
 
 - **{{t:events.polls.type.PUBLIC}}:** tap your answer, it is saved at once. You can change it until the vote is closed. Afterwards all participants see who voted how.
@@ -38,7 +42,7 @@ As soon as a vote is opened, it appears by itself on the page of the event. With
 
 The result appears after closing. If people without a smartphone vote as well, it only appears once their votes are entered. The percentages leave out abstentions.
 
-> Even an anonymous vote gives something away: if everybody votes the same or very few vote, single votes can be worked out.
+> Even an anonymous vote gives something away: if everybody votes the same or very few vote, single votes can be worked out. The [checklist for clubs](help:events/club-checklist#secret) tells where other limits are.
 
 After the end only participants can still see the details.
 

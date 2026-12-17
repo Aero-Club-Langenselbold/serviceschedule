@@ -2291,7 +2291,7 @@ export default defineI18nLocale(async locale => {
             INVENTORY: 'Verbrauchsmaterial und Ersatzteile',
             CHECKLISTS: 'Listen für Beginn und Ende des Betriebs',
             WINCH: 'Starts, Vorfälle und Windenausbildung',
-            EVENTS: 'Versammlungen, Anwesenheit und Abstimmungen (im Aufbau)',
+            EVENTS: 'Versammlungen, Anwesenheit und Abstimmungen',
             ALARM: 'Ereignisse der Alarmanlage',
             STATISTICS: 'Auswertungen der genutzten Bereiche',
             ACHIEVEMENTS: 'Auszeichnungen für Mitglieder'

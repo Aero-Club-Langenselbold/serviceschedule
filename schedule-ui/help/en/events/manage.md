@@ -6,6 +6,8 @@ order: 2
 audience: events
 modules: EVENTS
 ---
+![A running event being managed](event-manage.png)
+
 ## Creating {#create}
 
 Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only title and start are needed. At first it is a draft that only event administrators see.

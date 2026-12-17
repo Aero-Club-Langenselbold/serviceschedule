@@ -6,6 +6,8 @@ order: 2
 audience: events
 modules: EVENTS
 ---
+![Eine laufende Veranstaltung in der Verwaltung](event-manage.png)
+
 ## Anlegen {#create}
 
 Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind nur Name und Beginn. Sie ist erst einmal ein Entwurf, den nur Veranstaltungs-Admins sehen.
