@@ -17,6 +17,7 @@ import de.ct.manager.schedule.event.EventDtos.EventRequest;
 import de.ct.manager.schedule.event.EventDtos.EventSummary;
 import de.ct.manager.schedule.event.EventDtos.Participation;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -37,9 +38,12 @@ public class EventService {
     private final EventChannels channels;
     private final PollClosing polls;
     private final EventRetention retention;
+    private final NotificationService notifications;
 
     public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access,
-            ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls, EventRetention retention) {
+            ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls, EventRetention retention,
+            NotificationService notifications) {
+        this.notifications = notifications;
         this.retention = retention;
         this.polls = polls;
         this.attendees = attendees;
@@ -151,6 +155,7 @@ public class EventService {
             throw conflict("The event has ended");
         }
         apply(event, request);
+        remindAnew(event);
         return save(event, user);
     }
 
@@ -180,7 +185,10 @@ public class EventService {
     /** Members see it from now on. */
     @Transactional
     public EventDetail publish(String id, UserDetailsImpl user) {
-        return save(step(id, EventStatus.DRAFT, EventStatus.PLANNED), user);
+        ClubEvent event = step(id, EventStatus.DRAFT, EventStatus.PLANNED);
+        EventDetail detail = save(event, user);
+        notifications.eventPublished(event, access.currentUser(user));
+        return detail;
     }
 
     /** Members can join from now on. */
@@ -207,6 +215,7 @@ public class EventService {
         event.setFinalVotes(votes);
         event.setEndedAt(Instant.now());
         event.setJoinCode(null);
+        notifications.eventEnded(event);
         return save(event, user);
     }
 
@@ -232,7 +241,14 @@ public class EventService {
             throw conflict("The event is " + event.getStatus());
         }
         event.setStatus(to);
+        remindAnew(event);
         return event;
+    }
+
+    /** Somebody took care of it: the reminders start from the beginning, see {@link EventReminders}. */
+    private void remindAnew(ClubEvent event) {
+        event.setRemindedOn(null);
+        notifications.eventReminderDone(event);
     }
 
     private EventDetail save(ClubEvent event, UserDetailsImpl user) {
@@ -248,6 +264,7 @@ public class EventService {
         ClubEvent event = ended(id);
         if (event.getProtocolSavedAt() == null) {
             event.setProtocolSavedAt(Instant.now());
+            remindAnew(event);
         }
         return save(event, user);
     }
@@ -258,6 +275,7 @@ public class EventService {
         ClubEvent event = ended(id);
         if (event.getProtocolSavedAt() == null && event.getProtocolWaivedAt() == null) {
             event.setProtocolWaivedAt(Instant.now());
+            remindAnew(event);
         }
         return save(event, user);
     }

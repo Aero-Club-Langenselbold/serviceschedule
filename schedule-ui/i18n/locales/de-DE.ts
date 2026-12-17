@@ -2412,7 +2412,12 @@ export default defineI18nLocale(async locale => {
         DEFECT_ASSIGNED: '{actor} hat dir einen Mangel zugewiesen',
         CHECKLIST_SUBMITTED: '{actor} hat eine Checkliste zur Freigabe bestätigt',
         REQUEST_CREATED: '{actor} hat einen neuen Eintrag gemeldet',
-        REQUEST_STATUS_CHANGED: '{actor} hat deinen Eintrag auf „{status}“ gesetzt'
+        REQUEST_STATUS_CHANGED: '{actor} hat deinen Eintrag auf „{status}“ gesetzt',
+        EVENT_PUBLISHED: 'Neue Veranstaltung',
+        EVENT_POLL_OPENED: 'Eine Abstimmung ist offen: Gib deine Stimme ab',
+        EVENT_DELETION_DUE: 'Eine Veranstaltung wird bald gelöscht',
+        EVENT_PROTOCOL_MISSING: 'Das Protokoll einer Veranstaltung ist noch nicht gesichert',
+        EVENT_NOT_ENDED: 'Eine Veranstaltung wurde noch nicht beendet'
       },
       users: {
         title: 'Benutzer',

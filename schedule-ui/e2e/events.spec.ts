@@ -166,6 +166,28 @@ test.describe('Veranstaltungen', () => {
     await expect(page.locator('[data-code]')).toHaveText('WXYZ 6789')
   })
 
+  test('die Glocke führt zur Abstimmung und bei einer Erinnerung zur Verwaltung', async ({ page, api, loginAs }) => {
+    api.state.events[0].status = 'RUNNING'
+    const notification = { createdAt: '2027-03-05T18:10:00Z', read: false, actor: null, defect: null }
+    const event = { id: 'ev1', name: 'Jahreshauptversammlung', startsAt: '2027-03-05T19:00:00' }
+    api.state.notifications = [
+      { ...notification, id: 'n-poll', type: 'EVENT_POLL_OPENED', event: { ...event, question: 'Soll der Vorstand entlastet werden?' } },
+      { ...notification, id: 'n-published', type: 'EVENT_PUBLISHED', event: { ...event, question: null } },
+      { ...notification, id: 'n-forgotten', type: 'EVENT_NOT_ENDED', event: { ...event, question: null } }
+    ]
+    await loginAs('admin')
+    await page.goto('/events')
+    await page.locator('[data-notification-bell]').click()
+    await expect(page.locator('[data-notification="n-published"]')).toContainText('05.03.2027')
+    await expect(page.locator('[data-notification="n-poll"]')).toContainText('Soll der Vorstand entlastet werden?')
+    await page.locator('[data-notification="n-poll"]').click()
+    await expectPath(page, '/events/ev1')
+    expect(api.state.notifications[0].read).toBe(true)
+    await page.locator('[data-notification-bell]').click()
+    await page.locator('[data-notification="n-forgotten"]').click()
+    await expectPath(page, '/events/ev1/manage')
+  })
+
   test('eine Abstimmung vom Entwurf bis zum Ergebnis mit einer Stimme aus dem Raum', async ({ page, api, loginAs }) => {
     const attendee = { memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, addedBy: null, representsYouth: false }
     Object.assign(api.state.events[0], { status: 'RUNNING', attendees: [{ ...attendee, id: 'att1', name: 'admin@example.org', selfJoined: true }, { ...attendee, id: 'att2', name: 'Albers, Anna', selfJoined: false }] })

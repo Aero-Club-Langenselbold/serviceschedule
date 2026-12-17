@@ -38,6 +38,10 @@
                 <span v-if="item.request" class="block truncate text-sm text-default" data-notification-request>
                   {{ $t(`request.type.${item.request.type.toLowerCase()}`) }} · {{ item.request.headline }}
                 </span>
+                <span v-if="item.event" class="block text-sm text-default" data-notification-event>
+                  <span class="block truncate">{{ item.event.name }}</span>
+                  <span class="block truncate">{{ item.event.question ?? formatPeriod({ startsAt: item.event.startsAt, endsAt: null }) }}</span>
+                </span>
                 <span class="block text-xs text-muted">{{ formatWhen(item.createdAt) }}</span>
               </span>
             </button>
@@ -49,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { Notifications, UserNotification } from '~/types/notification'
+import type { NotificationType, Notifications, UserNotification } from '~/types/notification'
 
 /** Notifications of the signed in user next to their name; a click marks one read and jumps to what it is about. */
 const REFRESH_MS = 60_000
@@ -57,6 +61,10 @@ const REFRESH_MS = 60_000
 const route = useRoute()
 const { formatWhen, formatDay } = useMaintenance()
 const { kindLabel } = useOperations()
+const { formatPeriod } = useEvents()
+
+// the others open the page every member sees
+const FOR_EVENT_ADMINS: NotificationType[] = ['EVENT_DELETION_DUE', 'EVENT_PROTOCOL_MISSING', 'EVENT_NOT_ENDED']
 
 const open = ref(false)
 const unreadCount = ref(0)
@@ -87,6 +95,8 @@ const select = async (item: UserNotification) => {
     await navigateTo(`/operations/checklists/${item.checklist.id}`)
   } else if (item.request) {
     await navigateTo({ path: '/request/list', query: { request: item.request.id } })
+  } else if (item.event) {
+    await navigateTo(`/events/${item.event.id}${FOR_EVENT_ADMINS.includes(item.type) ? '/manage' : ''}`)
   }
 }
 

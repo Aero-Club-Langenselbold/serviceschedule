@@ -8,6 +8,7 @@ mockNuxtImport('navigateTo', () => mockNavigateTo)
 
 beforeEach(async () => {
   mockNavigateTo.mockClear()
+  ;(globalThis as any).__notifications = undefined
   await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
 })
 
@@ -70,6 +71,29 @@ it ('Lists a submitted checklist and opens it', async () => {
   document.body.querySelector<HTMLButtonElement>('[data-notification="n2"]')!.click()
   await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenCalledWith('/operations/checklists/c1'))
   wrapper.unmount()
+})
+
+it ('Lists events and opens the page they are about', async () => {
+  const item = (id: string, type: string, question: string | null = null) => ({ id, type, createdAt: '2026-11-10T11:00:00Z', read: true, actor: null, defect: null,
+    event: { id: 'ev1', name: 'Jahreshauptversammlung', startsAt: '2027-03-05T19:00:00', question } })
+  ;(globalThis as any).__notifications = [item('e1', 'EVENT_PUBLISHED'), item('e2', 'EVENT_POLL_OPENED', 'Entlastung des Vorstands?'), item('e3', 'EVENT_DELETION_DUE'),
+    item('e4', 'EVENT_PROTOCOL_MISSING'), item('e5', 'EVENT_NOT_ENDED')]
+  for (const [id, title, line, target] of [
+    ['e1', 'New event', '03/05/2027', '/events/ev1'],
+    ['e2', 'A vote is open', 'JahreshauptversammlungEntlastung des Vorstands?', '/events/ev1'],
+    ['e3', 'will be deleted soon', 'Jahreshauptversammlung', '/events/ev1/manage'],
+    ['e4', 'minutes of an event are not saved', 'Jahreshauptversammlung', '/events/ev1/manage'],
+    ['e5', 'has not been ended', 'Jahreshauptversammlung', '/events/ev1/manage']
+  ] as const) {
+    const wrapper = await mountBell()
+    await openList(wrapper)
+    const button = document.body.querySelector<HTMLButtonElement>(`[data-notification="${id}"]`)!
+    expect(button.textContent).toContain(title)
+    expect(button.querySelector('[data-notification-event]')!.textContent).toContain(line)
+    button.click()
+    await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenLastCalledWith(target))
+    wrapper.unmount()
+  }
 })
 
 it ('Lists new and changed bug reports and feature requests and opens them', async () => {

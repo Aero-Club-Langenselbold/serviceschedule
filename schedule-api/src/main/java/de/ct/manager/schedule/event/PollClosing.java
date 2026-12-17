@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import de.ct.manager.schedule.event.ClubEventPoll.CloseReason;
 import de.ct.manager.schedule.event.ClubEventPoll.Status;
 import de.ct.manager.schedule.event.VoteStore.Voter;
+import de.ct.manager.schedule.notification.NotificationService;
 
 /** Closes polls and counts. The caller holds the locks of the event and of the poll, so no vote comes in between. */
 @Component
@@ -29,8 +30,11 @@ class PollClosing {
     private final ClubEventAttendeeRepository attendees;
     private final VoteStore votes;
     private final EventChannels channels;
+    private final NotificationService notifications;
 
-    PollClosing(ClubEventPollRepository polls, ClubEventAttendeeRepository attendees, VoteStore votes, EventChannels channels) {
+    PollClosing(ClubEventPollRepository polls, ClubEventAttendeeRepository attendees, VoteStore votes, EventChannels channels,
+            NotificationService notifications) {
+        this.notifications = notifications;
         this.polls = polls;
         this.attendees = attendees;
         this.votes = votes;
@@ -89,6 +93,7 @@ class PollClosing {
             establish(poll, 0, Map.of());
         }
         polls.saveAndFlush(poll);
+        notifications.pollClosed(poll);
         channels.polls(poll.getEvent().getId());
     }
 

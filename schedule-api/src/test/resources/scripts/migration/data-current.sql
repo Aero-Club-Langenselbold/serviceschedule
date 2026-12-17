@@ -92,3 +92,8 @@ INSERT INTO club_event_poll_exclusion (poll_id, attendee_id) VALUES ('poll-1', '
 INSERT INTO club_event_public_vote (poll_id, attendee_id, youth, option_id) VALUES ('poll-1', 'att-1', false, 'opt-1');
 INSERT INTO club_event_poll_participation (poll_id, attendee_id, youth) VALUES ('poll-2', 'att-1', false);
 INSERT INTO club_event_ballot (id, poll_id, option_id) VALUES ('ballot-1', 'poll-2', 'opt-2');
+
+-- V4.23: notifications of an event and of a poll
+INSERT INTO user_notification (id, version, user_id, type, event_id, poll_id, created_at, tenant_id) VALUES
+    ('n-event', 0, 'u-member', 'EVENT_PUBLISHED', 'ev-1', NULL, now(), '7e0a0000-0000-4000-8000-000000000001'),
+    ('n-poll', 0, 'u-member', 'EVENT_POLL_OPENED', 'ev-1', 'poll-1', now(), '7e0a0000-0000-4000-8000-000000000001');

@@ -2,6 +2,7 @@ package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import de.ct.manager.schedule.maintenance.DefectStatus;
@@ -26,9 +27,13 @@ public final class NotificationDtos {
     public record RequestRef(String id, String headline, RequestType type, RequestStatus status) {
     }
 
-    /** defect for DEFECT_ASSIGNED, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED. */
+    /** question: only for EVENT_POLL_OPENED. */
+    public record EventRef(String id, String name, LocalDateTime startsAt, String question) {
+    }
+
+    /** defect for DEFECT_ASSIGNED, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED, event for EVENT_*. */
     public record NotificationResponse(String id, NotificationType type, Instant createdAt, boolean read, Person actor, DefectSummary defect,
-            ChecklistRef checklist, RequestRef request) {
+            ChecklistRef checklist, RequestRef request, EventRef event) {
     }
 
     /** The latest notifications of the user and how many of all their notifications are unread. */

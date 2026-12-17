@@ -41,6 +41,8 @@ import de.ct.manager.schedule.event.PollDtos.VoteRequest;
 import de.ct.manager.schedule.event.PollOption.Kind;
 import de.ct.manager.schedule.event.VoteStore.PublicVote;
 import de.ct.manager.schedule.event.VoteStore.Voter;
+import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 
 /**
@@ -63,9 +65,14 @@ public class PollService {
     private final EventService eventService;
     private final AttendanceService attendance;
     private final EventChannels channels;
+    private final NotificationService notifications;
+    private final MaintenanceAccess access;
 
     public PollService(ClubEventPollRepository polls, ClubEventRepository events, ClubEventAttendeeRepository attendees, VoteStore votes, PollClosing closing,
-            EventService eventService, AttendanceService attendance, EventChannels channels) {
+            EventService eventService, AttendanceService attendance, EventChannels channels, NotificationService notifications,
+            MaintenanceAccess access) {
+        this.notifications = notifications;
+        this.access = access;
         this.polls = polls;
         this.events = events;
         this.attendees = attendees;
@@ -284,14 +291,22 @@ public class PollService {
         ClubEventPoll poll = draft(eventId, pollId);
         ClubEvent event = poll.getEvent();
         AttendanceService.requireRunning(event);
-        AttendanceService.Votes present = attendance.votes(event, attendees.findByEventIdOrderByNameAscIdAsc(eventId));
+        List<ClubEventAttendee> all = attendees.findByEventIdOrderByNameAscIdAsc(eventId);
+        AttendanceService.Votes present = attendance.votes(event, all);
         poll.setStatus(Status.OPEN);
         poll.setYouthVote(present.youth());
         poll.setQuorumVotes(present.present());
         poll.setQuorumNeeded(present.quorum());
         poll.setOpenedAt(PollClosing.now());
         poll.setClosesAt(poll.getDurationSeconds() == null ? null : poll.getOpenedAt().plusSeconds(poll.getDurationSeconds()));
-        return changed(poll, user);
+        PollList list = changed(poll, user);
+        notifications.pollOpened(poll, all.stream().filter(attendee -> attendee.getParticipant() != null && votesWithDevice(poll, attendee))
+                .map(attendee -> attendee.getParticipant().getEmail()).toList(), access.currentUser(user));
+        return list;
+    }
+
+    private static boolean votesWithDevice(ClubEventPoll poll, ClubEventAttendee attendee) {
+        return blocked(poll, attendee, false) == null || blocked(poll, attendee, true) == null;
     }
 
     @Transactional

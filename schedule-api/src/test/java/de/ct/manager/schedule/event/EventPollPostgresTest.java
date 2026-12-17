@@ -95,12 +95,16 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
                 .filter(table -> !table.equals("club_event_setting") && !table.equals("club_event_voting_status")).toList();
         Assertions.assertThat(tables).hasSize(8);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isPositive());
+        // of publishing and of the polls, also once it was read
+        Assertions.assertThat(rows("user_notification")).isEqualTo(3);
+        call(HttpMethod.PUT, "notifications/read-all", createHeadersWithToken(UserRole.ROLE_USER), null);
         admin(HttpMethod.POST, "events/" + id + "/end", null);
         String kept = event("CODE");
         admin(HttpMethod.POST, "events/" + id + "/protocol/saved", null);
         jdbcTemplate.update("UPDATE club_event SET ended_at = now() - interval '92 days' WHERE id = ?", id);
         deletion.deleteDueEvents();
         Assertions.assertThat(strings("SELECT id FROM club_event")).containsExactly(kept);
+        Assertions.assertThat(rows("user_notification")).isZero();
         expect(HttpStatus.NO_CONTENT, HttpMethod.DELETE, "events/" + kept, UserRole.ROLE_ADMIN, null);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isZero());
     }

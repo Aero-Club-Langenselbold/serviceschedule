@@ -51,6 +51,10 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query("SELECT u " + MEMBERS_WHERE + " AND m.pending = TRUE) AND LOWER(u.username) = LOWER(:username)")
     Optional<User> findPendingMember(String username);
 
+    /** Without the ones the club added and who have not signed in yet. */
+    @Query("SELECT u " + MEMBERS_WHERE + " AND m.pending = FALSE)")
+    List<User> findSignedInMembers();
+
     /** Without the ones who never signed in, they are no competitors for trophies. */
     @Query("SELECT u.id " + MEMBERS_WHERE + " AND m.pending = FALSE)")
     List<String> findMemberIds();

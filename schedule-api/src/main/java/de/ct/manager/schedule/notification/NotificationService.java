@@ -2,22 +2,29 @@ package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.ct.manager.schedule.event.ClubEvent;
+import de.ct.manager.schedule.event.ClubEventPoll;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.notification.NotificationDtos.ChecklistRef;
 import de.ct.manager.schedule.notification.NotificationDtos.DefectSummary;
+import de.ct.manager.schedule.notification.NotificationDtos.EventRef;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationsResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.RequestRef;
@@ -153,6 +160,64 @@ public class NotificationService {
                 });
     }
 
+    // --- events
+
+    /** What event administrators are reminded of; there is at most one of them per event at a time. */
+    private static final Set<NotificationType> REMINDERS =
+            Set.of(NotificationType.EVENT_DELETION_DUE, NotificationType.EVENT_PROTOCOL_MISSING, NotificationType.EVENT_NOT_ENDED);
+
+    /** Tells every member who signed in before, except whoever published it. */
+    @Transactional
+    public void eventPublished(ClubEvent event, User actor) {
+        notifyAboutEvent(userRepository.findSignedInMembers(), NotificationType.EVENT_PUBLISHED, event, null, actor);
+    }
+
+    /** Once the event is over it is no news any more. */
+    @Transactional
+    public void eventEnded(ClubEvent event) {
+        notificationRepository.deleteUnreadByEvent(event, Set.of(NotificationType.EVENT_PUBLISHED));
+    }
+
+    /** {@code voters}: the e-mail addresses of the participants who can vote with their device. */
+    @Transactional
+    public void pollOpened(ClubEventPoll poll, Collection<String> voters, User actor) {
+        Set<String> addresses = voters.stream().map(address -> address.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        notifyAboutEvent(userRepository.findSignedInMembers().stream().filter(user -> addresses.contains(user.getUsername().toLowerCase(Locale.ROOT))).toList(),
+                NotificationType.EVENT_POLL_OPENED, poll.getEvent(), poll, actor);
+    }
+
+    /** Nobody can vote any more. Deliberately not done when somebody votes: it would tell when they did. */
+    @Transactional
+    public void pollClosed(ClubEventPoll poll) {
+        notificationRepository.deleteUnreadByPoll(poll);
+    }
+
+    /** Replaces the former reminder of this event, also where it was read. */
+    @Transactional
+    public void remindOfEvent(ClubEvent event, NotificationType reminder) {
+        notificationRepository.deleteByEvent(event, REMINDERS);
+        notifyAboutEvent(withAdministrators(userRepository.findMembersWithPermission(UserPermission.PERMISSION_EVENT_MANAGE)), reminder, event, null, null);
+    }
+
+    /** Somebody took care of the event. */
+    @Transactional
+    public void eventReminderDone(ClubEvent event) {
+        notificationRepository.deleteUnreadByEvent(event, REMINDERS);
+    }
+
+    private void notifyAboutEvent(List<User> recipients, NotificationType type, ClubEvent event, ClubEventPoll poll, User actor) {
+        notificationRepository.saveAll(recipients.stream().filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId())).map(user -> {
+            UserNotification notification = new UserNotification();
+            notification.setUser(user);
+            notification.setType(type);
+            notification.setTenantId(currentTenant.id());
+            notification.setEvent(event);
+            notification.setPoll(poll);
+            notification.setActor(actor);
+            return notification;
+        }).toList());
+    }
+
     @Transactional(readOnly = true)
     public NotificationsResponse getNotifications(UserDetailsImpl currentUser) {
         User user = access.currentUser(currentUser);
@@ -198,7 +263,10 @@ public class NotificationService {
         Request request = notification.getRequest();
         RequestRef requestRef = request == null ? null : new RequestRef(request.getId(), request.getHeadline(), request.getType(),
                 notification.getRequestStatus() != null ? notification.getRequestStatus() : request.getStatus());
+        ClubEvent event = notification.getEvent();
+        EventRef eventRef = event == null ? null : new EventRef(event.getId(), event.getName(), event.getStartsAt(),
+                notification.getPoll() == null ? null : notification.getPoll().getQuestion());
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getCreatedAt(), notification.getReadAt() != null,
-                names.of(notification.getActor()), summary, checklistRef, requestRef);
+                names.of(notification.getActor()), summary, checklistRef, requestRef, eventRef);
     }
 }

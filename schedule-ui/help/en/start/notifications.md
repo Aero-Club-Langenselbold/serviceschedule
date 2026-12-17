@@ -9,7 +9,10 @@ audience: member
 
 - A [defect](help:maintenance/defects) was assigned to you.
 - The status of your entry under {{t:nav.requests}} has changed.
+- The club published an [event](help:events/overview).
+- A [vote](help:events/overview#vote) is open in an event you take part in, and you may vote. Once it is closed, the unread notification disappears.
 - For operations administrators and administrators: a [checklist](help:operations/checklist-admin#approve) is waiting for approval.
+- For event administrators and administrators: an event [will be deleted soon](help:events/manage#delete), its minutes are not saved yet or it was never ended.
 - For super administrators: there is a new entry in the bug list.
 
 ## Reading them {#read}

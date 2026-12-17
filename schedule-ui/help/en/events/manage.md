@@ -18,7 +18,7 @@ Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only ti
 
 ## Steps {#steps}
 
-1. {{t:events.steps.publish.button}}: every member sees name, time and place. You can still change the event.
+1. {{t:events.steps.publish.button}}: every member sees name, time and place, and whoever has signed in before gets a [notification](help:start/notifications). You can still change the event.
 2. {{t:events.steps.start.button}}: only tap it when the event begins. The time is recorded, and members can join from now on.
 3. {{t:events.steps.end.button}}: open votes are closed, and nothing can be changed afterwards. If votes from the room are missing, enter them first.
 
@@ -57,7 +57,7 @@ If the youth of your club votes together, choose here who casts its vote. This c
 
 ### Opening and closing {#poll-run}
 
-Tap {{t:events.polls.open.button}} once the event is running. From then on question and answers cannot be changed. You see how many have voted, but not how it is going. {{t:events.polls.extend.button}} gives more time. {{t:events.polls.close.button}} is final.
+Tap {{t:events.polls.open.button}} once the event is running. Whoever may vote in the application gets a notification. From then on question and answers cannot be changed. You see how many have voted, but not how it is going. {{t:events.polls.extend.button}} gives more time. {{t:events.polls.close.button}} is final.
 
 The application only counts. Whether a motion is carried is decided by whoever chairs the meeting: your bylaws say which majority is needed.
 
@@ -95,5 +95,7 @@ Enter chairperson, minute taker, invitation and other proceedings before you end
 - **Ended:** it is only deleted once the final minutes have been downloaded. If you need none, tap {{t:events.protocol.waive}}.
 - **Draft or planned:** the time counts from the date or the last change, whichever is later.
 - **Still running:** it is never deleted automatically. End it once it is over.
+
+The [bell](help:start/notifications) reminds all event administrators and administrators 14 days before the deletion. If the minutes are still missing or nobody ended the event, it reminds them again every 14 days.
 
 By hand you can delete drafts, planned and ended events at any time, a running one has to be ended first. What is deleted cannot be restored.

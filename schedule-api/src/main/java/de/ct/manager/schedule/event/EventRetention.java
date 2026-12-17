@@ -4,6 +4,7 @@ import java.time.LocalDate;
 
 import org.springframework.stereotype.Component;
 
+import de.ct.manager.schedule.notification.NotificationType;
 import de.ct.manager.schedule.util.ClubClock;
 
 /**
@@ -13,6 +14,9 @@ import de.ct.manager.schedule.util.ClubClock;
  */
 @Component
 class EventRetention {
+
+    /** How long before the deletion the event administrators are told, and how often they are reminded. */
+    static final int REMINDER_DAYS = 14;
 
     private final ClubClock clock;
 
@@ -37,9 +41,32 @@ class EventRetention {
         return changed.isAfter(planned) ? changed : planned;
     }
 
+    private static boolean isSecured(ClubEvent event) {
+        return event.getStatus() != EventStatus.ENDED || event.getProtocolSavedAt() != null || event.getProtocolWaivedAt() != null;
+    }
+
+    /**
+     * What the event administrators have to be reminded of today, at most every {@value #REMINDER_DAYS} days; {@code null}: nothing.
+     * Nobody is told that an event goes before it took place, also if it is only kept for some days. A running one is
+     * forgotten from the day after its date and the last change, whatever the club chose for the deletion.
+     */
+    NotificationType reminder(ClubEvent event, ClubEventSetting setting) {
+        LocalDate today = clock.today();
+        if (!today.isAfter(from(event)) || (event.getRemindedOn() != null && today.isBefore(event.getRemindedOn().plusDays(REMINDER_DAYS)))) {
+            return null;
+        }
+        if (event.getStatus() == EventStatus.RUNNING) {
+            return NotificationType.EVENT_NOT_ENDED;
+        }
+        LocalDate lastDay = lastDay(event, setting);
+        if (lastDay == null || today.isBefore(lastDay.minusDays(REMINDER_DAYS))) {
+            return null;
+        }
+        return isSecured(event) ? NotificationType.EVENT_DELETION_DUE : NotificationType.EVENT_PROTOCOL_MISSING;
+    }
+
     boolean isDue(ClubEvent event, ClubEventSetting setting) {
         LocalDate lastDay = lastDay(event, setting);
-        boolean secured = event.getStatus() != EventStatus.ENDED || event.getProtocolSavedAt() != null || event.getProtocolWaivedAt() != null;
-        return lastDay != null && secured && clock.today().isAfter(lastDay);
+        return lastDay != null && isSecured(event) && clock.today().isAfter(lastDay);
     }
 }

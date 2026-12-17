@@ -18,7 +18,7 @@ Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind 
 
 ## Ablauf {#steps}
 
-1. {{t:events.steps.publish.button}}: Alle Mitglieder sehen Name, Termin und Ort. Ändern kannst du die Veranstaltung weiterhin.
+1. {{t:events.steps.publish.button}}: Alle Mitglieder sehen Name, Termin und Ort, und wer sich schon einmal angemeldet hat, bekommt eine [Benachrichtigung](help:start/notifications). Ändern kannst du die Veranstaltung weiterhin.
 2. {{t:events.steps.start.button}}: Tippe erst darauf, wenn es losgeht. Die Zeit wird festgehalten, und ab jetzt können Mitglieder beitreten.
 3. {{t:events.steps.end.button}}: Offene Abstimmungen werden geschlossen, danach lässt sich nichts mehr ändern. Fehlen noch Stimmen aus dem Raum, trage sie vorher ein.
 
@@ -57,7 +57,7 @@ Mit {{t:events.polls.add}} legst du einen Entwurf an, auch schon vor der Veranst
 
 ### Öffnen und schließen {#poll-run}
 
-Tippe auf {{t:events.polls.open.button}}, sobald die Veranstaltung läuft. Ab dann lassen sich Frage und Antworten nicht mehr ändern. Du siehst, wie viele abgestimmt haben, aber keinen Zwischenstand. Mit {{t:events.polls.extend.button}} gibst du mehr Zeit. {{t:events.polls.close.button}} ist endgültig.
+Tippe auf {{t:events.polls.open.button}}, sobald die Veranstaltung läuft. Wer in der Anwendung mitstimmen darf, bekommt eine Benachrichtigung. Ab dann lassen sich Frage und Antworten nicht mehr ändern. Du siehst, wie viele abgestimmt haben, aber keinen Zwischenstand. Mit {{t:events.polls.extend.button}} gibst du mehr Zeit. {{t:events.polls.close.button}} ist endgültig.
 
 Die Anwendung zählt nur aus. Ob ein Antrag angenommen ist, stellt die Versammlungsleitung fest: Nötige Mehrheiten regelt eure Satzung.
 
@@ -95,5 +95,7 @@ Unter {{t:events.protocol.title}} steht, wann die Veranstaltung automatisch gel�
 - **Beendet:** Gelöscht wird erst, wenn das endgültige Protokoll heruntergeladen ist. Braucht ihr keines, tippe auf {{t:events.protocol.waive}}.
 - **Entwurf oder geplant:** Die Frist zählt ab dem Termin oder der letzten Änderung, je nachdem, was später ist.
 - **Läuft noch:** Sie wird nie automatisch gelöscht. Beende sie, wenn sie vorbei ist.
+
+Die [Glocke](help:start/notifications) erinnert alle Veranstaltungs-Admins und Administratoren 14 Tage vor der Löschung. Fehlt dann noch das Protokoll oder hat niemand die Veranstaltung beendet, erinnert sie alle 14 Tage wieder.
 
 Von Hand löschen kannst du Entwürfe, geplante und beendete Veranstaltungen jederzeit, eine laufende musst du zuerst beenden. Gelöschtes lässt sich nicht wiederherstellen.

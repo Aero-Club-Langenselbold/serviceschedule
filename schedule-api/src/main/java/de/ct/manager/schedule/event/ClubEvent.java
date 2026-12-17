@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.event;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.ColumnDefault;
@@ -143,6 +144,11 @@ public class ClubEvent extends AbstractTenantEntity {
     @OptimisticLock(excluded = true)
     @Column(name = "protocol_waived_at")
     private Instant protocolWaivedAt;
+
+    /** See {@link EventReminders}; {@code null}: not since the last change. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "reminded_on")
+    private LocalDate remindedOn;
 
     /** The last change, for the deletion of events that were never ended. */
     @OptimisticLock(excluded = true)

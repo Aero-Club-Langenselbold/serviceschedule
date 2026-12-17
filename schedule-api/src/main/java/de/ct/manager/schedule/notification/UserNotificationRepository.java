@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import de.ct.manager.schedule.event.ClubEvent;
+import de.ct.manager.schedule.event.ClubEventPoll;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.user.User;
@@ -21,7 +23,7 @@ import de.ct.manager.schedule.user.User;
  */
 public interface UserNotificationRepository extends JpaRepository<UserNotification, String> {
 
-    @EntityGraph(attributePaths = { "actor", "defect", "defect.aircraft", "checklist", "checklist.aircraft", "request" })
+    @EntityGraph(attributePaths = { "actor", "defect", "defect.aircraft", "checklist", "checklist.aircraft", "request", "event", "poll" })
     @Query("SELECT n FROM UserNotification n WHERE n.user = :user AND (n.tenantId IS NULL OR n.tenantId = :tenantId) ORDER BY n.createdAt DESC, n.id DESC")
     List<UserNotification> findLatest(User user, String tenantId, Pageable pageable);
 
@@ -58,4 +60,16 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     @Modifying
     @Query("DELETE FROM UserNotification n WHERE n.checklist = :checklist AND n.readAt IS NULL")
     void deleteUnreadByChecklist(OperationsChecklist checklist);
+
+    @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.poll = :poll AND n.readAt IS NULL")
+    void deleteUnreadByPoll(ClubEventPoll poll);
+
+    @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.event = :event AND n.type IN :types AND n.readAt IS NULL")
+    void deleteUnreadByEvent(ClubEvent event, Collection<NotificationType> types);
+
+    @Modifying
+    @Query("DELETE FROM UserNotification n WHERE n.event = :event AND n.type IN :types")
+    void deleteByEvent(ClubEvent event, Collection<NotificationType> types);
 }

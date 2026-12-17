@@ -10,7 +10,17 @@ public enum NotificationType {
     /** A bug report or feature request was created; sent to the administrators. */
     REQUEST_CREATED(null),
     /** The status of a bug report or feature request was changed; sent to its author. */
-    REQUEST_STATUS_CHANGED(null);
+    REQUEST_STATUS_CHANGED(null),
+    /** An event was published; sent to every member who signed in before. */
+    EVENT_PUBLISHED(ClubModule.EVENTS),
+    /** A poll was opened; sent to the participants who can vote in it with their device. */
+    EVENT_POLL_OPENED(ClubModule.EVENTS),
+    /** An event is deleted by itself soon; this and the following ones are sent to the event administrators. */
+    EVENT_DELETION_DUE(ClubModule.EVENTS),
+    /** An ended event is kept beyond its time because its minutes were neither saved nor waived. */
+    EVENT_PROTOCOL_MISSING(ClubModule.EVENTS),
+    /** An event is over, but nobody ended it. */
+    EVENT_NOT_ENDED(ClubModule.EVENTS);
 
     private final ClubModule module;
 

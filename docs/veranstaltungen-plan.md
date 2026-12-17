@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-17. **Status: Phase 0 bis 5 umgesetzt, als Nächstes Phase 6.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-17. **Status: Phase 0 bis 6 umgesetzt, als Nächstes Phase 7.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -334,7 +334,7 @@ Das Datenmodell ist ab 4a für beides ausgelegt. Bei mehreren Kreuzen bezieht si
 - Für das Beenden müssen alle Stimmen aus dem Raum eingetragen sein; die Oberfläche sperrt den Knopf und sagt, was fehlt
 
 Für die nächsten Phasen offen:
-- Phase 6: `EVENT_POLL_OPENED` beim Öffnen auslösen, beim Schließen aufräumen (`PollClosing#close`, auch durch den Job)
+- *(erledigt in Phase 6)* `EVENT_POLL_OPENED` beim Öffnen auslösen, beim Schließen aufräumen (`PollClosing#close`, auch durch den Job)
 - Phase 7: Last beim Abstimmen messen. Jede anonyme Stimme schreibt alle Stimmzettel der Abstimmung neu
 
 ### Phase 5: Protokoll und Löschung
@@ -352,11 +352,20 @@ Für die nächsten Phasen offen:
 - Datenexport: keine weiteren Regeln nötig, die neuen Spalten enthalten nur Zeitpunkte und Zahlen
 
 Für die nächsten Phasen offen:
-- Phase 6: `EVENT_DELETION_DUE` muss auch an beendete Veranstaltungen erinnern, deren Frist ohne Protokoll abgelaufen ist, und an laufende, die niemand beendet hat
+- *(erledigt in Phase 6)* `EVENT_DELETION_DUE` muss auch an beendete Veranstaltungen erinnern, deren Frist ohne Protokoll abgelaufen ist, und an laufende, die niemand beendet hat
 
 ### Phase 6: Benachrichtigungen
 - Typen `EVENT_PUBLISHED` und `EVENT_POLL_OPENED`; ungelesene Hinweise auf eine Abstimmung verschwinden beim Schließen
 - `EVENT_DELETION_DUE` an die Veranstaltungs-Admins, 14 Tage vor der Löschung
+
+**Umgesetzt (2026-12-18)**, Migration `V4.23`. Beim Bauen festgelegt:
+- Drei Erinnerungen statt einer, weil jeweils etwas anderes zu tun ist: `EVENT_DELETION_DUE` (wird bald gelöscht), `EVENT_PROTOCOL_MISSING` (Protokoll weder gesichert noch verzichtet) und `EVENT_NOT_ENDED` (Termin vorbei, aber nicht beendet; auch bei „nie automatisch löschen“)
+- Solange nichts geschieht, wird alle 14 Tage erneut erinnert, immer mit höchstens einem Eintrag je Veranstaltung. Wer sich kümmert, räumt die Erinnerung für alle ab
+- Geplante Veranstaltungen und Entwürfe werden erst nach ihrem Termin angekündigt, auch bei sehr kurzer Frist
+- Über eine Abstimmung wird nur benachrichtigt, wer in der Anwendung mitstimmen darf, auch die Vertretung der Jugend; nicht, wer im Raum abstimmt, ausgeschlossen oder gegangen ist. Wer erst während der Abstimmung beitritt, sieht sie auf der Seite
+- Abstimmen ändert die Benachrichtigung nicht, sonst ließe sich daraus der Zeitpunkt der Stimmabgabe ablesen
+- Ungelesene Hinweise auf eine Veröffentlichung verschwinden mit dem Ende der Veranstaltung
+- Die Glocke fragt weiterhin einmal je Minute nach. Teilnehmer auf der Seite der Veranstaltung sehen eine Abstimmung sofort
 
 ### Phase 7: Abnahme
 - Durchgängiger E2E-Test: anlegen, beitreten, eintragen, abstimmen (auch außerhalb der App und für die Jugend), beenden, Protokoll
@@ -394,3 +403,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-17 | Phase 3 umgesetzt. Abweichungen: Der QR-Code öffnet den Beitritt mit ausgefülltem Code, beigetreten wird mit einem Tippen, weil davor die Datenschutzhinweise verlinkt sein müssen (`GET /events/join`). Drei Live-Kanäle statt zwei (Mitglied, Teilnehmer, Admin); die Zahl der Anwesenden steht im Signal, damit nicht jedes Gerät bei jedem Beitritt nachlädt. QR-Code nur als PNG zum Herunterladen. Der Beitrittscode wird beim Anlegen vergeben und beim Beenden gelöscht |
 | 2026-12-17 | Phase 4 umgesetzt, dazu das Entfernen irrtümlich Eingetragener. Abweichungen: Das Feststellen des Ergebnisses ist kein eigener Schritt, sondern geschieht mit dem Eintragen der Stimmen aus dem Raum, ohne solche Stimmen sofort beim Schließen. Signale `polls` für Teilnehmer und Admins, `voted` nur für Admins |
 | 2026-12-17 | Phase 5 umgesetzt. Abweichungen: Laufende Veranstaltungen löscht der Job nie, weil sonst Beschlüsse ohne endgültiges Protokoll verloren gingen; der Plan wollte sie nach Termin und letzter Aktivität löschen. Der Download gilt erst mit einer eigenen Meldung der Seite als erfolgt |
+| 2026-12-18 | Phase 6 umgesetzt. Abweichung: drei Arten von Erinnerungen an die Veranstaltungs-Admins statt einer, alle 14 Tage wiederholt, bis sich jemand kümmert |

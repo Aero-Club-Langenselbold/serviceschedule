@@ -625,7 +625,7 @@ mockNuxtImport('useAPI', () => {
                 ? { ...item, unlocked: options.method === 'PUT', unlockedAt: options.method === 'PUT' ? '2026-12-01T10:00:00Z' : null, grantedBy: options.method === 'PUT' ? { id: '1', name: 'testadmin' } : null }
                 : item) }, error: {} }
         } else if (url === '/notifications') {
-            return { data: { value: notifications() }, error: {} }
+            return { data: { value: (globalThis as any).__notifications ? { unreadCount: 0, items: (globalThis as any).__notifications } : notifications() }, error: {} }
         } else if (/^\/notifications\/(read-all|[^/]+\/read)$/.test(url)) {
             return { data: { value: null }, error: {} }
         } else if (url.startsWith('/statistics/')) {

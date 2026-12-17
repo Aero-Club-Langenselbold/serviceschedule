@@ -2,6 +2,7 @@ import type { DefectStatus, Person } from '~/types/maintenance'
 import type { ChecklistKind, ChecklistStatus } from '~/types/operations'
 
 type NotificationType = 'DEFECT_ASSIGNED' | 'CHECKLIST_SUBMITTED' | 'REQUEST_CREATED' | 'REQUEST_STATUS_CHANGED'
+    | 'EVENT_PUBLISHED' | 'EVENT_POLL_OPENED' | 'EVENT_DELETION_DUE' | 'EVENT_PROTOCOL_MISSING' | 'EVENT_NOT_ENDED'
 
 type RequestStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'REJECTED'
 
@@ -15,6 +16,8 @@ type UserNotification = {
     checklist?: { id: string, aircraftId: string, registration: string, kind: ChecklistKind, date: string, status: ChecklistStatus } | null
     /** A bug report or feature request; status: for REQUEST_STATUS_CHANGED the status it was set to. */
     request?: { id: string, headline: string, type: 'BUG' | 'FEATURE', status: RequestStatus } | null
+    /** For EVENT_*; question: only for an opened poll. */
+    event?: { id: string, name: string, startsAt: string, question: string | null } | null
 }
 
 type Notifications = {
