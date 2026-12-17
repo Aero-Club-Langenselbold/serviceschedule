@@ -190,10 +190,11 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("GET /events/{id}", null, "event");
         path("PUT /events/{id}", EVENT, "event");
         path("DELETE /events/{id}", null, "event");
-        for (String action : List.of("publish", "start", "end", "code", "join", "leave", "attendees/recheck")) {
+        for (String action : List.of("publish", "start", "end", "code", "join", "leave", "attendees/recheck", "protocol/saved", "protocol/waive")) {
             path("POST /events/{id}/" + action, null, "event");
         }
         path("GET /events/{id}/stream", null, "event");
+        path("GET /events/{id}/protocol", null, "event");
         path("GET /events/{id}/attendees", null, "event");
         path("GET /events/{id}/candidates", null, "event");
         path("POST /events/{id}/attendees", "{\"participantId\":\"x\"}", "event");

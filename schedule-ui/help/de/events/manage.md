@@ -79,6 +79,21 @@ Trage Versammlungsleitung, Schriftführung, Einladung und den sonstigen Verlauf 
 
 > Beschlüsse sind nur gültig, wenn ihr Gegenstand in der Einladung stand. Die Veröffentlichung hier ersetzt die Einladung nur, wenn eure Satzung das zulässt.
 
+## Protokoll {#protocol}
+
+1. Beende die Veranstaltung. Solange sie läuft, gibt es nur ein vorläufiges Protokoll ohne Unterschriften.
+2. Wähle die Sprache und tippe auf {{t:events.protocol.download}}. Das PDF enthält Termin, Anwesende, Abstimmungen und deine [Angaben](help:events/manage#minutes), bei öffentlichen Abstimmungen auch die Namen.
+3. Drucke es aus. Unter jeder Abstimmung ist eine Zeile frei: Dort hält die Versammlungsleitung fest, ob der Antrag angenommen ist oder wer gewählt wurde. Die Anwendung entscheidet das nicht.
+4. Lasst es unterschreiben, wie es eure Satzung verlangt, und bewahrt es außerhalb der Anwendung auf.
+
+> Das Protokoll enthält Namen und, bei öffentlichen Abstimmungen, wer wie gestimmt hat. Gib es nur an Personen weiter, die es brauchen.
+
 ## Löschen {#delete}
 
-Löschen kannst du Entwürfe, geplante und beendete Veranstaltungen. Eine laufende musst du zuerst beenden. Gelöschtes lässt sich nicht wiederherstellen.
+Unter {{t:events.protocol.title}} steht, wann die Veranstaltung automatisch gelöscht wird. Die Frist legst du in den [Einstellungen](help:events/settings#data) fest.
+
+- **Beendet:** Gelöscht wird erst, wenn das endgültige Protokoll heruntergeladen ist. Braucht ihr keines, tippe auf {{t:events.protocol.waive}}.
+- **Entwurf oder geplant:** Die Frist zählt ab dem Termin oder der letzten Änderung, je nachdem, was später ist.
+- **Läuft noch:** Sie wird nie automatisch gelöscht. Beende sie, wenn sie vorbei ist.
+
+Von Hand löschen kannst du Entwürfe, geplante und beendete Veranstaltungen jederzeit, eine laufende musst du zuerst beenden. Gelöschtes lässt sich nicht wiederherstellen.

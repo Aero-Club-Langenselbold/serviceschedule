@@ -9,6 +9,7 @@ import java.util.TreeSet;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -31,6 +32,9 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
     static void properties(DynamicPropertyRegistry registry) {
         PostgresApplication.register(registry, POSTGRES);
     }
+
+    @Autowired
+    private EventDeletionJob deletion;
 
     private List<String> strings(String sql, Object... parameters) {
         return jdbcTemplate.queryForList(sql, String.class, parameters);
@@ -72,7 +76,7 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
     }
 
     @Test
-    void testDeletingTheEventLeavesNoRow() {
+    void testTheDeletionJobLeavesNoRowOfADueEvent() {
         member("Ute", USER);
         String id = running("LIST");
         user(HttpMethod.POST, "events/" + id + "/join", null);
@@ -92,7 +96,12 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
         Assertions.assertThat(tables).hasSize(8);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isPositive());
         admin(HttpMethod.POST, "events/" + id + "/end", null);
-        expect(HttpStatus.NO_CONTENT, HttpMethod.DELETE, "events/" + id, UserRole.ROLE_ADMIN, null);
+        String kept = event("CODE");
+        admin(HttpMethod.POST, "events/" + id + "/protocol/saved", null);
+        jdbcTemplate.update("UPDATE club_event SET ended_at = now() - interval '92 days' WHERE id = ?", id);
+        deletion.deleteDueEvents();
+        Assertions.assertThat(strings("SELECT id FROM club_event")).containsExactly(kept);
+        expect(HttpStatus.NO_CONTENT, HttpMethod.DELETE, "events/" + kept, UserRole.ROLE_ADMIN, null);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isZero());
     }
 }

@@ -73,6 +73,10 @@ INSERT INTO club_event (id, version, name, starts_at, ends_at, status, quorum_ty
 INSERT INTO club_event_setting (id, version, retention_days, waiting_months, youth_age) VALUES ('evs-1', 0, NULL, 6, 18);
 INSERT INTO club_event_voting_status (setting_id, name) VALUES ('evs-1', 'Aktiv');
 
+-- V4.22: an event that ended, with its votes and its minutes
+INSERT INTO club_event (id, version, name, starts_at, status, started_at, ended_at, final_votes, final_quorum, protocol_saved_at, last_activity_at) VALUES
+    ('ev-2', 0, 'Herbstversammlung', '2026-10-01 19:00:00', 'ENDED', now(), now(), 80, 20, now(), now());
+
 -- V4.18: the youth is represented, one attendee joined and one was entered
 UPDATE club_event SET join_code = 'ABCD2345', youth_representative_id = (SELECT min(id) FROM participant) WHERE id = 'ev-1';
 INSERT INTO club_event_attendee (id, version, event_id, participant_id, name, voting_reason, joined_at, self_joined) VALUES

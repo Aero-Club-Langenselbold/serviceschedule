@@ -77,11 +77,15 @@ public final class EventDtos {
 
     /**
      * {@code votes}: the votes there are on the day of the event by the settings and the member list of now; {@code quorum}:
-     * how many of them have to be present, {@code null} without one. The last two are what the settings still lack.
+     * how many of them have to be present, {@code null} without one; both are kept when the event ends.
+     * {@code noVotingStatus} and {@code noPrivacyUrl} are what the settings still lack. {@code deletionDate}: the last day the
+     * event is kept, {@code null} while it runs or if events are never deleted; an ended one also has to have its minutes
+     * saved or waived.
      */
     public record EventManagement(Integer version, String description, JoinMode joinMode, String joinCode, QuorumType quorumType, Integer quorumValue, int votes, Integer quorum,
             String chairperson, String minuteTaker, String convocation, boolean dulyConvened, boolean agendaAnnounced, String proceedings,
-            Instant startedAt, Instant endedAt, boolean noVotingStatus, boolean noPrivacyUrl) {
+            Instant startedAt, Instant endedAt, boolean noVotingStatus, boolean noPrivacyUrl,
+            Instant protocolSavedAt, Instant protocolWaivedAt, LocalDate deletionDate) {
     }
 
     /** {@code version}: the one loaded, not needed for a new event. {@code joinMode} {@code null}: {@code CODE}. */

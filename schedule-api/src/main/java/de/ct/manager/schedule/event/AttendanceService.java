@@ -290,7 +290,7 @@ public class AttendanceService {
         VotingRights rights = new VotingRights(settings.current());
         List<Participant> members = participants.findAll();
         LocalDate day = event.getStartsAt().toLocalDate();
-        int votes = rights.votes(members, day);
+        int votes = event.getFinalVotes() != null ? event.getFinalVotes() : rights.votes(members, day);
         boolean youthVote = rights.hasYouthVote(members, day);
         int present = (int) all.stream().filter(ClubEventAttendee::mayVote).count() + (youthVote && representativePresent(event, all) ? 1 : 0);
         return new Votes(present, votes, youthVote, EventService.quorum(event, votes));

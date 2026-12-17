@@ -41,6 +41,29 @@ test.describe('Veranstaltungen', () => {
     await expect(page.locator('[aria-current="step"]')).toHaveText('Beendet')
     await expect(page.locator('[data-event-chairperson]')).toBeDisabled()
     expect(api.state.events.at(-1)).toMatchObject({ status: 'ENDED', joinMode: 'LIST', chairperson: 'Anna Albers' })
+
+    // not deleted before the minutes were downloaded
+    await page.reload() // the messages of the quick steps cover the button on small screens
+    const protocol = page.locator('[data-event-protocol]')
+    await expect(protocol.locator('[data-protocol-missing]')).toBeVisible()
+    const download = page.waitForEvent('download')
+    await protocol.locator('[data-protocol-download]').click()
+    expect((await download).suggestedFilename()).toBe('Protokoll-2027-04-02.pdf')
+    await expect(protocol.locator('[data-protocol-secured]')).toContainText('Heruntergeladen')
+    await expect(protocol.locator('[data-event-deletion]')).toHaveText('Die Veranstaltung wird nach dem 03.06.2027 automatisch gelöscht.')
+  })
+
+  test('auf das Protokoll verzichten: erst nach Rückfrage', async ({ page, api, loginAs }) => {
+    Object.assign(api.state.events[0], { status: 'ENDED', endedAt: '2027-03-05T21:00:00Z' })
+    await loginAs('admin')
+    await page.goto('/events/ev1/manage')
+    await page.getByRole('button', { name: 'Auf das Protokoll verzichten' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('mit allen Ergebnissen gelöscht')
+    expect(api.state.events[0].protocolWaivedAt).toBeUndefined()
+    await dialog.getByRole('button', { name: 'Auf das Protokoll verzichten' }).click()
+    await expect(page.locator('[data-protocol-secured]')).toContainText('verzichtet')
+    await expect(page.locator('[data-protocol-missing]')).toHaveCount(0)
   })
 
   test('löscht einen Entwurf nach Rückfrage', async ({ page, api, loginAs }) => {

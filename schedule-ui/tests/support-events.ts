@@ -19,7 +19,7 @@ export const poll = (id: string, status: string, more: any = {}): any => ({
 export const resultOf = (yes: number, no: number, abstain: number, more: object = {}) => ({ entitled: 10, ballots: yes + no + abstain, percentBase: yes + no, externalBallots: null,
   options: [['yes', yes], ['no', no], ['abstain', abstain]].map(([optionId, votes]) => ({ optionId, votes, externalVotes: null })), establishedAt: '2027-03-05T18:15:00Z', correctedAt: null, ...more })
 export const forgetEvents = () => {
-  for (const key of ['__polls', '__pollCall', '__names']) delete (globalThis as any)[key]
+  for (const key of ['__polls', '__pollCall', '__names', '__protocolCalls', '__protocolStatus']) delete (globalThis as any)[key]
   delete (globalThis as any).__attendance
   delete (globalThis as any).__attendanceCall
   delete (globalThis as any).__events

@@ -122,6 +122,28 @@ public class ClubEvent extends AbstractTenantEntity {
     @Column(name = "ended_at")
     private Instant endedAt;
 
+    // --- kept on ending
+
+    /** The votes of the club on that day, see {@link VotingRights#votes}. */
+    @Column(name = "final_votes")
+    private Integer finalVotes;
+
+    /** How many of them had to be present; {@code null}: the event had no quorum. */
+    @Column(name = "final_quorum")
+    private Integer finalQuorum;
+
+    // --- afterwards; without one of them an ended event is never deleted by itself
+
+    /** The final minutes were downloaded for the first time. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "protocol_saved_at")
+    private Instant protocolSavedAt;
+
+    /** An event administrator decided to do without them. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "protocol_waived_at")
+    private Instant protocolWaivedAt;
+
     /** The last change, for the deletion of events that were never ended. */
     @OptimisticLock(excluded = true)
     @Column(name = "last_activity_at", nullable = false)

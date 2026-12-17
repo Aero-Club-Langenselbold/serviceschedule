@@ -678,7 +678,8 @@ mockNuxtImport('useAPI', () => {
             // tests with their own events set globalThis.__events, globalThis.__eventsStatus is the status of a refused change
             const management = {
                 version: 4, description: 'Tagesordnung folgt', joinMode: 'CODE', joinCode: 'ABCD2345', quorumType: 'PERCENT', quorumValue: 25, votes: 11, quorum: 3, chairperson: 'Anna Albers', minuteTaker: null,
-                convocation: null, dulyConvened: true, agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null, noVotingStatus: false, noPrivacyUrl: true
+                convocation: null, dulyConvened: true, agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null, noVotingStatus: false, noPrivacyUrl: true,
+                protocolSavedAt: null, protocolWaivedAt: null, deletionDate: null
             }
             const events = (globalThis as any).__events ?? []
             const participation = () => ({ joinedAt: '2027-03-05T18:05:00Z', leftAt: null, description: 'Tagesordnung folgt', present: 12, votingReason: 'ELIGIBLE', eligibleFrom: null,
@@ -700,6 +701,13 @@ mockNuxtImport('useAPI', () => {
             const found = events.find((event: any) => event.id === id)
             if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
             const detail = { joinFromList: false, participation: null, ...found, management: found.management === null ? null : { ...management, ...found.management } }
+            if (action?.startsWith('protocol')) {
+                // the calls are in globalThis.__protocolCalls; globalThis.__protocolStatus is the status of a failed download
+                ((globalThis as any).__protocolCalls ??= []).push(`${options.method} ${url}`)
+                const failed = (globalThis as any).__protocolStatus
+                if (options.method === 'GET') return failed ? { data: { value: null }, error: { value: { statusCode: failed } } } : { data: { value: new Blob(['%PDF']) }, error: {} }
+                return { data: { value: { ...detail, management: { ...detail.management, [url.endsWith('/saved') ? 'protocolSavedAt' : 'protocolWaivedAt']: '2027-03-06T10:00:00Z' } } }, error: {} }
+            }
             if (action === 'join') return { data: { value: { ...detail, participation: participation() } }, error: {} }
             if (action === 'leave') return { data: { value: { ...detail, participation: { ...detail.participation, leftAt: '2027-03-05T19:30:00Z' } } }, error: {} }
             if (action === 'code') return { data: { value: { ...detail, management: { ...detail.management, joinCode: 'WXYZ6789', version: 5 } } }, error: {} }

@@ -755,8 +755,8 @@ export default defineI18nLocale(async locale => {
           youthVotes: { JOINT: 'Gemeinsam eine Stimme', NONE: 'Keine Stimme' },
           votes: 'Mit den gespeicherten Einstellungen gibt es heute keine Stimme. | Mit den gespeicherten Einstellungen gibt es heute 1 Stimme. | Mit den gespeicherten Einstellungen gibt es heute {count} Stimmen.',
           retention: 'Aufbewahrung',
-          retentionHint: 'Bewahre das unterschriebene Protokoll außerhalb der Anwendung auf.',
-          deletes: 'Beendete Veranstaltungen nach einer Frist löschen',
+          retentionHint: 'Beendete Veranstaltungen bleiben, bis das Protokoll heruntergeladen oder darauf verzichtet wurde. Bewahre das unterschriebene Protokoll außerhalb der Anwendung auf.',
+          deletes: 'Veranstaltungen nach einer Frist löschen',
           retentionDays: 'Tage nach dem Ende',
           privacy: 'Datenschutzhinweise',
           privacyHint: 'Adresse der Seite, auf der euer Verein erklärt, wie er mit den Daten der Teilnehmer umgeht.',
@@ -1206,6 +1206,7 @@ export default defineI18nLocale(async locale => {
         deleteError: 'Die Veranstaltung konnte nicht gelöscht werden.',
         deleteConfirm: 'Veranstaltung „{name}“ löschen?',
         deleteEndedConfirm: 'Veranstaltung „{name}“ mit allen Angaben fürs Protokoll endgültig löschen?',
+        deleteUnsavedConfirm: 'Das Protokoll von „{name}“ wurde noch nicht heruntergeladen. Die Veranstaltung trotzdem mit allen Ergebnissen endgültig löschen?',
         status: { DRAFT: 'Entwurf', PLANNED: 'Geplant', RUNNING: 'Läuft', ENDED: 'Beendet' },
         groups: { DRAFT: 'Entwürfe', PLANNED: 'Geplant', RUNNING: 'Läuft gerade', ENDED: 'Vergangene' },
         statusHint: {
@@ -1268,6 +1269,34 @@ export default defineI18nLocale(async locale => {
           quorumCount: 'Mindestens so viele Stimmen',
           quorumPercent: 'Mindestens so viel Prozent',
           quorumInvalid: 'Bitte eine ganze Zahl von 1 bis {max} eingeben.'
+        },
+        protocol: {
+          title: 'Protokoll',
+          finalHint: 'Lade es als PDF herunter, lass es unterschreiben und bewahre es außerhalb der Anwendung auf.',
+          preliminaryHint: 'Solange die Veranstaltung läuft, gibt es nur ein vorläufiges Protokoll ohne Unterschriften. Es enthält, was gespeichert ist.',
+          language: 'Sprache des Protokolls',
+          languages: { de: 'Deutsch', en: 'Englisch' },
+          download: 'Protokoll herunterladen',
+          downloadPreliminary: 'Vorläufiges Protokoll herunterladen',
+          fileName: 'Protokoll',
+          fileNamePreliminary: 'Protokoll-vorlaeufig',
+          error: 'Das Protokoll konnte nicht heruntergeladen werden.',
+          notNoted: 'Das Protokoll ist heruntergeladen, aber das wurde nicht vermerkt. Lade es bitte noch einmal herunter.',
+          missing: 'Das Protokoll wurde noch nicht heruntergeladen',
+          missingHint: 'Bis dahin wird die Veranstaltung nicht automatisch gelöscht. Braucht ihr kein Protokoll aus der Anwendung, verzichte darauf.',
+          waive: 'Auf das Protokoll verzichten',
+          waiveConfirm: 'Auf das Protokoll verzichten? Die Veranstaltung wird dann nach Ablauf der Frist mit allen Ergebnissen gelöscht.',
+          savedAt: 'Heruntergeladen: {time}',
+          waivedAt: 'Auf das Protokoll verzichtet: {time}',
+          deletion: {
+            running: 'Eine laufende Veranstaltung wird nie automatisch gelöscht. Beende sie, wenn sie vorbei ist.',
+            never: 'Die Veranstaltung wird nicht automatisch gelöscht.',
+            unused: 'Findet die Veranstaltung nicht statt, wird sie nach dem {date} automatisch gelöscht.',
+            waiting: 'Nach dem {date} wird die Veranstaltung automatisch gelöscht, sobald das Protokoll heruntergeladen ist.',
+            overdue: 'Die Frist ist seit dem {date} abgelaufen. Nach dem Herunterladen wird die Veranstaltung in der nächsten Nacht gelöscht.',
+            after: 'Die Veranstaltung wird nach dem {date} automatisch gelöscht.',
+            tonight: 'Die Frist ist abgelaufen. Die Veranstaltung wird in der nächsten Nacht gelöscht.'
+          }
         },
         minutes: {
           title: 'Angaben fürs Protokoll',

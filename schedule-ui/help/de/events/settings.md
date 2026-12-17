@@ -18,5 +18,5 @@ Du findest sie unter [{{t:nav.settings}}](/settings), Reiter {{t:settings.tabs.e
 
 ## Aufbewahrung und Datenschutz {#data}
 
-- {{t:settings.events.retention}}: Voreingestellt sind 90 Tage. Das automatische Löschen kommt erst mit einer späteren Version, bis dahin bleibt alles erhalten. Bewahre das unterschriebene Protokoll trotzdem außerhalb der Anwendung auf.
+- {{t:settings.events.retention}}: Voreingestellt sind 90 Tage. Danach wird eine beendete Veranstaltung nachts mit allen Ergebnissen gelöscht, aber erst, wenn ihr [Protokoll](help:events/manage#protocol) heruntergeladen ist oder ihr darauf verzichtet habt. Bewahre das unterschriebene Protokoll außerhalb der Anwendung auf.
 - {{t:settings.events.privacy}}: Trage die Adresse der Seite ein, auf der euer Verein erklärt, was mit den Daten der Teilnehmer geschieht.

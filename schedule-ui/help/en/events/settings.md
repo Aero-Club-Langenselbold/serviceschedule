@@ -18,5 +18,5 @@ You find them under [{{t:nav.settings}}](/settings), tab {{t:settings.tabs.event
 
 ## Retention and privacy {#data}
 
-- {{t:settings.events.retention}}: the default is 90 days. Deleting automatically only comes with a later version, until then everything is kept. Keep the signed minutes outside of the application anyway.
+- {{t:settings.events.retention}}: the default is 90 days. After that an ended event is deleted at night with all its results, but only once its [minutes](help:events/manage#protocol) have been downloaded or you did without them. Keep the signed minutes outside of the application.
 - {{t:settings.events.privacy}}: enter the address of the page where your club explains what happens with the data of the participants.

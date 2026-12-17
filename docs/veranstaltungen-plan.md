@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-17. **Status: Phase 0 bis 4 umgesetzt, als Nächstes Phase 5.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-17. **Status: Phase 0 bis 5 umgesetzt, als Nächstes Phase 6.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -209,13 +209,14 @@ Paket `event`, API unter `/api/v1/events`, jeder Controller mit `@RequiresModule
 | `PUT /events/{id}/youth-representative` `{ participantId }` | Vertretung der Jugend festlegen (`400`, wenn der Verein keine gemeinsame Stimme der Jugend eingestellt hat) |
 | `GET /events/{id}/stream` | Live-Signale |
 | `GET /events/{id}/protocol?lang=` | PDF |
+| `POST /events/{id}/protocol/saved`, `/waive` | vermerken, dass das endgültige Protokoll angekommen ist oder darauf verzichtet wird (`409` vor dem Ende) |
 | `PUT …/polls/{pollId}/exclusions` `{ attendeeIds }` | Befangene ausschließen (nur im Entwurf) |
 | `GET`/`PUT /events/settings` | stimmberechtigte Status, Wartezeit, Jugendregel, Löschfrist, Datenschutzhinweise |
 
 - **Beitrittscode:** 8 gut lesbare Zeichen, jederzeit erneuerbar. Nach 20 falschen Codes wird ein Konto 15 Minuten gesperrt (`429`). Der Code steht lesbar in der Datenbank, weil der Admin ihn wiederholt anzeigt.
 - **Sperren statt PostgreSQL-Sonderwege:** CAAVT nutzt `ON CONFLICT`, `DELETE … RETURNING` und verzögerte Constraints. Unsere Tests laufen auf H2, deshalb wird stattdessen die Zeile der Abstimmung gesperrt und danach normal geprüft und geschrieben. Reihenfolge der Sperren: erst Veranstaltung, dann Abstimmung. Anonymität und gleichzeitige Stimmen werden zusätzlich gegen PostgreSQL getestet (`-Ppostgres`).
 - **Zeitlimit:** Ein Job schließt alle 5 Sekunden fällige Abstimmungen, je Verein mit `Tenants#forEachActive`. Verbindlich ist die Prüfung bei jeder Stimme, späte Stimmen werden also auch vorher abgelehnt.
-- **Löschen:** Ein nächtlicher Job je Verein. Die Frist zählt ab dem Ende, bei nie beendeten Veranstaltungen ab dem späteren Zeitpunkt aus Termin und letzter Aktivität, damit eine geplante Veranstaltung nicht vorab verschwindet. Beide Jobs laufen auch, wenn das Modul abgeschaltet ist.
+- **Löschen:** Ein nächtlicher Job je Verein. Die Frist zählt ab dem Ende, bei nie beendeten Veranstaltungen ab dem späteren Zeitpunkt aus Termin und letzter Aktivität, damit eine geplante Veranstaltung nicht vorab verschwindet. Eine laufende wird nie gelöscht, erst muss sie jemand beenden. Beide Jobs laufen auch, wenn das Modul abgeschaltet ist.
 - **Protokoll:** Kopf mit Logo und Verein wie beim Dienstplan (`PlanPdfHeader` wird dafür verallgemeinert), Termin, Ort, Beschlussfähigkeit, Anwesende, Abstimmungen mit Ergebnis und bei öffentlichen die Namen, dazu die Angaben aus [Was das Modul können muss](#was-das-modul-können-muss). Umsetzung mit dem vorhandenen iText statt einer zweiten PDF-Bibliothek. Die Schrift Noto Sans wird mitgeliefert, sonst fehlen Zeichen wie in „Łukasiewicz“. Entwürfe erscheinen nie, Zwischenstände offener Abstimmungen auch nicht.
 
 ### Live-Aktualisierung
@@ -333,7 +334,6 @@ Das Datenmodell ist ab 4a für beides ausgelegt. Bei mehreren Kreuzen bezieht si
 - Für das Beenden müssen alle Stimmen aus dem Raum eingetragen sein; die Oberfläche sperrt den Knopf und sagt, was fehlt
 
 Für die nächsten Phasen offen:
-- Phase 5: Berichtigungen (`corrected_at`), Ausschlüsse, Beschlussfähigkeit beim Öffnen und „für die Jugend“ gehören ins Protokoll. Das Beenden schließt offene Abstimmungen bereits
 - Phase 6: `EVENT_POLL_OPENED` beim Öffnen auslösen, beim Schließen aufräumen (`PollClosing#close`, auch durch den Job)
 - Phase 7: Last beim Abstimmen messen. Jede anonyme Stimme schreibt alle Stimmzettel der Abstimmung neu
 
@@ -342,6 +342,17 @@ Für die nächsten Phasen offen:
 - PDF-Protokoll mit Unterschriftenzeilen, Lösch-Job erst nach Download oder Verzicht, Anzeige des Löschdatums, Regeln für den Datenexport
 
 **Fertig, wenn** nach Ablauf der Frist und gesichertem Protokoll in keiner Tabelle eine Zeile übrig bleibt und nicht fällige Veranstaltungen unberührt sind.
+
+**Umgesetzt (2026-12-17)**, Migration `V4.22`. Beim Bauen festgelegt:
+- Als gesichert gilt das Protokoll erst, wenn die Seite die Datei erhalten hat und das meldet. Ein abgebrochener Download führt so nicht zur Löschung
+- Ob ein Antrag angenommen oder eine Wahl angenommen wurde, trägt die Versammlungsleitung von Hand ein: Unter jeder Abstimmung ist dafür eine Zeile frei
+- Stimmenzahl des Vereins und nötige Stimmen werden beim Beenden festgehalten, sonst änderte sich das Protokoll mit der Mitgliederliste
+- Das Protokoll nennt nur Stimmrecht ja oder nein, nicht den Grund oder den Mitgliedsstatus
+- Der letzte Tag der Frist bleibt noch, gelöscht wird in der Nacht danach
+- Datenexport: keine weiteren Regeln nötig, die neuen Spalten enthalten nur Zeitpunkte und Zahlen
+
+Für die nächsten Phasen offen:
+- Phase 6: `EVENT_DELETION_DUE` muss auch an beendete Veranstaltungen erinnern, deren Frist ohne Protokoll abgelaufen ist, und an laufende, die niemand beendet hat
 
 ### Phase 6: Benachrichtigungen
 - Typen `EVENT_PUBLISHED` und `EVENT_POLL_OPENED`; ungelesene Hinweise auf eine Abstimmung verschwinden beim Schließen
@@ -382,3 +393,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Phase 2 umgesetzt. Abweichungen: Spalten für Code, Jugendvertretung und Protokoll-Download kommen mit den Phasen, die sie brauchen. Eine laufende Veranstaltung lässt sich nicht löschen, sie muss erst beendet werden. Veröffentlichen, Starten und Beenden lassen sich nicht zurücknehmen |
 | 2026-12-17 | Phase 3 umgesetzt. Abweichungen: Der QR-Code öffnet den Beitritt mit ausgefülltem Code, beigetreten wird mit einem Tippen, weil davor die Datenschutzhinweise verlinkt sein müssen (`GET /events/join`). Drei Live-Kanäle statt zwei (Mitglied, Teilnehmer, Admin); die Zahl der Anwesenden steht im Signal, damit nicht jedes Gerät bei jedem Beitritt nachlädt. QR-Code nur als PNG zum Herunterladen. Der Beitrittscode wird beim Anlegen vergeben und beim Beenden gelöscht |
 | 2026-12-17 | Phase 4 umgesetzt, dazu das Entfernen irrtümlich Eingetragener. Abweichungen: Das Feststellen des Ergebnisses ist kein eigener Schritt, sondern geschieht mit dem Eintragen der Stimmen aus dem Raum, ohne solche Stimmen sofort beim Schließen. Signale `polls` für Teilnehmer und Admins, `voted` nur für Admins |
+| 2026-12-17 | Phase 5 umgesetzt. Abweichungen: Laufende Veranstaltungen löscht der Job nie, weil sonst Beschlüsse ohne endgültiges Protokoll verloren gingen; der Plan wollte sie nach Termin und letzter Aktivität löschen. Der Download gilt erst mit einer eigenen Meldung der Seite als erfolgt |

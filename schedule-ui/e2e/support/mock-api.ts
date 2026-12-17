@@ -717,7 +717,8 @@ export class MockApi {
         ...(detail && { joinFromList: management.joinMode === 'LIST', participation: attendees.filter((attendee: any) => attendee.name === this.caller).map((attendee: any) => ({
           joinedAt: attendee.joinedAt, leftAt: attendee.leftAt, description: management.description, present: attendees.filter(isHere).length, votingReason: attendee.votingReason,
           eligibleFrom: null, youthVote: 'JOINT', youthRepresentative: youthRepresentative?.name ?? null, representsYouth: false }))[0] ?? null }),
-        ...(detail && { management: manages ? { ...management, votes: 2, quorum: management.quorumType ? 1 : null,
+        ...(detail && { management: manages ? { votes: 2, quorum: management.quorumType ? 1 : null,
+          protocolSavedAt: null, protocolWaivedAt: null, ...management, deletionDate: status === 'RUNNING' || !s.eventSettings.retentionDays ? null : '2027-06-03',
           noVotingStatus: !s.eventSettings.votingStatuses.length, noPrivacyUrl: !s.eventSettings.privacyUrl } : null }),
       })
       const visible = s.events.filter(event => manages || event.status !== 'DRAFT')
@@ -775,6 +776,13 @@ export class MockApi {
         const polled = (event.polls ?? []).some((poll: any) => poll.status !== 'DRAFT')
         return { attendees: attendees.map((attendee: any) => ({ ...attendee, removable: !attendee.selfJoined && !polled })), present: here.length, presentVotes: here.length, votes: 4, quorum: event.quorumType ? 1 : null, youthVote: s.eventSettings.youthAge !== null,
           youthRepresentative: youth ? { ...youth, present: here.some((attendee: any) => attendee.participantId === youth.id) } : null }
+      }
+      if (action === 'protocol') {
+        if (!manages) return new HttpError(403)
+        if (method === 'GET') return new RawResponse('application/pdf', '%PDF mock')
+        if (event.status !== 'ENDED') return new HttpError(409)
+        event[path.endsWith('/saved') ? 'protocolSavedAt' : 'protocolWaivedAt'] = now()
+        return answer(event)
       }
       if (action === 'polls') return this.polls(event, method, path.split('/').slice(4), body, manages)
       if (method === 'DELETE') {

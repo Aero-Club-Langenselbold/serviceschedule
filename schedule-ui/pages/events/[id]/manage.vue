@@ -5,7 +5,7 @@
       <UButton v-if="event.status !== 'ENDED'" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('common.edit')" data-edit-event @click="formOpen = true" />
       <ConfirmationDialog
         v-if="event.status !== 'RUNNING'" variant="outline" color="error" icon="i-lucide-trash-2" :loading="deleting" :button-label="$t('common.delete')" button-class=""
-        :tooltip="$t('common.delete')" :modal-title="$t(event.status === 'ENDED' ? 'events.deleteEndedConfirm' : 'events.deleteConfirm', { name: event.name })"
+        :tooltip="$t('common.delete')" :modal-title="$t(`events.${deleteQuestion}`, { name: event.name })"
         :confirm-label="$t('common.delete')" :abort-label="$t('common.cancel')" :on-confirm="remove"
       />
     </template>
@@ -29,6 +29,8 @@
           <UButton v-if="step" :icon="step.icon" :label="$t(`events.steps.${step.action}.button`)" class="shrink-0" data-event-step @click="stepOpen = true" />
         </div>
       </section>
+
+      <EventProtocol v-if="event.status === 'ENDED'" :event="event" @saved="event = $event" />
 
       <template v-if="event.status !== 'ENDED'">
         <UAlert v-if="event.management.noVotingStatus" icon="i-lucide-triangle-alert" color="warning" variant="subtle" :title="$t('events.noVotingStatus')" data-no-voting-status>
@@ -70,6 +72,7 @@
       </section>
 
       <EventMinutesForm ref="minutes" :event="event" @saved="event = $event" @conflict="load" />
+      <EventProtocol v-if="event.status !== 'ENDED'" :event="event" />
     </div>
 
     <EventForm v-if="event" v-model:open="formOpen" :event="event" @saved="saved" />
@@ -125,6 +128,12 @@ const resultsMissing = computed(() => polls.value.some(needsExternalVotes))
 watch(() => polls.value.some(poll => poll.status !== 'DRAFT'), () => { attendance.value?.load() })
 
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
+
+const deleteQuestion = computed(() => {
+  if (event.value?.status !== 'ENDED') return 'deleteConfirm'
+  const { protocolSavedAt, protocolWaivedAt } = event.value.management!
+  return protocolSavedAt ?? protocolWaivedAt ? 'deleteEndedConfirm' : 'deleteUnsavedConfirm'
+})
 
 const quorum = computed(() => {
   const { quorumType, quorumValue, quorum: needed } = event.value!.management!

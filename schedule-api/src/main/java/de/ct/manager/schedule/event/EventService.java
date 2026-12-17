@@ -36,9 +36,11 @@ public class EventService {
     private final ClubEventAttendeeRepository attendees;
     private final EventChannels channels;
     private final PollClosing polls;
+    private final EventRetention retention;
 
     public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access,
-            ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls) {
+            ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls, EventRetention retention) {
+        this.retention = retention;
         this.polls = polls;
         this.attendees = attendees;
         this.channels = channels;
@@ -109,14 +111,22 @@ public class EventService {
     }
 
     private EventManagement management(ClubEvent event, ClubEventSetting setting) {
-        int votes = new VotingRights(setting).votes(participants.findAll(), event.getStartsAt().toLocalDate());
+        int votes = event.getFinalVotes() != null ? event.getFinalVotes() : votes(event, setting);
         return new EventManagement(event.getVersion(), event.getDescription(), event.getJoinMode(), event.getJoinCode(), event.getQuorumType(), event.getQuorumValue(), votes, quorum(event, votes),
                 event.getChairperson(), event.getMinuteTaker(), event.getConvocation(), event.isDulyConvened(), event.isAgendaAnnounced(), event.getProceedings(),
-                event.getStartedAt(), event.getEndedAt(), setting.getVotingStatuses().isEmpty(), setting.getPrivacyUrl() == null);
+                event.getStartedAt(), event.getEndedAt(), setting.getVotingStatuses().isEmpty(), setting.getPrivacyUrl() == null,
+                event.getProtocolSavedAt(), event.getProtocolWaivedAt(), retention.lastDay(event, setting));
+    }
+
+    private int votes(ClubEvent event, ClubEventSetting setting) {
+        return new VotingRights(setting).votes(participants.findAll(), event.getStartsAt().toLocalDate());
     }
 
     /** How many votes have to be present; percentages are rounded up. */
     static Integer quorum(ClubEvent event, int votes) {
+        if (event.getFinalVotes() != null) {
+            return event.getFinalQuorum();
+        }
         if (event.getQuorumType() == null) {
             return null;
         }
@@ -192,6 +202,9 @@ public class EventService {
         if (!polls.closeAll(id)) {
             throw conflict("A result lacks the votes outside of the application");
         }
+        int votes = votes(event, settings.current());
+        event.setFinalQuorum(quorum(event, votes));
+        event.setFinalVotes(votes);
         event.setEndedAt(Instant.now());
         event.setJoinCode(null);
         return save(event, user);
@@ -227,6 +240,34 @@ public class EventService {
         repository.saveAndFlush(event);
         channels.changed(event.getId());
         return detail(event, user);
+    }
+
+    /** Reported by the page once it has the file, so a download that failed does not count. From now on the event may be deleted by itself. */
+    @Transactional
+    public EventDetail protocolSaved(String id, UserDetailsImpl user) {
+        ClubEvent event = ended(id);
+        if (event.getProtocolSavedAt() == null) {
+            event.setProtocolSavedAt(Instant.now());
+        }
+        return save(event, user);
+    }
+
+    /** The club does without minutes of the application; they can still be downloaded until the event is deleted. */
+    @Transactional
+    public EventDetail waiveProtocol(String id, UserDetailsImpl user) {
+        ClubEvent event = ended(id);
+        if (event.getProtocolSavedAt() == null && event.getProtocolWaivedAt() == null) {
+            event.setProtocolWaivedAt(Instant.now());
+        }
+        return save(event, user);
+    }
+
+    private ClubEvent ended(String id) {
+        ClubEvent event = event(id);
+        if (event.getStatus() != EventStatus.ENDED) {
+            throw conflict("The event has not ended");
+        }
+        return event;
     }
 
     /** A running event has to be ended first, so nobody loses it in the middle of a meeting. */

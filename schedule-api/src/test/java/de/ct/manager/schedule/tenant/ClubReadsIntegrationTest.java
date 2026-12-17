@@ -166,9 +166,9 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         if (new String(body, StandardCharsets.UTF_8).contains("\"status\":403")) {
             return "Forbidden";
         }
-        if (url.startsWith("/plan/download/pdf") && body[0] == '%') {
+        if ((url.startsWith("/plan/download/pdf") || url.endsWith("/protocol")) && body[0] == '%') {
             try (PdfDocument pdf = new PdfDocument(new PdfReader(new ByteArrayInputStream(body)))) {
-                return PdfTextExtractor.getTextFromPage(pdf.getPage(1));
+                return PdfTextExtractor.getTextFromPage(pdf.getPage(1)).replaceAll("Erstellt am .*", "");
             }
         }
         if (url.endsWith("/export") && body[0] == 'P') {

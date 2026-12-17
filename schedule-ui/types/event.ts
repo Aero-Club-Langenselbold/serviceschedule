@@ -40,6 +40,11 @@ type EventManagement = EventMinutes & {
   endedAt: string | null
   noVotingStatus: boolean
   noPrivacyUrl: boolean
+  /** the final minutes were downloaded, or the club does without them; before that an ended event is not deleted by itself */
+  protocolSavedAt: string | null
+  protocolWaivedAt: string | null
+  /** the last day the event is kept; null while it runs or when events are never deleted */
+  deletionDate: string | null
 }
 
 /** Why a member may vote or not (backend: VotingRights). */

@@ -755,8 +755,8 @@ export default defineI18nLocale(async locale => {
           youthVotes: { JOINT: 'One vote together', NONE: 'No vote' },
           votes: 'With the saved settings there are no votes today. | With the saved settings there is 1 vote today. | With the saved settings there are {count} votes today.',
           retention: 'Retention',
-          retentionHint: 'Keep the signed minutes outside of the application.',
-          deletes: 'Delete ended events after a while',
+          retentionHint: 'Ended events stay until their minutes have been downloaded or you do without them. Keep the signed minutes outside of the application.',
+          deletes: 'Delete events after a while',
           retentionDays: 'Days after the end',
           privacy: 'Privacy notice',
           privacyHint: 'Address of the page where your club explains how it handles the data of the participants.',
@@ -1206,6 +1206,7 @@ export default defineI18nLocale(async locale => {
         deleteError: 'The event could not be deleted.',
         deleteConfirm: 'Delete the event "{name}"?',
         deleteEndedConfirm: 'Permanently delete the event "{name}" with everything entered for the minutes?',
+        deleteUnsavedConfirm: 'The minutes of "{name}" have not been downloaded yet. Permanently delete the event with all its results anyway?',
         status: { DRAFT: 'Draft', PLANNED: 'Planned', RUNNING: 'Running', ENDED: 'Ended' },
         groups: { DRAFT: 'Drafts', PLANNED: 'Planned', RUNNING: 'Running now', ENDED: 'Past' },
         statusHint: {
@@ -1268,6 +1269,34 @@ export default defineI18nLocale(async locale => {
           quorumCount: 'At least this many votes',
           quorumPercent: 'At least this many percent',
           quorumInvalid: 'Please enter a whole number from 1 to {max}.'
+        },
+        protocol: {
+          title: 'Minutes',
+          finalHint: 'Download them as PDF, have them signed and keep them outside of the application.',
+          preliminaryHint: 'While the event is running there are only preliminary minutes without signatures. They contain what has been saved.',
+          language: 'Language of the minutes',
+          languages: { de: 'German', en: 'English' },
+          download: 'Download minutes',
+          downloadPreliminary: 'Download preliminary minutes',
+          fileName: 'Minutes',
+          fileNamePreliminary: 'Minutes-preliminary',
+          error: 'The minutes could not be downloaded.',
+          notNoted: 'The minutes were downloaded, but this was not recorded. Please download them again.',
+          missing: 'The minutes have not been downloaded yet',
+          missingHint: 'Until then the event is not deleted automatically. If you do not need minutes from the application, do without them.',
+          waive: 'Do without minutes',
+          waiveConfirm: 'Do without the minutes? The event is then deleted with all its results once its time is up.',
+          savedAt: 'Downloaded: {time}',
+          waivedAt: 'Done without minutes since: {time}',
+          deletion: {
+            running: 'A running event is never deleted automatically. End it once it is over.',
+            never: 'The event is not deleted automatically.',
+            unused: 'If the event does not take place, it is deleted automatically after {date}.',
+            waiting: 'After {date} the event is deleted automatically as soon as the minutes have been downloaded.',
+            overdue: 'The time has been up since {date}. After the download the event is deleted the following night.',
+            after: 'The event is deleted automatically after {date}.',
+            tonight: 'The time is up. The event is deleted the coming night.'
+          }
         },
         minutes: {
           title: 'Details for the minutes',

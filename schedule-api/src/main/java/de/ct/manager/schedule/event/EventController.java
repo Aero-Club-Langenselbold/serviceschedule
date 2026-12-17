@@ -2,7 +2,11 @@ package de.ct.manager.schedule.event;
 
 import java.util.List;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -62,9 +66,11 @@ public class EventController {
     private final PollService polls;
     private final EventChannels channels;
     private final JwtUtils jwtUtils;
+    private final EventProtocol protocol;
 
     public EventController(EventService events, EventSettingsService settings, AttendanceService attendance, PollService polls, EventChannels channels,
-            JwtUtils jwtUtils) {
+            JwtUtils jwtUtils, EventProtocol protocol) {
+        this.protocol = protocol;
         this.polls = polls;
         this.attendance = attendance;
         this.channels = channels;
@@ -109,6 +115,26 @@ public class EventController {
     @PostMapping("/{id}/end")
     public EventDetail end(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return events.end(id, currentUser);
+    }
+
+    // --- minutes
+
+    /** A download of an ended event only counts as saved once the page reports it with the next endpoint. */
+    @GetMapping("/{id}/protocol")
+    public ResponseEntity<byte[]> protocol(@PathVariable String id, @RequestParam(defaultValue = "de") String lang) {
+        EventProtocol.File file = protocol.create(id, lang);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name()).build().toString()).body(file.content());
+    }
+
+    @PostMapping("/{id}/protocol/saved")
+    public EventDetail protocolSaved(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return events.protocolSaved(id, currentUser);
+    }
+
+    @PostMapping("/{id}/protocol/waive")
+    public EventDetail waiveProtocol(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return events.waiveProtocol(id, currentUser);
     }
 
     @DeleteMapping("/{id}")

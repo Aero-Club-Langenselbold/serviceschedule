@@ -79,6 +79,21 @@ Enter chairperson, minute taker, invitation and other proceedings before you end
 
 > Resolutions are only valid if their subject was part of the invitation. Publishing the event here only replaces the invitation if your bylaws allow it.
 
+## Minutes {#protocol}
+
+1. End the event. While it is running there are only preliminary minutes without signatures.
+2. Choose the language and tap {{t:events.protocol.download}}. The PDF contains date, attendance, votes and your [details](help:events/manage#minutes), for public votes also the names.
+3. Print it. Below every vote a line is left empty: there the chairperson declares whether the motion is carried or who was elected. The application does not decide that.
+4. Have it signed as your bylaws require and keep it outside of the application.
+
+> The minutes contain names and, for public votes, who voted how. Only pass them on to people who need them.
+
 ## Deleting {#delete}
 
-You can delete drafts, planned and ended events. A running one has to be ended first. Deleted events cannot be restored.
+{{t:events.protocol.title}} tells when the event is deleted automatically. You choose how long events are kept in the [settings](help:events/settings#data).
+
+- **Ended:** it is only deleted once the final minutes have been downloaded. If you need none, tap {{t:events.protocol.waive}}.
+- **Draft or planned:** the time counts from the date or the last change, whichever is later.
+- **Still running:** it is never deleted automatically. End it once it is over.
+
+By hand you can delete drafts, planned and ended events at any time, a running one has to be ended first. What is deleted cannot be restored.
