@@ -35,9 +35,11 @@ public class EventService {
     private final MaintenanceAccess access;
     private final ClubEventAttendeeRepository attendees;
     private final EventChannels channels;
+    private final PollClosing polls;
 
     public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access,
-            ClubEventAttendeeRepository attendees, EventChannels channels) {
+            ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls) {
+        this.polls = polls;
         this.attendees = attendees;
         this.channels = channels;
         this.repository = repository;
@@ -46,7 +48,7 @@ public class EventService {
         this.access = access;
     }
 
-    private boolean canManage(UserDetailsImpl user) {
+    boolean canManage(UserDetailsImpl user) {
         return access.holds(user, UserPermission.PERMISSION_EVENT_MANAGE);
     }
 
@@ -87,7 +89,7 @@ public class EventService {
         return canManage(user) ? EventChannels.Viewer.MANAGER : attendee(event, user).isPresent() ? EventChannels.Viewer.ATTENDEE : EventChannels.Viewer.MEMBER;
     }
 
-    private Optional<ClubEventAttendee> attendee(ClubEvent event, UserDetailsImpl user) {
+    Optional<ClubEventAttendee> attendee(ClubEvent event, UserDetailsImpl user) {
         return participants.findFirstByEmailIgnoreCase(user.getUsername()).flatMap(member -> attendees.findByEventIdAndParticipantId(event.getId(), member.getId()));
     }
 
@@ -182,9 +184,14 @@ public class EventService {
         return save(event, user);
     }
 
+    /** Closes open polls. {@code 409} while a result lacks the votes outside of the application. */
     @Transactional
     public EventDetail end(String id, UserDetailsImpl user) {
+        repository.findForUpdate(id).orElseThrow(EventService::notFound);
         ClubEvent event = step(id, EventStatus.RUNNING, EventStatus.ENDED);
+        if (!polls.closeAll(id)) {
+            throw conflict("A result lacks the votes outside of the application");
+        }
         event.setEndedAt(Instant.now());
         event.setJoinCode(null);
         return save(event, user);

@@ -407,6 +407,60 @@ export class MockApi {
     return route.fulfill({ status: answer === null ? 204 : 200, headers, json: answer === null ? undefined : answer })
   }
 
+  /** The polls of an event: `votes` maps "<attendee>" to the options chosen, `external` the counts by hand. */
+  private polls(event: any, method: string, [id, action]: string[], body: any, manages: boolean): any {
+    const polls: any[] = event.polls ??= []
+    const poll = polls.find(candidate => candidate.id === id)
+    const attendees: any[] = event.attendees ?? []
+    const me = attendees.find(attendee => attendee.name === this.caller)
+    const now = () => new Date().toISOString()
+    const here = (selfJoined: boolean) => attendees.filter(attendee => !attendee.leftAt && attendee.selfJoined === selfJoined)
+    const answer = () => ({ serverTime: now(), polls: polls.filter(candidate => manages || candidate.status !== 'DRAFT').map(({ votes, external, limit, exclusions, version, ...shown }) => {
+      const ballots = Object.values(votes) as string[][]
+      const known = shown.status === 'CLOSED' && (!limit || external)
+      const counts = shown.options.map((option: any) => ({ optionId: option.id, votes: ballots.filter(chosen => chosen.includes(option.id)).length + (external?.[option.id] ?? 0),
+        externalVotes: shown.type === 'PUBLIC' && external ? external[option.id] : null }))
+      const cast = ballots.length + (external?.ballots ?? 0)
+      const abstentions = counts.find((_: any, index: number) => shown.options[index].kind === 'ABSTAIN')?.votes ?? 0
+      return { ...shown,
+        own: me && shown.status !== 'DRAFT' ? { blocked: shown.status !== 'OPEN' ? null : exclusions.includes(me.id) ? 'EXCLUDED' : me.leftAt ? 'LEFT' : !me.selfJoined ? 'OUTSIDE' : null,
+          voted: !!votes[me.id], optionIds: shown.type === 'PUBLIC' ? votes[me.id] ?? [] : [] } : null,
+        youth: null,
+        result: known ? { entitled: here(true).length + limit, ballots: cast, percentBase: cast - abstentions, externalBallots: shown.type === 'PUBLIC' && external ? external.ballots : null, options: counts, establishedAt: now(), correctedAt: null } : null,
+        management: manages ? { version, exclusions, voted: shown.status === 'OPEN' ? ballots.length : null, entitled: shown.status === 'OPEN' ? here(true).length : null,
+          external: shown.status === 'DRAFT' ? null : shown.status === 'OPEN' ? here(false).length : limit, quorumVotes: null, quorumNeeded: null } : null }
+    }) })
+    if (method === 'GET') {
+      if (action !== 'votes') return answer()
+      return Object.entries(poll.votes).map(([attendee, optionIds]) => ({ name: attendees.find(({ id }) => id === attendee).name, youth: false, optionIds }))
+    }
+    if (id === 'order') {
+      polls.sort((a, b) => body.pollIds.indexOf(a.id) - body.pollIds.indexOf(b.id))
+      return answer()
+    }
+    if (id && !poll) return new HttpError(404)
+    if (action === 'vote') {
+      if (poll.status !== 'OPEN' || (poll.type === 'ANONYMOUS' && poll.votes[me.id])) return new HttpError(409)
+      poll.votes[me.id] = body.optionIds
+      return answer()
+    }
+    if (!action && method !== 'DELETE') {
+      const { answers, abstention, ...fields } = body
+      const options = [...(body.answerType === 'YES_NO' ? [['YES', null], ['NO', null]] : answers.map((label: string) => ['CUSTOM', label])), ...(abstention ? [['ABSTAIN', null]] : [])]
+        .map(([kind, label], index) => ({ id: `o${index}`, kind, label }))
+      const draft = { ...fields, options, version: (poll?.version ?? -1) + 1 }
+      if (poll) Object.assign(poll, draft)
+      else polls.push({ id: `poll${polls.length + 1}`, position: polls.length, status: 'DRAFT', openedAt: null, closesAt: null, closedAt: null, closeReason: null, votes: {}, external: null, limit: 0, exclusions: [], ...draft })
+    }
+    if (method === 'DELETE') polls.splice(polls.indexOf(poll), 1)
+    if (action === 'exclusions') poll.exclusions = body.attendeeIds
+    if (action === 'open') Object.assign(poll, { status: 'OPEN', openedAt: now(), closesAt: poll.durationSeconds ? new Date(Date.now() + poll.durationSeconds * 1000).toISOString() : null })
+    if (action === 'extend') poll.closesAt = new Date(Date.parse(poll.closesAt) + body.seconds * 1000).toISOString()
+    if (action === 'close') Object.assign(poll, { status: 'CLOSED', closedAt: now(), closeReason: 'MANUAL', limit: here(false).length })
+    if (action === 'external-votes') poll.external = { ballots: body.ballots, ...Object.fromEntries(body.counts.map((count: any) => [count.optionId, count.votes])) }
+    return answer()
+  }
+
   private platform(key: string, query: URLSearchParams, body: any): any {
     const s = this.state
     let m: RegExpMatchArray | null
@@ -658,7 +712,7 @@ export class MockApi {
       if (key === 'GET /events/join') return { privacyUrl: s.eventSettings.privacyUrl }
       const now = () => new Date().toISOString()
       const isHere = (attendee: any) => !attendee.leftAt
-      const answer = ({ id, name, startsAt, endsAt, location, status, attendees = [], youthRepresentative, ...management }: any, detail = true) => ({
+      const answer = ({ id, name, startsAt, endsAt, location, status, attendees = [], youthRepresentative, polls: _, ...management }: any, detail = true) => ({
         id, name, startsAt, endsAt, location, status,
         ...(detail && { joinFromList: management.joinMode === 'LIST', participation: attendees.filter((attendee: any) => attendee.name === this.caller).map((attendee: any) => ({
           joinedAt: attendee.joinedAt, leftAt: attendee.leftAt, description: management.description, present: attendees.filter(isHere).length, votingReason: attendee.votingReason,
@@ -680,7 +734,7 @@ export class MockApi {
         const found = s.events.find(event => event.joinCode === body.code.replace(/[\s-]/g, '').toUpperCase())
         return found ? join(found) : new HttpError(404)
       }
-      if (method !== 'GET' && !manages && !/\/(join|leave)$/.test(path)) return new HttpError(403)
+      if (method !== 'GET' && !manages && !/\/(join|leave|vote)$/.test(path)) return new HttpError(403)
       if (key === 'POST /events') {
         s.events.push({ ...body, joinCode: 'NEWC2345', id: `ev${s.events.length + 1}`, version: 0, status: 'DRAFT', startedAt: null, endedAt: null })
         return answer(s.events.at(-1))
@@ -708,6 +762,8 @@ export class MockApi {
         const person = s.participants.find(candidate => candidate.id === body?.participantId)
         if (action === 'youth-representative') {
           event.youthRepresentative = person ? { id: person.id, name: person.fullname } : null
+        } else if (method === 'DELETE') {
+          attendees.splice(attendees.findIndex((attendee: any) => attendee.id === path.split('/')[4]), 1)
         } else if (path.endsWith('/left')) {
           attendees.find((attendee: any) => attendee.id === path.split('/')[4]).leftAt = body.left ? now() : null
         } else if (method === 'POST' && person) {
@@ -716,9 +772,11 @@ export class MockApi {
         }
         const here = attendees.filter(isHere)
         const youth = event.youthRepresentative
-        return { attendees, present: here.length, presentVotes: here.length, votes: 4, quorum: event.quorumType ? 1 : null, youthVote: s.eventSettings.youthAge !== null,
+        const polled = (event.polls ?? []).some((poll: any) => poll.status !== 'DRAFT')
+        return { attendees: attendees.map((attendee: any) => ({ ...attendee, removable: !attendee.selfJoined && !polled })), present: here.length, presentVotes: here.length, votes: 4, quorum: event.quorumType ? 1 : null, youthVote: s.eventSettings.youthAge !== null,
           youthRepresentative: youth ? { ...youth, present: here.some((attendee: any) => attendee.participantId === youth.id) } : null }
       }
+      if (action === 'polls') return this.polls(event, method, path.split('/').slice(4), body, manages)
       if (method === 'DELETE') {
         if (event.status === 'RUNNING') return new HttpError(409)
         s.events.splice(s.events.indexOf(event), 1)
@@ -731,8 +789,12 @@ export class MockApi {
       if (action) {
         const [from, to] = ({ publish: ['DRAFT', 'PLANNED'], start: ['PLANNED', 'RUNNING'], end: ['RUNNING', 'ENDED'] } as Record<string, string[]>)[action]!
         if (event.status !== from) return new HttpError(409)
+        if (action === 'end') {
+          if ((event.polls ?? []).some((poll: any) => poll.status === 'CLOSED' && poll.limit && !poll.external)) return new HttpError(409)
+          for (const poll of event.polls ?? []) if (poll.status === 'OPEN') Object.assign(poll, { status: 'CLOSED', closedAt: now(), closeReason: 'EVENT_ENDED' })
+          event.joinCode = null
+        }
         Object.assign(event, { status: to, version: event.version + 1 })
-        if (action === 'end') event.joinCode = null
         if (action !== 'publish') event[action === 'start' ? 'startedAt' : 'endedAt'] = new Date().toISOString()
       }
       return answer(event)

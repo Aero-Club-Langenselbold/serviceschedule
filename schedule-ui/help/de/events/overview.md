@@ -6,8 +6,6 @@ order: 1
 audience: member
 modules: EVENTS
 ---
-> Dieser Bereich ist noch im Aufbau: Abstimmen kannst du noch nicht.
-
 ## Veranstaltungen finden {#open}
 
 Unter [{{t:nav.events}}](/events) stehen alle Veranstaltungen mit Name, Termin und Ort: zuerst die laufenden, dann die geplanten und unten die vergangenen. Tippe auf den Namen, um eine zu öffnen.
@@ -28,6 +26,19 @@ Du siehst die Beschreibung, wie viele anwesend sind und ob du stimmberechtigt bi
 
 - **Du gehst früher:** Tippe auf {{t:events.part.leave}}. Du zählst dann nicht mehr als anwesend. Kommst du zurück, tritt noch einmal bei.
 - **Jugend:** Je nach Verein stimmt die Jugend gemeinsam ab. Dann steht dort, wer ihre Stimme abgibt.
+
+## Abstimmen {#vote}
+
+Sobald eine Abstimmung geöffnet wird, erscheint sie von selbst auf der Seite der Veranstaltung. Bei einem Zeitlimit läuft dort die Zeit ab.
+
+- **{{t:events.polls.type.PUBLIC}}:** Tippe auf deine Antwort, sie ist sofort gespeichert. Bis zum Schließen kannst du sie ändern. Danach sehen alle Teilnehmer, wer wie gestimmt hat.
+- **{{t:events.polls.type.ANONYMOUS}}:** Du bestätigst deine Wahl noch einmal, danach ist sie endgültig. Gespeichert wird nur, dass du abgestimmt hast, nicht wie.
+- **Mehrere Antworten:** Kreuze höchstens so viele an, wie dort steht, und tippe auf {{t:events.polls.vote.submit}}.
+- **{{t:events.polls.vote.youth}}:** Gibst du sie ab, steht sie getrennt neben deiner eigenen. Beide dürfen verschieden ausfallen.
+
+Das Ergebnis erscheint nach dem Schließen. Stimmen auch Anwesende ohne Smartphone ab, kommt es erst, wenn ihre Stimmen eingetragen sind. Die Prozentwerte zählen Enthaltungen nicht mit.
+
+> Auch eine anonyme Abstimmung verrät manches: Stimmen alle gleich oder nur sehr wenige ab, lässt sich auf einzelne Stimmen schließen.
 
 Nach dem Ende können nur die Teilnehmer die Einzelheiten noch ansehen.
 

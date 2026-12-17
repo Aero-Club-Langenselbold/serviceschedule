@@ -32,6 +32,14 @@ import de.ct.manager.schedule.event.EventDtos.JoinInfo;
 import de.ct.manager.schedule.event.EventDtos.JoinRequest;
 import de.ct.manager.schedule.event.EventDtos.LeftRequest;
 import de.ct.manager.schedule.event.EventDtos.YouthRepresentativeRequest;
+import de.ct.manager.schedule.event.PollDtos.ExclusionsRequest;
+import de.ct.manager.schedule.event.PollDtos.ExtendRequest;
+import de.ct.manager.schedule.event.PollDtos.ExternalVotesRequest;
+import de.ct.manager.schedule.event.PollDtos.NamedVote;
+import de.ct.manager.schedule.event.PollDtos.OrderRequest;
+import de.ct.manager.schedule.event.PollDtos.PollList;
+import de.ct.manager.schedule.event.PollDtos.PollRequest;
+import de.ct.manager.schedule.event.PollDtos.VoteRequest;
 import de.ct.manager.schedule.security.AuthTokenFilter;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.tenant.ClubModule;
@@ -51,10 +59,13 @@ public class EventController {
     private final EventService events;
     private final EventSettingsService settings;
     private final AttendanceService attendance;
+    private final PollService polls;
     private final EventChannels channels;
     private final JwtUtils jwtUtils;
 
-    public EventController(EventService events, EventSettingsService settings, AttendanceService attendance, EventChannels channels, JwtUtils jwtUtils) {
+    public EventController(EventService events, EventSettingsService settings, AttendanceService attendance, PollService polls, EventChannels channels,
+            JwtUtils jwtUtils) {
+        this.polls = polls;
         this.attendance = attendance;
         this.channels = channels;
         this.jwtUtils = jwtUtils;
@@ -177,6 +188,11 @@ public class EventController {
         return attendance.setLeft(id, attendeeId, request.left());
     }
 
+    @DeleteMapping("/{id}/attendees/{attendeeId}")
+    public Attendance removeAttendee(@PathVariable String id, @PathVariable String attendeeId) {
+        return attendance.remove(id, attendeeId);
+    }
+
     @PostMapping("/{id}/attendees/recheck")
     public Attendance recheck(@PathVariable String id) {
         return attendance.recheck(id);
@@ -185,6 +201,74 @@ public class EventController {
     @PutMapping("/{id}/youth-representative")
     public Attendance setYouthRepresentative(@PathVariable String id, @Valid @RequestBody YouthRepresentativeRequest request) {
         return attendance.setYouthRepresentative(id, request.participantId());
+    }
+
+    // --- polls; every change answers all of them
+
+    @GetMapping("/{id}/polls")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
+    public PollList polls(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.list(id, currentUser);
+    }
+
+    @GetMapping("/{id}/polls/{pollId}/votes")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
+    public List<NamedVote> votes(@PathVariable String id, @PathVariable String pollId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.votes(id, pollId, currentUser);
+    }
+
+    @PutMapping("/{id}/polls/{pollId}/vote")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
+    public PollList vote(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody VoteRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
+            HttpServletRequest http) {
+        requireOwnSession(http);
+        return polls.vote(id, pollId, request, currentUser);
+    }
+
+    @PostMapping("/{id}/polls")
+    public PollList createPoll(@PathVariable String id, @Valid @RequestBody PollRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.create(id, request, currentUser);
+    }
+
+    @PutMapping("/{id}/polls/order")
+    public PollList orderPolls(@PathVariable String id, @Valid @RequestBody OrderRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.reorder(id, request.pollIds(), currentUser);
+    }
+
+    @PutMapping("/{id}/polls/{pollId}")
+    public PollList updatePoll(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody PollRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.update(id, pollId, request, currentUser);
+    }
+
+    @DeleteMapping("/{id}/polls/{pollId}")
+    public PollList deletePoll(@PathVariable String id, @PathVariable String pollId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.delete(id, pollId, currentUser);
+    }
+
+    @PutMapping("/{id}/polls/{pollId}/exclusions")
+    public PollList exclude(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody ExclusionsRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.exclude(id, pollId, request.attendeeIds(), currentUser);
+    }
+
+    @PostMapping("/{id}/polls/{pollId}/open")
+    public PollList openPoll(@PathVariable String id, @PathVariable String pollId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.open(id, pollId, currentUser);
+    }
+
+    @PostMapping("/{id}/polls/{pollId}/extend")
+    public PollList extendPoll(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody ExtendRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.extend(id, pollId, request.seconds(), currentUser);
+    }
+
+    @PostMapping("/{id}/polls/{pollId}/close")
+    public PollList closePoll(@PathVariable String id, @PathVariable String pollId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.close(id, pollId, currentUser);
+    }
+
+    @PutMapping("/{id}/polls/{pollId}/external-votes")
+    public PollList enterExternalVotes(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody ExternalVotesRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return polls.enterExternalVotes(id, pollId, request, currentUser);
     }
 
     // --- settings

@@ -178,6 +178,16 @@ class MigrationDataPostgresTest {
         Assertions.assertThat(query("SELECT DISTINCT closed::text FROM plan")).containsExactly("false");
     }
 
+    @Test
+    void testV4_20_whoJoinedByThemselvesCannotBeRemoved() throws Exception {
+        migrateWithData("4.19");
+        execute("SET app.tenant_id = '" + TestTenant.ID + "'; INSERT INTO club_event (id, version, name, starts_at, last_activity_at) VALUES ('ev', 0, 'x', now(), now()); "
+                + "INSERT INTO club_event_attendee (id, version, event_id, name, voting_reason, joined_at, self_joined) VALUES ('joined', 0, 'ev', 'x', 'STATUS', now(), true), "
+                + "('entered', 0, 'ev', 'y', 'STATUS', now(), false)");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT id || ever_self_joined FROM club_event_attendee ORDER BY id")).containsExactly("enteredfalse", "joinedtrue");
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {

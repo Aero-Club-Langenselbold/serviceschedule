@@ -44,7 +44,8 @@
       </template>
 
       <EventJoinCode v-if="event.status !== 'ENDED'" :event="event" @saved="event = $event" />
-      <EventAttendance ref="attendance" :event="event" />
+      <EventPollManager :event="event" :polls="polls" :offset="offset" :change="change" :quorum-missing="attendance?.quorumMissing" />
+      <EventAttendance ref="attendance" :event="event" :poll-open="openPolls > 0" />
       <p v-if="delayed && event.status === 'RUNNING'" class="text-sm text-muted" data-delayed>{{ $t('events.delayed') }}</p>
 
       <section class="rounded-xl border border-default bg-default p-4" data-event-details>
@@ -75,10 +76,17 @@
 
     <UModal v-if="step && event" v-model:open="stepOpen" :title="$t(`events.steps.${step.action}.title`)" :description="event.name">
       <template #body>
-        <p class="text-sm text-default">{{ $t(`events.steps.${step.action}.text`) }}</p>
+        <UAlert
+          v-if="step.action === 'end' && resultsMissing" color="warning" variant="subtle" icon="i-lucide-hand" :title="$t('events.steps.end.resultsMissing')" :description="$t('events.steps.end.resultsMissingHint')"
+          data-results-missing
+        />
+        <template v-else>
+          <p class="text-sm text-default">{{ $t(`events.steps.${step.action}.text`) }}</p>
+          <p v-if="step.action === 'end' && openPolls" class="mt-2 text-sm text-default" data-closes-polls>{{ $t('events.steps.end.openPolls', openPolls) }}</p>
+        </template>
         <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <UButton color="neutral" variant="outline" :label="$t('common.cancel')" @click="stepOpen = false" />
-          <UButton :icon="step.icon" :label="$t(`events.steps.${step.action}.button`)" :loading="stepping" data-confirm-step @click="takeStep" />
+          <UButton :icon="step.icon" :label="$t(`events.steps.${step.action}.button`)" :loading="stepping" :disabled="step.action === 'end' && resultsMissing" data-confirm-step @click="takeStep" />
         </div>
       </template>
     </UModal>
@@ -107,8 +115,14 @@ const formOpen = ref(false)
 const stepOpen = ref(false)
 const stepping = ref(false)
 const deleting = ref(false)
-const attendance = ref<{ load: () => Promise<void> } | null>(null)
+const attendance = ref<{ load: () => Promise<void>, quorumMissing: boolean } | null>(null)
 const minutes = ref<{ saveIfDirty: () => Promise<boolean> } | null>(null)
+
+const { polls, offset, load: loadPolls, change } = usePolls(String(route.params.id))
+const openPolls = computed(() => polls.value.filter(poll => poll.status === 'OPEN').length)
+const resultsMissing = computed(() => polls.value.some(needsExternalVotes))
+// once a poll was opened nobody can be removed from the attendance any more
+watch(() => polls.value.some(poll => poll.status !== 'DRAFT'), () => { attendance.value?.load() })
 
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
 
@@ -160,10 +174,12 @@ const takeStep = async () => {
   if (error.value || !data.value) {
     const conflict = error.value?.statusCode === 409
     toast.add({ title: t(conflict ? 'events.conflictReloaded' : 'events.saveError'), icon: 'i-lucide-bomb', color: 'error' })
-    if (conflict) await load()
+    if (conflict) await Promise.all([load(), loadPolls()])
     return
   }
   event.value = data.value
+  // ending closes the open ones
+  if (action === 'end') loadPolls()
   toast.add({ title: t(`events.steps.${action}.done`), icon: 'i-lucide-circle-check', color: 'primary' })
 }
 
@@ -182,20 +198,25 @@ const remove = async () => {
 // many may join within a moment: one request at a time is enough
 let pending: ReturnType<typeof setTimeout> | undefined
 let eventToo = false
-const refresh = (event: boolean) => {
+let attendanceToo = false
+// the polls tell how many may vote, which changes with the attendance
+const refresh = (event: boolean, attendees = true) => {
   eventToo ||= event
+  attendanceToo ||= attendees
   pending ??= setTimeout(() => {
     pending = undefined
-    attendance.value?.load()
+    loadPolls()
+    if (attendanceToo) attendance.value?.load()
     if (eventToo) load()
-    eventToo = false
+    eventToo = attendanceToo = false
   }, 500)
 }
-const { delayed, open } = useLiveChannel(`${path}/stream`, { refresh: () => refresh(true), onSignal: name => refresh(name === 'event') })
+const { delayed, open } = useLiveChannel(`${path}/stream`, { refresh: () => refresh(true), onSignal: name => refresh(name === 'event', name !== 'voted') })
 onBeforeUnmount(() => clearTimeout(pending))
 
 onMounted(async () => {
   await load()
+  if (event.value) await loadPolls()
   if (event.value && event.value.status !== 'ENDED') open()
 })
 </script>

@@ -55,11 +55,19 @@ test.describe('Darstellung', () => {
     const attendee = { memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, selfJoined: false, addedBy: name, representsYouth: true }
     Object.assign(api.state.events[0], { status: 'RUNNING', attendees: [{ ...attendee, id: 'att1', name }, { ...attendee, id: 'att2', name: 'user@example.org', leftAt: '2027-03-05T19:05:00Z' }],
       youthRepresentative: { id: 'p9', name } })
+    const poll = { position: 0, question: `Soll ${name} Ehrenmitglied werden?`, description: name, type: 'PUBLIC', answerType: 'CUSTOM', maxChoices: 1, durationSeconds: 600, openedAt: '2027-03-05T18:10:00Z', closesAt: null,
+      closedAt: null, closeReason: null, version: 0, external: null, limit: 0, exclusions: ['att1'], votes: {}, options: [{ id: 'a', kind: 'CUSTOM', label: name.repeat(3) }, { id: 'b', kind: 'ABSTAIN', label: null }] }
+    const closed = { status: 'CLOSED', closedAt: '2027-03-05T18:20:00Z', closeReason: 'TIME_LIMIT' }
+    api.state.events[0].polls = [
+      { ...poll, id: 'p1', status: 'OPEN', closesAt: '2099-01-01T00:00:00Z' }, { ...poll, id: 'p2', status: 'DRAFT' }, { ...poll, id: 'p3', status: 'DRAFT', maxChoices: 2 },
+      { ...poll, ...closed, id: 'p4', votes: { att1: ['a'] } }, { ...poll, ...closed, id: 'p5', limit: 2 }
+    ]
     api.state.eventSettings.youthAge = 18
     await loginAs('admin')
     for (const path of ['/events', '/events/ev1', '/events/ev1/manage']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
+      if (path !== '/events') await expect(page.locator('[data-poll]')).toHaveCount(path.endsWith('manage') ? 5 : 3)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     }
     await page.locator('[data-show-code]').click()

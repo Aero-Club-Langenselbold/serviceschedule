@@ -10,13 +10,16 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * Live signals of an event, one channel for each kind of viewer, as only participants and event administrators may know how
  * many are present. {@value #CHANGED}: load the event anew. {@value #ATTENDANCE}: how many are present, so that a full
- * room joining does not make every device ask for it.
+ * room joining does not make every device ask for it. {@value #POLLS}: load the polls anew. {@value #VOTED}: somebody voted,
+ * only for event administrators and without saying where, as the answers show how many it were.
  */
 @Component
 public class EventChannels {
 
     static final String CHANGED = "event";
     static final String ATTENDANCE = "attendance";
+    static final String POLLS = "polls";
+    static final String VOTED = "voted";
 
     enum Viewer {
         MEMBER, ATTENDEE, MANAGER
@@ -46,5 +49,19 @@ public class EventChannels {
         for (Viewer viewer : new Viewer[] { Viewer.ATTENDEE, Viewer.MANAGER }) {
             channels.sendAfterCommit(topic(eventId, viewer), ATTENDANCE, String.valueOf(present));
         }
+    }
+
+    void polls(String eventId) {
+        channels.sendAfterCommit(topic(eventId, Viewer.ATTENDEE), POLLS, "");
+        channels.sendAfterCommit(topic(eventId, Viewer.MANAGER), POLLS, "");
+    }
+
+    /** Nothing participants need to know. */
+    void drafts(String eventId) {
+        channels.sendAfterCommit(topic(eventId, Viewer.MANAGER), POLLS, "");
+    }
+
+    void voted(String eventId) {
+        channels.sendAfterCommit(topic(eventId, Viewer.MANAGER), VOTED, "");
     }
 }

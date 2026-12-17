@@ -1,6 +1,6 @@
 ---
 title: Managing events
-summary: Creating and starting events, joining and attendance, ending them and the details for the minutes.
+summary: Creating and starting events, joining, attendance and votes, ending them and the details for the minutes.
 section: events
 order: 2
 audience: events
@@ -20,7 +20,7 @@ Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only ti
 
 1. {{t:events.steps.publish.button}}: every member sees name, time and place. You can still change the event.
 2. {{t:events.steps.start.button}}: only tap it when the event begins. The time is recorded, and members can join from now on.
-3. {{t:events.steps.end.button}}: nothing can be changed afterwards.
+3. {{t:events.steps.end.button}}: open votes are closed, and nothing can be changed afterwards. If votes from the room are missing, enter them first.
 
 No step can be undone.
 
@@ -36,13 +36,42 @@ While the event is running you see who is there, how many votes are present and 
 
 - **Without a smartphone or an account:** search for the member under {{t:events.attendance.enterTitle}} and tap {{t:events.attendance.enter}}. They then vote outside of the application.
 - **Left early:** tap {{t:events.attendance.left}}. The member stays on the list but no longer counts as present. {{t:events.attendance.back}} undoes it.
-- **Right to vote:** it is recorded when a member joins. If you corrected the member list or the [settings](help:events/settings#voting) afterwards, tap {{t:events.attendance.recheck}}.
+- **Entered by mistake:** the bin removes the person completely. This only works while they never joined themselves and no vote was opened yet. After that, only {{t:events.attendance.left}} is possible.
+- **Right to vote:** it is recorded when a member joins. If you corrected the member list or the [settings](help:events/settings#voting) afterwards, tap {{t:events.attendance.recheck}}. This is not possible while a vote is open.
 
 ### Vote of the youth {#youth}
 
-If the youth of your club votes together, choose here who casts its vote. This can be any member, also a grown-up with a vote of their own. The vote only counts as present while this person is there.
+If the youth of your club votes together, choose here who casts its vote. This can be any member, also a grown-up with a vote of their own. The vote only counts as present while this person is there. You can only change them while no vote is open.
 
 > Members can only join for themselves. While you work as another user, joining is blocked.
+
+## Votes {#polls}
+
+### Preparing {#poll-create}
+
+{{t:events.polls.add}} creates a draft, also before the event. Only event administrators see it. The arrows put drafts into the order of the agenda.
+
+- {{t:events.polls.form.type}}: with {{t:events.polls.type.PUBLIC}} the participants see who voted how after closing. With {{t:events.polls.type.ANONYMOUS}} nobody does, not even you.
+- {{t:events.polls.form.answers}}: yes, no and abstention or up to 20 of your own, for example for elections. Then you also set how many everybody may tick.
+- {{t:events.polls.form.limit}}: when it is over, the vote closes by itself.
+
+### Opening and closing {#poll-run}
+
+Tap {{t:events.polls.open.button}} once the event is running. From then on question and answers cannot be changed. You see how many have voted, but not how it is going. {{t:events.polls.extend.button}} gives more time. {{t:events.polls.close.button}} is final.
+
+The application only counts. Whether a motion is carried is decided by whoever chairs the meeting: your bylaws say which majority is needed.
+
+### Votes from the room {#poll-external}
+
+Whoever you entered by hand votes by show of hands or on paper. After closing, use {{t:events.polls.external.enter}} to state how many votes each answer got. Only then does everybody see the result, including you. If none of them voted, enter 0.
+
+Miscounted? {{t:events.polls.external.correct}} lets you correct the numbers until the event ends. The result then says that it was corrected.
+
+> If one of them joins by themselves while a vote is open, they still cast this one in the room and only use the application from the next one on.
+
+### Who may not vote {#poll-exclusions}
+
+Whom a decision concerns may not vote on it, for example on a contract with the club (§ 34 BGB in Germany). Choose the person on the draft with {{t:events.polls.exclusions.button}} before you open it. In elections, candidates may vote as well.
 
 ## Details for the minutes {#minutes}
 

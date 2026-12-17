@@ -78,3 +78,13 @@ UPDATE club_event SET join_code = 'ABCD2345', youth_representative_id = (SELECT 
 INSERT INTO club_event_attendee (id, version, event_id, participant_id, name, voting_reason, joined_at, self_joined) VALUES
     ('att-1', 0, 'ev-1', (SELECT min(id) FROM participant), 'Muster, Max', 'ELIGIBLE', now(), true),
     ('att-2', 0, 'ev-1', NULL, 'Ehemalig, Eva', 'STATUS', now(), false);
+
+-- V4.20: a public and an anonymous poll with their votes, one attendee excluded
+INSERT INTO club_event_poll (id, version, event_id, position, question, type, answer_type, status, opened_at) VALUES
+    ('poll-1', 0, 'ev-1', 0, 'Entlastung?', 'PUBLIC', 'YES_NO', 'OPEN', now()),
+    ('poll-2', 0, 'ev-1', 1, 'Vorstand?', 'ANONYMOUS', 'CUSTOM', 'OPEN', now());
+INSERT INTO club_event_poll_option (id, poll_id, position, kind, label) VALUES ('opt-1', 'poll-1', 0, 'YES', NULL), ('opt-2', 'poll-2', 0, 'CUSTOM', 'Anna');
+INSERT INTO club_event_poll_exclusion (poll_id, attendee_id) VALUES ('poll-1', 'att-2');
+INSERT INTO club_event_public_vote (poll_id, attendee_id, youth, option_id) VALUES ('poll-1', 'att-1', false, 'opt-1');
+INSERT INTO club_event_poll_participation (poll_id, attendee_id, youth) VALUES ('poll-2', 'att-1', false);
+INSERT INTO club_event_ballot (id, poll_id, option_id) VALUES ('ballot-1', 'poll-2', 'opt-2');

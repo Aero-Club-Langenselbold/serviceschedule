@@ -6,8 +6,6 @@ order: 1
 audience: member
 modules: EVENTS
 ---
-> This area is still being built: you cannot vote yet.
-
 ## Finding events {#open}
 
 [{{t:nav.events}}](/events) lists every event with name, time and place: the running ones first, then the planned ones and the past ones at the bottom. Tap a name to open an event.
@@ -28,6 +26,19 @@ You see the description, how many are present and whether you may vote. If not, 
 
 - **Leaving early:** tap {{t:events.part.leave}}. You then no longer count as present. If you come back, join again.
 - **Youth:** in some clubs the youth votes together. Then you see who casts its vote.
+
+## Voting {#vote}
+
+As soon as a vote is opened, it appears by itself on the page of the event. With a time limit you see the time run down.
+
+- **{{t:events.polls.type.PUBLIC}}:** tap your answer, it is saved at once. You can change it until the vote is closed. Afterwards all participants see who voted how.
+- **{{t:events.polls.type.ANONYMOUS}}:** you confirm your choice once more, then it is final. Only the fact that you voted is stored, not how.
+- **Several answers:** tick as many as stated at most and tap {{t:events.polls.vote.submit}}.
+- **{{t:events.polls.vote.youth}}:** if you cast it, it is shown apart from your own. The two may differ.
+
+The result appears after closing. If people without a smartphone vote as well, it only appears once their votes are entered. The percentages leave out abstentions.
+
+> Even an anonymous vote gives something away: if everybody votes the same or very few vote, single votes can be worked out.
 
 After the end only participants can still see the details.
 

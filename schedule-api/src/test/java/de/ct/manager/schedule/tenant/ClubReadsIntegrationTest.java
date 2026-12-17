@@ -140,7 +140,7 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
                     path = path.replace("<" + id.getKey() + ">", id.getValue());
                 }
                 ResponseEntity<byte[]> response = restTemplate.exchange(createURLWithPort(path.substring(1)), HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
-                answers.put(role + " " + url, response.getStatusCode().value() + " " + content(url, response.getBody()));
+                answers.put(role + " " + url, response.getStatusCode().value() + " " + content(url, response.getBody()).replaceAll("\"serverTime\":\"[^\"]*\"", "")); // now
             }
         }
         return answers;

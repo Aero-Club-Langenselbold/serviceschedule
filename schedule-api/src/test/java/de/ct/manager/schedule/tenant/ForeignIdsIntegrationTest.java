@@ -199,6 +199,19 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("POST /events/{id}/attendees", "{\"participantId\":\"x\"}", "event");
         path("PUT /events/{id}/attendees/{attendeeId}/left", "{\"left\":true}", "event", "attendee");
         path("PUT /events/{id}/youth-representative", "{}", "event");
+        path("DELETE /events/{id}/attendees/{attendeeId}", null, "event", "attendee");
+        path("GET /events/{id}/polls", null, "event");
+        path("POST /events/{id}/polls", POLL, "event");
+        path("PUT /events/{id}/polls/order", "{\"pollIds\":[]}", "event");
+        path("PUT /events/{id}/polls/{pollId}", POLL, "event", "draftPoll");
+        path("DELETE /events/{id}/polls/{pollId}", null, "event", "draftPoll");
+        path("GET /events/{id}/polls/{pollId}/votes", null, "event", "donePoll");
+        path("PUT /events/{id}/polls/{pollId}/vote", "{\"optionIds\":[\"x\"]}", "event", "openPoll");
+        path("PUT /events/{id}/polls/{pollId}/exclusions", "{\"attendeeIds\":[]}", "event", "draftPoll");
+        path("PUT /events/{id}/polls/{pollId}/external-votes", "{\"ballots\":0,\"counts\":[]}", "event", "pendingPoll");
+        path("POST /events/{id}/polls/{pollId}/open", null, "event", "draftPoll");
+        path("POST /events/{id}/polls/{pollId}/extend", "{\"seconds\":60}", "event", "openPoll");
+        path("POST /events/{id}/polls/{pollId}/close", null, "event", "openPoll");
     }
 
     /** Requests about the own club with one id of another one: {@code <kind>} is an own id, {@code >kind<} the foreign one. */
@@ -269,6 +282,12 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "events/<event>/attendees/>attendee</left", "{\"left\":true}" },
             new String[] { "POST", "events/<event>/attendees", "{\"participantId\":\">student<\"}" },
             new String[] { "PUT", "events/<event>/youth-representative", "{\"participantId\":\">student<\"}" },
+            new String[] { "DELETE", "events/<event>/attendees/>attendee<", null },
+            new String[] { "DELETE", "events/<event>/polls/>openPoll<", null },
+            new String[] { "PUT", "events/<event>/polls/order", "{\"pollIds\":[\">draftPoll<\"]}" },
+            new String[] { "PUT", "events/<event>/polls/<draftPoll>/exclusions", "{\"attendeeIds\":[\">attendee<\"]}" },
+            new String[] { "PUT", "events/<event>/polls/<openPoll>/vote", "{\"optionIds\":[\">openOption<\"]}" },
+            new String[] { "PUT", "events/<event>/polls/<pendingPoll>/external-votes", "{\"ballots\":1,\"counts\":[{\"optionId\":\">pendingOption<\",\"votes\":1}]}" },
             new String[] { "PUT", "operations/checklists/<checklist>/items/>checklistItem<", "{\"result\":\"OK\"}" });
 
     /** Ids of parts saved along with an own record: a foreign one is never touched nor taken over, the answer is the one for an unknown id. */
@@ -311,6 +330,15 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
 
     @Autowired
     private RequestMappingHandlerMapping requestMappingHandlerMapping;
+
+    /** The caller takes part in the event with a vote. */
+    @Override
+    protected void fillTheOtherClub() {
+        super.fillTheOtherClub();
+        jdbcTemplate.update("INSERT INTO participant (id, version, tenant_id, firstname, lastname, email, date_of_birth) VALUES ('a-voter', 0, ?, 'Olaf', 'Voter', 'admin@test.de', '1980-01-01')", TestTenant.ID);
+        jdbcTemplate.update("INSERT INTO club_event_attendee (id, version, tenant_id, event_id, participant_id, name, voting_reason, joined_at, self_joined) "
+                + "VALUES ('a-voter', 0, ?, 'a-event', 'a-voter', 'Voter, Olaf', 'ELIGIBLE', CURRENT_TIMESTAMP, true)", TestTenant.ID);
+    }
 
     /** Every row of both clubs. */
     private Map<String, Set<String>> everything() {

@@ -35,8 +35,8 @@
         </p>
       </div>
       <div v-if="!ended" class="flex flex-wrap gap-2">
-        <UButton v-if="attendance.youthRepresentative" size="sm" color="neutral" variant="ghost" :label="$t('events.attendance.youthRemove')" :disabled="!!busy" data-remove-youth @click="represent(null)" />
-        <UButton size="sm" color="neutral" variant="outline" :label="$t(attendance.youthRepresentative ? 'events.attendance.youthChange' : 'events.attendance.youthChoose')" data-choose-youth @click="youthOpen = true" />
+        <UButton v-if="attendance.youthRepresentative" size="sm" color="neutral" variant="ghost" :label="$t('events.attendance.youthRemove')" :disabled="!!busy || pollOpen" data-remove-youth @click="represent(null)" />
+        <UButton size="sm" color="neutral" variant="outline" :label="$t(attendance.youthRepresentative ? 'events.attendance.youthChange' : 'events.attendance.youthChoose')" :disabled="pollOpen" data-choose-youth @click="youthOpen = true" />
       </div>
     </div>
 
@@ -51,9 +51,10 @@
         <h3 class="font-medium text-highlighted">{{ $t('events.attendance.list') }}</h3>
         <UButton
           v-if="running && attendance.attendees.length" size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="$t('events.attendance.recheck')" :loading="busy === RECHECK"
-          :disabled="!!busy" data-recheck @click="recheck"
+          :disabled="!!busy || pollOpen" data-recheck @click="recheck"
         />
       </div>
+      <p v-if="running && pollOpen" class="mt-1 text-sm text-muted" data-poll-open-hint>{{ $t('events.attendance.pollOpen') }}</p>
       <p v-if="!attendance.attendees.length" class="mt-2 text-sm text-muted" data-no-attendees>{{ $t('events.attendance.empty') }}</p>
       <ul v-else class="mt-2 divide-y divide-default">
         <li v-for="attendee in sorted" :key="attendee.id" class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between" :data-attendee="attendee.id">
@@ -71,6 +72,10 @@
           <div class="flex flex-wrap items-center gap-2 sm:justify-end">
             <UBadge :color="attendee.votingReason === 'ELIGIBLE' ? 'success' : 'neutral'" variant="subtle" data-reason>{{ reasonLabel(attendee) }}</UBadge>
             <UButton
+              v-if="running && attendee.removable" size="sm" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="`${$t('events.attendance.remove')}: ${attendee.name}`" :title="$t('events.attendance.remove')"
+              :disabled="!!busy" data-remove-attendee @click="askRemove(attendee)"
+            />
+            <UButton
               v-if="running" size="sm" color="neutral" variant="outline" :label="$t(attendee.leftAt ? 'events.attendance.back' : 'events.attendance.left')" :loading="busy === attendee.id"
               :disabled="!!busy" :aria-label="`${$t(attendee.leftAt ? 'events.attendance.back' : 'events.attendance.left')}: ${attendee.name}`" data-left @click="setLeft(attendee)"
             />
@@ -84,14 +89,24 @@
         <EventMemberSearch :event-id="event.id" :busy="busy" @choose="represent($event.id)" />
       </template>
     </UModal>
+
+    <UModal v-model:open="removeOpen" :title="$t('events.attendance.removeTitle', { name: removing?.name })">
+      <template #body>
+        <p class="text-sm text-default">{{ $t('events.attendance.removeText') }}</p>
+        <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <UButton color="neutral" variant="outline" :label="$t('common.cancel')" @click="removeOpen = false" />
+          <UButton color="error" :label="$t('events.attendance.remove')" :loading="!!busy" data-confirm-remove @click="remove" />
+        </div>
+      </template>
+    </UModal>
   </section>
 </template>
 
 <script lang="ts" setup>
 import type { Attendance, Attendee, EventCandidate, EventDetail } from '~/types/event'
 
-/** Who is there, for event administrators: the numbers for the quorum, entering members without a device, leaving, the youth. */
-const props = defineProps<{ event: EventDetail }>()
+/** Who is there, for event administrators: the numbers for the quorum, entering members without a device, leaving, the youth. `pollOpen`: the votes there are must not change meanwhile. */
+const props = defineProps<{ event: EventDetail, pollOpen?: boolean }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -123,14 +138,16 @@ const load = async () => {
   // while something is saved its answer is newer
   if (!error.value && data.value && !busy.value) attendance.value = data.value
 }
-defineExpose({ load })
+defineExpose({ load, quorumMissing: computed(() => !!attendance.value && attendance.value.quorum !== null && !hasQuorum.value) })
 
-const save = async (what: string, url: string, method: 'POST' | 'PUT', body?: object) => {
+const save = async (what: string, url: string, method: 'POST' | 'PUT' | 'DELETE', body?: object) => {
   busy.value = what
   const { data, error } = await useAPI<Attendance>(`${path}/${url}`, { method, body })
   busy.value = null
   if (error.value || !data.value) {
-    toast.add({ title: t(error.value?.statusCode === 409 ? 'events.attendance.notRunning' : 'events.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    toast.add({ title: t(error.value?.statusCode === 409 ? 'events.attendance.refused' : 'events.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    // what is shown is out of date
+    if (error.value?.statusCode === 409) load()
     return false
   }
   attendance.value = data.value
@@ -144,6 +161,16 @@ const enter = async (member: EventCandidate) => {
   }
 }
 const setLeft = (attendee: Attendee) => save(attendee.id, `attendees/${attendee.id}/left`, 'PUT', { left: !attendee.leftAt })
+const removing = ref<Attendee | null>(null)
+const removeOpen = ref(false)
+const askRemove = (attendee: Attendee) => {
+  removing.value = attendee
+  removeOpen.value = true
+}
+const remove = async () => {
+  await save(removing.value!.id, `attendees/${removing.value!.id}`, 'DELETE')
+  removeOpen.value = false
+}
 const recheck = async () => {
   if (await save(RECHECK, 'attendees/recheck', 'POST')) toast.add({ title: t('events.attendance.rechecked'), icon: 'i-lucide-circle-check', color: 'primary' })
 }

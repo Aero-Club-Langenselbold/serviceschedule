@@ -1,6 +1,6 @@
 # Umsetzungsplan: Modul „Veranstaltungen“ (Übernahme von CAAVT)
 
-Stand: 2026-12-17. **Status: Phase 0 bis 3 umgesetzt, als Nächstes Phase 4.** Alle Phasen entstehen auf dem Branch `events`.
+Stand: 2026-12-17. **Status: Phase 0 bis 4 umgesetzt, als Nächstes Phase 5.** Alle Phasen entstehen auf dem Branch `events`.
 
 CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenheit bei Veranstaltungen, führt öffentliche und anonyme Abstimmungen durch und erstellt ein PDF-Protokoll. Diese Funktionen werden ein Modul von ACL CMT mit eigenem Recht und eigenem Menü.
 
@@ -15,6 +15,7 @@ CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenh
 | Name | Modul `EVENTS` „Veranstaltungen“, Recht `PERMISSION_EVENT_MANAGE` „Veranstaltungs-Admin“, eigener Menüpunkt „Veranstaltungen“ |
 | Teilnehmer | nur Mitglieder, keine Gäste und keine öffentlichen Seiten; selbst beitreten kann, wer angemeldet ist |
 | Ohne Smartphone oder Konto | Der Veranstaltungs-Admin trägt Anwesende aus der Mitgliederliste ein und erfasst ihre Stimmen als Summe je Antwort |
+| Irrtümlich eingetragen | Wer von Hand eingetragen wurde, lässt sich wieder entfernen, solange er nie selbst beigetreten ist und noch keine Abstimmung geöffnet wurde (entschieden am 2026-12-17) |
 | Vorzeitig gegangen | Teilnehmer lassen sich als gegangen markieren und zählen dann nicht mehr zur Beschlussfähigkeit |
 | Beitritt | je Veranstaltung wählbar: nur mit Code/QR-Code (Voreinstellung) oder auch aus der Liste, z. B. für Online-Versammlungen |
 | Stimmrecht | nach Mitgliedsstatus, Dauer der Mitgliedschaft **und** Alter, alles je Verein einstellbar |
@@ -161,6 +162,7 @@ Erweitert werden außerdem die Check-Constraints von `tenant_module`, `tenant_me
 ### Anwesende ohne Smartphone
 
 - Der Admin sucht sie in der Mitgliederliste und trägt sie ein, solange die Veranstaltung läuft. Es gelten dieselben Regeln für das Stimmrecht. Die Liste zeigt, wer selbst beigetreten ist und wer eingetragen wurde.
+- **Irrtum:** Der Admin entfernt eine falsch eingetragene Person wieder, dann erscheint sie auch nicht im Protokoll. Das geht nicht (`409`), wenn sie je selbst beigetreten ist oder schon eine Abstimmung geöffnet wurde, denn dann kann sie mitgestimmt haben oder mitgezählt worden sein. Danach bleibt nur „Gegangen“.
 - **Stimmen erfassen:** Sie stimmen per Handzeichen oder Stimmzettel ab. Nach dem Schließen gibt der Admin die Summe je Antwort ein, **bevor** er das digitale Ergebnis sieht. Erst dann stellt er das Ergebnis fest, und alle sehen es. Gibt es keine anwesenden Eingetragenen mit eigener Stimme oder der Stimme der Jugend, entfällt der Schritt.
 - **Grenzen:** höchstens so viele Stimmzettel wie eingetragene Stimmberechtigte, die anwesend und nicht ausgeschlossen sind, plus einer, wenn die Vertretung der Jugend eingetragen wurde, und höchstens die erlaubte Zahl an Kreuzen je Stimmzettel (`400`). Ein Fehler lässt sich bis zum Ende der Veranstaltung mit Vermerk im Protokoll korrigieren.
 - **Keine doppelte Stimme:** Meldet sich ein Eingetragener später doch selbst an, wird er zum normalen Teilnehmer. Während einer offenen Abstimmung gilt das erst ab der nächsten.
@@ -202,6 +204,8 @@ Paket `event`, API unter `/api/v1/events`, jeder Controller mit `@RequiresModule
 | `PUT …/polls/{pollId}/external-votes` `{ ballots, counts }` | Stimmen außerhalb der App erfassen und Ergebnis feststellen |
 | `GET /events/{id}/candidates?search=`, `POST …/attendees` `{ participantId }` | Mitglieder suchen und als anwesend eintragen |
 | `POST …/leave`, `PUT …/attendees/{attendeeId}/left` `{ left }` | sich abmelden, als gegangen markieren |
+| `DELETE …/attendees/{attendeeId}` | irrtümlich Eingetragene entfernen |
+| `GET …/polls/{pollId}/votes` | Namen einer öffentlichen Abstimmung, sobald das Ergebnis feststeht |
 | `PUT /events/{id}/youth-representative` `{ participantId }` | Vertretung der Jugend festlegen (`400`, wenn der Verein keine gemeinsame Stimme der Jugend eingestellt hat) |
 | `GET /events/{id}/stream` | Live-Signale |
 | `GET /events/{id}/protocol?lang=` | PDF |
@@ -308,9 +312,9 @@ Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf d
 **Fertig, wenn** ein abgemeldetes Mitglied den QR-Code scannt, sich anmeldet und danach auf der Liste steht, und ein Mitglied einen Tag vor Ablauf der Wartezeit noch nicht, am Tag selbst aber stimmberechtigt ist.
 
 **Umgesetzt (2026-12-17)**, Migrationen `V4.18` und `V4.19` (Row Level Security). Für die nächsten Phasen offen:
-- Phase 4: Stimmrecht neu prüfen, Vertretung der Jugend wechseln und Beenden müssen bei offener Abstimmung `409` antworten (bisher gibt es keine). Meldet sich ein Eingetragener während einer offenen Abstimmung selbst an, darf das erst ab der nächsten gelten; bisher gilt es sofort
-- Phase 4: neue Signale für Abstimmungen in `EventChannels`, auch dort ohne Inhalt
-- Eine irrtümlich eingetragene Person lässt sich nur als gegangen markieren, nicht von der Liste entfernen. Vor Phase 5 entscheiden, weil sie sonst im Protokoll steht
+- *(erledigt in Phase 4)* Stimmrecht neu prüfen, Vertretung der Jugend wechseln und Beenden müssen bei offener Abstimmung `409` antworten (bisher gibt es keine). Meldet sich ein Eingetragener während einer offenen Abstimmung selbst an, darf das erst ab der nächsten gelten; bisher gilt es sofort
+- *(erledigt in Phase 4)* neue Signale für Abstimmungen in `EventChannels`, auch dort ohne Inhalt
+- *(entschieden und umgesetzt in Phase 4)* Irrtümlich Eingetragene lassen sich entfernen, siehe [Entscheidungen](#entscheidungen-2026-12-16)
 
 ### Phase 4: Abstimmungen
 - 4a: Ja/Nein/Enthaltung, öffentlich und anonym, Entwürfe, Zeitlimit, Ergebnisse
@@ -321,6 +325,17 @@ Vor dem Einschalten entfernen (Phase 7): „im Aufbau“ im Modulschalter, auf d
 Das Datenmodell ist ab 4a für beides ausgelegt. Bei mehreren Kreuzen bezieht sich der Prozentwert auf die abgegebenen Stimmzettel ohne Enthaltungen, die Summe kann über 100 % liegen. Die Anwendung zählt nur aus und stellt nicht fest, ob ein Antrag angenommen ist; nötige Mehrheiten regelt die Satzung.
 
 **Fertig, wenn** die Tests gegen PostgreSQL zeigen, dass keine anonyme Stimme zuzuordnen ist und gleichzeitige Stimmen nie doppelt zählen, und die Jugend je Abstimmung höchstens eine Stimme hat, auch nach einem Wechsel der Vertretung oder wenn ein Erwachsener für sich und die Jugend stimmt.
+
+**Umgesetzt (2026-12-17)**, Migrationen `V4.20` und `V4.21` (Row Level Security). Beim Bauen festgelegt:
+- Wer bei offener Abstimmung von Hand eingetragen ist, stimmt in dieser außerhalb der App ab, auch wenn er sich währenddessen selbst anmeldet. Wer schon digital gestimmt hat und danach eingetragen wird, bekommt keine zweite Stimme
+- Das Ergebnis wird erst gespeichert, wenn es feststeht. Bei anonymen Abstimmungen wird die Teilsumme „außerhalb der App“ auch nicht gespeichert; eine Berichtigung gibt deshalb alle Zahlen neu ein
+- Namen öffentlicher Abstimmungen lädt die Seite erst auf Wunsch
+- Für das Beenden müssen alle Stimmen aus dem Raum eingetragen sein; die Oberfläche sperrt den Knopf und sagt, was fehlt
+
+Für die nächsten Phasen offen:
+- Phase 5: Berichtigungen (`corrected_at`), Ausschlüsse, Beschlussfähigkeit beim Öffnen und „für die Jugend“ gehören ins Protokoll. Das Beenden schließt offene Abstimmungen bereits
+- Phase 6: `EVENT_POLL_OPENED` beim Öffnen auslösen, beim Schließen aufräumen (`PollClosing#close`, auch durch den Job)
+- Phase 7: Last beim Abstimmen messen. Jede anonyme Stimme schreibt alle Stimmzettel der Abstimmung neu
 
 ### Phase 5: Protokoll und Löschung
 - Beenden schließt offene Abstimmungen und sperrt alle Änderungen
@@ -366,3 +381,4 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-16 | Produktion gemessen: Live-Kanal funktioniert. Phase 1 umgesetzt |
 | 2026-12-16 | Phase 2 umgesetzt. Abweichungen: Spalten für Code, Jugendvertretung und Protokoll-Download kommen mit den Phasen, die sie brauchen. Eine laufende Veranstaltung lässt sich nicht löschen, sie muss erst beendet werden. Veröffentlichen, Starten und Beenden lassen sich nicht zurücknehmen |
 | 2026-12-17 | Phase 3 umgesetzt. Abweichungen: Der QR-Code öffnet den Beitritt mit ausgefülltem Code, beigetreten wird mit einem Tippen, weil davor die Datenschutzhinweise verlinkt sein müssen (`GET /events/join`). Drei Live-Kanäle statt zwei (Mitglied, Teilnehmer, Admin); die Zahl der Anwesenden steht im Signal, damit nicht jedes Gerät bei jedem Beitritt nachlädt. QR-Code nur als PNG zum Herunterladen. Der Beitrittscode wird beim Anlegen vergeben und beim Beenden gelöscht |
+| 2026-12-17 | Phase 4 umgesetzt, dazu das Entfernen irrtümlich Eingetragener. Abweichungen: Das Feststellen des Ergebnisses ist kein eigener Schritt, sondern geschieht mit dem Eintragen der Stimmen aus dem Raum, ohne solche Stimmen sofort beim Schließen. Signale `polls` für Teilnehmer und Admins, `voted` nur für Admins |

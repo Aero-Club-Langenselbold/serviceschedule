@@ -50,8 +50,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ClubExport {
 
-    /** One-time links, what single members have not read yet, and the bug list, which belongs to the platform. */
-    static final Set<String> WITHHELD_TABLES = Set.of("tenant_invitation", "user_notification", "request");
+    /**
+     * One-time links, what single members have not read yet, the bug list, which belongs to the platform, and the ballots of
+     * anonymous polls with who cast one: several exports during a poll would tell who chose what.
+     */
+    static final Set<String> WITHHELD_TABLES = Set.of("tenant_invitation", "user_notification", "request", "club_event_ballot", "club_event_poll_participation");
 
     /** Whatever opens something. The raw messages of the alarm system would undo the masking of its keys. */
     static final Set<String> WITHHELD_COLUMNS = Set.of("tenant_membership.password", "tenant_membership.kiosk_pin", "participant.registration_key",
@@ -198,6 +201,10 @@ public class ClubExport {
         if (tableName.equals("common_settings")) {
             // only the known harmless ones: a new setting may be a secret
             sql.append(" AND t.setting_key IN (").append(SettingConstants.SCHEDULE_KEYS.stream().map(key -> "'" + key + "'").collect(Collectors.joining(", "))).append(")");
+        }
+        if (tableName.equals("club_event_public_vote")) {
+            // nobody sees how a poll is going
+            sql.append(" AND EXISTS (SELECT 1 FROM club_event_poll p WHERE p.id = t.poll_id AND p.result_at IS NOT NULL)");
         }
         sql.append(" ORDER BY 1").append(columns.size() > 1 ? ", 2" : "");
 

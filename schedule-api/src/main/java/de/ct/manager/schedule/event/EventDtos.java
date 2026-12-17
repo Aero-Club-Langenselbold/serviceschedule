@@ -45,9 +45,9 @@ public final class EventDtos {
     public record JoinRequest(@NotBlank @Size(max = 50) String code) {
     }
 
-    /** {@code addedBy}: the event administrator who entered the member. {@code leftAt} {@code null}: present. */
+    /** {@code addedBy}: the event administrator who entered the member. {@code leftAt} {@code null}: present. {@code removable}: entered by mistake. */
     public record Attendee(String id, String name, String memberStatus, VotingRights.Reason votingReason, LocalDate eligibleFrom, Instant joinedAt, Instant leftAt,
-            boolean selfJoined, String addedBy, boolean representsYouth) {
+            boolean selfJoined, String addedBy, boolean representsYouth, boolean removable) {
     }
 
     public record YouthRepresentative(String id, String name, boolean present) {

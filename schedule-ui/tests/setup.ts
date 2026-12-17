@@ -691,6 +691,12 @@ mockNuxtImport('useAPI', () => {
                 return { data: { value: { ...events[0], joinFromList: false, participation: participation(), management: null } }, error: {} }
             }
             if (!id) return { data: { value: options.method === 'POST' ? { id: 'ev-new', status: 'DRAFT', ...options.body, management } : events }, error: {} }
+            if (action === 'polls') {
+                // tests set globalThis.__polls (and __names) and find the last change in globalThis.__pollCall
+                if (url.endsWith('/votes')) return { data: { value: (globalThis as any).__names ?? [] }, error: {} }
+                if (options.method !== 'GET') (globalThis as any).__pollCall = { url, method: options.method, body: options.body }
+                return { data: { value: { serverTime: new Date().toISOString(), polls: (globalThis as any).__polls ?? [] } }, error: {} }
+            }
             const found = events.find((event: any) => event.id === id)
             if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
             const detail = { joinFromList: false, participation: null, ...found, management: found.management === null ? null : { ...management, ...found.management } }

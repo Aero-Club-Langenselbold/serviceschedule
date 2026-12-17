@@ -35,6 +35,8 @@
         <p v-else class="text-sm text-muted">{{ $t(event.status === 'ENDED' ? (part ? 'events.part.ended' : 'events.part.notThere') : 'events.part.notStarted') }}</p>
       </section>
 
+      <EventPolls v-if="part || polls.length" :event-id="event.id" :polls="polls" :offset="offset" :change="change" :participant="present" :own-session="own" />
+
       <section v-if="details" class="rounded-xl border border-default bg-default p-4" data-event-description>
         <h2 class="text-lg font-semibold text-highlighted">{{ $t('events.form.description') }}</h2>
         <p class="mt-2 text-sm whitespace-pre-line text-default wrap-anywhere">{{ details }}</p>
@@ -80,6 +82,7 @@ const leaving = ref(false)
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
 const part = computed(() => event.value?.participation ?? null)
 const present = computed(() => !!part.value && !part.value.leftAt && event.value?.status === 'RUNNING')
+const { polls, offset, load: loadPolls, change } = usePolls(String(route.params.id))
 const details = computed(() => part.value?.description ?? event.value?.management?.description)
 // nobody leaves for somebody else either
 const own = computed(() => !isImpersonating.value && !isAsClub.value)
@@ -108,6 +111,8 @@ const load = async () => {
   }
   errorMessage.value = null
   event.value = data.value
+  // only participants and event administrators may see them
+  if (part.value || data.value.management) await loadPolls()
 }
 
 // every device gets the signal at the same moment, so they do not all ask at once
@@ -121,7 +126,7 @@ const loadSoon = () => {
 const { delayed, open } = useLiveChannel(`${path}/stream`, {
   refresh: loadSoon,
   onSignal: (name, data) => {
-    if (name === 'event') loadSoon()
+    if (name === 'event' || name === 'polls') loadSoon()
     if (name === 'attendance' && part.value) part.value.present = Number(data)
   }
 })
@@ -137,6 +142,7 @@ const joined = (changed: EventDetail) => {
   }
   // participants hear more than other members
   open()
+  loadPolls()
 }
 
 const leave = async () => {

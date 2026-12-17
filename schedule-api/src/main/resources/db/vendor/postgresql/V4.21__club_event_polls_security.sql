@@ -1,0 +1,25 @@
+-- Row level security of the polls (V4.20), see V4.5.
+ALTER TABLE club_event_poll ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_poll ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_poll FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_poll USING (tenant_id = current_setting('app.tenant_id'));
+ALTER TABLE club_event_poll_option ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_poll_option ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_poll_option FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_poll_option USING (tenant_id = current_setting('app.tenant_id'));
+ALTER TABLE club_event_poll_exclusion ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_poll_exclusion ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_poll_exclusion FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_poll_exclusion USING (tenant_id = current_setting('app.tenant_id'));
+ALTER TABLE club_event_public_vote ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_public_vote ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_public_vote FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_public_vote USING (tenant_id = current_setting('app.tenant_id'));
+ALTER TABLE club_event_poll_participation ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_poll_participation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_poll_participation FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_poll_participation USING (tenant_id = current_setting('app.tenant_id'));
+ALTER TABLE club_event_ballot ALTER COLUMN tenant_id SET DEFAULT current_setting('app.tenant_id');
+ALTER TABLE club_event_ballot ENABLE ROW LEVEL SECURITY;
+ALTER TABLE club_event_ballot FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON club_event_ballot USING (tenant_id = current_setting('app.tenant_id'));

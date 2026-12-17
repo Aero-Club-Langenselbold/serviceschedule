@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Event from '~/pages/events/[id]/index.vue'
 import Join from '~/pages/events/join.vue'
-import { event, forgetEvents, refuse, useEventsOf } from '../support-events'
+import { event, forgetEvents, poll, pollCall, refuse, useEventsOf, usePollsOf } from '../support-events'
 
 const PART = { joinedAt: '2027-03-05T18:05:00Z', leftAt: null, description: 'Agenda', present: 2, votingReason: 'ELIGIBLE', eligibleFrom: null, youthVote: 'JOINT', youthRepresentative: null, representsYouth: false }
 
@@ -109,4 +109,27 @@ it('offers the other club when the QR code is the one of another one', async () 
   expect(foreign.find('[data-change-club]').text()).toBe('Sign in to the other club')
   const here = await mountSuspended(Join, { route: '/events/join?code=ABCD2345' })
   expect((here.find('[data-join-code]').element as HTMLInputElement).value).toBe('ABCD 2345')
+})
+
+it('brings a poll as soon as it is opened and votes in it', async () => {
+  const page = await open('RUNNING', { participation: PART })
+  expect(page.find('[data-no-polls]').exists()).toBe(true)
+  await vi.waitFor(() => expect(channels).toBe(1))
+  usePollsOf(poll('p', 'OPEN', { management: null }))
+  signal('polls')
+  await vi.waitFor(() => expect(page.find('[data-poll="p"]').exists()).toBe(true), { timeout: 2000 })
+  expect(page.find('[data-event-polls] [aria-live]').text()).toContain('Question p')
+  await page.find('[data-option="yes"]').trigger('click')
+  await vi.waitFor(() => expect(pollCall()).toEqual({ url: '/events/e1/polls/p/vote', method: 'PUT', body: { optionIds: ['yes'], youth: false } }))
+  // before the body is emptied, the page still changes
+  page.unmount()
+})
+
+it('asks for no polls without taking part, and does not vote for somebody else', async () => {
+  usePollsOf(poll('p', 'OPEN', { management: null }))
+  expect((await open('RUNNING')).find('[data-event-polls]').exists()).toBe(false)
+  useUserStore().user!.impersonator = 'admin'
+  const page = await open('RUNNING', { participation: PART })
+  await vi.waitFor(() => expect(page.find('[data-not-own]').exists()).toBe(true))
+  expect(page.find('[data-option]').exists()).toBe(false)
 })

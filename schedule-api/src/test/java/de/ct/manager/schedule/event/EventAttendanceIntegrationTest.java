@@ -10,139 +10,27 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.util.ReflectionTestUtils;
 
-import de.ct.manager.schedule.authentication.SignInAttempts;
-import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
-import de.ct.manager.schedule.tenant.ClubModule;
-import de.ct.manager.schedule.tenant.Tenants;
-import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRole;
-import de.ct.manager.schedule.util.AbstractIntegrationTest;
-import de.ct.manager.schedule.util.ClubClock;
 import tools.jackson.databind.JsonNode;
 
 /** Joining an event, being entered, leaving, the right to vote, the youth and the live signals. */
 @Timeout(120)
-class EventAttendanceIntegrationTest extends AbstractIntegrationTest {
-
-    private static final String USER = "test@test.com";
-    private static final String ADMIN = "admin@test.de";
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-    @Autowired
-    private Tenants tenants;
-    @Autowired
-    private JwtUtils jwtUtils;
-    @Autowired
-    private ClubClock clock;
-    @Autowired
-    private AttendanceService attendance;
-
-    private Set<ClubModule> modulesBefore;
-
-    @BeforeEach
-    void switchOn() {
-        modulesBefore = tenants.modules(TestTenant.ID);
-        tenants.setModules(TestTenant.ID, EnumSet.allOf(ClubModule.class));
-        settings();
-    }
-
-    @AfterEach
-    void cleanUp() {
-        ((SignInAttempts) ReflectionTestUtils.getField(attendance, "wrongCodes")).clearAll();
-        tenants.setModules(TestTenant.ID, modulesBefore);
-        for (String table : List.of("club_event_attendee", "club_event", "club_event_voting_status", "club_event_setting", "participant", "member_status")) {
-            jdbcTemplate.update("DELETE FROM " + table);
-        }
-    }
-
-    // --- helpers
-
-    private ResponseEntity<String> call(HttpMethod method, String path, HttpHeaders headers, Object body) {
-        return restTemplate.exchange(createURLWithPort(path), method, new HttpEntity<>(body, headers), String.class);
-    }
-
-    private JsonNode ok(ResponseEntity<String> response) {
-        Assertions.assertThat(response.getStatusCode().is2xxSuccessful()).as(response.toString()).isTrue();
-        return objectMapper.readTree(response.getBody());
-    }
-
-    private JsonNode admin(HttpMethod method, String path, Object body) {
-        return ok(call(method, path, createHeadersWithToken(UserRole.ROLE_ADMIN), body));
-    }
-
-    private JsonNode user(HttpMethod method, String path, Object body) {
-        return ok(call(method, path, createHeadersWithToken(UserRole.ROLE_USER), body));
-    }
-
-    private void expect(HttpStatus status, HttpMethod method, String path, UserRole role, Object body) {
-        ResponseEntity<String> response = call(method, path, createHeadersWithToken(role), body);
-        Assertions.assertThat(response.getStatusCode()).as(method + " " + path + " " + response.getBody()).isEqualTo(status);
-    }
-
-    private void settings(Object... changes) {
-        Map<String, Object> settings = new HashMap<>(Map.of("votingStatuses", List.of("Aktiv"), "waitingMonths", 0, "youthVote", "JOINT", "retentionDays", 90));
-        for (int i = 0; i < changes.length; i += 2) {
-            settings.put((String) changes[i], changes[i + 1]);
-        }
-        admin(HttpMethod.PUT, "events/settings", settings);
-    }
-
-    private String member(String name, String email, LocalDate born, LocalDate since) {
-        jdbcTemplate.update("INSERT INTO participant (id, version, tenant_id, firstname, lastname, email, date_of_birth, member_status, member_since) VALUES (?, 0, ?, 'Eva', ?, ?, ?, 'Aktiv', ?)",
-                name, TestTenant.ID, name, email, born, since);
-        return name;
-    }
-
-    private String member(String name, String email) {
-        return member(name, email, LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1));
-    }
-
-    private String event(String joinMode, String... steps) {
-        String id = admin(HttpMethod.POST, "events", Map.of("name", "Versammlung", "startsAt", clock.today() + "T19:00", "joinMode", joinMode, "description", "Tagesordnung",
-                "quorumType", "PERCENT", "quorumValue", 50)).get("id").asString();
-        for (String step : steps) {
-            admin(HttpMethod.POST, "events/" + id + "/" + step, null);
-        }
-        return id;
-    }
-
-    private String running(String joinMode) {
-        return event(joinMode, "publish", "start");
-    }
-
-    private String code(String id) {
-        return admin(HttpMethod.GET, "events/" + id, null).get("management").get("joinCode").asString();
-    }
-
-    private int attendees() {
-        return jdbcTemplate.queryForObject("SELECT count(*) FROM club_event_attendee", Integer.class);
-    }
+class EventAttendanceIntegrationTest extends AbstractEventIntegrationTest {
 
     // --- joining
 

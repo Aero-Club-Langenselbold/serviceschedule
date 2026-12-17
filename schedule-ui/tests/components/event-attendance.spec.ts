@@ -98,3 +98,13 @@ it('does not overwrite what somebody else wrote into the minutes meanwhile', asy
   await form.setProps({ event: of(3, 'Ben') })
   expect(await sentVersion()).toBe(2)
 })
+
+it('removes only who was entered by mistake, after asking', async () => {
+  const section = await open('RUNNING', { attendees: [attendee('a1', 'Albers, Anna'), attendee('a2', 'Becker, Ben', { selfJoined: false, removable: true })] })
+  expect(section.findAll('[data-remove-attendee]')).toHaveLength(1)
+  await section.find('[data-attendee="a2"] [data-remove-attendee]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-confirm-remove]')).not.toBeNull())
+  expect(attendanceCall()).toBeUndefined()
+  document.querySelector<HTMLElement>('[data-confirm-remove]')!.click()
+  await vi.waitFor(() => expect(attendanceCall()).toEqual({ url: '/events/e1/attendees/a2', method: 'DELETE', body: undefined }))
+})

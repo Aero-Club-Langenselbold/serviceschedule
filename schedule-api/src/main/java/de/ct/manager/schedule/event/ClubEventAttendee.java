@@ -3,6 +3,7 @@ package de.ct.manager.schedule.event;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
@@ -72,6 +73,15 @@ public class ClubEventAttendee extends AbstractTenantEntity {
     @Column(name = "self_joined", nullable = false)
     private boolean selfJoined;
 
+    /** At least once with an own device, so being on the list is no mistake of whoever entered them. */
+    @ColumnDefault("false")
+    @Column(name = "ever_self_joined", nullable = false)
+    private boolean everSelfJoined;
+
+    /** The last moment they were entered by an event administrator, before joining with an own device. */
+    @Column(name = "outside_until")
+    private Instant outsideUntil;
+
     /** The event administrator who entered the member. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "added_by_id")
@@ -86,6 +96,26 @@ public class ClubEventAttendee extends AbstractTenantEntity {
 
     public boolean isPresent() {
         return leftAt == null;
+    }
+
+    /** At any time between two moments. Asked while the second one is now; only the last time of leaving is known. */
+    public boolean wasPresent(Instant from, Instant until) {
+        return !joinedAt.isAfter(until) && (leftAt == null || !leftAt.isBefore(from));
+    }
+
+    /** With the own device from now on, except in polls that are open already: there they may have voted by hand. */
+    public void joinWithDevice() {
+        if (!selfJoined && addedBy != null) {
+            outsideUntil = isPresent() ? Instant.now() : leftAt;
+        }
+        selfJoined = true;
+        everSelfJoined = true;
+        leftAt = null;
+    }
+
+    /** Whether they vote outside of the application in a poll opened at that moment. */
+    public boolean votesOutside(Instant openedAt) {
+        return !selfJoined || (outsideUntil != null && outsideUntil.isAfter(openedAt));
     }
 
     /** Present and with a vote of their own. */

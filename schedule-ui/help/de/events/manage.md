@@ -1,6 +1,6 @@
 ---
 title: Veranstaltungen verwalten
-summary: Anlegen, starten, Beitritt und Anwesenheit, beenden und die Angaben fürs Protokoll.
+summary: Anlegen, starten, Beitritt, Anwesenheit und Abstimmungen, beenden und die Angaben fürs Protokoll.
 section: events
 order: 2
 audience: events
@@ -20,7 +20,7 @@ Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind 
 
 1. {{t:events.steps.publish.button}}: Alle Mitglieder sehen Name, Termin und Ort. Ändern kannst du die Veranstaltung weiterhin.
 2. {{t:events.steps.start.button}}: Tippe erst darauf, wenn es losgeht. Die Zeit wird festgehalten, und ab jetzt können Mitglieder beitreten.
-3. {{t:events.steps.end.button}}: Danach lässt sich nichts mehr ändern.
+3. {{t:events.steps.end.button}}: Offene Abstimmungen werden geschlossen, danach lässt sich nichts mehr ändern. Fehlen noch Stimmen aus dem Raum, trage sie vorher ein.
 
 Kein Schritt lässt sich zurücknehmen.
 
@@ -36,13 +36,42 @@ Während die Veranstaltung läuft, siehst du, wer da ist, wie viele Stimmen anwe
 
 - **Ohne Smartphone oder Konto:** Suche das Mitglied unter {{t:events.attendance.enterTitle}} und tippe auf {{t:events.attendance.enter}}. Es stimmt dann außerhalb der Anwendung ab.
 - **Früher gegangen:** Tippe auf {{t:events.attendance.left}}. Das Mitglied bleibt auf der Liste, zählt aber nicht mehr als anwesend. {{t:events.attendance.back}} macht es rückgängig.
-- **Stimmrecht:** Es wird beim Beitritt festgehalten. Hast du danach die Mitgliederliste oder die [Einstellungen](help:events/settings#voting) berichtigt, tippe auf {{t:events.attendance.recheck}}.
+- **Irrtümlich eingetragen:** Mit dem Papierkorb entfernst du die Person ganz. Das geht nur, solange sie nie selbst beigetreten ist und noch keine Abstimmung geöffnet wurde. Danach hilft nur {{t:events.attendance.left}}.
+- **Stimmrecht:** Es wird beim Beitritt festgehalten. Hast du danach die Mitgliederliste oder die [Einstellungen](help:events/settings#voting) berichtigt, tippe auf {{t:events.attendance.recheck}}. Solange eine Abstimmung offen ist, geht das nicht.
 
 ### Stimme der Jugend {#youth}
 
-Stimmt die Jugend bei euch gemeinsam ab, lege hier fest, wer ihre Stimme abgibt. Das kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme. Die Stimme zählt nur als anwesend, solange diese Person da ist.
+Stimmt die Jugend bei euch gemeinsam ab, lege hier fest, wer ihre Stimme abgibt. Das kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme. Die Stimme zählt nur als anwesend, solange diese Person da ist. Wechseln kannst du sie nur, wenn keine Abstimmung offen ist.
 
 > Beitreten kann jedes Mitglied nur selbst. Arbeitest du als anderer Benutzer, ist der Beitritt gesperrt.
+
+## Abstimmungen {#polls}
+
+### Vorbereiten {#poll-create}
+
+Mit {{t:events.polls.add}} legst du einen Entwurf an, auch schon vor der Veranstaltung. Nur Veranstaltungs-Admins sehen ihn. Mit den Pfeilen bringst du Entwürfe in die Reihenfolge der Tagesordnung.
+
+- {{t:events.polls.form.type}}: Bei {{t:events.polls.type.PUBLIC}} sehen die Teilnehmer nach dem Schließen, wer wie gestimmt hat. Bei {{t:events.polls.type.ANONYMOUS}} sieht es niemand, auch du nicht.
+- {{t:events.polls.form.answers}}: Ja, Nein und Enthaltung oder bis zu 20 eigene, zum Beispiel für Wahlen. Dann legst du auch fest, wie viele jeder ankreuzen darf.
+- {{t:events.polls.form.limit}}: Nach Ablauf schließt die Abstimmung von selbst.
+
+### Öffnen und schließen {#poll-run}
+
+Tippe auf {{t:events.polls.open.button}}, sobald die Veranstaltung läuft. Ab dann lassen sich Frage und Antworten nicht mehr ändern. Du siehst, wie viele abgestimmt haben, aber keinen Zwischenstand. Mit {{t:events.polls.extend.button}} gibst du mehr Zeit. {{t:events.polls.close.button}} ist endgültig.
+
+Die Anwendung zählt nur aus. Ob ein Antrag angenommen ist, stellt die Versammlungsleitung fest: Nötige Mehrheiten regelt eure Satzung.
+
+### Stimmen aus dem Raum {#poll-external}
+
+Wen du von Hand eingetragen hast, der stimmt per Handzeichen oder Stimmzettel ab. Nach dem Schließen gibst du mit {{t:events.polls.external.enter}} an, wie viele Stimmen auf jede Antwort entfallen. Erst danach sehen alle das Ergebnis, auch du. Hat niemand davon abgestimmt, trage 0 ein.
+
+Verzählt? Mit {{t:events.polls.external.correct}} berichtigst du die Zahlen, bis die Veranstaltung endet. Beim Ergebnis steht dann, dass es berichtigt wurde.
+
+> Tritt jemand während einer offenen Abstimmung doch noch selbst bei, stimmt er in dieser weiter im Raum ab und erst ab der nächsten in der Anwendung.
+
+### Wer nicht mitstimmen darf {#poll-exclusions}
+
+Wen ein Beschluss selbst betrifft, der darf nicht mitstimmen, zum Beispiel bei einem Vertrag mit dem Verein (§ 34 BGB). Wähle die Person beim Entwurf mit {{t:events.polls.exclusions.button}} aus, bevor du öffnest. Bei Wahlen darf auch mitstimmen, wer selbst kandidiert.
 
 ## Angaben fürs Protokoll {#minutes}
 

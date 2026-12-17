@@ -46,12 +46,14 @@ public class AttendanceService {
     private final EventSettingsService settings;
     private final EventService eventService;
     private final EventChannels channels;
+    private final ClubEventPollRepository polls;
     private final MaintenanceAccess access;
     private final ClubClock clock;
     private final SignInAttempts wrongCodes = new SignInAttempts("Joining events", MAX_WRONG_CODES, Duration.ofMinutes(15));
 
     public AttendanceService(ClubEventRepository events, ClubEventAttendeeRepository attendees, ParticipantRepository participants, EventSettingsService settings,
-            EventService eventService, EventChannels channels, MaintenanceAccess access, ClubClock clock) {
+            EventService eventService, EventChannels channels, ClubEventPollRepository polls, MaintenanceAccess access, ClubClock clock) {
+        this.polls = polls;
         this.events = events;
         this.attendees = attendees;
         this.participants = participants;
@@ -99,8 +101,7 @@ public class AttendanceService {
         } else if (attendee.isPresent() && attendee.isSelfJoined()) {
             return eventService.detail(event, user);
         }
-        attendee.setLeftAt(null);
-        attendee.setSelfJoined(true);
+        attendee.joinWithDevice();
         attendees.save(attendee);
         attendanceChanged(event);
         return eventService.detail(event, user);
@@ -182,11 +183,41 @@ public class AttendanceService {
         return attendance(event);
     }
 
+    /** Entered by mistake: gone as if never there. Not who joined by themselves, and nobody once a poll was opened: from then on they can only leave. */
+    @Transactional
+    public Attendance remove(String id, String attendeeId) {
+        ClubEvent event = locked(id);
+        ClubEventAttendee attendee = attendees.findByIdAndEventId(attendeeId, id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendee not found"));
+        requireRunning(event);
+        if (attendee.isEverSelfJoined() || hadPoll(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The attendee joined or there was a poll already");
+        }
+        attendees.delete(attendee);
+        attendees.flush();
+        attendanceChanged(event);
+        // drafts may exclude them
+        channels.drafts(id);
+        return attendance(event);
+    }
+
+    private boolean hadPoll(String id) {
+        return polls.existsByEventIdAndStatusIn(id, List.of(ClubEventPoll.Status.OPEN, ClubEventPoll.Status.CLOSED));
+    }
+
+    /** The votes there are must not change while somebody votes. */
+    private void requireNoOpenPoll(String id) {
+        if (polls.existsByEventIdAndStatusIn(id, List.of(ClubEventPoll.Status.OPEN))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A poll is open");
+        }
+    }
+
     /** After a correction of the member list or the settings: the right to vote of everybody for the day they joined. */
     @Transactional
     public Attendance recheck(String id) {
         ClubEvent event = locked(id);
         requireRunning(event);
+        requireNoOpenPoll(id);
         VotingRights rights = new VotingRights(settings.current());
         attendees.findByEventIdOrderByNameAscIdAsc(id).stream().filter(attendee -> attendee.getParticipant() != null)
                 .forEach(attendee -> attendee.check(attendee.getParticipant(), rights, LocalDate.ofInstant(attendee.getJoinedAt(), clock.zone())));
@@ -206,6 +237,7 @@ public class AttendanceService {
         if (member != null && !new VotingRights(settings.current()).youthVotesTogether()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The youth has no common vote");
         }
+        requireNoOpenPoll(id);
         event.setYouthRepresentative(member);
         touch(event);
         channels.changed(id);
@@ -214,11 +246,11 @@ public class AttendanceService {
 
     // --- shared
 
-    private ClubEvent locked(String id) {
+    ClubEvent locked(String id) {
         return events.findForUpdate(id).orElseThrow(EventService::notFound);
     }
 
-    private static void requireRunning(ClubEvent event) {
+    static void requireRunning(ClubEvent event) {
         if (event.getStatus() != EventStatus.RUNNING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The event is not running");
         }
@@ -250,23 +282,37 @@ public class AttendanceService {
         event.setLastActivityAt(Instant.now());
     }
 
-    private Attendance attendance(ClubEvent event) {
-        List<ClubEventAttendee> all = attendees.findByEventIdOrderByNameAscIdAsc(event.getId());
+    /** The votes there are on the day of the event and how many of them are present; {@code youth}: one of them is the common one. */
+    record Votes(int present, int all, boolean youth, Integer quorum) {
+    }
+
+    Votes votes(ClubEvent event, List<ClubEventAttendee> all) {
         VotingRights rights = new VotingRights(settings.current());
         List<Participant> members = participants.findAll();
         LocalDate day = event.getStartsAt().toLocalDate();
         int votes = rights.votes(members, day);
         boolean youthVote = rights.hasYouthVote(members, day);
+        int present = (int) all.stream().filter(ClubEventAttendee::mayVote).count() + (youthVote && representativePresent(event, all) ? 1 : 0);
+        return new Votes(present, votes, youthVote, EventService.quorum(event, votes));
+    }
+
+    private static boolean representativePresent(ClubEvent event, List<ClubEventAttendee> all) {
+        return all.stream().anyMatch(attendee -> attendee.isPresent() && attendee.isOf(event.getYouthRepresentative()));
+    }
+
+    private Attendance attendance(ClubEvent event) {
+        List<ClubEventAttendee> all = attendees.findByEventIdOrderByNameAscIdAsc(event.getId());
+        Votes votes = votes(event, all);
         Participant representative = event.getYouthRepresentative();
-        boolean representativePresent = all.stream().anyMatch(attendee -> attendee.isPresent() && attendee.isOf(representative));
-        int presentVotes = (int) all.stream().filter(ClubEventAttendee::mayVote).count() + (youthVote && representativePresent ? 1 : 0);
+        boolean removable = event.getStatus() == EventStatus.RUNNING && !hadPoll(event.getId());
 
         MaintenanceAccess.Names names = access.names(all.stream().map(ClubEventAttendee::getAddedBy).filter(Objects::nonNull).distinct().toList());
         return new Attendance(all.stream().map(attendee -> {
             Person addedBy = names.of(attendee.getAddedBy());
             return new Attendee(attendee.getId(), attendee.getName(), attendee.getMemberStatus(), attendee.getVotingReason(), attendee.getEligibleFrom(), attendee.getJoinedAt(),
-                    attendee.getLeftAt(), attendee.isSelfJoined(), addedBy == null ? null : addedBy.name(), youthVote && attendee.isOf(representative));
-        }).toList(), (int) all.stream().filter(ClubEventAttendee::isPresent).count(), presentVotes, votes, EventService.quorum(event, votes), youthVote,
-                representative == null ? null : new YouthRepresentative(representative.getId(), representative.getFullname(), representativePresent));
+                    attendee.getLeftAt(), attendee.isSelfJoined(), addedBy == null ? null : addedBy.name(), votes.youth() && attendee.isOf(representative),
+                    removable && !attendee.isEverSelfJoined());
+        }).toList(), (int) all.stream().filter(ClubEventAttendee::isPresent).count(), votes.present(), votes.all(), votes.quorum(), votes.youth(),
+                representative == null ? null : new YouthRepresentative(representative.getId(), representative.getFullname(), representativePresent(event, all)));
     }
 }

@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Manage from '~/pages/events/[id]/manage.vue'
-import { event, forgetEvents, refuse, useEventsOf } from '../support-events'
+import { event, forgetEvents, poll, refuse, useEventsOf, usePollsOf } from '../support-events'
 
 beforeEach(async () => { await useUserStore().login({ username: 'testeventadmin', password: 'x' }) })
 afterEach(() => {
@@ -73,4 +73,22 @@ it('cannot delete a running event and changes nothing in an ended one', async ()
 it('tells when the event does not exist', async () => {
   const page = await mountSuspended(Manage, { route: '/events/gone/manage' })
   await vi.waitFor(() => expect(page.text()).toContain('This event does not exist'))
+})
+
+it('does not end while votes from the room are missing', async () => {
+  usePollsOf(poll('p', 'CLOSED', { management: { external: 2 } }))
+  const page = await open('RUNNING')
+  await vi.waitFor(() => expect(page.find('[data-external-missing]').exists()).toBe(true))
+  await page.find('[data-event-step]').trigger('click')
+  await inBody('[data-results-missing]')
+  expect((await inBody('[data-confirm-step]') as HTMLButtonElement).disabled).toBe(true)
+})
+
+it('tells that ending closes open polls, and keeps the votes there are while one is open', async () => {
+  usePollsOf(poll('p', 'OPEN'))
+  const page = await open('RUNNING')
+  await vi.waitFor(() => expect(page.find('[data-poll-open-hint]').exists()).toBe(true))
+  await page.find('[data-event-step]').trigger('click')
+  expect((await inBody('[data-closes-polls]')).textContent).toContain('open vote is closed')
+  expect((await inBody('[data-confirm-step]') as HTMLButtonElement).disabled).toBe(false)
 })

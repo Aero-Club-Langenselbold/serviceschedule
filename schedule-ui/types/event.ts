@@ -76,6 +76,8 @@ type Attendee = {
   selfJoined: boolean
   addedBy: string | null
   representsYouth: boolean
+  /** entered by mistake: never joined with a device, and no poll was opened yet */
+  removable: boolean
 }
 
 type Attendance = {

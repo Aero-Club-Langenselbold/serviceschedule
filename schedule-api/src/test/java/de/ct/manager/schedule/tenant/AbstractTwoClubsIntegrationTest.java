@@ -39,6 +39,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\",\"documents\":[{\"url\":\"https://example.com/x\"}]}";
     protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
     protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
+    protected static final String POLL = "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"version\":0}";
     protected static final String EVENT = "{\"name\":\"x\",\"startsAt\":\"2026-01-03T19:00:00\",\"version\":0}";
     protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
 
@@ -149,6 +150,21 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO club_event_attendee (id, version, tenant_id, event_id, participant_id, name, voting_reason, joined_at, self_joined) "
                 + "VALUES (?, 0, ?, ?, ?, ?, 'ELIGIBLE', CURRENT_TIMESTAMP, true)", p + "-attendee", tenantId, p + "-event", p + "-student", "Person-" + p);
         ids.put("attendee", p + "-attendee");
+        // a draft, an open poll, one that lacks the votes outside of the application and one with its result
+        for (String poll : List.of("draft", "open", "pending", "done")) {
+            boolean closed = List.of("pending", "done").contains(poll);
+            jdbcTemplate.update("INSERT INTO club_event_poll (id, version, tenant_id, event_id, position, question, type, answer_type, max_choices, status, youth_vote, opened_at, closed_at, "
+                    + "close_reason, entitled_votes, external_limit, external_ballots, ballots, result_at) VALUES (?, 0, ?, ?, 0, ?, 'PUBLIC', 'YES_NO', 1, ?, false, "
+                    + (poll.equals("draft") ? "NULL, " : "CURRENT_TIMESTAMP, ") + (closed ? "CURRENT_TIMESTAMP, 'MANUAL', 2, " : "NULL, NULL, NULL, ")
+                    + (poll.equals("pending") ? "1, " : closed ? "0, " : "NULL, ") + (poll.equals("done") ? "0, 1, CURRENT_TIMESTAMP)" : "NULL, NULL, NULL)"),
+                    p + "-poll-" + poll, tenantId, p + "-event", "Question " + p, closed ? "CLOSED" : poll.toUpperCase(java.util.Locale.ROOT));
+            jdbcTemplate.update("INSERT INTO club_event_poll_option (id, poll_id, position, kind, votes) VALUES (?, ?, 0, 'YES', ?)",
+                    p + "-option-" + poll, p + "-poll-" + poll, poll.equals("done") ? 1 : null);
+            ids.put(poll + "Poll", p + "-poll-" + poll);
+            ids.put(poll + "Option", p + "-option-" + poll);
+        }
+        jdbcTemplate.update("INSERT INTO club_event_public_vote (tenant_id, poll_id, attendee_id, youth, option_id) VALUES (?, ?, ?, false, ?)", tenantId, p + "-poll-done", p + "-attendee",
+                p + "-option-done");
         jdbcTemplate.update("INSERT INTO club_event_setting (id, version, tenant_id, retention_days, waiting_months, youth_age, youth_vote) VALUES (?, 0, ?, 30, 6, 18, 'JOINT')", p + "-event-setting", tenantId);
         jdbcTemplate.update("INSERT INTO club_event_voting_status (setting_id, name) VALUES (?, ?)", p + "-event-setting", "Status " + p);
         jdbcTemplate.update("INSERT INTO request (id, version, tenant_id, headline, description, type, status, author_user_id, author_name, created_at) "

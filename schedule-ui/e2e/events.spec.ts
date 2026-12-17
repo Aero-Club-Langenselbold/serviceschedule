@@ -142,4 +142,68 @@ test.describe('Veranstaltungen', () => {
     await page.locator('[data-confirm-renew]').click()
     await expect(page.locator('[data-code]')).toHaveText('WXYZ 6789')
   })
+
+  test('eine Abstimmung vom Entwurf bis zum Ergebnis mit einer Stimme aus dem Raum', async ({ page, api, loginAs }) => {
+    const attendee = { memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, addedBy: null, representsYouth: false }
+    Object.assign(api.state.events[0], { status: 'RUNNING', attendees: [{ ...attendee, id: 'att1', name: 'admin@example.org', selfJoined: true }, { ...attendee, id: 'att2', name: 'Albers, Anna', selfJoined: false }] })
+    await loginAs('admin')
+    await page.goto('/events/ev1/manage')
+    await expect(page.locator('[data-remove-attendee]')).toHaveCount(1)
+    await page.locator('[data-add-poll]').click()
+    await page.locator('[data-poll-question]').fill('Soll der Vorstand entlastet werden?')
+    await page.locator('[data-save-poll]').click()
+    const poll = page.locator('[data-poll="poll1"]')
+    await expect(poll.locator('[data-poll-status]')).toHaveText('Entwurf')
+    await poll.locator('[data-open-poll]').click()
+    await page.locator('[data-confirm-poll]').click()
+    await expect(poll.locator('[data-external-voters]')).toContainText('1 Person')
+    await expect(page.locator('[data-remove-attendee]')).toHaveCount(0)
+    await expect(page.locator('[data-recheck]')).toBeDisabled()
+
+    // the administrator takes part as well
+    await page.locator('[data-member-view]').click()
+    const ballot = page.locator('[data-poll="poll1"]')
+    await ballot.getByRole('button', { name: 'Nein' }).click()
+    await expect(ballot.locator('[data-voted]')).toContainText('Gespeichert: Nein')
+    await ballot.getByRole('button', { name: 'Ja', exact: true }).click()
+    await expect(ballot.locator('[data-voted]')).toContainText('Gespeichert: Ja')
+    await page.locator('[data-manage-event]').click()
+
+    await poll.locator('[data-close-poll]').click()
+    await page.locator('[data-confirm-poll]').click()
+    await expect(poll.locator('[data-external-missing]')).toBeVisible()
+    await page.locator('[data-event-step]').click()
+    await expect(page.locator('[data-confirm-step]')).toBeDisabled()
+    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
+    await poll.locator('[data-enter-external]').click()
+    await page.locator('[data-external-option="o1"]').fill('2')
+    await expect(page.locator('[data-save-external]')).toBeDisabled()
+    await page.locator('[data-external-option="o1"]').fill('1')
+    await page.locator('[data-save-external]').click()
+    await expect(poll.locator('[data-result="o0"]')).toContainText('50,0 %')
+    await poll.locator('[data-show-names]').click()
+    await expect(poll.locator('[data-names]')).toContainText('admin@example.org')
+  })
+
+  test('anonym mit mehreren Antworten: erst nach Rückfrage und nur einmal', async ({ page, api, loginAs }) => {
+    Object.assign(api.state.events[0], { status: 'RUNNING',
+      attendees: [{ id: 'att1', name: 'user@example.org', memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, selfJoined: true, addedBy: null, representsYouth: false }],
+      polls: [{ id: 'poll1', position: 0, question: 'Wer soll in den Beirat?', description: null, type: 'ANONYMOUS', answerType: 'CUSTOM', maxChoices: 2, durationSeconds: 600, status: 'OPEN', openedAt: '2027-03-05T18:10:00Z',
+        closesAt: new Date(Date.now() + 600_000).toISOString(), closedAt: null, closeReason: null, votes: {}, external: null, limit: 0, exclusions: [], version: 0,
+        options: [...['Anna', 'Ben', 'Clara'].map((label, index) => ({ id: `o${index}`, kind: 'CUSTOM', label })), { id: 'o3', kind: 'ABSTAIN', label: null }] }] })
+    await loginAs('user')
+    await page.goto('/events/ev1')
+    const poll = page.locator('[data-poll="poll1"]')
+    await expect(poll.locator('[data-poll-countdown]')).toContainText('Noch')
+    await poll.getByRole('checkbox', { name: 'Anna' }).click()
+    await poll.getByRole('checkbox', { name: 'Ben' }).click()
+    await expect(poll.getByRole('checkbox', { name: 'Clara' })).toBeDisabled()
+    await poll.locator('[data-cast]').click()
+    await expect(page.locator('[data-chosen]')).toHaveText('Anna, Ben')
+    expect(api.state.events[0].polls[0].votes).toEqual({})
+    await page.locator('[data-confirm-vote]').click()
+    await expect(poll.locator('[data-voted]')).toHaveText('Deine Stimme ist abgegeben.')
+    await expect(poll.getByRole('checkbox')).toHaveCount(0)
+    expect(api.state.events[0].polls[0].votes).toEqual({ att1: ['o0', 'o1'] })
+  })
 })
