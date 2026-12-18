@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,6 +55,13 @@ public class AchievementController {
     @PutMapping("/{key}/seen")
     public ResponseEntity<Void> markSeen(@PathVariable String key, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         achievementService.markSeen(key, currentUser);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** The privacy policy is a page of another site, so the UI reports the click on its link (footer). */
+    @PostMapping("/privacy-policy")
+    public ResponseEntity<Void> privacyPolicyOpened(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        achievementService.award(currentUser, Achievements.PRIVACY_POLICY_OPENED);
         return ResponseEntity.noContent().build();
     }
 

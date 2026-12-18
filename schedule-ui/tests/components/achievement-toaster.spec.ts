@@ -179,3 +179,17 @@ it ('Renders directly into body, above open modals, and keeps pointer presses to
   expect(outside).not.toHaveBeenCalled()
   wrapper.unmount()
 })
+
+it ('Waits with the toast until the tab is visible again', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  ;(globalThis as any).__unseenAchievements = [unseen('FIRST_FLIGHT', 'First flight')]
+  const wrapper = await mountToaster()
+  expect(page().find('[data-achievement-toast]').exists()).toBe(false)
+  expect(seenCalls()).toEqual([])
+
+  hidden.mockRestore()
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(page().find('[data-achievement-toast="FIRST_FLIGHT"]').exists()).toBe(true)
+  wrapper.unmount()
+})

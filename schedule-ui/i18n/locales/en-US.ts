@@ -19,7 +19,11 @@ export default defineI18nLocale(async locale => {
         december: 'December'
       },
       footer: {
-        build: 'Build {number}'
+        build: 'Build {number}',
+        legal: 'Legal information',
+        imprint: 'Legal notice',
+        privacy: 'Privacy policy',
+        contact: 'Contact'
       },
       common: {
         save: 'Save',

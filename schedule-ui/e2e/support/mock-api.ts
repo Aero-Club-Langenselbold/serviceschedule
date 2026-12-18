@@ -1148,6 +1148,7 @@ export class MockApi {
       const unlocked = items.filter((item: any) => item.unlocked)
       return { userCount: 40, total: items.length, unlocked: unlocked.length, points: unlocked.reduce((sum: number, item: any) => sum + item.points, 0), items }
     }
+    if (key === 'POST /achievements/privacy-policy') return null
     if (key === 'GET /achievements/unseen') {
       return s.unseenAchievements.map(k => achievementItem(s.achievements.find(a => a.key === k), s.achievements.findIndex(a => a.key === k)))
     }

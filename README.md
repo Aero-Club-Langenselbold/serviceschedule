@@ -42,6 +42,10 @@ pnpm dev
 
 The UI runs at http://localhost:3000 and talks to the API configured as `API_URL` in `schedule-ui/.env` (default: `http://localhost:8080/api/v1/`).
 
+## Legal notice, privacy policy and contact
+
+The footer of every page, also before signing in, links to these pages of the operator of the application. The addresses are in [schedule-ui/legal-links.ts](schedule-ui/legal-links.ts) and are the same for every club; whoever runs the application for somebody else changes them there and builds the UI anew.
+
 ## Signing in and the first users
 
 How members sign in depends on whether a Vereinsflieger API key is stored (**Settings › Administration**):

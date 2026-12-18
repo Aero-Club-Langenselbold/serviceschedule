@@ -79,7 +79,8 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 let loading = false
 
 const check = async () => {
-  if (!achievementsEnabled.value || loading) {
+  // in a hidden tab the toast would pass unseen, it waits until somebody looks at the page again
+  if (!achievementsEnabled.value || loading || document.hidden) {
     return
   }
   loading = true
@@ -155,9 +156,11 @@ onMounted(() => {
   unlockAchievementSound()
   check()
   interval = setInterval(check, REFRESH_MS)
+  document.addEventListener('visibilitychange', check)
 })
 onBeforeUnmount(() => {
   clearInterval(interval)
+  document.removeEventListener('visibilitychange', check)
   clearTimeout(hideTimer)
   clearTimeout(checkTimer)
 })

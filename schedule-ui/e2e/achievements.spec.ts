@@ -52,6 +52,23 @@ test.describe('Trophäen', () => {
     await expect(page.locator('[data-achievement-toast]')).toHaveCount(0)
   })
 
+  test('meldet den Klick auf die Datenschutzerklärung und zeigt die Trophäe', async ({ page, api, loginAs, context }) => {
+    await context.route('https://ac-langenselbold.de/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Datenschutz</h1>' }))
+    await loginAs('user')
+    await page.goto('/')
+    const link = page.locator('footer').getByRole('link', { name: 'Datenschutz' })
+    await expect(link).toBeVisible()
+    await expect(page.locator('[data-achievement-toast]')).toHaveCount(0)
+    unlock(api, 'FIRST_FLIGHT')
+
+    const opened = context.waitForEvent('page')
+    await link.click()
+    expect((await opened).url()).toBe('https://ac-langenselbold.de/verein/datenschutz/')
+    await expect.poll(() => api.sent('POST', '/achievements/privacy-policy').length).toBe(1)
+    await page.bringToFront()
+    await expect(toastOf(page, 'FIRST_FLIGHT')).toBeVisible()
+  })
+
   test('lädt Namen und Bedingungen in der Sprache der Oberfläche', async ({ page, api, loginAs }) => {
     // the backend answers in the language of Accept-Language (the mock does the same), the UI sends its own
     api.state.achievements.find(a => a.key === 'FIRST_FLIGHT')!.unlockedAt = '2026-12-01T10:00:00.000+00:00'

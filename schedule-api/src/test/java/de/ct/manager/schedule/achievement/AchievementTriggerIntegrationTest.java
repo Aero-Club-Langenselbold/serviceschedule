@@ -159,7 +159,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
-        Assertions.assertThat(Achievements.ALL).hasSize(22);
+        Assertions.assertThat(Achievements.ALL).hasSize(23);
         Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
                 Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
     }
@@ -400,6 +400,21 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(call(HttpMethod.POST, "plan/participantAvailability/save/tplan", createHeadersWithToken(UserRole.ROLE_USER),
                 "[{\"date\":\"2099-05-01\",\"participant\":{\"id\":\"tp1\"}}]").getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.AVAILABILITIES_SAVED);
+    }
+
+    @Test
+    void testOpeningThePrivacyPolicyWhileSignedIn() {
+        HttpHeaders signedOut = new HttpHeaders();
+        signedOut.setContentType(MediaType.APPLICATION_JSON);
+        Assertions.assertThat(call(HttpMethod.POST, "achievements/privacy-policy", signedOut, null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // a second click changes nothing
+        for (int click = 0; click < 2; click++) {
+            Assertions.assertThat(call(HttpMethod.POST, "achievements/privacy-policy", createHeadersWithToken(UserRole.ROLE_USER), null).getStatusCode())
+                    .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.PRIVACY_POLICY_OPENED);
     }
 
     @Test

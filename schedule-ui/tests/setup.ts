@@ -606,6 +606,8 @@ mockNuxtImport('useAPI', () => {
             return (globalThis as any).__achievementsFailing
                 ? { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 500 }) } }
                 : { data: { value: (globalThis as any).__achievementsEmpty ? { userCount: 40, total: 0, unlocked: 0, points: 0, items: [] } : achievementOverview() }, error: {} }
+        } else if (url === '/achievements/privacy-policy') {
+            return { data: { value: null }, error: {} }
         } else if (url === '/achievements/leaderboard') {
             return { data: { value: achievementLeaderboard() }, error: {} }
         } else if (url === '/achievements/unseen') {
