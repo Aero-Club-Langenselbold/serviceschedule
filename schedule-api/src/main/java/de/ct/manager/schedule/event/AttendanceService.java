@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.authentication.SignInAttempts;
 import de.ct.manager.schedule.event.EventDtos.Attendance;
 import de.ct.manager.schedule.event.EventDtos.Attendee;
@@ -49,10 +51,13 @@ public class AttendanceService {
     private final ClubEventPollRepository polls;
     private final MaintenanceAccess access;
     private final ClubClock clock;
+    private final AchievementService achievements;
     private final SignInAttempts wrongCodes = new SignInAttempts("Joining events", MAX_WRONG_CODES, Duration.ofMinutes(15));
 
     public AttendanceService(ClubEventRepository events, ClubEventAttendeeRepository attendees, ParticipantRepository participants, EventSettingsService settings,
-            EventService eventService, EventChannels channels, ClubEventPollRepository polls, MaintenanceAccess access, ClubClock clock) {
+            EventService eventService, EventChannels channels, ClubEventPollRepository polls, MaintenanceAccess access, ClubClock clock,
+            AchievementService achievements) {
+        this.achievements = achievements;
         this.polls = polls;
         this.events = events;
         this.attendees = attendees;
@@ -85,7 +90,6 @@ public class AttendanceService {
     @Transactional
     public EventDetail joinFromList(String id, UserDetailsImpl user) {
         ClubEvent event = locked(id);
-        eventService.requireVisible(event, user);
         Participant member = self(user);
         if (event.getJoinMode() != JoinMode.LIST) {
             throw new AccessDeniedException("The event needs its code");
@@ -104,13 +108,14 @@ public class AttendanceService {
         attendee.joinWithDevice();
         attendees.save(attendee);
         attendanceChanged(event);
+        // only by oneself: entered by an event administrator earns nothing
+        achievements.award(user, Achievements.EVENT_JOINED);
         return eventService.detail(event, user);
     }
 
     @Transactional
     public EventDetail leave(String id, UserDetailsImpl user) {
         ClubEvent event = locked(id);
-        eventService.requireVisible(event, user);
         requireRunning(event);
         ClubEventAttendee attendee = find(event, self(user));
         if (attendee == null) {

@@ -8,7 +8,7 @@
     <p v-if="!polls.length" class="mt-1 text-sm text-muted" data-no-polls>{{ $t(ended ? 'events.polls.noneEnded' : 'events.polls.noneYet') }}</p>
     <ul v-else class="mt-4 space-y-4">
       <li v-for="poll in polls" :key="poll.id" class="rounded-lg border p-4" :class="poll.status === 'OPEN' ? 'border-primary' : 'border-default'" :data-poll="poll.id">
-        <EventPollHead :poll="poll" />
+        <EventPollHead :poll="poll" :motions="motions" />
         <p v-if="poll.answerType === 'CUSTOM' && !poll.result" class="mt-2 text-sm text-default wrap-anywhere" data-answers>{{ poll.options.map(optionLabel).join(' · ') }}</p>
         <ul class="mt-2 space-y-1 text-sm text-muted">
           <li v-if="poll.maxChoices > 1">{{ $t('events.polls.vote.several', { max: poll.maxChoices }) }}</li>
@@ -62,7 +62,7 @@
       </li>
     </ul>
 
-    <EventPollForm v-model:open="formOpen" :poll="chosen" :change="change" />
+    <EventPollForm v-model:open="formOpen" :poll="chosen" :motions="motions" :change="change" />
     <EventPollExclusions v-if="chosen" v-model:open="exclusionsOpen" :event-id="event.id" :poll="chosen" :change="change" />
     <EventPollExternal v-if="chosen?.status === 'CLOSED'" v-model:open="externalOpen" :poll="chosen" :change="change" />
 
@@ -83,10 +83,10 @@
 
 <script lang="ts" setup>
 import type { EventDetail } from '~/types/event'
-import type { Poll, PollChange } from '~/types/poll'
+import type { Motion, Poll, PollChange } from '~/types/poll'
 
 /** The polls for event administrators: preparing, opening, closing, the votes outside of the application. */
-const props = defineProps<{ event: EventDetail, polls: Poll[], offset: number, change: PollChange, quorumMissing?: boolean }>()
+const props = defineProps<{ event: EventDetail, polls: Poll[], motions: Motion[], offset: number, change: PollChange, quorumMissing?: boolean }>()
 
 const { t } = useI18n()
 const toast = useToast()

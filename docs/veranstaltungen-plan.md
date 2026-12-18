@@ -30,11 +30,11 @@ CAAVT (Club Attendance And Voting Tool, eigenes Repository) erfasst die Anwesenh
 
 ### Bestätigte Annahmen
 
-1. **Start per Knopf:** Eine Veranstaltung durchläuft Entwurf → Geplant → Läuft → Beendet. Beitreten und abstimmen kann man nur, während sie läuft. Sonst stünde jemand als anwesend im Protokoll, der schon am Vortag geklickt hat. CAAVT kennt nur „aktiv“ und „beendet“.
+1. **Start per Knopf:** Eine Veranstaltung durchläuft Geplant → Läuft → Beendet; gespeichert ist sie geplant (den Entwurf gibt es seit dem 2026-12-18 nicht mehr). Beitreten und abstimmen kann man nur, während sie läuft. Sonst stünde jemand als anwesend im Protokoll, der schon am Vortag geklickt hat. CAAVT kennt nur „aktiv“ und „beendet“.
 2. **Kein vorbelegtes Stimmrecht:** Zu Beginn ist kein Status stimmberechtigt, denn das regelt die Satzung. Solange keiner gewählt ist, warnt die Verwaltung.
 3. **Grundmenge der Beschlussfähigkeit:** alle Mitglieder der Mitgliederliste mit Stimmrecht (Status, Wartezeit und Alter, gerechnet am Tag der Veranstaltung), auch ohne Konto. Die Jugend zählt mit einer gemeinsamen Stimme als eins. Prozentwerte werden aufgerundet.
 4. **Beschreibung** (z. B. die Tagesordnung) sehen nur Teilnehmer und Admins, weil für andere nur Name, Termin und Ort vereinbart sind.
-5. **Benachrichtigungen:** Beim Veröffentlichen werden alle Mitglieder benachrichtigt, die sich schon einmal angemeldet haben, beim Öffnen einer Abstimmung nur die stimmberechtigten Teilnehmer.
+5. **Benachrichtigungen:** Beim Anlegen werden alle Mitglieder benachrichtigt, die sich schon einmal angemeldet haben, beim Öffnen einer Abstimmung nur die stimmberechtigten Teilnehmer.
 6. **Modul zunächst aus:** Auch für Langenselbold schaltet ein Super-Admin das Modul ein. So können Zwischenstände ausgeliefert werden, ohne dass Mitglieder sie sehen.
 7. **Keine E-Mail-Adressen im Protokoll**, nur Namen. Es sind jetzt bekannte Mitglieder.
 
@@ -194,7 +194,7 @@ Paket `event`, API unter `/api/v1/events`, jeder Controller mit `@RequiresModule
 |---|---|
 | `GET /events`, `GET /events/{id}` | Liste und Einzelansicht, Umfang je nach Rolle |
 | `POST /events`, `PUT`/`DELETE /events/{id}` | anlegen, ändern, löschen |
-| `POST /events/{id}/publish`, `/start`, `/end` | Status weiterschalten |
+| `POST /events/{id}/start`, `/end` | Status weiterschalten |
 | `POST /events/{id}/join`, `POST /events/join` `{ code }` | beitreten aus der Liste oder mit Code |
 | `POST /events/{id}/code` | Beitrittscode erneuern |
 | `GET /events/{id}/attendees`, `POST …/attendees/recheck` | Anwesenheitsliste, Stimmrecht neu prüfen |
@@ -415,3 +415,5 @@ Die Testfälle aus CAAVT (Zustände, Zeitlimits, Anonymität, Protokoll) dienen 
 | 2026-12-17 | Phase 5 umgesetzt. Abweichungen: Laufende Veranstaltungen löscht der Job nie, weil sonst Beschlüsse ohne endgültiges Protokoll verloren gingen; der Plan wollte sie nach Termin und letzter Aktivität löschen. Der Download gilt erst mit einer eigenen Meldung der Seite als erfolgt |
 | 2026-12-18 | Phase 6 umgesetzt. Abweichung: drei Arten von Erinnerungen an die Veranstaltungs-Admins statt einer, alle 14 Tage wiederholt, bis sich jemand kümmert |
 | 2026-12-18 | Phase 7 umgesetzt bis auf den Probelauf im Verein. Last mit 200 Teilnehmern gemessen; der durchgängige Browsertest läuft gegen die nachgebildete API, der Ablauf gegen die echte API ist im Test des Protokolls |
+| 2026-12-18 | Entwurf von Veranstaltungen entfernt: Eine gespeicherte Veranstaltung ist geplant, Mitglieder sehen sie und werden benachrichtigt (`EVENT_PUBLISHED` behält seinen Namen). `V4.24` macht vorhandene Entwürfe ohne Benachrichtigung zu geplanten Veranstaltungen |
+| 2026-12-18 | Anträge: als Link und/oder Datei mit Antragstellern (Mitglieder oder freie Namen), Abstimmungen verweisen auf einen Antrag, der danach gesperrt ist; im Protokoll und im Datenexport (`V4.26`, `V4.27`). Trophäe „Wake up Sheeple“ für den eigenen Beitritt (`V4.25`) |

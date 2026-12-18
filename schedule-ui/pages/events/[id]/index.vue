@@ -35,7 +35,8 @@
         <p v-else class="text-sm text-muted">{{ $t(event.status === 'ENDED' ? (part ? 'events.part.ended' : 'events.part.notThere') : 'events.part.notStarted') }}</p>
       </section>
 
-      <EventPolls v-if="part || polls.length" :event-id="event.id" :polls="polls" :offset="offset" :change="change" :participant="present" :own-session="own" />
+      <EventMotions :event-id="event.id" :motions="motions" />
+      <EventPolls v-if="part || polls.length" :event-id="event.id" :polls="polls" :motions="motions" :offset="offset" :change="change" :participant="present" :own-session="own" />
 
       <section v-if="details" class="rounded-xl border border-default bg-default p-4" data-event-description>
         <h2 class="text-lg font-semibold text-highlighted">{{ $t('events.form.description') }}</h2>
@@ -82,7 +83,7 @@ const leaving = ref(false)
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
 const part = computed(() => event.value?.participation ?? null)
 const present = computed(() => !!part.value && !part.value.leftAt && event.value?.status === 'RUNNING')
-const { polls, offset, load: loadPolls, change } = usePolls(String(route.params.id))
+const { polls, motions, offset, load: loadPolls, change } = usePolls(String(route.params.id))
 const details = computed(() => part.value?.description ?? event.value?.management?.description)
 // nobody leaves for somebody else either
 const own = computed(() => !isImpersonating.value && !isAsClub.value)

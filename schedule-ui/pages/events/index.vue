@@ -20,7 +20,7 @@
         <ul class="space-y-3">
           <li v-for="event in group.events" :key="event.id">
             <article
-              class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center" :class="{ 'border-dashed': event.status === 'DRAFT' }"
+              class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 sm:flex-row sm:items-center"
               :data-event="event.id"
             >
               <div class="min-w-0 flex-1 space-y-1">
@@ -56,7 +56,7 @@
 <script lang="ts" setup>
 import type { EventStatus, EventSummary } from '~/types/event'
 
-/** Every event of the club: name, time and place; drafts only for event administrators (the backend leaves them out). */
+/** Every event of the club: name, time and place, from the moment they are saved. */
 const { t } = useI18n()
 const { canManageEvents } = storeToRefs(useUserStore())
 const { statusLabel, statusColor, formatPeriod } = useEvents()
@@ -73,7 +73,7 @@ const errorMessage = ref<string | null>(null)
 const formOpen = ref(false)
 
 // what matters now comes first; the past ones the other way round, the latest at the top
-const ORDER: EventStatus[] = ['RUNNING', 'PLANNED', 'DRAFT', 'ENDED']
+const ORDER: EventStatus[] = ['RUNNING', 'PLANNED', 'ENDED']
 const running = computed(() => events.value.some(event => event.status === 'RUNNING'))
 const groups = computed(() => ORDER.map((status) => {
   const found = events.value.filter(event => event.status === status)

@@ -12,6 +12,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:full": "node scripts/e2e-select.mjs full",
+    "test:e2e:changed": "node scripts/e2e-select.mjs changed",
     "help:screenshots": "playwright test --config playwright.help.config.ts"
   },
   "dependencies": {

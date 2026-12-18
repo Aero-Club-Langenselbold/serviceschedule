@@ -1,7 +1,7 @@
 <template>
   <AppPage :title="event?.name ?? $t('events.manageTitle')" :description="description" :error-message="errorMessage" width="md" back="/events" :back-label="$t('events.title')">
     <template v-if="event" #actions>
-      <UButton v-if="event.status !== 'DRAFT'" :to="`/events/${event.id}`" color="neutral" variant="outline" icon="i-lucide-eye" :label="$t('events.memberView')" data-member-view />
+      <UButton :to="`/events/${event.id}`" color="neutral" variant="outline" icon="i-lucide-eye" :label="$t('events.memberView')" data-member-view />
       <UButton v-if="event.status !== 'ENDED'" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('common.edit')" data-edit-event @click="formOpen = true" />
       <ConfirmationDialog
         v-if="event.status !== 'RUNNING'" variant="outline" color="error" icon="i-lucide-trash-2" :loading="deleting" :button-label="$t('common.delete')" button-class=""
@@ -46,7 +46,8 @@
       </template>
 
       <EventJoinCode v-if="event.status !== 'ENDED'" :event="event" @saved="event = $event" />
-      <EventPollManager :event="event" :polls="polls" :offset="offset" :change="change" :quorum-missing="attendance?.quorumMissing" />
+      <EventMotionManager :event="event" :motions="motions" :change-motion="changeMotion" :create-motion="createMotion" :upload-motion-file="uploadMotionFile" />
+      <EventPollManager :event="event" :polls="polls" :motions="motions" :offset="offset" :change="change" :quorum-missing="attendance?.quorumMissing" />
       <EventAttendance ref="attendance" :event="event" :poll-open="openPolls > 0" />
       <p v-if="delayed && event.status === 'RUNNING'" class="text-sm text-muted" data-delayed>{{ $t('events.delayed') }}</p>
 
@@ -99,7 +100,7 @@
 <script lang="ts" setup>
 import type { EventDetail } from '~/types/event'
 
-/** Management of one event: its way from draft to end, code, attendance, details and what the minutes need. Follows the event live; for event administrators. */
+/** Management of one event: its way from planned to ended, code, attendance, details and what the minutes need. Follows the event live; for event administrators. */
 const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
@@ -121,7 +122,7 @@ const deleting = ref(false)
 const attendance = ref<{ load: () => Promise<void>, quorumMissing: boolean } | null>(null)
 const minutes = ref<{ saveIfDirty: () => Promise<boolean> } | null>(null)
 
-const { polls, offset, load: loadPolls, change } = usePolls(String(route.params.id))
+const { polls, motions, offset, load: loadPolls, change, changeMotion, createMotion, uploadMotionFile } = usePolls(String(route.params.id))
 const openPolls = computed(() => polls.value.filter(poll => poll.status === 'OPEN').length)
 const resultsMissing = computed(() => polls.value.some(needsExternalVotes))
 // once a poll was opened nobody can be removed from the attendance any more
@@ -144,7 +145,6 @@ const quorum = computed(() => {
 /** What comes next; an ended event has nothing left. */
 const step = computed(() => {
   switch (event.value?.status) {
-    case 'DRAFT': return { action: 'publish', icon: 'i-lucide-send' }
     case 'PLANNED': return { action: 'start', icon: 'i-lucide-play' }
     case 'RUNNING': return { action: 'end', icon: 'i-lucide-square' }
     default: return null

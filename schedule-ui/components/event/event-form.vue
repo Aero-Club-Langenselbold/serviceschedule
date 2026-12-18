@@ -6,6 +6,7 @@
     <template #body>
       <form id="event-form" class="space-y-5" novalidate @submit.prevent="save">
         <UAlert v-if="errorMessage" :description="errorMessage" icon="i-lucide-circle-alert" color="error" variant="subtle" role="alert" data-event-form-error />
+        <UAlert v-if="!event" :description="$t('events.form.addHint')" icon="i-lucide-info" color="info" variant="subtle" data-event-add-hint />
         <UFormField :label="$t('events.form.name')" required>
           <UInput v-model="form.name" maxlength="150" class="w-full" :placeholder="$t('events.form.namePlaceholder')" autofocus data-event-name />
         </UFormField>
@@ -55,7 +56,7 @@
 <script lang="ts" setup>
 import type { EventDetail, EventInput, JoinMode, QuorumType } from '~/types/event'
 
-/** Creates an event (as a draft) or changes its details; what belongs to the minutes stays as it is. */
+/** Creates an event (members see it at once and hear of it) or changes its details; what belongs to the minutes stays as it is. */
 const props = defineProps<{ event?: EventDetail | null }>()
 const emit = defineEmits<{ saved: [event: EventDetail] }>()
 const open = defineModel<boolean>('open', { default: false })

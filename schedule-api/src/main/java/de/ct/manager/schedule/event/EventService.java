@@ -24,8 +24,8 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserPermission;
 
 /**
- * The events of the club. Members see name, time and place of the published ones, participants also what belongs to the
- * meeting ({@link Participation}); event administrators manage all of them. An event goes DRAFT → PLANNED → RUNNING → ENDED; once ended it only can be deleted.
+ * The events of the club. Members see name, time and place of every one, participants also what belongs to the
+ * meeting ({@link Participation}); event administrators manage them. An event is PLANNED once saved and goes on to RUNNING → ENDED; once ended it only can be deleted.
  */
 @Service
 public class EventService {
@@ -68,30 +68,19 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public List<EventSummary> list(UserDetailsImpl user) {
-        boolean drafts = canManage(user);
-        return repository.findAllByOrderByStartsAtAscNameAsc().stream().filter(event -> drafts || event.getStatus() != EventStatus.DRAFT)
+        return repository.findAllByOrderByStartsAtAscNameAsc().stream()
                 .map(event -> new EventSummary(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus())).toList();
     }
 
     @Transactional(readOnly = true)
     public EventDetail get(String id, UserDetailsImpl user) {
-        ClubEvent event = event(id);
-        requireVisible(event, user);
-        return detail(event, user);
-    }
-
-    /** A draft does not exist for members. */
-    void requireVisible(ClubEvent event, UserDetailsImpl user) {
-        if (event.getStatus() == EventStatus.DRAFT && !canManage(user)) {
-            throw notFound();
-        }
+        return detail(event(id), user);
     }
 
     /** Which live channel somebody gets. */
     @Transactional(readOnly = true)
     public EventChannels.Viewer viewer(String id, UserDetailsImpl user) {
         ClubEvent event = event(id);
-        requireVisible(event, user);
         return canManage(user) ? EventChannels.Viewer.MANAGER : attendee(event, user).isPresent() ? EventChannels.Viewer.ATTENDEE : EventChannels.Viewer.MEMBER;
     }
 
@@ -142,7 +131,10 @@ public class EventService {
         ClubEvent event = new ClubEvent();
         apply(event, request);
         event.setJoinCode(newCode());
-        return detail(repository.saveAndFlush(event), user);
+        EventDetail detail = detail(repository.saveAndFlush(event), user);
+        // members see it at once: there are no drafts
+        notifications.eventPublished(event, access.currentUser(user));
+        return detail;
     }
 
     @Transactional
@@ -180,15 +172,6 @@ public class EventService {
         event.setDulyConvened(request.dulyConvened());
         event.setAgendaAnnounced(request.agendaAnnounced());
         event.setProceedings(blankToNull(request.proceedings()));
-    }
-
-    /** Members see it from now on. */
-    @Transactional
-    public EventDetail publish(String id, UserDetailsImpl user) {
-        ClubEvent event = step(id, EventStatus.DRAFT, EventStatus.PLANNED);
-        EventDetail detail = save(event, user);
-        notifications.eventPublished(event, access.currentUser(user));
-        return detail;
     }
 
     /** Members can join from now on. */

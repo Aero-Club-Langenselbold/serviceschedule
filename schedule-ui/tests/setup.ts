@@ -691,12 +691,12 @@ mockNuxtImport('useAPI', () => {
                 if (options.method === 'GET') return { data: { value: { privacyUrl: 'https://verein.de/datenschutz' } }, error: {} }
                 return { data: { value: { ...events[0], joinFromList: false, participation: participation(), management: null } }, error: {} }
             }
-            if (!id) return { data: { value: options.method === 'POST' ? { id: 'ev-new', status: 'DRAFT', ...options.body, management } : events }, error: {} }
-            if (action === 'polls') {
+            if (!id) return { data: { value: options.method === 'POST' ? { id: 'ev-new', status: 'PLANNED', ...options.body, management } : events }, error: {} }
+            if (action === 'motions' || action === 'polls') {
                 // tests set globalThis.__polls (and __names) and find the last change in globalThis.__pollCall
                 if (url.endsWith('/votes')) return { data: { value: (globalThis as any).__names ?? [] }, error: {} }
                 if (options.method !== 'GET') (globalThis as any).__pollCall = { url, method: options.method, body: options.body }
-                return { data: { value: { serverTime: new Date().toISOString(), polls: (globalThis as any).__polls ?? [] } }, error: {} }
+                return { data: { value: { serverTime: new Date().toISOString(), polls: (globalThis as any).__polls ?? [], motions: (globalThis as any).__motions ?? [] } }, error: {} }
             }
             const found = events.find((event: any) => event.id === id)
             if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
@@ -719,7 +719,7 @@ mockNuxtImport('useAPI', () => {
                 if (options.method !== 'GET') (globalThis as any).__attendanceCall = { url, method: options.method, body: options.body }
                 return { data: { value: { attendees: [], present: 0, presentVotes: 0, votes: 11, quorum: 3, youthVote: false, youthRepresentative: null, ...(globalThis as any).__attendance } }, error: {} }
             }
-            if (action) return { data: { value: { ...detail, status: { publish: 'PLANNED', start: 'RUNNING', end: 'ENDED' }[action] } }, error: {} }
+            if (action) return { data: { value: { ...detail, status: { start: 'RUNNING', end: 'ENDED' }[action] } }, error: {} }
             if (options.method === 'DELETE') return { data: { value: null }, error: {} }
             if (options.method !== 'PUT') return { data: { value: detail }, error: {} }
             const { name, startsAt, endsAt, location, ...rest } = options.body

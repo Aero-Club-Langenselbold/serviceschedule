@@ -10,7 +10,7 @@ modules: EVENTS
 
 ## Anlegen {#create}
 
-Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind nur Name und Beginn. Sie ist erst einmal ein Entwurf, den nur Veranstaltungs-Admins sehen.
+Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind nur Name und Beginn. Sobald du speicherst, ist sie geplant: Alle Mitglieder sehen Name, Termin und Ort, und wer sich schon einmal angemeldet hat, bekommt eine [Benachrichtigung](help:start/notifications). Ändern kannst du sie weiterhin.
 
 - {{t:events.form.description}}: Platz für die Tagesordnung. Andere Mitglieder sehen nur Name, Termin und Ort.
 - {{t:events.form.joinMode}}: Bei {{t:events.joinMode.CODE}} muss man den Code vor Ort kennen. Wähle {{t:events.joinMode.LIST}} für Online-Versammlungen.
@@ -20,9 +20,8 @@ Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind 
 
 ## Ablauf {#steps}
 
-1. {{t:events.steps.publish.button}}: Alle Mitglieder sehen Name, Termin und Ort, und wer sich schon einmal angemeldet hat, bekommt eine [Benachrichtigung](help:start/notifications). Ändern kannst du die Veranstaltung weiterhin.
-2. {{t:events.steps.start.button}}: Tippe erst darauf, wenn es losgeht. Die Zeit wird festgehalten, und ab jetzt können Mitglieder beitreten.
-3. {{t:events.steps.end.button}}: Offene Abstimmungen werden geschlossen, danach lässt sich nichts mehr ändern. Fehlen noch Stimmen aus dem Raum, trage sie vorher ein.
+1. {{t:events.steps.start.button}}: Tippe erst darauf, wenn es losgeht. Die Zeit wird festgehalten, und ab jetzt können Mitglieder beitreten.
+2. {{t:events.steps.end.button}}: Offene Abstimmungen werden geschlossen, danach lässt sich nichts mehr ändern. Fehlen noch Stimmen aus dem Raum, trage sie vorher ein.
 
 Kein Schritt lässt sich zurücknehmen.
 
@@ -46,6 +45,16 @@ Während die Veranstaltung läuft, siehst du, wer da ist, wie viele Stimmen anwe
 Stimmt die Jugend bei euch gemeinsam ab, lege hier fest, wer ihre Stimme abgibt. Das kann jedes Mitglied sein, auch ein Erwachsener mit eigener Stimme. Die Stimme zählt nur als anwesend, solange diese Person da ist. Wechseln kannst du sie nur, wenn keine Abstimmung offen ist.
 
 > Beitreten kann jedes Mitglied nur selbst. Arbeitest du als anderer Benutzer, ist der Beitritt gesperrt.
+
+## Anträge {#motions}
+
+Mit {{t:events.motions.add}} legst du die Anträge an, über die die Versammlung entscheidet, gern schon vor der Veranstaltung. Die Teilnehmer sehen sie auf der Seite der Veranstaltung, nummeriert in der Reihenfolge, in der du sie anlegst.
+
+- {{t:events.motions.form.movers}}: Wähle Mitglieder aus der Mitgliederliste oder gib einen Namen wie „Vorstand“ ein. Es dürfen mehrere sein.
+- {{t:events.motions.form.url}}: Wo der Antrag zu lesen ist, zum Beispiel in eurem Cloud-Ordner. Er öffnet sich in einem neuen Tab.
+- {{t:events.motions.form.file}}: Ein PDF, ein Text- oder Word-Dokument oder ein Bild bis 10 MB. Die Teilnehmer laden die Datei herunter.
+
+Bei einer Abstimmung wählst du unter {{t:events.motions.poll.label}} den Antrag aus, über den sie entscheidet. Sobald du eine solche Abstimmung öffnest, bleibt der Antrag, wie er ist: Ändern und Löschen geht dann nicht mehr. Im Protokoll stehen die Anträge mit allen Angaben und bei jeder Abstimmung der Antrag, über den sie entschieden hat.
 
 ## Abstimmungen {#polls}
 
@@ -79,12 +88,12 @@ Wen ein Beschluss selbst betrifft, der darf nicht mitstimmen, zum Beispiel bei e
 
 Trage Versammlungsleitung, Schriftführung, Einladung und den sonstigen Verlauf ein, bevor du die Veranstaltung beendest. Was du noch nicht gespeichert hast, wird beim Beenden gespeichert.
 
-> Beschlüsse sind nur gültig, wenn ihr Gegenstand in der Einladung stand. Die Veröffentlichung hier ersetzt die Einladung nur, wenn eure Satzung das zulässt.
+> Beschlüsse sind nur gültig, wenn ihr Gegenstand in der Einladung stand. Die Veranstaltung hier anzulegen ersetzt die Einladung nur, wenn eure Satzung das zulässt.
 
 ## Protokoll {#protocol}
 
 1. Beende die Veranstaltung. Solange sie läuft, gibt es nur ein vorläufiges Protokoll ohne Unterschriften.
-2. Wähle die Sprache und tippe auf {{t:events.protocol.download}}. Das PDF enthält Termin, Anwesende, Abstimmungen und deine [Angaben](help:events/manage#minutes), bei öffentlichen Abstimmungen auch die Namen.
+2. Wähle die Sprache und tippe auf {{t:events.protocol.download}}. Das PDF enthält Termin, Anwesende, Anträge, Abstimmungen und deine [Angaben](help:events/manage#minutes), bei öffentlichen Abstimmungen auch die Namen.
 3. Drucke es aus. Unter jeder Abstimmung ist eine Zeile frei: Dort hält die Versammlungsleitung fest, ob der Antrag angenommen ist oder wer gewählt wurde. Die Anwendung entscheidet das nicht.
 4. Lasst es unterschreiben, wie es eure Satzung verlangt, und bewahrt es außerhalb der Anwendung auf.
 
@@ -95,9 +104,9 @@ Trage Versammlungsleitung, Schriftführung, Einladung und den sonstigen Verlauf 
 Unter {{t:events.protocol.title}} steht, wann die Veranstaltung automatisch gelöscht wird. Die Frist legst du in den [Einstellungen](help:events/settings#data) fest.
 
 - **Beendet:** Gelöscht wird erst, wenn das endgültige Protokoll heruntergeladen ist. Braucht ihr keines, tippe auf {{t:events.protocol.waive}}.
-- **Entwurf oder geplant:** Die Frist zählt ab dem Termin oder der letzten Änderung, je nachdem, was später ist.
+- **Geplant:** Die Frist zählt ab dem Termin oder der letzten Änderung, je nachdem, was später ist.
 - **Läuft noch:** Sie wird nie automatisch gelöscht. Beende sie, wenn sie vorbei ist.
 
 Die [Glocke](help:start/notifications) erinnert alle Veranstaltungs-Admins und Administratoren 14 Tage vor der Löschung. Fehlt dann noch das Protokoll oder hat niemand die Veranstaltung beendet, erinnert sie alle 14 Tage wieder.
 
-Von Hand löschen kannst du Entwürfe, geplante und beendete Veranstaltungen jederzeit, eine laufende musst du zuerst beenden. Gelöschtes lässt sich nicht wiederherstellen.
+Von Hand löschen kannst du geplante und beendete Veranstaltungen jederzeit, eine laufende musst du zuerst beenden. Gelöschtes lässt sich nicht wiederherstellen.

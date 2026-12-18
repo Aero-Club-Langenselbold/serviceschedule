@@ -10,7 +10,7 @@ modules: EVENTS
 
 ## Creating {#create}
 
-Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only title and start are needed. At first it is a draft that only event administrators see.
+Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only title and start are needed. As soon as you save it, it is planned: every member sees title, time and place, and whoever has signed in before gets a [notification](help:start/notifications). You can still change it.
 
 - {{t:events.form.description}}: room for the agenda. Other members only see name, time and place.
 - {{t:events.form.joinMode}}: with {{t:events.joinMode.CODE}} participants need the code shown on site. Choose {{t:events.joinMode.LIST}} for online meetings.
@@ -20,9 +20,8 @@ Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only ti
 
 ## Steps {#steps}
 
-1. {{t:events.steps.publish.button}}: every member sees name, time and place, and whoever has signed in before gets a [notification](help:start/notifications). You can still change the event.
-2. {{t:events.steps.start.button}}: only tap it when the event begins. The time is recorded, and members can join from now on.
-3. {{t:events.steps.end.button}}: open votes are closed, and nothing can be changed afterwards. If votes from the room are missing, enter them first.
+1. {{t:events.steps.start.button}}: only tap it when the event begins. The time is recorded, and members can join from now on.
+2. {{t:events.steps.end.button}}: open votes are closed, and nothing can be changed afterwards. If votes from the room are missing, enter them first.
 
 No step can be undone.
 
@@ -46,6 +45,16 @@ While the event is running you see who is there, how many votes are present and 
 If the youth of your club votes together, choose here who casts its vote. This can be any member, also a grown-up with a vote of their own. The vote only counts as present while this person is there. You can only change them while no vote is open.
 
 > Members can only join for themselves. While you work as another user, joining is blocked.
+
+## Motions {#motions}
+
+{{t:events.motions.add}} adds the motions the meeting decides on, ideally before the event. Participants see them on the page of the event, numbered in the order you add them.
+
+- {{t:events.motions.form.movers}}: choose members from the member list or type a name such as “Board”. There may be several.
+- {{t:events.motions.form.url}}: where the motion can be read, for example in your cloud folder. It opens in a new tab.
+- {{t:events.motions.form.file}}: a PDF, a text or Word document or a picture up to 10 MB. Participants download the file.
+
+In a vote you choose the motion it decides on under {{t:events.motions.poll.label}}. As soon as you open such a vote, the motion stays as it is: it can no longer be changed or deleted. The minutes list the motions with all details and name for every vote the motion it decided on.
 
 ## Votes {#polls}
 
@@ -79,12 +88,12 @@ Whom a decision concerns may not vote on it, for example on a contract with the 
 
 Enter chairperson, minute taker, invitation and other proceedings before you end the event. What you have not saved yet is saved when you end it.
 
-> Resolutions are only valid if their subject was part of the invitation. Publishing the event here only replaces the invitation if your bylaws allow it.
+> Resolutions are only valid if their subject was part of the invitation. Creating the event here only replaces the invitation if your bylaws allow it.
 
 ## Minutes {#protocol}
 
 1. End the event. While it is running there are only preliminary minutes without signatures.
-2. Choose the language and tap {{t:events.protocol.download}}. The PDF contains date, attendance, votes and your [details](help:events/manage#minutes), for public votes also the names.
+2. Choose the language and tap {{t:events.protocol.download}}. The PDF contains date, attendance, motions, votes and your [details](help:events/manage#minutes), for public votes also the names.
 3. Print it. Below every vote a line is left empty: there the chairperson declares whether the motion is carried or who was elected. The application does not decide that.
 4. Have it signed as your bylaws require and keep it outside of the application.
 
@@ -95,9 +104,9 @@ Enter chairperson, minute taker, invitation and other proceedings before you end
 {{t:events.protocol.title}} tells when the event is deleted automatically. You choose how long events are kept in the [settings](help:events/settings#data).
 
 - **Ended:** it is only deleted once the final minutes have been downloaded. If you need none, tap {{t:events.protocol.waive}}.
-- **Draft or planned:** the time counts from the date or the last change, whichever is later.
+- **Planned:** the time counts from the date or the last change, whichever is later.
 - **Still running:** it is never deleted automatically. End it once it is over.
 
 The [bell](help:start/notifications) reminds all event administrators and administrators 14 days before the deletion. If the minutes are still missing or nobody ended the event, it reminds them again every 14 days.
 
-By hand you can delete drafts, planned and ended events at any time, a running one has to be ended first. What is deleted cannot be restored.
+By hand you can delete planned and ended events at any time, a running one has to be ended first. What is deleted cannot be restored.

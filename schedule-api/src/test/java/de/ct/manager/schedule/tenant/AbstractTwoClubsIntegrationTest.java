@@ -40,6 +40,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
     protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
     protected static final String POLL = "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"version\":0}";
+    protected static final String MOTION = "{\"title\":\"x\",\"version\":0,\"movers\":[]}";
     protected static final String EVENT = "{\"name\":\"x\",\"startsAt\":\"2026-01-03T19:00:00\",\"version\":0}";
     protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
 
@@ -165,6 +166,13 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         }
         jdbcTemplate.update("INSERT INTO club_event_public_vote (tenant_id, poll_id, attendee_id, youth, option_id) VALUES (?, ?, ?, false, ?)", tenantId, p + "-poll-done", p + "-attendee",
                 p + "-option-done");
+        // a motion with its file, brought in by a member, which the draft decides on
+        jdbcTemplate.update("INSERT INTO club_event_motion (id, version, tenant_id, event_id, position, title, url, file_name, content_type, size_bytes, created_at) "
+                + "VALUES (?, 0, ?, ?, 0, ?, 'https://example.com/a', 'a.jpg', 'image/jpeg', ?, CURRENT_TIMESTAMP)", p + "-motion", tenantId, p + "-event", "Motion " + p, JPEG.length);
+        jdbcTemplate.update("INSERT INTO club_event_motion_mover (motion_id, position, participant_id, name) VALUES (?, 0, ?, ?)", p + "-motion", p + "-student", "Person-" + p);
+        jdbcTemplate.update("INSERT INTO club_event_motion_file (id, version, tenant_id, motion_id, data) VALUES (?, 0, ?, ?, ?)", p + "-motion-file", tenantId, p + "-motion", JPEG);
+        jdbcTemplate.update("UPDATE club_event_poll SET motion_id = ? WHERE id = ?", p + "-motion", p + "-poll-draft");
+        ids.put("motion", p + "-motion");
         jdbcTemplate.update("INSERT INTO club_event_setting (id, version, tenant_id, retention_days, waiting_months, youth_age, youth_vote) VALUES (?, 0, ?, 30, 6, 18, 'JOINT')", p + "-event-setting", tenantId);
         jdbcTemplate.update("INSERT INTO club_event_voting_status (setting_id, name) VALUES (?, ?)", p + "-event-setting", "Status " + p);
         jdbcTemplate.update("INSERT INTO request (id, version, tenant_id, headline, description, type, status, author_user_id, author_name, created_at) "

@@ -1031,6 +1031,52 @@ export default defineI18nLocale(async locale => {
           renewText: 'The former code and QR code then no longer work. Whoever has joined already stays.',
           renewed: 'The new code works from now on.'
         },
+        motions: {
+          title: 'Motions',
+          add: 'Add motion',
+          noneYet: 'No motion yet. Add the motions the event decides on, with a link or a file, and choose them in the votes.',
+          noneEnded: 'The event had no motions.',
+          label: 'Motion {n}: {title}',
+          movers: 'Brought in by {names}',
+          openLink: 'Open link',
+          download: 'Download file',
+          downloadError: 'The file could not be downloaded.',
+          fileName: 'Motion {n}',
+          fileTooLarge: 'The file is larger than 10 MB.',
+          locked: 'Voted on',
+          lockedHint: 'A vote on this motion has been opened, so it stays as it was.',
+          conflict: 'The motion has been changed meanwhile or a vote on it has been opened. Look at it again.',
+          deleteTitle: 'Delete motion?',
+          deleteText: 'The motion and its file are deleted. Votes that are not opened yet lose the reference.',
+          form: {
+            add: 'Add motion',
+            edit: 'Change motion',
+            title: 'Title',
+            titlePlaceholder: 'e.g. Purchase of a new winch',
+            description: 'Description',
+            movers: 'Brought in by',
+            moversHint: 'Members from the member list, or a name such as “Board”.',
+            name: 'Name',
+            namePlaceholder: 'Other name, e.g. Board',
+            addName: 'Add name',
+            removeMover: 'Remove {name}',
+            url: 'Link',
+            urlHint: 'Where the motion can be read, e.g. in a cloud folder.',
+            urlInvalid: 'Enter a web address, e.g. https://example.org/motion.',
+            file: 'File',
+            fileHint: 'PDF, Word, OpenDocument, text, PNG or JPEG, at most 10 MB. Participants download it.',
+            fileType: 'This kind of file cannot be uploaded.',
+            chooseFile: 'Choose file',
+            replaceFile: 'Replace file',
+            removeFile: 'Remove file'
+          },
+          poll: {
+            label: 'Motion',
+            hint: 'The motion this vote decides on. It cannot be changed any more once the vote is opened.',
+            none: 'No motion',
+            question: 'Approval of the motion “{title}”'
+          }
+        },
         polls: {
           title: 'Votes',
           none: 'There is no vote at the moment. As soon as one is opened, it appears here.',
@@ -1192,7 +1238,7 @@ export default defineI18nLocale(async locale => {
         description: 'Meetings and other dates of your club',
         empty: 'No events yet',
         emptyHint: 'As soon as one is planned, you find it here.',
-        emptyAdminHint: 'Create the first one. Members only see it once you publish it.',
+        emptyAdminHint: 'Create the first one. Every member sees it as soon as you have saved it.',
         add: 'New event',
         manage: 'Manage',
         manageTitle: 'Manage event',
@@ -1207,10 +1253,9 @@ export default defineI18nLocale(async locale => {
         deleteConfirm: 'Delete the event "{name}"?',
         deleteEndedConfirm: 'Permanently delete the event "{name}" with everything entered for the minutes?',
         deleteUnsavedConfirm: 'The minutes of "{name}" have not been downloaded yet. Permanently delete the event with all its results anyway?',
-        status: { DRAFT: 'Draft', PLANNED: 'Planned', RUNNING: 'Running', ENDED: 'Ended' },
-        groups: { DRAFT: 'Drafts', PLANNED: 'Planned', RUNNING: 'Running now', ENDED: 'Past' },
+        status: { PLANNED: 'Planned', RUNNING: 'Running', ENDED: 'Ended' },
+        groups: { PLANNED: 'Planned', RUNNING: 'Running now', ENDED: 'Past' },
         statusHint: {
-          DRAFT: 'Only event administrators see it.',
           PLANNED: 'Every member sees name, time and place. Start it when the event begins.',
           RUNNING: 'The event is running. Only end it once everything for the minutes is entered.',
           ENDED: 'The event has ended and can no longer be changed.'
@@ -1219,10 +1264,6 @@ export default defineI18nLocale(async locale => {
         startedAt: 'Started: {time}',
         endedAt: 'Ended: {time}',
         steps: {
-          publish: {
-            button: 'Publish', title: 'Publish the event?', done: 'The event is published.',
-            text: 'Every member then sees name, time and place. It cannot become a draft again, but you can still change it.'
-          },
           start: {
             button: 'Start', title: 'Start the event now?', done: 'The event is running.',
             text: 'Only start it when it really begins. The time is recorded and starting cannot be undone.'
@@ -1248,6 +1289,7 @@ export default defineI18nLocale(async locale => {
         joinMode: { CODE: 'Only with the code', LIST: 'Also from the list' },
         form: {
           add: 'New event',
+          addHint: 'As soon as you save it, every member sees title, time and place, and whoever has signed in before gets a notification.',
           edit: 'Edit event',
           name: 'Title',
           namePlaceholder: 'e.g. annual general meeting',

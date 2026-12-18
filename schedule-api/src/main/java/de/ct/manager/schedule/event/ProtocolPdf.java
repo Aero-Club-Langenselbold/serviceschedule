@@ -74,7 +74,8 @@ final class ProtocolPdf {
         }
     }
 
-    void write(OutputStream output, ClubEvent event, AttendanceService.Votes votes, List<ClubEventAttendee> attendees, List<EventProtocol.Poll> polls, LocalDateTime now, ClubPdfHeader header) {
+    void write(OutputStream output, ClubEvent event, AttendanceService.Votes votes, List<ClubEventAttendee> attendees, List<ClubEventMotion> motions,
+            List<EventProtocol.Poll> polls, LocalDateTime now, ClubPdfHeader header) {
         boolean preliminary = event.getStatus() != EventStatus.ENDED;
         PdfDocument pdf = new PdfDocument(new PdfWriter(output));
         pdf.setTagged();
@@ -92,7 +93,8 @@ final class ProtocolPdf {
         event(event);
         quorum(votes);
         attendance(event, attendees);
-        polls(polls);
+        motions(motions);
+        polls(polls, motions);
         if (event.getProceedings() != null) {
             heading("proceedings");
             document.add(text(event.getProceedings()));
@@ -161,17 +163,47 @@ final class ProtocolPdf {
         }
     }
 
-    private void polls(List<EventProtocol.Poll> polls) {
+    /** Numbered in their order; the polls refer to the numbers. Left out without any. */
+    private void motions(List<ClubEventMotion> motions) {
+        if (motions.isEmpty()) {
+            return;
+        }
+        heading("motions");
+        for (int i = 0; i < motions.size(); i++) {
+            ClubEventMotion motion = motions.get(i);
+            Div top = new Div().setKeepTogether(true).setMarginTop(i == 0 ? 0 : 8);
+            top.add(text(motionTitle(i + 1, motion)).setFont(bold).setKeepWithNext(true));
+            Table facts = facts();
+            fact(facts, "movers", motion.getMovers().isEmpty() ? texts.get("missing") : String.join(NAMES, motion.getMovers().stream().map(MotionMover::getName).toList()));
+            if (motion.getUrl() != null) {
+                fact(facts, "link", motion.getUrl());
+            }
+            if (motion.hasFile()) {
+                fact(facts, "file", motion.getFileName() == null ? texts.get("fileWithoutName") : motion.getFileName());
+            }
+            top.add(facts);
+            if (motion.getDescription() != null) {
+                top.add(text(motion.getDescription()));
+            }
+            document.add(top);
+        }
+    }
+
+    private String motionTitle(int number, ClubEventMotion motion) {
+        return texts.get("motionTitle", number, motion.getTitle());
+    }
+
+    private void polls(List<EventProtocol.Poll> polls, List<ClubEventMotion> motions) {
         heading("polls");
         if (polls.isEmpty()) {
             document.add(text(texts.get("pollsNone")));
         }
         for (int i = 0; i < polls.size(); i++) {
-            poll(i + 1, polls.get(i));
+            poll(i + 1, polls.get(i), motions);
         }
     }
 
-    private void poll(int number, EventProtocol.Poll report) {
+    private void poll(int number, EventProtocol.Poll report, List<ClubEventMotion> motions) {
         ClubEventPoll poll = report.poll();
         boolean result = poll.getResultAt() != null;
         boolean external = result && !poll.isAnonymous() && poll.getExternalBallots() > 0;
@@ -182,6 +214,14 @@ final class ProtocolPdf {
             top.add(text(poll.getDescription()));
         }
         Table facts = facts();
+        if (poll.getMotion() != null) {
+            String motionId = poll.getMotion().getId();
+            for (int i = 0; i < motions.size(); i++) {
+                if (motions.get(i).getId().equals(motionId)) {
+                    fact(facts, "motion", motionTitle(i + 1, motions.get(i)));
+                }
+            }
+        }
         fact(facts, "type", texts.get("type." + poll.getType()) + (poll.getMaxChoices() > 1 ? ", " + texts.get("several", poll.getMaxChoices()) : ""));
         fact(facts, "opened", moment(poll.getOpenedAt()));
         if (poll.getStatus() == Status.CLOSED) {

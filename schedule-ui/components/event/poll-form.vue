@@ -6,6 +6,9 @@
     <template #body>
       <form id="poll-form" class="space-y-5" novalidate @submit.prevent="save">
         <UAlert v-if="errorMessage" :description="errorMessage" icon="i-lucide-circle-alert" color="error" variant="subtle" role="alert" data-poll-form-error />
+        <UFormField v-if="motions.length" :label="$t('events.motions.poll.label')" :help="$t('events.motions.poll.hint')">
+          <USelect v-model="form.motionId" :items="motionItems" class="w-full" data-poll-motion-select @update:model-value="motionChosen" />
+        </UFormField>
         <UFormField :label="$t('events.polls.form.question')" :help="$t('events.polls.form.questionHint')" required>
           <UTextarea v-model="form.question" :rows="2" :maxlength="500" autoresize autofocus class="w-full" data-poll-question />
         </UFormField>
@@ -54,24 +57,27 @@
 </template>
 
 <script lang="ts" setup>
-import type { Poll, PollAnswerType, PollChange, PollInput, PollType } from '~/types/poll'
+import type { Motion, Poll, PollAnswerType, PollChange, PollInput, PollType } from '~/types/poll'
 
-/** Creates a poll as a draft or changes a draft. Members see it once it is opened. */
-const props = defineProps<{ poll?: Poll | null, change: PollChange }>()
+/** Creates a poll as a draft or changes a draft, also the motion it decides on. Members see it once it is opened. */
+const props = defineProps<{ poll?: Poll | null, motions?: Motion[], change: PollChange }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const { formatDuration } = usePollTexts()
+const { motionLabel } = useMotions()
+const motions = computed(() => props.motions ?? [])
 
 const MAX_ANSWERS = 20
 const NONE = 'NONE'
+const NO_MOTION = 'NO_MOTION'
 const CUSTOM = 'CUSTOM'
 const read = (poll?: Poll | null) => {
   const seconds = poll?.durationSeconds ?? null
   const answers = poll?.options.filter(option => option.kind === 'CUSTOM').map(option => option.label!) ?? []
   const listed = seconds === null || POLL_DURATIONS.includes(seconds)
   return {
-    question: poll?.question ?? '', description: poll?.description ?? '', type: poll?.type ?? 'PUBLIC' as PollType, answerType: poll?.answerType ?? 'YES_NO' as PollAnswerType,
+    motionId: poll?.motionId ?? NO_MOTION, question: poll?.question ?? '', description: poll?.description ?? '', type: poll?.type ?? 'PUBLIC' as PollType, answerType: poll?.answerType ?? 'YES_NO' as PollAnswerType,
     answers: answers.length ? answers : ['', ''], abstention: poll?.options.some(option => option.kind === 'ABSTAIN') ?? true, maxChoices: (poll?.maxChoices ?? 1) as number | string,
     limit: seconds === null ? NONE : listed ? String(seconds) : CUSTOM, minutes: (listed ? '' : Math.ceil(seconds / 60)) as number | string
   }
@@ -88,6 +94,14 @@ watch(open, (isOpen) => {
   form.value = read(base)
 }, { immediate: true })
 
+const motionItems = computed(() => [
+  { value: NO_MOTION, label: t('events.motions.poll.none') }, ...motions.value.map(motion => ({ value: motion.id, label: motionLabel(motions.value, motion.id)! }))
+])
+/** A question to start with, as long as none was typed in. */
+const motionChosen = (id: string) => {
+  const motion = motions.value.find(candidate => candidate.id === id)
+  if (motion && !form.value.question.trim()) form.value.question = t('events.motions.poll.question', { title: motion.title })
+}
 const types = computed(() => (['PUBLIC', 'ANONYMOUS'] as const).map(value => ({ value, label: t(`events.polls.type.${value}`), description: t(`events.polls.form.typeHint.${value}`) })))
 const answerTypes = computed(() => (['YES_NO', 'CUSTOM'] as const).map(value => ({ value, label: t(`events.polls.form.answerType.${value}`) })))
 const limits = computed(() => [
@@ -108,10 +122,12 @@ const valid = computed(() => !!form.value.question.trim() && (form.value.limit !
 const save = async () => {
   if (!valid.value || saving.value) return
   errorMessage.value = null
-  const { question, description, type, answerType, abstention, maxChoices, limit, minutes } = form.value
+  const { motionId, question, description, type, answerType, abstention, maxChoices, limit, minutes } = form.value
   const custom = answerType === 'CUSTOM'
   const body: PollInput = {
-    version: base?.management?.version ?? null, question: question.trim(), description: description.trim() || null, type, answerType, answers: custom ? answers.value : [],
+    version: base?.management?.version ?? null, question: question.trim(), description: description.trim() || null,
+    // a motion deleted meanwhile is no longer offered
+    motionId: motionId !== NO_MOTION && motions.value.some(motion => motion.id === motionId) ? motionId : null, type, answerType, answers: custom ? answers.value : [],
     abstention: custom ? abstention : true, maxChoices: custom ? Number(maxChoices) : 1, durationSeconds: limit === NONE ? null : limit === CUSTOM ? Number(minutes) * 60 : Number(limit)
   }
   saving.value = true

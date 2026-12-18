@@ -1,5 +1,5 @@
 /** Events of the club (backend: package event). Start and end are wall clock times of the club ("2027-03-05T19:00:00"). */
-type EventStatus = 'DRAFT' | 'PLANNED' | 'RUNNING' | 'ENDED'
+type EventStatus = 'PLANNED' | 'RUNNING' | 'ENDED'
 type JoinMode = 'CODE' | 'LIST'
 type QuorumType = 'COUNT' | 'PERCENT'
 type YouthVote = 'JOINT' | 'NONE'

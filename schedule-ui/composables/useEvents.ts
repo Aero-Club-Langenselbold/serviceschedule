@@ -1,6 +1,6 @@
 import type { EventDetail, EventInput, EventMinutes, EventStatus, VotingReason } from '~/types/event'
 
-export const EVENT_STATUSES: EventStatus[] = ['DRAFT', 'PLANNED', 'RUNNING', 'ENDED']
+export const EVENT_STATUSES: EventStatus[] = ['PLANNED', 'RUNNING', 'ENDED']
 
 const MINUTES: (keyof EventMinutes)[] = ['chairperson', 'minuteTaker', 'convocation', 'dulyConvened', 'agendaAnnounced', 'proceedings']
 
@@ -35,7 +35,7 @@ export function useEvents() {
   const { t, locale } = useI18n()
 
   const statusLabel = (status: EventStatus) => t(`events.status.${status}`)
-  const statusColor = (status: EventStatus) => ({ DRAFT: 'neutral', PLANNED: 'info', RUNNING: 'success', ENDED: 'neutral' } as const)[status]
+  const statusColor = (status: EventStatus) => ({ PLANNED: 'info', RUNNING: 'success', ENDED: 'neutral' } as const)[status]
 
   // local times of the club without zone, shown as they are
   const format = (time: string, options: Intl.DateTimeFormatOptions) => new Date(time).toLocaleString(locale.value, options)

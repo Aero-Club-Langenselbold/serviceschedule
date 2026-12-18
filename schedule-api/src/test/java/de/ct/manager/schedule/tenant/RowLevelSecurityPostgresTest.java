@@ -204,7 +204,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
             // a file for every table of the club that is not withheld
             List<String> expected = jdbcTemplate.queryForList("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'tenant_id'", String.class);
             expected.removeAll(ClubExport.WITHHELD_TABLES);
-            expected.removeAll(List.of("winch_photo_content", "maintenance_logbook_photo_content"));
+            expected.removeAll(List.of("winch_photo_content", "maintenance_logbook_photo_content", "club_event_motion_file"));
             Assertions.assertThat(files.keySet().stream().filter(name -> name.startsWith("data/")))
                     .containsExactlyInAnyOrderElementsOf(expected.stream().map(table -> "data/" + table + ".json").toList());
             files.forEach((name, content) -> Assertions.assertThat(new String(content)).as(name).doesNotContain("foreign", OTHER));

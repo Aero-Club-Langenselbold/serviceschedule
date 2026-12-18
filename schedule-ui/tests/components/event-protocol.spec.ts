@@ -22,12 +22,10 @@ const open = async (status: string, management: object = {}) => {
 }
 const deletion = (section: any) => section.find('[data-event-deletion]').text()
 
-it('a draft or planned event has no minutes, but a date when it goes', async () => {
-  for (const status of ['DRAFT', 'PLANNED']) {
-    const section = await open(status)
-    expect(section.find('[data-protocol-download]').exists()).toBe(false)
-    expect(deletion(section)).toContain('does not take place')
-  }
+it('a planned event has no minutes, but a date when it goes', async () => {
+  const section = await open('PLANNED')
+  expect(section.find('[data-protocol-download]').exists()).toBe(false)
+  expect(deletion(section)).toContain('does not take place')
   expect(deletion(await open('PLANNED', { deletionDate: null }))).toContain('is not deleted automatically')
 })
 

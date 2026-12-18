@@ -97,3 +97,11 @@ INSERT INTO club_event_ballot (id, poll_id, option_id) VALUES ('ballot-1', 'poll
 INSERT INTO user_notification (id, version, user_id, type, event_id, poll_id, created_at, tenant_id) VALUES
     ('n-event', 0, 'u-member', 'EVENT_PUBLISHED', 'ev-1', NULL, now(), '7e0a0000-0000-4000-8000-000000000001'),
     ('n-poll', 0, 'u-member', 'EVENT_POLL_OPENED', 'ev-1', 'poll-1', now(), '7e0a0000-0000-4000-8000-000000000001');
+
+-- V4.26: a motion of a member and the board, with its file, which a poll decides on
+INSERT INTO club_event_motion (id, version, event_id, position, title, url, file_name, content_type, size_bytes, created_at) VALUES
+    ('motion-1', 0, 'ev-1', 0, 'Neue Winde', 'https://example.com/antrag', 'antrag.pdf', 'application/pdf', 4, now());
+INSERT INTO club_event_motion_mover (motion_id, position, participant_id, name) VALUES
+    ('motion-1', 0, (SELECT min(id) FROM participant), 'Muster, Eva'), ('motion-1', 1, NULL, 'Vorstand');
+INSERT INTO club_event_motion_file (id, version, motion_id, data) VALUES ('motion-file-1', 0, 'motion-1', '\x25504446');
+UPDATE club_event_poll SET motion_id = 'motion-1' WHERE id = 'poll-1';

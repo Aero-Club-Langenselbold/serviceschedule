@@ -54,7 +54,7 @@ public record PhotoUpload(String contentType, String filename, byte[] data) {
     }
 
     /** The file name without any path the browser may send, at most 255 characters; null if there is none. */
-    static String filename(String original) {
+    public static String filename(String original) {
         if (original == null || original.isBlank()) {
             return null;
         }

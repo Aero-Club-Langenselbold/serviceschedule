@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.event;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.springframework.http.CacheControl;
@@ -20,8 +21,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import de.ct.manager.schedule.event.EventDtos.Attendance;
@@ -37,6 +40,7 @@ import de.ct.manager.schedule.event.EventDtos.JoinRequest;
 import de.ct.manager.schedule.event.EventDtos.LeftRequest;
 import de.ct.manager.schedule.event.EventDtos.YouthRepresentativeRequest;
 import de.ct.manager.schedule.event.PollDtos.ExclusionsRequest;
+import de.ct.manager.schedule.event.PollDtos.MotionRequest;
 import de.ct.manager.schedule.event.PollDtos.ExtendRequest;
 import de.ct.manager.schedule.event.PollDtos.ExternalVotesRequest;
 import de.ct.manager.schedule.event.PollDtos.NamedVote;
@@ -52,7 +56,7 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
-/** Events of the club: every member reads the published ones, event administrators manage all. Kiosk sessions do not get here. */
+/** Events of the club: every member reads them, event administrators manage them. Kiosk sessions do not get here. */
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/events")
@@ -67,9 +71,11 @@ public class EventController {
     private final EventChannels channels;
     private final JwtUtils jwtUtils;
     private final EventProtocol protocol;
+    private final MotionService motions;
 
     public EventController(EventService events, EventSettingsService settings, AttendanceService attendance, PollService polls, EventChannels channels,
-            JwtUtils jwtUtils, EventProtocol protocol) {
+            JwtUtils jwtUtils, EventProtocol protocol, MotionService motions) {
+        this.motions = motions;
         this.protocol = protocol;
         this.polls = polls;
         this.attendance = attendance;
@@ -100,11 +106,6 @@ public class EventController {
     @PutMapping("/{id}")
     public EventDetail update(@PathVariable String id, @Valid @RequestBody EventRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return events.update(id, request, currentUser);
-    }
-
-    @PostMapping("/{id}/publish")
-    public EventDetail publish(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return events.publish(id, currentUser);
     }
 
     @PostMapping("/{id}/start")
@@ -227,6 +228,44 @@ public class EventController {
     @PutMapping("/{id}/youth-representative")
     public Attendance setYouthRepresentative(@PathVariable String id, @Valid @RequestBody YouthRepresentativeRequest request) {
         return attendance.setYouthRepresentative(id, request.participantId());
+    }
+
+    // --- motions; every change answers the polls with the motions
+
+    @PostMapping("/{id}/motions")
+    public PollList createMotion(@PathVariable String id, @Valid @RequestBody MotionRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return motions.create(id, request, currentUser);
+    }
+
+    @PutMapping("/{id}/motions/{motionId}")
+    public PollList updateMotion(@PathVariable String id, @PathVariable String motionId, @Valid @RequestBody MotionRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return motions.update(id, motionId, request, currentUser);
+    }
+
+    @DeleteMapping("/{id}/motions/{motionId}")
+    public PollList deleteMotion(@PathVariable String id, @PathVariable String motionId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return motions.delete(id, motionId, currentUser);
+    }
+
+    @PutMapping(path = "/{id}/motions/{motionId}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PollList uploadMotionFile(@PathVariable String id, @PathVariable String motionId, @RequestPart("file") MultipartFile file,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return motions.upload(id, motionId, file, currentUser);
+    }
+
+    @DeleteMapping("/{id}/motions/{motionId}/file")
+    public PollList deleteMotionFile(@PathVariable String id, @PathVariable String motionId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return motions.deleteFile(id, motionId, currentUser);
+    }
+
+    /** Always a download with the type it was uploaded as, never shown in the page. */
+    @GetMapping("/{id}/motions/{motionId}/file")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
+    public ResponseEntity<byte[]> motionFile(@PathVariable String id, @PathVariable String motionId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        MotionService.Download file = motions.download(id, motionId, currentUser);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType())).cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString()).body(file.data());
     }
 
     // --- polls; every change answers all of them

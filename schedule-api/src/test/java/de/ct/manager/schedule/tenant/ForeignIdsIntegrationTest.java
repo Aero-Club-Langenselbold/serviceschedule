@@ -190,7 +190,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("GET /events/{id}", null, "event");
         path("PUT /events/{id}", EVENT, "event");
         path("DELETE /events/{id}", null, "event");
-        for (String action : List.of("publish", "start", "end", "code", "join", "leave", "attendees/recheck", "protocol/saved", "protocol/waive")) {
+        for (String action : List.of("start", "end", "code", "join", "leave", "attendees/recheck", "protocol/saved", "protocol/waive")) {
             path("POST /events/{id}/" + action, null, "event");
         }
         path("GET /events/{id}/stream", null, "event");
@@ -202,6 +202,12 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /events/{id}/youth-representative", "{}", "event");
         path("DELETE /events/{id}/attendees/{attendeeId}", null, "event", "attendee");
         path("GET /events/{id}/polls", null, "event");
+        path("POST /events/{id}/motions", MOTION, "event");
+        path("PUT /events/{id}/motions/{motionId}", MOTION, "event", "motion");
+        path("DELETE /events/{id}/motions/{motionId}", null, "event", "motion");
+        path("GET /events/{id}/motions/{motionId}/file", null, "event", "motion");
+        path("PUT /events/{id}/motions/{motionId}/file", "photo", "event", "motion");
+        path("DELETE /events/{id}/motions/{motionId}/file", null, "event", "motion");
         path("POST /events/{id}/polls", POLL, "event");
         path("PUT /events/{id}/polls/order", "{\"pollIds\":[]}", "event");
         path("PUT /events/{id}/polls/{pollId}", POLL, "event", "draftPoll");
@@ -283,13 +289,19 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "events/<event>/attendees/>attendee</left", "{\"left\":true}" },
             new String[] { "POST", "events/<event>/attendees", "{\"participantId\":\">student<\"}" },
             new String[] { "PUT", "events/<event>/youth-representative", "{\"participantId\":\">student<\"}" },
+            new String[] { "POST", "events/<event>/motions", "{\"title\":\"x\",\"movers\":[{\"participantId\":\">student<\"}]}" },
+            new String[] { "PUT", "events/<event>/motions/<motion>", "{\"title\":\"x\",\"version\":0,\"movers\":[{\"participantId\":\">student<\"}]}" },
+            new String[] { "PUT", "events/<event>/motions/>motion<", "{\"title\":\"x\",\"version\":0,\"movers\":[]}" },
+            new String[] { "PUT", "events/<event>/polls/<draftPoll>", "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"version\":0,\"motionId\":\">motion<\"}" },
             new String[] { "DELETE", "events/<event>/attendees/>attendee<", null },
             new String[] { "DELETE", "events/<event>/polls/>openPoll<", null },
             new String[] { "PUT", "events/<event>/polls/order", "{\"pollIds\":[\">draftPoll<\"]}" },
             new String[] { "PUT", "events/<event>/polls/<draftPoll>/exclusions", "{\"attendeeIds\":[\">attendee<\"]}" },
             new String[] { "PUT", "events/<event>/polls/<openPoll>/vote", "{\"optionIds\":[\">openOption<\"]}" },
             new String[] { "PUT", "events/<event>/polls/<pendingPoll>/external-votes", "{\"ballots\":1,\"counts\":[{\"optionId\":\">pendingOption<\",\"votes\":1}]}" },
-            new String[] { "PUT", "operations/checklists/<checklist>/items/>checklistItem<", "{\"result\":\"OK\"}" });
+            new String[] { "PUT", "operations/checklists/<checklist>/items/>checklistItem<", "{\"result\":\"OK\"}" },
+            // last: a second draft would change the order of the drafts above
+            new String[] { "POST", "events/<event>/polls", "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"motionId\":\">motion<\"}" });
 
     /** Ids of parts saved along with an own record: a foreign one is never touched nor taken over, the answer is the one for an unknown id. */
     private static final List<String[]> PARTS = new ArrayList<>();

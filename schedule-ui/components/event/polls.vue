@@ -9,7 +9,7 @@
     <p v-if="!shown.length" class="mt-1 text-sm text-muted" data-no-polls>{{ $t('events.polls.none') }}</p>
     <ul v-else class="mt-4 space-y-4">
       <li v-for="poll in shown" :key="poll.id" class="rounded-lg border p-4" :class="poll.status === 'OPEN' ? 'border-primary' : 'border-default'" :data-poll="poll.id">
-        <EventPollHead :poll="poll" />
+        <EventPollHead :poll="poll" :motions="motions" />
         <template v-if="poll.status === 'OPEN'">
           <EventPollCountdown v-if="poll.closesAt" :key="poll.closesAt" class="mt-3" :closes-at="poll.closesAt" :offset="offset" @over="over = poll.closesAt" />
           <p v-if="!ownSession" class="mt-4 text-sm text-muted" data-not-own>{{ $t('events.polls.blocked.SESSION') }}</p>
@@ -36,10 +36,10 @@
 </template>
 
 <script lang="ts" setup>
-import type { OwnVote, Poll, PollChange } from '~/types/poll'
+import type { Motion, OwnVote, Poll, PollChange } from '~/types/poll'
 
 /** The polls for participants: voting while they are open, then the results. `ownSession`: nobody votes for somebody else. */
-const props = defineProps<{ eventId: string, polls: Poll[], offset: number, change: PollChange, participant: boolean, ownSession: boolean }>()
+const props = defineProps<{ eventId: string, polls: Poll[], motions: Motion[], offset: number, change: PollChange, participant: boolean, ownSession: boolean }>()
 
 const { t } = useI18n()
 const toast = useToast()

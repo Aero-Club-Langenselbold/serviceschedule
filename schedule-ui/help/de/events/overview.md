@@ -29,6 +29,10 @@ Du siehst die Beschreibung, wie viele anwesend sind und ob du stimmberechtigt bi
 - **Du gehst früher:** Tippe auf {{t:events.part.leave}}. Du zählst dann nicht mehr als anwesend. Kommst du zurück, tritt noch einmal bei.
 - **Jugend:** Je nach Verein stimmt die Jugend gemeinsam ab. Dann steht dort, wer ihre Stimme abgibt.
 
+## Anträge {#motions}
+
+Liegen Anträge vor, stehen sie über den Abstimmungen: wer sie eingebracht hat, eine Beschreibung und je nach Antrag ein Link oder eine Datei zum Herunterladen. Eine Abstimmung über einen Antrag nennt ihn über ihrer Frage.
+
 ## Abstimmen {#vote}
 
 ![Eine offene Abstimmung auf dem Smartphone](event-vote.png)
@@ -48,4 +52,4 @@ Nach dem Ende können nur die Teilnehmer die Einzelheiten noch ansehen.
 
 ## Wer sie verwaltet {#rights}
 
-Veranstaltungs-Admins [legen sie an](help:events/manage#create) und veröffentlichen sie. Das Recht {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} vergeben Administratoren auf der Seite [{{t:nav.users}}](help:members/users#permissions). Sie selbst haben es automatisch.
+Veranstaltungs-Admins [legen sie an](help:events/manage#create). Alle Mitglieder sehen sie, sobald sie gespeichert ist. Das Recht {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} vergeben Administratoren auf der Seite [{{t:nav.users}}](help:members/users#permissions). Sie selbst haben es automatisch.

@@ -29,6 +29,10 @@ You see the description, how many are present and whether you may vote. If not, 
 - **Leaving early:** tap {{t:events.part.leave}}. You then no longer count as present. If you come back, join again.
 - **Youth:** in some clubs the youth votes together. Then you see who casts its vote.
 
+## Motions {#motions}
+
+If there are motions, they are shown above the votes: who brought them in, a description and, depending on the motion, a link or a file to download. A vote on a motion names it above its question.
+
 ## Voting {#vote}
 
 ![An open vote on a smartphone](event-vote.png)
@@ -48,4 +52,4 @@ After the end only participants can still see the details.
 
 ## Who manages them {#rights}
 
-Event administrators [create](help:events/manage#create) and publish them. Administrators grant the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} on the page [{{t:nav.users}}](help:members/users#permissions). They hold it themselves automatically.
+Event administrators [create](help:events/manage#create) them. Every member sees an event as soon as it is saved. Administrators grant the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} on the page [{{t:nav.users}}](help:members/users#permissions). They hold it themselves automatically.

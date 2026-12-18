@@ -106,15 +106,12 @@ class EventIntegrationTest extends AbstractIntegrationTest {
     void testAnEventGoesThroughItsStatuses() {
         JsonNode created = admin(HttpMethod.POST, "events", event());
         String path = "events/" + created.get("id").asString();
-        Assertions.assertThat(created.get("status").asString()).isEqualTo("DRAFT");
+        Assertions.assertThat(created.get("status").asString()).isEqualTo("PLANNED");
         Assertions.assertThat(created.get("name").asString()).isEqualTo("Versammlung");
         Assertions.assertThat(created.get("startsAt").asString()).isEqualTo("2027-03-05T19:00:00");
         Assertions.assertThat(created.get("management").get("joinMode").asString()).isEqualTo("CODE");
 
-        expect(HttpStatus.CONFLICT, HttpMethod.POST, path + "/start", UserRole.ROLE_ADMIN, null);
         expect(HttpStatus.CONFLICT, HttpMethod.POST, path + "/end", UserRole.ROLE_ADMIN, null);
-        Assertions.assertThat(admin(HttpMethod.POST, path + "/publish", null).get("status").asString()).isEqualTo("PLANNED");
-        expect(HttpStatus.CONFLICT, HttpMethod.POST, path + "/publish", UserRole.ROLE_ADMIN, null);
 
         JsonNode running = admin(HttpMethod.POST, path + "/start", null);
         Assertions.assertThat(running.get("status").asString()).isEqualTo("RUNNING");
@@ -155,29 +152,22 @@ class EventIntegrationTest extends AbstractIntegrationTest {
     // --- rights
 
     @Test
-    void testMembersSeeOnlyNameTimeAndPlaceOfPublishedEvents() {
-        String draft = create("name", "Entwurf");
+    void testMembersSeeOnlyNameTimeAndPlaceOfEveryEventAsSoonAsItIsSaved() {
         String planned = create();
-        admin(HttpMethod.POST, "events/" + planned + "/publish", null);
 
         JsonNode list = ok(call(HttpMethod.GET, "events", UserRole.ROLE_USER, null));
         Assertions.assertThat(list.toString()).isEqualTo("[{\"id\":\"" + planned
                 + "\",\"name\":\"Versammlung\",\"startsAt\":\"2027-03-05T19:00:00\",\"endsAt\":null,\"location\":\"Vereinsheim\",\"status\":\"PLANNED\"}]");
-        Assertions.assertThat(admin(HttpMethod.GET, "events", null)).hasSize(2);
 
         JsonNode detail = ok(call(HttpMethod.GET, "events/" + planned, UserRole.ROLE_USER, null));
         Assertions.assertThat(detail.get("management").isNull()).isTrue();
         Assertions.assertThat(detail.toString()).doesNotContain("Geheime");
-        // a draft answers like an unknown event
-        ResponseEntity<String> hidden = call(HttpMethod.GET, "events/" + draft, UserRole.ROLE_USER, null);
-        Assertions.assertThat(hidden.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        Assertions.assertThat(hidden.getBody()).isEqualTo(call(HttpMethod.GET, "events/unknown", UserRole.ROLE_USER, null).getBody());
     }
 
     @Test
     void testOnlyEventAdministratorsManage() {
         String path = "events/" + create();
-        Object[][] calls = { { HttpMethod.POST, "events", event() }, { HttpMethod.PUT, path, event("version", 0) }, { HttpMethod.POST, path + "/publish", null },
+        Object[][] calls = { { HttpMethod.POST, "events", event() }, { HttpMethod.PUT, path, event("version", 0) },
                 { HttpMethod.POST, path + "/start", null }, { HttpMethod.POST, path + "/end", null }, { HttpMethod.DELETE, path, null }, { HttpMethod.GET, "events/settings", null },
                 { HttpMethod.PUT, "events/settings", settings() } };
         for (Object[] call : calls) {
@@ -185,7 +175,7 @@ class EventIntegrationTest extends AbstractIntegrationTest {
         }
         jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES (?, 'PERMISSION_EVENT_MANAGE')", MEMBER);
         expect(HttpStatus.OK, HttpMethod.PUT, "events/settings", UserRole.ROLE_USER, settings());
-        for (String action : List.of("publish", "start", "end")) {
+        for (String action : List.of("start", "end")) {
             expect(HttpStatus.OK, HttpMethod.POST, path + "/" + action, UserRole.ROLE_USER, null);
         }
         expect(HttpStatus.NO_CONTENT, HttpMethod.DELETE, path, UserRole.ROLE_USER, null);

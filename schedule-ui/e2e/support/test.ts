@@ -1,3 +1,5 @@
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { test as base, expect, type Page } from '@playwright/test'
 import { MockApi, sessionFor, type Role } from './mock-api'
 
@@ -8,10 +10,12 @@ type Fixtures = {
 }
 
 export const test = base.extend<Fixtures>({
-  api: [async ({ page }, use) => {
+  api: [async ({ page }, use, testInfo) => {
     const api = new MockApi()
     await api.install(page)
+    const stopRecording = recordRoutes(page, `e2e/${relative(testInfo.config.rootDir, testInfo.file)}`)
     await use(api)
+    stopRecording()
   }, { auto: true }],
 
   loginAs: async ({ page }, use) => {
@@ -29,6 +33,28 @@ export const test = base.extend<Fixtures>({
 })
 
 export { expect }
+
+/**
+ * While the complete run of scripts/e2e-select.mjs records (E2E_RECORD_ROUTES), every path a spec's
+ * pages reach is noted, so later runs know which specs a changed page affects.
+ */
+function recordRoutes(page: Page, spec: string) {
+  const dir = process.env.E2E_RECORD_ROUTES
+  if (!dir) return () => {}
+  const paths = new Set<string>()
+  const note = (url: string) => {
+    if (url.startsWith('http')) paths.add(new URL(url).pathname)
+  }
+  const watch = (p: Page) => p.on('framenavigated', frame => frame === p.mainFrame() && note(frame.url()))
+  watch(page)
+  page.context().on('page', watch)
+  return () => {
+    for (const p of page.context().pages()) note(p.url())
+    if (paths.size === 0) return
+    mkdirSync(dir, { recursive: true })
+    appendFileSync(join(dir, `${process.pid}.jsonl`), [...paths].map(path => JSON.stringify({ spec, path })).join('\n') + '\n')
+  }
+}
 
 /** Fields keep their accessible name across layouts, whether it comes from a label or a placeholder. */
 export const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })

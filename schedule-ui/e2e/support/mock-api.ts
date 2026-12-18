@@ -142,7 +142,7 @@ function createState() {
       { id: 'ev1', name: 'Jahreshauptversammlung', startsAt: '2027-03-05T19:00:00', endsAt: '2027-03-05T22:00:00', location: 'Vereinsheim', status: 'PLANNED', version: 1,
         description: '1. Begrüßung\n2. Berichte', joinMode: 'CODE', joinCode: 'ABCD2345', quorumType: 'PERCENT', quorumValue: 25, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
         agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
-      { id: 'ev2', name: 'Sommerfest', startsAt: '2027-07-10T15:00:00', endsAt: null, location: null, status: 'DRAFT', version: 0,
+      { id: 'ev2', name: 'Sommerfest', startsAt: '2027-07-10T15:00:00', endsAt: null, location: null, status: 'PLANNED', version: 0,
         description: null, joinMode: 'LIST', joinCode: 'EFGH6789', quorumType: null, quorumValue: null, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
         agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
     ] as any[],
@@ -407,6 +407,31 @@ export class MockApi {
     return route.fulfill({ status: answer === null ? 204 : 200, headers, json: answer === null ? undefined : answer })
   }
 
+  /** The motions of an event; a file is a text kept as it was sent, under `file.data`. */
+  private motions(event: any, method: string, [id, action]: string[], body: any, manages: boolean): any {
+    const motions: any[] = event.motions ??= []
+    const motion = motions.find(candidate => candidate.id === id)
+    if (id && !motion) return new HttpError(404)
+    if (method === 'GET' && action === 'file') return motion.file ? new RawResponse(motion.file.contentType, motion.file.data) : new HttpError(404)
+    if (!manages) return new HttpError(403)
+    if (event.status === 'ENDED' || (event.polls ?? []).some((poll: any) => poll.motionId === id && poll.status !== 'DRAFT')) return new HttpError(409)
+    if (action === 'file' && method === 'DELETE') motion.file = null
+    else if (action === 'file') {
+      const name = /filename="([^"]+)"/.exec(String(body))?.[1] ?? null
+      motion.file = { name, contentType: 'application/pdf', size: String(body).length, data: String(body) }
+    } else if (method === 'DELETE') {
+      motions.splice(motions.indexOf(motion), 1)
+      for (const poll of event.polls ?? []) if (poll.motionId === id) poll.motionId = null
+    } else {
+      const movers = body.movers.map((mover: any) => ({ participantId: mover.participantId,
+        name: mover.participantId ? this.state.participants.find(person => person.id === mover.participantId)?.fullname ?? '?' : mover.name }))
+      const fields = { title: body.title, description: body.description, url: body.url, movers }
+      if (motion) Object.assign(motion, fields, { version: motion.version + 1 })
+      else motions.push({ id: `motion${motions.length + 1}`, position: motions.length, version: 0, file: null, ...fields })
+    }
+    return this.polls(event, 'GET', [], null, manages)
+  }
+
   /** The polls of an event: `votes` maps "<attendee>" to the options chosen, `external` the counts by hand. */
   private polls(event: any, method: string, [id, action]: string[], body: any, manages: boolean): any {
     const polls: any[] = event.polls ??= []
@@ -418,7 +443,9 @@ export class MockApi {
     const forYouth = !!me && representative?.email === this.caller
     const now = () => new Date().toISOString()
     const here = (selfJoined: boolean) => attendees.filter(attendee => !attendee.leftAt && attendee.selfJoined === selfJoined)
-    const answer = () => ({ serverTime: now(), polls: polls.filter(candidate => manages || candidate.status !== 'DRAFT').map(({ votes, external, limit, exclusions, version, ...shown }) => {
+    const motions: any[] = event.motions ??= []
+    const answer = () => ({ serverTime: now(), motions: motions.map(motion => ({ ...motion, locked: polls.some(candidate => candidate.motionId === motion.id && candidate.status !== 'DRAFT') })),
+      polls: polls.filter(candidate => manages || candidate.status !== 'DRAFT').map(({ votes, external, limit, exclusions, version, ...shown }) => {
       const ballots = Object.values(votes) as string[][]
       const known = shown.status === 'CLOSED' && (!limit || external)
       const counts = shown.options.map((option: any) => ({ optionId: option.id, votes: ballots.filter(chosen => chosen.includes(option.id)).length + (external?.[option.id] ?? 0),
@@ -705,7 +732,7 @@ export class MockApi {
       }
       return { created, updated, usersCreated: created + (body.userEmails?.length ?? 0) }
     }
-    // events: rules as in the backend, members only see published ones and no management data
+    // events: rules as in the backend, members see every one, but no management data
     if (path.startsWith('/events')) {
       const manages = (ROLES[this.caller] ?? []).includes('ROLE_ADMIN')
       if (path === '/events/settings') {
@@ -729,7 +756,7 @@ export class MockApi {
           protocolSavedAt: null, protocolWaivedAt: null, ...management, deletionDate: status === 'RUNNING' || !s.eventSettings.retentionDays ? null : '2027-06-03',
           noVotingStatus: !s.eventSettings.votingStatuses.length, noPrivacyUrl: !s.eventSettings.privacyUrl } : null }),
       })
-      const visible = s.events.filter(event => manages || event.status !== 'DRAFT')
+      const visible = s.events
       if (key === 'GET /events') return visible.map(event => answer(event, false)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       const join = (event: any) => {
         if (event.status !== 'RUNNING') return new HttpError(409)
@@ -745,7 +772,7 @@ export class MockApi {
       }
       if (method !== 'GET' && !manages && !/\/(join|leave|vote)$/.test(path)) return new HttpError(403)
       if (key === 'POST /events') {
-        s.events.push({ ...body, joinCode: 'NEWC2345', id: `ev${s.events.length + 1}`, version: 0, status: 'DRAFT', startedAt: null, endedAt: null })
+        s.events.push({ ...body, joinCode: 'NEWC2345', id: `ev${s.events.length + 1}`, version: 0, status: 'PLANNED', startedAt: null, endedAt: null })
         return answer(s.events.at(-1))
       }
       const [, , id, action] = path.split('/')
@@ -793,6 +820,7 @@ export class MockApi {
         return answer(event)
       }
       if (action === 'polls') return this.polls(event, method, path.split('/').slice(4), body, manages)
+      if (action === 'motions') return this.motions(event, method, path.split('/').slice(4), body, manages)
       if (method === 'DELETE') {
         if (event.status === 'RUNNING') return new HttpError(409)
         s.events.splice(s.events.indexOf(event), 1)
@@ -803,7 +831,7 @@ export class MockApi {
         Object.assign(event, body, { version: event.version + 1 })
       }
       if (action) {
-        const [from, to] = ({ publish: ['DRAFT', 'PLANNED'], start: ['PLANNED', 'RUNNING'], end: ['RUNNING', 'ENDED'] } as Record<string, string[]>)[action]!
+        const [from, to] = ({ start: ['PLANNED', 'RUNNING'], end: ['RUNNING', 'ENDED'] } as Record<string, string[]>)[action]!
         if (event.status !== from) return new HttpError(409)
         if (action === 'end') {
           if ((event.polls ?? []).some((poll: any) => poll.status === 'CLOSED' && poll.limit && !poll.external)) return new HttpError(409)
@@ -811,7 +839,7 @@ export class MockApi {
           event.joinCode = null
         }
         Object.assign(event, { status: to, version: event.version + 1 })
-        if (action !== 'publish') event[action === 'start' ? 'startedAt' : 'endedAt'] = new Date().toISOString()
+        event[action === 'start' ? 'startedAt' : 'endedAt'] = new Date().toISOString()
       }
       return answer(event)
     }

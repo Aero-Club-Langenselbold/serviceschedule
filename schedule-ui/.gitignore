@@ -28,3 +28,6 @@ logs
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Baseline of the last complete e2e run (scripts/e2e-select.mjs)
+/.e2e-baseline/

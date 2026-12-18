@@ -67,10 +67,12 @@ public class PollService {
     private final EventChannels channels;
     private final NotificationService notifications;
     private final MaintenanceAccess access;
+    private final ClubEventMotionRepository motions;
 
-    public PollService(ClubEventPollRepository polls, ClubEventRepository events, ClubEventAttendeeRepository attendees, VoteStore votes, PollClosing closing,
+    public PollService(ClubEventMotionRepository motions, ClubEventPollRepository polls, ClubEventRepository events, ClubEventAttendeeRepository attendees, VoteStore votes, PollClosing closing,
             EventService eventService, AttendanceService attendance, EventChannels channels, NotificationService notifications,
             MaintenanceAccess access) {
+        this.motions = motions;
         this.notifications = notifications;
         this.access = access;
         this.polls = polls;
@@ -108,19 +110,21 @@ public class PollService {
 
     private ClubEvent visible(String eventId, UserDetailsImpl user) {
         ClubEvent event = events.findById(eventId).orElseThrow(EventService::notFound);
-        eventService.requireVisible(event, user);
         if (!eventService.canManage(user) && eventService.attendee(event, user).isEmpty()) {
             throw new AccessDeniedException("Only for participants");
         }
         return event;
     }
 
-    private PollList list(ClubEvent event, UserDetailsImpl user) {
+    /** With the motions of the event, which the same people see. */
+    PollList list(ClubEvent event, UserDetailsImpl user) {
         boolean manages = eventService.canManage(user);
         ClubEventAttendee attendee = eventService.attendee(event, user).orElse(null);
         Map<String, Map<Voter, Set<String>>> cast = attendee == null ? Map.of() : votes.castBy(attendee.getId());
-        return new PollList(Instant.now(), polls.findByEventIdOrderByPositionAscIdAsc(event.getId()).stream().filter(poll -> manages || poll.getStatus() != Status.DRAFT)
-                .map(poll -> view(poll, attendee, cast.getOrDefault(poll.getId(), Map.of()), manages)).toList());
+        List<ClubEventPoll> all = polls.findByEventIdOrderByPositionAscIdAsc(event.getId());
+        return new PollList(Instant.now(), all.stream().filter(poll -> manages || poll.getStatus() != Status.DRAFT)
+                .map(poll -> view(poll, attendee, cast.getOrDefault(poll.getId(), Map.of()), manages)).toList(),
+                MotionService.views(motions.findByEventIdOrderByPositionAscIdAsc(event.getId()), all));
     }
 
     private PollView view(ClubEventPoll poll, ClubEventAttendee attendee, Map<Voter, Set<String>> cast, boolean manages) {
@@ -128,7 +132,7 @@ public class PollService {
         OwnVote own = attendee == null || !started ? null : own(poll, attendee, false, cast);
         boolean castForYouth = cast.keySet().stream().anyMatch(Voter::youth);
         OwnVote youth = own != null && (castForYouth || representsYouth(poll, attendee)) ? own(poll, attendee, true, cast) : null;
-        return new PollView(poll.getId(), poll.getPosition(), poll.getQuestion(), poll.getDescription(), poll.getType(), poll.getAnswerType(),
+        return new PollView(poll.getId(), poll.getPosition(), poll.getQuestion(), poll.getDescription(), poll.getMotion() == null ? null : poll.getMotion().getId(), poll.getType(), poll.getAnswerType(),
                 poll.getOptions().stream().map(option -> new Option(option.getId(), option.getKind(), option.getLabel())).toList(), poll.getMaxChoices(), poll.getDurationSeconds(),
                 poll.getStatus(), poll.getOpenedAt(), poll.getClosesAt(), poll.getClosedAt(), poll.getCloseReason(), own, youth, result(poll), manages ? management(poll) : null);
     }
@@ -192,7 +196,7 @@ public class PollService {
         ClubEventPoll poll = new ClubEventPoll();
         poll.setEvent(event);
         poll.setPosition(existing.isEmpty() ? 0 : existing.getLast().getPosition() + 1);
-        apply(poll, request);
+        apply(poll, request, eventId);
         return saveDraft(poll, user);
     }
 
@@ -202,11 +206,12 @@ public class PollService {
         if (!Objects.equals(poll.getVersion(), request.version())) {
             throw new ObjectOptimisticLockingFailureException(ClubEventPoll.class, pollId);
         }
-        apply(poll, request);
+        apply(poll, request, eventId);
         return saveDraft(poll, user);
     }
 
-    private static void apply(ClubEventPoll poll, PollRequest request) {
+    private void apply(ClubEventPoll poll, PollRequest request, String eventId) {
+        ClubEventMotion motion = request.motionId() == null ? null : motions.findInEvent(request.motionId(), eventId).orElseThrow(() -> badRequest("Unknown motion"));
         List<PollOption> options = new ArrayList<>();
         int maxChoices = 1;
         if (request.answerType() == AnswerType.YES_NO) {
@@ -225,6 +230,7 @@ public class PollService {
         }
         poll.setQuestion(request.question().strip());
         poll.setDescription(request.description() == null || request.description().isBlank() ? null : request.description().strip());
+        poll.setMotion(motion);
         poll.setType(request.type());
         poll.setAnswerType(request.answerType());
         poll.setMaxChoices(maxChoices);

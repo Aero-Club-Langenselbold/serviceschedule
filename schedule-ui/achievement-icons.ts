@@ -24,5 +24,6 @@ export const ACHIEVEMENT_ICONS = [
   'i-fluent-emoji-flat-scissors',
   'i-fluent-emoji-flat-collision',
   'i-fluent-emoji-flat-delivery-truck',
-  'i-fluent-emoji-flat-clipboard'
+  'i-fluent-emoji-flat-clipboard',
+  'i-fluent-emoji-flat-ewe'
 ]

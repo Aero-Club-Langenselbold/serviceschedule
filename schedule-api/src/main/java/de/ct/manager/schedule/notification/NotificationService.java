@@ -166,7 +166,7 @@ public class NotificationService {
     private static final Set<NotificationType> REMINDERS =
             Set.of(NotificationType.EVENT_DELETION_DUE, NotificationType.EVENT_PROTOCOL_MISSING, NotificationType.EVENT_NOT_ENDED);
 
-    /** Tells every member who signed in before, except whoever published it. */
+    /** Tells every member who signed in before, except whoever created it. */
     @Transactional
     public void eventPublished(ClubEvent event, User actor) {
         notifyAboutEvent(userRepository.findSignedInMembers(), NotificationType.EVENT_PUBLISHED, event, null, actor);

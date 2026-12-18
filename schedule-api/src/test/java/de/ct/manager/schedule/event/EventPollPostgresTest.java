@@ -91,9 +91,13 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
             admin(HttpMethod.POST, path + "/open", null);
             user(HttpMethod.PUT, path + "/vote", Map.of("optionIds", List.of(option(poll, "YES"))));
         }
+        String motion = admin(HttpMethod.POST, "events/" + id + "/motions", Map.of("title", "Antrag", "movers", List.of(Map.of("participantId", "Ute"))))
+                .get("motions").get(0).get("id").asString();
+        jdbcTemplate.update("INSERT INTO club_event_motion_file (id, version, motion_id, data) VALUES ('file', 0, ?, ?)", motion, new byte[] { 1 });
+        jdbcTemplate.update("UPDATE club_event_poll SET motion_id = ?", motion);
         List<String> tables = strings("SELECT table_name FROM information_schema.columns WHERE column_name = 'tenant_id' AND table_name LIKE 'club_event%'").stream()
                 .filter(table -> !table.equals("club_event_setting") && !table.equals("club_event_voting_status")).toList();
-        Assertions.assertThat(tables).hasSize(8);
+        Assertions.assertThat(tables).hasSize(11);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isPositive());
         // of publishing and of the polls, also once it was read
         Assertions.assertThat(rows("user_notification")).isEqualTo(3);
@@ -104,7 +108,8 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
         jdbcTemplate.update("UPDATE club_event SET ended_at = now() - interval '92 days' WHERE id = ?", id);
         deletion.deleteDueEvents();
         Assertions.assertThat(strings("SELECT id FROM club_event")).containsExactly(kept);
-        Assertions.assertThat(rows("user_notification")).isZero();
+        // only the one of the new event is left
+        Assertions.assertThat(strings("SELECT event_id FROM user_notification")).containsExactly(kept);
         expect(HttpStatus.NO_CONTENT, HttpMethod.DELETE, "events/" + kept, UserRole.ROLE_ADMIN, null);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isZero());
     }

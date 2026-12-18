@@ -159,7 +159,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
-        Assertions.assertThat(Achievements.ALL).hasSize(21);
+        Assertions.assertThat(Achievements.ALL).hasSize(22);
         Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
                 Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
     }

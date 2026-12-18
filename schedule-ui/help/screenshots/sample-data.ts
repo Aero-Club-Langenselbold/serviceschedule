@@ -24,7 +24,7 @@ const ENGLISH: [string, string][] = [
   ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
   ['Jahreshauptversammlung', 'Annual general meeting'], ['Vereinsheim', 'Clubhouse'], ['Sommerfest', 'Summer party'], ['1. Begrüßung', '1. Welcome'],
   ['2. Berichte', '2. Reports'], ['3. Entlastung', '3. Discharge'], ['4. Wahlen', '4. Elections'], ['Soll der Vorstand entlastet werden?', 'Shall the board be discharged?'],
-  ['Wer wird Kassenwart?', 'Who becomes treasurer?'], ['Beitrag um 10 Euro erhöhen?', 'Raise the fee by 10 euros?'], ['datenschutz', 'privacy'],
+  ['Wer wird Kassenwart?', 'Who becomes treasurer?'], ['Beitrag um 10 Euro erhöhen?', 'Raise the fee by 10 euros?'], ['Beitragserhöhung 2027', 'Fee increase 2027'], ['Vorstand', 'Board'], ['Der Beitrag deckt die Kosten der neuen Winde nicht mehr.', 'The fee no longer covers the costs of the new winch.'], ['beitragserhoehung.pdf', 'fee-increase.pdf'], ['datenschutz', 'privacy'],
   ['Fördernd', 'Supporting'], ['Passiv', 'Passive'], ['Aktiv', 'Active'],
 ]
 
@@ -109,7 +109,11 @@ function fillEvents(state: MockApi['state']) {
       { ...poll, id: 'poll2', position: 1, question: 'Wer wird Kassenwart?', type: 'ANONYMOUS', answerType: 'CUSTOM', durationSeconds: 300, status: 'OPEN', openedAt: new Date(Date.now() - 60_000).toISOString(),
         closesAt: new Date(Date.now() + 240_000).toISOString(), votes: { att3: ['o0'], att4: ['o1'] },
         options: [{ id: 'o0', kind: 'CUSTOM', label: 'Clara Claasen' }, { id: 'o1', kind: 'CUSTOM', label: 'David Dorn' }, { id: 'o2', kind: 'ABSTAIN', label: null }] },
-      { ...poll, id: 'poll3', position: 2, question: 'Beitrag um 10 Euro erhöhen?', type: 'ANONYMOUS', answerType: 'YES_NO', options: yesNo, status: 'DRAFT' }
+      { ...poll, id: 'poll3', position: 2, question: 'Beitrag um 10 Euro erhöhen?', type: 'ANONYMOUS', answerType: 'YES_NO', options: yesNo, status: 'DRAFT', motionId: 'motion1' }
+    ],
+    motions: [
+      { id: 'motion1', position: 0, version: 0, title: 'Beitragserhöhung 2027', description: 'Der Beitrag deckt die Kosten der neuen Winde nicht mehr.', url: null,
+        file: { name: 'beitragserhoehung.pdf', contentType: 'application/pdf', size: 48_000, data: '%PDF' }, movers: [{ participantId: null, name: 'Vorstand' }] }
     ]
   })
   Object.assign(state.eventSettings, { votingStatuses: ['Aktiv'], waitingMonths: 6, youthAge: 18, privacyUrl: 'https://example.org/datenschutz' })

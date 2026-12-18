@@ -24,7 +24,7 @@ class EventRetentionIntegrationTest extends AbstractEventIntegrationTest {
     }
 
     private String ended(int daysAgo) {
-        String id = event("CODE", "publish", "start", "end");
+        String id = event("CODE", "start", "end");
         jdbcTemplate.update("UPDATE club_event SET ended_at = ? WHERE id = ?", java.sql.Timestamp.from(noon(clock.today().minusDays(daysAgo))), id);
         return id;
     }
@@ -88,7 +88,7 @@ class EventRetentionIntegrationTest extends AbstractEventIntegrationTest {
     @Test
     void testEventsThatNeverTookPlaceCountFromTheirDateOrTheLastChange() {
         LocalDate today = clock.today();
-        String id = event("CODE", "publish");
+        String id = event("CODE");
         Object[][] cases = { // starts, ends, last change, deleted
                 { -91, null, -91, true }, { -90, null, -200, false }, { -200, null, -90, false }, { -100, -90, -200, false }, { 300, null, -4000, false } };
         for (Object[] row : cases) {
@@ -121,7 +121,7 @@ class EventRetentionIntegrationTest extends AbstractEventIntegrationTest {
     void testTheVotesOfTheClubAreKeptWhenTheEventEnds() {
         member("Ute", USER);
         member("Anna", "anna@test.com");
-        String id = event("CODE", "publish", "start", "end");
+        String id = event("CODE", "start", "end");
         for (String name : List.of("Later1", "Later2", "Later3")) {
             member(name, name + "@test.com");
         }

@@ -40,6 +40,8 @@ type Poll = {
   position: number
   question: string
   description: string | null
+  /** the motion it decides on */
+  motionId: string | null
   type: PollType
   answerType: PollAnswerType
   options: PollOption[]
@@ -60,12 +62,31 @@ type Poll = {
   management: PollManagement | null
 }
 
-type PollList = { serverTime: string, polls: Poll[] }
+/** name: null if the browser sent none */
+type MotionFile = { name: string | null, contentType: string, size: number }
+/** participantId: null for a name only or a member deleted since */
+type MotionMover = { participantId: string | null, name: string }
+/** A motion (Antrag) of the event; locked: an opened poll decided on it, so it stays as it is. */
+type Motion = {
+  id: string
+  position: number
+  version: number | null
+  title: string
+  description: string | null
+  url: string | null
+  file: MotionFile | null
+  movers: MotionMover[]
+  locked: boolean
+}
+type MotionInput = { version: number | null, title: string, description: string | null, url: string | null, movers: { participantId: string | null, name: string | null }[] }
+
+type PollList = { serverTime: string, polls: Poll[], motions: Motion[] }
 
 type PollInput = {
   version: number | null
   question: string
   description: string | null
+  motionId: string | null
   type: PollType
   answerType: PollAnswerType
   answers: string[]
@@ -79,4 +100,4 @@ type NamedVote = { name: string, youth: boolean, optionIds: string[] }
 /** Sends a change of the polls; the status of the refusal, or null when it worked. */
 type PollChange = (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: object) => Promise<number | null>
 
-export type { PollType, PollAnswerType, PollStatus, PollOption, VoteBlocked, OwnVote, PollResult, PollManagement, Poll, PollList, PollInput, NamedVote, PollChange }
+export type { MotionFile, MotionMover, Motion, MotionInput, PollType, PollAnswerType, PollStatus, PollOption, VoteBlocked, OwnVote, PollResult, PollManagement, Poll, PollList, PollInput, NamedVote, PollChange }

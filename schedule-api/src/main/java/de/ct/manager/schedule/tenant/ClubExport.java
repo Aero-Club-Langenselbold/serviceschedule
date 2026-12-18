@@ -62,18 +62,25 @@ public class ClubExport {
             // an account of the platform, the name is enough
             "platform_audit_log.actor_user_id");
 
-    /** Files in the database: content table → table that describes them and where the files go. */
-    private record FileTable(String contentTable, String describedBy, String folder) {
+    /**
+     * Files in the database: content table → table that describes them (with {@code content_type}, {@code null} for a row without
+     * file), the column of the content table that refers to it and where the files go.
+     */
+    private record FileTable(String contentTable, String describedBy, String reference, String folder) {
     }
 
-    private static final List<FileTable> FILE_TABLES = List.of(new FileTable("winch_photo_content", "winch_photo", "files/winch/"),
-            new FileTable("maintenance_logbook_photo_content", "maintenance_logbook_photo", "files/logbook/"));
+    private static final List<FileTable> FILE_TABLES = List.of(new FileTable("winch_photo_content", "winch_photo", "photo_id", "files/winch/"),
+            new FileTable("maintenance_logbook_photo_content", "maintenance_logbook_photo", "photo_id", "files/logbook/"),
+            new FileTable("club_event_motion_file", "club_event_motion", "motion_id", "files/events/"));
 
     /** Columns with files: they never get into the JSON. */
-    static final Set<String> FILE_COLUMNS = Set.of("winch_photo_content.data", "maintenance_logbook_photo_content.data", "tenant_branding.logo", "tenant_branding.favicon");
+    static final Set<String> FILE_COLUMNS = Set.of("winch_photo_content.data", "maintenance_logbook_photo_content.data", "club_event_motion_file.data",
+            "tenant_branding.logo", "tenant_branding.favicon");
 
-    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", ".jpg", "image/png", ".png", "image/webp", ".webp", "image/gif", ".gif",
-            "image/svg+xml", ".svg", "image/x-icon", ".ico", "image/vnd.microsoft.icon", ".ico");
+    private static final Map<String, String> EXTENSIONS = Map.ofEntries(Map.entry("image/jpeg", ".jpg"), Map.entry("image/png", ".png"), Map.entry("image/webp", ".webp"),
+            Map.entry("image/gif", ".gif"), Map.entry("image/svg+xml", ".svg"), Map.entry("image/x-icon", ".ico"), Map.entry("image/vnd.microsoft.icon", ".ico"),
+            Map.entry("application/pdf", ".pdf"), Map.entry("text/plain", ".txt"), Map.entry("application/msword", ".doc"),
+            Map.entry("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"), Map.entry("application/vnd.oasis.opendocument.text", ".odt"));
 
     private static final int FETCH_SIZE = 500;
 
@@ -251,7 +258,7 @@ public class ClubExport {
             json.writeStringProperty("changed_at", row.wasNull() ? null : Instant.ofEpochMilli(changedAt).toString());
         }
         for (FileTable files : FILE_TABLES) {
-            if (files.describedBy().equals(table)) {
+            if (files.describedBy().equals(table) && contentType != null) {
                 json.writeStringProperty("file", files.folder() + id + extension(contentType));
             }
         }
@@ -286,7 +293,7 @@ public class ClubExport {
         zip.setLevel(0);
         for (FileTable files : FILE_TABLES) {
             try (PreparedStatement statement = connection.prepareStatement("SELECT p.id, p.content_type, c.data FROM " + files.contentTable() + " c JOIN " + files.describedBy()
-                    + " p ON p.id = c.photo_id AND p.tenant_id = c.tenant_id WHERE c.tenant_id = ? ORDER BY p.id")) {
+                    + " p ON p.id = c." + files.reference() + " AND p.tenant_id = c.tenant_id WHERE c.tenant_id = ? ORDER BY p.id")) {
                 statement.setFetchSize(1);
                 statement.setString(1, tenantId);
                 try (ResultSet row = statement.executeQuery()) {

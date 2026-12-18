@@ -5,7 +5,7 @@ Diese Datei enthält die Daten deines Vereins zum Zeitpunkt des Exports.
 
 info.json   Verein, Zeitpunkt, Anzahl der Einträge je Tabelle
 data/       eine JSON-Datei je Tabelle, eine Liste mit einem Objekt je Eintrag
-files/      Fotos, Logo und Favicon; "file" in den Einträgen nennt die Datei
+files/      Fotos, Anträge von Veranstaltungen, Logo und Favicon; "file" in den Einträgen nennt die Datei
 
 - Einträge verweisen über IDs aufeinander: "participant_id" meint die "id" in data/participant.json.
 - Wer eine "user_id" (oder z. B. "created_by_id") ist, steht in data/tenant_membership.json.
@@ -27,7 +27,7 @@ This file contains the data of your club at the time of the export.
 
 info.json   club, time, number of entries per table
 data/       one JSON file per table, a list with one object per entry
-files/      photos, logo and favicon; "file" in the entries names the file
+files/      photos, motions of events, logo and favicon; "file" in the entries names the file
 
 - Entries refer to each other by id: "participant_id" is the "id" in data/participant.json.
 - Who a "user_id" (or e.g. "created_by_id") is, can be found in data/tenant_membership.json.

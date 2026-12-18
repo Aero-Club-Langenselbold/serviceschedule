@@ -188,6 +188,17 @@ class MigrationDataPostgresTest {
         Assertions.assertThat(query("SELECT id || ever_self_joined FROM club_event_attendee ORDER BY id")).containsExactly("enteredfalse", "joinedtrue");
     }
 
+    @Test
+    void testV4_24_draftsBecomePlannedEvents() throws Exception {
+        migrateWithData("4.23");
+        execute("SET app.tenant_id = '" + TestTenant.ID + "'; INSERT INTO club_event (id, version, name, starts_at, last_activity_at) VALUES ('draft', 0, 'x', now(), now())");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT id || ':' || status FROM club_event ORDER BY id")).containsExactly("draft:PLANNED");
+        execute("SET app.tenant_id = '" + TestTenant.ID + "'; INSERT INTO club_event (id, version, name, starts_at, last_activity_at) VALUES ('new', 0, 'y', now(), now())");
+        Assertions.assertThat(query("SELECT status FROM club_event WHERE id = 'new'")).containsExactly("PLANNED");
+        Assertions.assertThatThrownBy(() -> execute("UPDATE club_event SET status = 'DRAFT' WHERE id = 'new'")).hasMessageContaining("club_event_status_check");
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {

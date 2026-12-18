@@ -1,6 +1,8 @@
 package de.ct.manager.schedule.event;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -9,24 +11,34 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import javax.imageio.ImageIO;
+
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import com.itextpdf.kernel.pdf.PdfDictionary;
 import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfName;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
 
+import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.tenant.Tenants.PictureKind;
 import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.UserRole;
 import tools.jackson.databind.JsonNode;
 
 /** The minutes of an event: what is in them and, more important, what is not. */
 class EventProtocolIntegrationTest extends AbstractEventIntegrationTest {
+
+    @Autowired
+    private Tenants tenants;
 
     private ResponseEntity<byte[]> download(String event, String language) {
         return restTemplate.exchange(createURLWithPort("events/" + event + "/protocol?lang=" + language), HttpMethod.GET, new HttpEntity<>(createHeadersWithToken(UserRole.ROLE_ADMIN)), byte[].class);
@@ -173,7 +185,7 @@ class EventProtocolIntegrationTest extends AbstractEventIntegrationTest {
         Assertions.assertThat(download(id, "en").getHeaders().getContentDisposition().getFilename()).isEqualTo("Minutes-preliminary-" + clock.today() + ".pdf");
     }
 
-    /** A draft without anything, and one with everything the database takes: many pages, characters the font lacks. */
+    /** An event without anything, and one with everything the database takes: many pages, characters the font lacks. */
     @Test
     void testAlmostNothingAndVeryMuch() throws IOException {
         Assertions.assertThat(text(event("CODE"), "de")).contains("noch nicht begonnen", "Niemand ist eingetragen", "Es gab keine Abstimmung");
@@ -189,6 +201,29 @@ class EventProtocolIntegrationTest extends AbstractEventIntegrationTest {
         jdbcTemplate.update("UPDATE club_event SET proceedings = ?, name = ?", "Zeile\n\n".repeat(1400), "N".repeat(150));
         String text = text(id, "de");
         Assertions.assertThat(text).contains("Eva Voter000", "Eva Voter149", "In der Anwendung hat niemand abgestimmt", "0,0 %").containsPattern("Seite \\d\\d von \\d\\d");
+    }
+
+    /** The head of the minutes is the one of every PDF of the club, with its uploaded logo. */
+    @Test
+    void testTheLogoOfTheClubIsAtTheTop() throws IOException {
+        String id = event("CODE");
+        Assertions.assertThat(pictures(id)).isZero();
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(300, 60, BufferedImage.TYPE_INT_RGB), "png", png);
+        tenants.savePicture(TestTenant.ID, PictureKind.LOGO, png.toByteArray(), "image/png");
+        try {
+            Assertions.assertThat(pictures(id)).isEqualTo(1);
+            Assertions.assertThat(text(id, "de")).contains("Aero-Club Langenselbold");
+        } finally {
+            tenants.savePicture(TestTenant.ID, PictureKind.LOGO, null, null);
+        }
+    }
+
+    private int pictures(String event) throws IOException {
+        try (PdfDocument pdf = new PdfDocument(new PdfReader(new ByteArrayInputStream(download(event, "de").getBody())))) {
+            PdfDictionary objects = pdf.getFirstPage().getResources().getResource(PdfName.XObject);
+            return objects == null ? 0 : objects.size();
+        }
     }
 
     @Test

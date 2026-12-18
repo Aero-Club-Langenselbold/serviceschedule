@@ -10,16 +10,18 @@ export const usePollsOf = (...polls: object[]) => { (globalThis as any).__polls 
 export const pollCall = () => (globalThis as any).__pollCall
 const OPTIONS = ['YES', 'NO', 'ABSTAIN'].map(kind => ({ id: kind.toLowerCase(), kind, label: null }))
 export const poll = (id: string, status: string, more: any = {}): any => ({
-  id, position: 0, question: `Question ${id}`, description: null, type: 'PUBLIC', answerType: 'YES_NO', options: OPTIONS, maxChoices: 1, durationSeconds: null, status,
+  id, position: 0, question: `Question ${id}`, description: null, motionId: null, type: 'PUBLIC', answerType: 'YES_NO', options: OPTIONS, maxChoices: 1, durationSeconds: null, status,
   openedAt: status === 'DRAFT' ? null : '2027-03-05T18:10:00Z', closesAt: null, closedAt: status === 'CLOSED' ? '2027-03-05T18:15:00Z' : null, closeReason: status === 'CLOSED' ? 'MANUAL' : null,
   own: status === 'DRAFT' ? null : { blocked: null, voted: false, optionIds: [] }, youth: null, result: null, ...more,
   management: more.management === null ? null : { version: 2, exclusions: [], voted: status === 'OPEN' ? 1 : null, entitled: status === 'OPEN' ? 4 : null, external: status === 'DRAFT' ? null : 0,
     quorumVotes: null, quorumNeeded: null, ...more.management }
 })
+export const useMotionsOf = (...motions: object[]) => { (globalThis as any).__motions = motions }
+export const motion = (id: string, more: object = {}): any => ({ id, position: 0, version: 1, title: `Motion ${id}`, description: null, url: null, file: null, movers: [], locked: false, ...more })
 export const resultOf = (yes: number, no: number, abstain: number, more: object = {}) => ({ entitled: 10, ballots: yes + no + abstain, percentBase: yes + no, externalBallots: null,
   options: [['yes', yes], ['no', no], ['abstain', abstain]].map(([optionId, votes]) => ({ optionId, votes, externalVotes: null })), establishedAt: '2027-03-05T18:15:00Z', correctedAt: null, ...more })
 export const forgetEvents = () => {
-  for (const key of ['__polls', '__pollCall', '__names', '__protocolCalls', '__protocolStatus']) delete (globalThis as any)[key]
+  for (const key of ['__polls', '__motions', '__pollCall', '__names', '__protocolCalls', '__protocolStatus']) delete (globalThis as any)[key]
   delete (globalThis as any).__attendance
   delete (globalThis as any).__attendanceCall
   delete (globalThis as any).__events

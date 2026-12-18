@@ -2,7 +2,7 @@ import { sessionFor } from './support/mock-api'
 import { expect, expectLogin, expectPath, test, toast } from './support/test'
 
 test.describe('Veranstaltungen', () => {
-  test('Mitglieder sehen veröffentlichte mit Termin und Ort, aber keine Entwürfe', async ({ page, loginAs }) => {
+  test('Mitglieder sehen jede gespeicherte mit Termin und Ort, aber nichts zum Verwalten', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.goto('/events')
     const card = page.locator('[data-event="ev1"]')
@@ -10,13 +10,13 @@ test.describe('Veranstaltungen', () => {
     await expect(card).toContainText('05.03.2027')
     await expect(card).toContainText('19:00')
     await expect(card).toContainText('Vereinsheim')
-    await expect(page.getByText('Sommerfest')).toHaveCount(0)
+    await expect(page.locator('[data-event="ev2"]')).toContainText('Sommerfest')
     await expect(page.locator('[data-manage-event], [data-add-event]')).toHaveCount(0)
     await page.goto('/events/ev1/manage')
     await expectPath(page, '/permission-denied')
   })
 
-  test('führt eine Veranstaltung vom Entwurf bis zum Ende', async ({ page, api, loginAs }) => {
+  test('führt eine Veranstaltung vom Anlegen bis zum Ende', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/events')
     await page.locator('[data-add-event]').click()
@@ -24,15 +24,16 @@ test.describe('Veranstaltungen', () => {
     await page.locator('[data-event-starts]').fill('2027-04-02T18:30')
     await page.getByRole('radio', { name: 'Auch aus der Liste' }).click()
     await expect(page.locator('[data-event-list-hint]')).toContainText('§ 32')
+    await expect(page.locator('[data-event-add-hint]')).toContainText('alle Mitglieder')
     await page.locator('[data-save-event]').click()
     await expectPath(page, '/events/ev3/manage')
-    await expect(page.locator('[aria-current="step"]')).toHaveText('Entwurf')
+    // saved = planned, there is no draft
+    await expect(page.locator('[data-event-progress] li')).toHaveText(['Geplant', 'Läuft', 'Beendet'])
+    await expect(page.locator('[aria-current="step"]')).toHaveText('Geplant')
 
-    for (const [button, status] of [['Veröffentlichen', 'Geplant'], ['Starten', 'Läuft']] as const) {
-      await page.locator('[data-event-step]', { hasText: button }).click()
-      await page.locator('[data-confirm-step]').click()
-      await expect(page.locator('[aria-current="step"]')).toHaveText(status)
-    }
+    await page.locator('[data-event-step]', { hasText: 'Starten' }).click()
+    await page.locator('[data-confirm-step]').click()
+    await expect(page.locator('[aria-current="step"]')).toHaveText('Läuft')
     await expect(page.getByRole('button', { name: 'Löschen' })).toHaveCount(0)
 
     // typed in but not saved: ending saves it
@@ -67,7 +68,7 @@ test.describe('Veranstaltungen', () => {
     await expect(page.locator('[data-protocol-missing]')).toHaveCount(0)
   })
 
-  test('löscht einen Entwurf nach Rückfrage', async ({ page, api, loginAs }) => {
+  test('löscht eine geplante Veranstaltung nach Rückfrage', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/events/ev2/manage')
     await page.getByRole('button', { name: 'Löschen' }).click()
@@ -231,6 +232,47 @@ test.describe('Veranstaltungen', () => {
     await expect(poll.locator('[data-names]')).toContainText('admin@example.org')
   })
 
+  test('ein Antrag mit Antragstellern und Datei, über den abgestimmt wird', async ({ page, api, loginAs }) => {
+    const attendee = { memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, addedBy: null, representsYouth: false, selfJoined: true }
+    Object.assign(api.state.events[0], { status: 'RUNNING', attendees: [{ ...attendee, id: 'att1', name: 'admin@example.org' }] })
+    await loginAs('admin')
+    await page.goto('/events/ev1/manage')
+    await page.locator('[data-add-motion]').click()
+    await page.locator('[data-motion-title-field]').fill('Neue Winde')
+    const form = page.getByRole('dialog')
+    await form.locator('[data-member-search-field]').fill('Anna')
+    await form.locator('[data-choose-candidate]').first().click()
+    await page.locator('[data-mover-name]').fill('Vorstand')
+    await page.locator('[data-add-mover-name]').click()
+    await page.locator('[data-motion-file-input]').setInputFiles({ name: 'antrag.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 Antrag') })
+    await page.locator('[data-save-motion]').click()
+    const motion = page.locator('[data-motion="motion1"]')
+    await expect(motion.locator('[data-motion-title]')).toHaveText('Antrag 1: Neue Winde')
+    await expect(motion.locator('[data-motion-movers]')).toHaveText('Eingebracht von Anna Albers; Vorstand')
+    await expect(motion.locator('[data-motion-download]')).toContainText('antrag.pdf')
+
+    await page.locator('[data-add-poll]').click()
+    await page.locator('[data-poll-motion-select]').click()
+    await page.getByRole('option', { name: 'Antrag 1: Neue Winde' }).click()
+    await expect(page.locator('[data-poll-question]')).toHaveValue('Zustimmung zum Antrag „Neue Winde“')
+    await page.locator('[data-save-poll]').click()
+    const poll = page.locator('[data-poll="poll1"]')
+    await expect(poll.locator('[data-poll-motion]')).toHaveText('Antrag 1: Neue Winde')
+    expect(api.state.events[0].polls[0].motionId).toBe('motion1')
+    await poll.locator('[data-open-poll]').click()
+    await page.locator('[data-confirm-poll]').click()
+    await expect(motion.locator('[data-motion-locked]')).toBeVisible()
+    await expect(motion.locator('[data-edit-motion]')).toHaveCount(0)
+
+    // participants see the motion above the votes and download its file
+    await page.locator('[data-member-view]').click()
+    await expect(page.locator('[data-event-motions] [data-motion-title]')).toHaveText('Antrag 1: Neue Winde')
+    await expect(page.locator('[data-poll="poll1"] [data-poll-motion]')).toHaveText('Antrag 1: Neue Winde')
+    const download = page.waitForEvent('download')
+    await page.locator('[data-event-motions] [data-motion-download]').click()
+    expect((await download).suggestedFilename()).toBe('antrag.pdf')
+  })
+
   test('anonym mit mehreren Antworten: erst nach Rückfrage und nur einmal', async ({ page, api, loginAs }) => {
     Object.assign(api.state.events[0], { status: 'RUNNING',
       attendees: [{ id: 'att1', name: 'user@example.org', memberStatus: 'Aktiv', votingReason: 'ELIGIBLE', joinedAt: '2027-03-05T18:05:00Z', leftAt: null, selfJoined: true, addedBy: null, representsYouth: false }],
@@ -269,10 +311,8 @@ test.describe('Veranstaltungen', () => {
     await page.locator('[data-add-poll]').click()
     await page.locator('[data-poll-question]').fill('Soll der Vorstand entlastet werden?')
     await page.locator('[data-save-poll]').click()
-    for (const button of ['Veröffentlichen', 'Starten']) {
-      await page.locator('[data-event-step]', { hasText: button }).click()
-      await page.locator('[data-confirm-step]').click()
-    }
+    await page.locator('[data-event-step]', { hasText: 'Starten' }).click()
+    await page.locator('[data-confirm-step]').click()
     await expect(page.locator('[aria-current="step"]')).toHaveText('Läuft')
     await expect(page.locator('[data-code]')).toHaveText('NEWC 2345')
 

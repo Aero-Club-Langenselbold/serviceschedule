@@ -151,7 +151,7 @@ class EventPollIntegrationTest extends AbstractEventIntegrationTest {
     @Test
     void testDraftsAreOnlyForAdministrators() {
         member("Ute", USER);
-        String id = event("LIST", "publish");
+        String id = event("LIST");
         String path = "events/" + id + "/polls";
         // prepared before the event starts
         JsonNode first = draft(id, poll("PUBLIC"));

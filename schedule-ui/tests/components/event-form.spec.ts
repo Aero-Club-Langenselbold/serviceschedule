@@ -41,7 +41,7 @@ it('needs a title and a start, the end has to be later', async () => {
 })
 
 it('explains what joining without the code needs', async () => {
-  const listed = { ...event('e1', 'DRAFT'), management: { version: 1, joinMode: 'LIST', quorumType: null, quorumValue: null } }
+  const listed = { ...event('e1', 'PLANNED'), management: { version: 1, joinMode: 'LIST', quorumType: null, quorumValue: null } }
   await open({ event: listed })
   expect(get('[data-event-list-hint]').textContent).toContain('bylaws')
 })

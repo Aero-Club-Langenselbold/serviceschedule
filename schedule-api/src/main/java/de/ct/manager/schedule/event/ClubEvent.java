@@ -61,9 +61,9 @@ public class ClubEvent extends AbstractTenantEntity {
     private String location;
 
     @Enumerated(EnumType.STRING)
-    @ColumnDefault("'DRAFT'")
+    @ColumnDefault("'PLANNED'")
     @Column(length = 10, nullable = false)
-    private EventStatus status = EventStatus.DRAFT;
+    private EventStatus status = EventStatus.PLANNED;
 
     @Enumerated(EnumType.STRING)
     @ColumnDefault("'CODE'")

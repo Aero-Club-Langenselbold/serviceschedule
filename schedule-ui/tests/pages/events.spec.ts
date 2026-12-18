@@ -31,11 +31,11 @@ it('groups the events, the latest past one first, without management for members
 })
 
 it('lets event administrators create and manage events', async () => {
-  useEventsOf(event('draft', 'DRAFT'))
+  useEventsOf(event('planned', 'PLANNED'))
   await useUserStore().login({ username: 'testeventadmin', password: 'x' })
   const page = await mountSuspended(Events)
   expect(page.find('[data-add-event]').exists()).toBe(true)
-  expect(page.find('[data-event="draft"] [data-manage-event]').attributes('href')).toBe('/events/draft/manage')
+  expect(page.find('[data-event="planned"] [data-manage-event]').attributes('href')).toBe('/events/planned/manage')
 })
 
 it('leads every member to the events from menu and home page, only with the module', async () => {

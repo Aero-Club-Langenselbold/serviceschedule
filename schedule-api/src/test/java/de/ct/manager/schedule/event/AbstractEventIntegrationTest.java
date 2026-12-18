@@ -59,7 +59,8 @@ abstract class AbstractEventIntegrationTest extends AbstractIntegrationTest {
     void cleanUp() {
         ((SignInAttempts) ReflectionTestUtils.getField(attendance, "wrongCodes")).clearAll();
         tenants.setModules(TestTenant.ID, modulesBefore);
-        for (String table : List.of("club_event_ballot", "club_event_poll_participation", "club_event_public_vote", "club_event_poll_exclusion", "club_event_poll_option", "club_event_poll",
+        for (String table : List.of("user_achievement", "club_event_ballot", "club_event_poll_participation", "club_event_public_vote", "club_event_poll_exclusion", "club_event_poll_option", "club_event_poll",
+                "club_event_motion_file", "club_event_motion_mover", "club_event_motion",
                 "club_event_attendee", "club_event", "club_event_voting_status", "club_event_setting", "participant", "member_status")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
@@ -117,7 +118,7 @@ abstract class AbstractEventIntegrationTest extends AbstractIntegrationTest {
     }
 
     protected String running(String joinMode) {
-        return event(joinMode, "publish", "start");
+        return event(joinMode, "start");
     }
 
     protected String code(String id) {

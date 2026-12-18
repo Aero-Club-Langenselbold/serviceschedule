@@ -9,7 +9,7 @@ audience: member
 
 - Dir wurde ein [Mangel](help:maintenance/defects) zugewiesen.
 - Der Status deines Eintrags unter {{t:nav.requests}} hat sich geändert.
-- Der Verein hat eine [Veranstaltung](help:events/overview) veröffentlicht.
+- Der Verein hat eine [Veranstaltung](help:events/overview) angelegt.
 - In einer Veranstaltung, an der du teilnimmst, ist eine [Abstimmung](help:events/overview#vote) offen und du darfst mitstimmen. Nach dem Schließen verschwindet die ungelesene Meldung.
 - Für Betriebsadmins und Administratoren: Eine [Checkliste](help:operations/checklist-admin#approve) wartet auf Freigabe.
 - Für Veranstaltungs-Admins und Administratoren: Eine Veranstaltung wird [bald gelöscht](help:events/manage#delete), ihr Protokoll ist noch nicht gesichert oder sie wurde nie beendet.

@@ -1,4 +1,4 @@
-import type { Poll, PollChange, PollList, PollOption } from '~/types/poll'
+import type { Motion, Poll, PollChange, PollList, PollOption } from '~/types/poll'
 
 /** Time limits to choose from, in seconds; the backend takes 30 seconds to a day. */
 export const POLL_DURATIONS = [30, 60, 120, 300, 600, 1800]
@@ -22,10 +22,14 @@ export const isPossibleCount = (poll: Poll, ballots: number, votes: number[]) =>
   return choosing >= 0 && choosing <= choices && choices <= choosing * poll.maxChoices && poll.options.every((option, index) => option.kind === 'ABSTAIN' || votes[index]! <= choosing)
 }
 
-/** The polls of an event with the time of the server, which the countdowns use as the clock of a device may be wrong. */
+/**
+ * The polls of an event with the time of the server, which the countdowns use as the clock of a device may be wrong, and the
+ * motions they refer to: every change of either answers both.
+ */
 export function usePolls(eventId: string) {
   const path = `/events/${eventId}/polls`
   const polls = ref<Poll[]>([])
+  const motions = ref<Motion[]>([])
   /** server time minus the one of the device, in milliseconds */
   const offset = ref(0)
   let latest = 0
@@ -37,6 +41,7 @@ export function usePolls(eventId: string) {
     latest = time
     offset.value = time - Date.now()
     polls.value = list.polls
+    motions.value = list.motions
   }
 
   const load = async () => {
@@ -44,8 +49,8 @@ export function usePolls(eventId: string) {
     if (!error.value && data.value) take(data.value)
   }
 
-  const change: PollChange = async (url, method, body) => {
-    const { data, error } = await useAPI<PollList>(`${path}${url}`, { method, body })
+  const send = async (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: object | FormData) => {
+    const { data, error } = await useAPI<PollList>(url, { method, body })
     if (error.value || !data.value) {
       // what is shown is out of date, or the answer got lost on the way after it was saved
       await load()
@@ -54,8 +59,24 @@ export function usePolls(eventId: string) {
     take(data.value)
     return null
   }
+  const change: PollChange = (url, method, body) => send(`${path}${url}`, method, body)
+  const changeMotion: PollChange = (url, method, body) => send(`/events/${eventId}/motions${url}`, method, body)
 
-  return { polls, offset, load, change }
+  /** The id of the new motion, or the status of the refusal. */
+  const createMotion = async (body: object): Promise<{ id: string | null, refused: number | null }> => {
+    const before = new Set(motions.value.map(motion => motion.id))
+    const refused = await changeMotion('', 'POST', body)
+    return { id: refused === null ? motions.value.find(motion => !before.has(motion.id))?.id ?? null : null, refused }
+  }
+
+  /** Replaces the file of a motion; the status of the refusal, or null. */
+  const uploadMotionFile = (motionId: string, file: File) => {
+    const body = new FormData()
+    body.append('file', file, file.name)
+    return send(`/events/${eventId}/motions/${motionId}/file`, 'PUT', body)
+  }
+
+  return { polls, motions, offset, load, change, changeMotion, createMotion, uploadMotionFile }
 }
 
 /** Texts of the polls. */

@@ -22,8 +22,10 @@ const inBody = (selector: string) => vi.waitFor(() => {
 })
 
 it('shows the state, the quorum and what is still missing', async () => {
-  const page = await open('DRAFT')
-  expect(page.find('[aria-current="step"]').text()).toBe('Draft')
+  const page = await open('PLANNED')
+  expect(page.findAll('[data-event-progress] li').map(step => step.text())).toEqual(['Planned', 'Running', 'Ended'])
+  expect(page.find('[aria-current="step"]').text()).toBe('Planned')
+  expect(page.find('[data-member-view]').exists()).toBe(true)
   expect(page.find('[data-event-quorum]').text()).toContain('3 votes or more (25 %)')
   expect(page.find('[data-event-quorum]').text()).toContain('11 votes')
   expect(page.find('[data-no-voting-status]').exists()).toBe(false)
@@ -31,12 +33,12 @@ it('shows the state, the quorum and what is still missing', async () => {
 })
 
 it('takes the next step only after asking', async () => {
-  const page = await open('DRAFT')
+  const page = await open('PLANNED')
   await page.find('[data-event-step]').trigger('click')
   const confirm = await inBody('[data-confirm-step]')
-  expect(page.find('[aria-current="step"]').text()).toBe('Draft')
+  expect(page.find('[aria-current="step"]').text()).toBe('Planned')
   confirm.click()
-  await vi.waitFor(() => expect(page.find('[aria-current="step"]').text()).toBe('Planned'))
+  await vi.waitFor(() => expect(page.find('[aria-current="step"]').text()).toBe('Running'))
 })
 
 it('saves the minutes with the rest of the event unchanged', async () => {

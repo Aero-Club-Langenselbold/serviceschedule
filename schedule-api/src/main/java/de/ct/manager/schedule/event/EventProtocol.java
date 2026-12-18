@@ -57,9 +57,11 @@ public class EventProtocol {
     private final AttendanceService attendance;
     private final ClubPdfHeader header;
     private final ClubClock clock;
+    private final ClubEventMotionRepository motions;
 
     EventProtocol(ClubEventRepository events, ClubEventAttendeeRepository attendees, ClubEventPollRepository polls, VoteStore votes, AttendanceService attendance, ClubPdfHeader header,
-            ClubClock clock) {
+            ClubClock clock, ClubEventMotionRepository motions) {
+        this.motions = motions;
         this.events = events;
         this.attendees = attendees;
         this.polls = polls;
@@ -89,7 +91,8 @@ public class EventProtocol {
                 poll.isAnonymous() || poll.getResultAt() == null ? null : names(poll, byId))).toList();
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        new ProtocolPdf(texts, REGULAR, BOLD, this::local).write(output, event, attendance.votes(event, present), present, reports, clock.now(), header);
+        new ProtocolPdf(texts, REGULAR, BOLD, this::local).write(output, event, attendance.votes(event, present), present, motions.findByEventIdOrderByPositionAscIdAsc(id), reports,
+                clock.now(), header);
         boolean preliminary = event.getStatus() != EventStatus.ENDED;
         return new File(texts.get(preliminary ? "fileNamePreliminary" : "fileName") + "-" + DateTimeFormatter.ISO_LOCAL_DATE.format(event.getStartsAt()) + ".pdf", output.toByteArray());
     }

@@ -142,7 +142,7 @@ describe('managing', () => {
     answers[1]!.dispatchEvent(new Event('input', { bubbles: true }))
     await vi.waitFor(() => expect(save.disabled).toBe(false))
     document.querySelector('#poll-form')!.dispatchEvent(new Event('submit', { cancelable: true }))
-    await vi.waitFor(() => expect(change).toHaveBeenCalledWith('/p', 'PUT', { version: 2, question: 'Question p', description: null, type: 'PUBLIC', answerType: 'CUSTOM', answers: ['A', 'C'],
+    await vi.waitFor(() => expect(change).toHaveBeenCalledWith('/p', 'PUT', { version: 2, question: 'Question p', description: null, motionId: null, type: 'PUBLIC', answerType: 'CUSTOM', answers: ['A', 'C'],
       abstention: true, maxChoices: 2, durationSeconds: 420 }))
   })
 

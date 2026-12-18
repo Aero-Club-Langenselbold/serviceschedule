@@ -75,11 +75,10 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
     }
 
     @Test
-    void testPublishingTellsEverybodyWhoSignedInBefore() {
-        String id = event("CODE");
+    void testANewEventTellsEverybodyWhoSignedInBefore() {
         Assertions.assertThat(types()).isEmpty();
-        admin(HttpMethod.POST, "events/" + id + "/publish", null);
-        // neither who published it nor who never signed in
+        String id = event("CODE");
+        // neither who created it nor who never signed in
         Assertions.assertThat(recipients("EVENT_PUBLISHED")).containsExactly("1234", "n-anna", "n-ben");
 
         JsonNode item = user(HttpMethod.GET, "notifications", null).get("items").get(0);
@@ -198,7 +197,7 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
     @Test
     void testTheDeletionIsAnnouncedTwoWeeksBefore() {
         jdbcTemplate.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('n-anna', 'PERMISSION_EVENT_MANAGE')");
-        String id = event("CODE", "publish", "start", "end");
+        String id = event("CODE", "start", "end");
         admin(HttpMethod.POST, "events/" + id + "/protocol/saved", null);
         ended(id, 75);
         Assertions.assertThat(remindedTonight()).isEmpty();
@@ -218,7 +217,7 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
 
     @Test
     void testMissingMinutesAreRemindedOfUntilSomebodyTakesCare() {
-        String id = event("CODE", "publish", "start", "end");
+        String id = event("CODE", "start", "end");
         ended(id, 4000);
         Assertions.assertThat(remindedTonight()).containsExactly("EVENT_PROTOCOL_MISSING 5678");
         Assertions.assertThat(remindedTonight()).isEmpty();
@@ -257,7 +256,7 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
     @Test
     void testPlannedEventsAreOnlyAnnouncedAfterTheirDate() {
         settings("retentionDays", 7);
-        String id = event("CODE", "publish");
+        String id = event("CODE");
         Timestamp longAgo = Timestamp.from(clock.today().minusDays(50).atTime(12, 0).atZone(clock.zone()).toInstant());
         jdbcTemplate.update("UPDATE club_event SET last_activity_at = ?", longAgo);
         Assertions.assertThat(remindedTonight()).isEmpty();
@@ -273,7 +272,7 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
 
     @Test
     void testNobodyIsRemindedWithoutTheModule() {
-        ended(event("CODE", "publish", "start", "end"), 4000);
+        ended(event("CODE", "start", "end"), 4000);
         tenants.setModules(TestTenant.ID, Set.of(ClubModule.SCHEDULE));
         Assertions.assertThat(remindedTonight()).isEmpty();
     }

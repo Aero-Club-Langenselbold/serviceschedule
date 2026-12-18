@@ -11,7 +11,7 @@ public enum NotificationType {
     REQUEST_CREATED(null),
     /** The status of a bug report or feature request was changed; sent to its author. */
     REQUEST_STATUS_CHANGED(null),
-    /** An event was published; sent to every member who signed in before. */
+    /** An event was created (the name is the one of the former step "publish"); sent to every member who signed in before. */
     EVENT_PUBLISHED(ClubModule.EVENTS),
     /** A poll was opened; sent to the participants who can vote in it with their device. */
     EVENT_POLL_OPENED(ClubModule.EVENTS),

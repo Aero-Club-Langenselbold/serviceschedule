@@ -39,6 +39,7 @@ public final class Achievements {
     public static final String WINCH_TEN_INCIDENTS_A_DAY = "WINCH_TEN_INCIDENTS_A_DAY";
     public static final String TASK_CREATED = "TASK_CREATED";
     public static final String CHECKLIST_APPROVED = "CHECKLIST_APPROVED";
+    public static final String EVENT_JOINED = "EVENT_JOINED";
 
     /** Incidents one driver reports on one day for {@link #WINCH_TEN_INCIDENTS_A_DAY}. */
     public static final int INCIDENTS_A_DAY = 10;
@@ -70,5 +71,6 @@ public final class Achievements {
             of(WINCH_INCIDENT_REPORTED, AchievementCategory.OPERATIONS, "scissors", ClubModule.WINCH),
             of(WINCH_TEN_INCIDENTS_A_DAY, AchievementCategory.OPERATIONS, "collision", ClubModule.WINCH),
             of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck", ClubModule.MAINTENANCE),
-            of(CHECKLIST_APPROVED, AchievementCategory.OPERATIONS, "clipboard", ClubModule.CHECKLISTS));
+            of(CHECKLIST_APPROVED, AchievementCategory.OPERATIONS, "clipboard", ClubModule.CHECKLISTS),
+            of(EVENT_JOINED, AchievementCategory.GENERAL, "ewe", ClubModule.EVENTS));
 }

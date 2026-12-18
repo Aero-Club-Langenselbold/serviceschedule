@@ -1031,6 +1031,52 @@ export default defineI18nLocale(async locale => {
           renewText: 'Der bisherige Code und QR-Code gelten dann nicht mehr. Wer schon beigetreten ist, bleibt dabei.',
           renewed: 'Der neue Code gilt ab sofort.'
         },
+        motions: {
+          title: 'Anträge',
+          add: 'Antrag hinzufügen',
+          noneYet: 'Noch kein Antrag. Füge die Anträge, über die abgestimmt wird, mit Link oder Datei hinzu und wähle sie in den Abstimmungen aus.',
+          noneEnded: 'Die Veranstaltung hatte keine Anträge.',
+          label: 'Antrag {n}: {title}',
+          movers: 'Eingebracht von {names}',
+          openLink: 'Link öffnen',
+          download: 'Datei herunterladen',
+          downloadError: 'Die Datei konnte nicht heruntergeladen werden.',
+          fileName: 'Antrag {n}',
+          fileTooLarge: 'Die Datei ist größer als 10 MB.',
+          locked: 'Abgestimmt',
+          lockedHint: 'Eine Abstimmung über diesen Antrag wurde geöffnet, deshalb bleibt er, wie er ist.',
+          conflict: 'Der Antrag wurde inzwischen geändert oder eine Abstimmung darüber geöffnet. Sieh ihn dir noch einmal an.',
+          deleteTitle: 'Antrag löschen?',
+          deleteText: 'Der Antrag und seine Datei werden gelöscht. Noch nicht geöffnete Abstimmungen verlieren den Bezug.',
+          form: {
+            add: 'Antrag hinzufügen',
+            edit: 'Antrag ändern',
+            title: 'Titel',
+            titlePlaceholder: 'z. B. Anschaffung einer neuen Winde',
+            description: 'Beschreibung',
+            movers: 'Eingebracht von',
+            moversHint: 'Mitglieder aus der Mitgliederliste oder ein Name wie „Vorstand“.',
+            name: 'Name',
+            namePlaceholder: 'Anderer Name, z. B. Vorstand',
+            addName: 'Name hinzufügen',
+            removeMover: '{name} entfernen',
+            url: 'Link',
+            urlHint: 'Wo der Antrag zu lesen ist, z. B. in einem Cloud-Ordner.',
+            urlInvalid: 'Gib eine Webadresse ein, z. B. https://example.org/antrag.',
+            file: 'Datei',
+            fileHint: 'PDF, Word, OpenDocument, Text, PNG oder JPEG, höchstens 10 MB. Die Teilnehmenden laden sie herunter.',
+            fileType: 'Diese Art von Datei kann nicht hochgeladen werden.',
+            chooseFile: 'Datei auswählen',
+            replaceFile: 'Datei ersetzen',
+            removeFile: 'Datei entfernen'
+          },
+          poll: {
+            label: 'Antrag',
+            hint: 'Der Antrag, über den abgestimmt wird. Sobald die Abstimmung geöffnet ist, lässt er sich nicht mehr ändern.',
+            none: 'Kein Antrag',
+            question: 'Zustimmung zum Antrag „{title}“'
+          }
+        },
         polls: {
           title: 'Abstimmungen',
           none: 'Gerade läuft keine Abstimmung. Sobald eine geöffnet wird, erscheint sie hier.',
@@ -1192,7 +1238,7 @@ export default defineI18nLocale(async locale => {
         description: 'Versammlungen und andere Termine deines Vereins',
         empty: 'Noch keine Veranstaltungen',
         emptyHint: 'Sobald eine geplant ist, steht sie hier.',
-        emptyAdminHint: 'Lege die erste an. Mitglieder sehen sie erst, wenn du sie veröffentlichst.',
+        emptyAdminHint: 'Lege die erste an. Alle Mitglieder sehen sie, sobald du sie gespeichert hast.',
         add: 'Neue Veranstaltung',
         manage: 'Verwalten',
         manageTitle: 'Veranstaltung verwalten',
@@ -1207,10 +1253,9 @@ export default defineI18nLocale(async locale => {
         deleteConfirm: 'Veranstaltung „{name}“ löschen?',
         deleteEndedConfirm: 'Veranstaltung „{name}“ mit allen Angaben fürs Protokoll endgültig löschen?',
         deleteUnsavedConfirm: 'Das Protokoll von „{name}“ wurde noch nicht heruntergeladen. Die Veranstaltung trotzdem mit allen Ergebnissen endgültig löschen?',
-        status: { DRAFT: 'Entwurf', PLANNED: 'Geplant', RUNNING: 'Läuft', ENDED: 'Beendet' },
-        groups: { DRAFT: 'Entwürfe', PLANNED: 'Geplant', RUNNING: 'Läuft gerade', ENDED: 'Vergangene' },
+        status: { PLANNED: 'Geplant', RUNNING: 'Läuft', ENDED: 'Beendet' },
+        groups: { PLANNED: 'Geplant', RUNNING: 'Läuft gerade', ENDED: 'Vergangene' },
         statusHint: {
-          DRAFT: 'Nur Veranstaltungs-Admins sehen sie.',
           PLANNED: 'Alle Mitglieder sehen Name, Termin und Ort. Starte sie, wenn es losgeht.',
           RUNNING: 'Die Veranstaltung läuft. Beende sie erst, wenn alle Angaben fürs Protokoll eingetragen sind.',
           ENDED: 'Die Veranstaltung ist beendet, ändern lässt sie sich nicht mehr.'
@@ -1219,10 +1264,6 @@ export default defineI18nLocale(async locale => {
         startedAt: 'Gestartet: {time}',
         endedAt: 'Beendet: {time}',
         steps: {
-          publish: {
-            button: 'Veröffentlichen', title: 'Veranstaltung veröffentlichen?', done: 'Die Veranstaltung ist veröffentlicht.',
-            text: 'Alle Mitglieder sehen dann Name, Termin und Ort. Zurück zum Entwurf geht es nicht, ändern kannst du sie weiterhin.'
-          },
           start: {
             button: 'Starten', title: 'Veranstaltung jetzt starten?', done: 'Die Veranstaltung läuft.',
             text: 'Starte sie erst, wenn es wirklich losgeht. Die Startzeit wird festgehalten, zurücknehmen lässt sie sich nicht.'
@@ -1248,6 +1289,7 @@ export default defineI18nLocale(async locale => {
         joinMode: { CODE: 'Nur mit Code', LIST: 'Auch aus der Liste' },
         form: {
           add: 'Neue Veranstaltung',
+          addHint: 'Sobald du speicherst, sehen alle Mitglieder Name, Termin und Ort, und wer sich schon einmal angemeldet hat, wird benachrichtigt.',
           edit: 'Veranstaltung bearbeiten',
           name: 'Name',
           namePlaceholder: 'z. B. Jahreshauptversammlung',

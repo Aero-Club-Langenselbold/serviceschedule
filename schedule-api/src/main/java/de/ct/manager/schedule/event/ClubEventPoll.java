@@ -71,6 +71,14 @@ public class ClubEventPoll extends AbstractTenantEntity {
     @Column(nullable = false)
     private int position;
 
+    /** The motion it decides on; chosen while it is a draft. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "motion_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private ClubEventMotion motion;
+
     @Column(length = QUESTION_LENGTH, nullable = false)
     private String question;
 

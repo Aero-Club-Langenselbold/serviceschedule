@@ -73,14 +73,29 @@ class EventAttendanceIntegrationTest extends AbstractEventIntegrationTest {
         Assertions.assertThat(attendees()).isEqualTo(1);
     }
 
+    /** "Wake up Sheeple": only for joining by oneself, not for being entered. */
+    @Test
+    void testJoiningEarnsATrophy() {
+        member("Ute", USER);
+        String id = running("LIST");
+        admin(HttpMethod.POST, "events/" + id + "/attendees", Map.of("participantId", "Ute"));
+        Assertions.assertThat(trophies()).isEmpty();
+        user(HttpMethod.POST, "events/" + id + "/join", null);
+        Assertions.assertThat(trophies()).containsExactly("EVENT_JOINED");
+    }
+
+    private List<String> trophies() {
+        return jdbcTemplate.queryForList("SELECT achievement_key FROM user_achievement", String.class);
+    }
+
     @Test
     void testJoiningOnlyWhileTheEventIsRunning() {
         member("Ute", USER);
-        String id = event("LIST", "publish");
+        String id = event("LIST");
         String code = code(id);
         expect(HttpStatus.CONFLICT, HttpMethod.POST, "events/join", UserRole.ROLE_USER, Map.of("code", code));
         expect(HttpStatus.CONFLICT, HttpMethod.POST, "events/" + id + "/join", UserRole.ROLE_USER, null);
-        expect(HttpStatus.NOT_FOUND, HttpMethod.POST, "events/" + event("LIST") + "/join", UserRole.ROLE_USER, null);
+        expect(HttpStatus.NOT_FOUND, HttpMethod.POST, "events/unknown/join", UserRole.ROLE_USER, null);
 
         admin(HttpMethod.POST, "events/" + id + "/start", null);
         Assertions.assertThat(user(HttpMethod.GET, "events/" + id, null).get("joinFromList").asBoolean()).isTrue();
@@ -219,7 +234,7 @@ class EventAttendanceIntegrationTest extends AbstractEventIntegrationTest {
     void testEnteringAndLeaving() {
         member("Ute", USER);
         member("Olaf", ADMIN);
-        String planned = event("CODE", "publish");
+        String planned = event("CODE");
         expect(HttpStatus.CONFLICT, HttpMethod.POST, "events/" + planned + "/attendees", UserRole.ROLE_ADMIN, Map.of("participantId", "Ute"));
         String id = running("CODE");
         String path = "events/" + id + "/attendees";
@@ -300,9 +315,8 @@ class EventAttendanceIntegrationTest extends AbstractEventIntegrationTest {
     void testTheSignals() throws Exception {
         member("Ute", USER);
         member("Max", "max@test.com");
-        String draft = event("LIST");
-        expect(HttpStatus.NOT_FOUND, HttpMethod.GET, "events/" + draft + "/stream", UserRole.ROLE_USER, null);
-        String id = event("LIST", "publish");
+        expect(HttpStatus.NOT_FOUND, HttpMethod.GET, "events/unknown/stream", UserRole.ROLE_USER, null);
+        String id = event("LIST");
         try (BufferedReader outside = stream(id, UserRole.ROLE_USER); BufferedReader manager = stream(id, UserRole.ROLE_ADMIN)) {
             admin(HttpMethod.POST, "events/" + id + "/start", null);
             Assertions.assertThat(next(outside)).isEqualTo("event:");
