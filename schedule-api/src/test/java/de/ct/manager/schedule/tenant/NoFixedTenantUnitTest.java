@@ -9,14 +9,14 @@ import java.util.stream.Stream;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-/** The first club is one like any other: nothing but the migrations that created it knows its id. */
+/** The first club is one like any other: nothing but the migrations that created it (and gave it its logo) knows its id. */
 class NoFixedTenantUnitTest {
 
     @Test
     void testTheIdOfTheFirstClubIsOnlyInItsMigrations() throws IOException {
         try (Stream<Path> files = Files.walk(Path.of("src/main"))) {
             List<String> found = files.filter(Files::isRegularFile).filter(NoFixedTenantUnitTest::namesTheClub)
-                    .map(file -> file.getFileName().toString()).filter(name -> !name.matches("V4\\.[0-3]__.*\\.sql")).toList();
+                    .map(file -> file.getFileName().toString()).filter(name -> !name.matches("V4\\.([0-3]|28)__.*\\.sql")).toList();
             Assertions.assertThat(found).isEmpty();
         }
     }

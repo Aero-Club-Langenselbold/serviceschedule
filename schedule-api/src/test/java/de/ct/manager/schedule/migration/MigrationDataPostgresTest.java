@@ -199,6 +199,22 @@ class MigrationDataPostgresTest {
         Assertions.assertThatThrownBy(() -> execute("UPDATE club_event SET status = 'DRAFT' WHERE id = 'new'")).hasMessageContaining("club_event_status_check");
     }
 
+    @Test
+    void testV4_28_theFirstClubGetsTheLogoItWasShownWith() throws Exception {
+        migrateWithData("4.28");
+        byte[] delivered = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../schedule-ui/assets/logo.png"));
+        Assertions.assertThat(query("SELECT logo_content_type || ':' || encode(sha256(logo), 'hex') || ':' || version FROM tenant_branding WHERE tenant_id = '" + TestTenant.ID + "'"))
+                .containsExactly("image/png:" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(delivered)) + ":1");
+    }
+
+    @Test
+    void testV4_28_keepsALogoUploadedBefore() throws Exception {
+        migrateWithData("4.27");
+        execute("UPDATE tenant_branding SET logo = '\\x01'::bytea, logo_content_type = 'image/jpeg' WHERE tenant_id = '" + TestTenant.ID + "'");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT logo_content_type || encode(logo, 'hex') FROM tenant_branding")).containsExactly("image/jpeg01");
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {
