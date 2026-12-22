@@ -33,6 +33,8 @@ Jeder darf jeden Mangel bearbeiten:
 
 Schreibe Fragen und Erkenntnisse als Kommentar dazu und trage verbrauchtes Material ein. {{t:maintenance.logbook.document}} legt gleich einen Eintrag im [Logbuch](help:maintenance/logbook) an, der mit dem Mangel verknüpft ist.
 
+Wird ein Mangel erledigt oder abgewiesen und steht er noch in keinem Logbucheintrag, entsteht einer von selbst: heute, als Reparatur, mit dem Titel des Mangels, deinem Kommentar dazu und dir als Durchführendem. Du kannst ihn danach im Logbuch ergänzen.
+
 ## Zuweisen, abweisen, abnehmen {#admin}
 
 Wartungs-Admins weisen Mängel zu, die Zugewiesenen werden [benachrichtigt](help:start/notifications). Mit {{t:maintenance.defect.reject}} schließen sie einen Mangel ohne Reparatur, dafür ist eine Begründung nötig. {{t:maintenance.defect.sign}} schließt einen erledigten oder abgewiesenen Mangel endgültig ab. Er ist dann gesperrt, bis die Abnahme zurückgenommen wird.

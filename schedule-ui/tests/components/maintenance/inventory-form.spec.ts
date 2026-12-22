@@ -49,7 +49,7 @@ it ('Saves a consumable for all equipment unless a category is chosen', async ()
   expect(categorySelect(wrapper).props('modelValue')).toBe(NO_SELECTION)
   // types only within a category
   expect(typeSelect(wrapper)).toBeUndefined()
-  expect(document.body.textContent).toContain('Without a category the consumable fits every aircraft, vehicle and equipment.')
+  expect(document.body.textContent).toContain('Without a kind of equipment the consumable fits every aircraft, vehicle and equipment.')
 
   setName('Reiniger')
   await submit()

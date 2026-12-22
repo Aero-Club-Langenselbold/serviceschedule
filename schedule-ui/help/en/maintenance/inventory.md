@@ -10,7 +10,7 @@ modules: INVENTORY
 
 ## Finding items {#find}
 
-Switch between consumables and spare parts, search by name or storage location and filter by category or type. {{t:maintenance.inventory.shortOnly}} shows what has to be reordered.
+Switch between consumables and spare parts, search by name or storage location and filter by kind of equipment or type. {{t:maintenance.inventory.shortOnly}} shows what has to be reordered.
 
 Items are kept by number or, where counting is not worth it, by fill level: enough, almost empty, empty.
 
@@ -30,7 +30,7 @@ The history of an item shows every change with date and person. For withdrawals 
 
 Maintenance administrators do this with {{t:maintenance.inventory.add}}.
 
-- **What it fits:** Spare parts belong to a category and, if needed, to certain types. Only fitting parts can be entered for an aircraft later. Consumables without a category fit everywhere.
+- **What it fits:** Spare parts belong to a kind of equipment (aircraft, vehicle, other equipment) and, if needed, to certain types. Only fitting parts can be entered for an aircraft later. Consumables without a kind of equipment fit everywhere.
 - {{t:maintenance.inventory.locations}}: Every storage location has its own stock. Material is taken from the first location that has any.
 - {{t:maintenance.inventory.minQuantity}}: Below this stock the item counts as low.
 - {{t:maintenance.inventory.masterData}}: supplier, phone, website, article number and price for the next order. All members see these details.

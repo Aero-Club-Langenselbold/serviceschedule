@@ -19,7 +19,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.logbook.LogbookEntry;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
+import de.ct.manager.schedule.logbook.LogbookKind;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
+import de.ct.manager.schedule.util.ClubClock;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectEventRepository.CommentCounts;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectDetail;
@@ -46,6 +51,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class MaintenanceDefectService {
 
+    private static final int MAX_LOGBOOK_SUMMARY = 200;
+
     private final MaintenanceDefectRepository defectRepository;
     private final MaintenanceDefectEventRepository eventRepository;
     private final MaintenanceTaskRepository taskRepository;
@@ -57,11 +64,13 @@ public class MaintenanceDefectService {
     private final MaintenanceMaterialService materialService;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
+    private final ModuleAccess modules;
+    private final ClubClock clock;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
-            MaintenanceAccess access, AchievementService achievements) {
+            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -73,6 +82,8 @@ public class MaintenanceDefectService {
         this.materialService = materialService;
         this.access = access;
         this.achievements = achievements;
+        this.modules = modules;
+        this.clock = clock;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -180,6 +191,9 @@ public class MaintenanceDefectService {
             }, actor, null, reason);
             log.info("User {} set defect {} to {}", currentUser.getUsername(), defect.getTitle(), status);
             awardStatusChange(previous, status, actor);
+            if (status.isClosed()) {
+                documentInLogbook(defect, actor, reason);
+            }
         } else if (reason != null) {
             log(defect, DefectEventAction.COMMENTED, actor, null, reason);
         }
@@ -287,6 +301,32 @@ public class MaintenanceDefectService {
     /** Records in the activity log that a logbook entry documents work on the defect (or no longer does); also for signed off defects. */
     public void logbookLinked(MaintenanceDefect defect, User actor, String summary, boolean linked) {
         log(defect, linked ? DefectEventAction.LOGBOOK_LINKED : DefectEventAction.LOGBOOK_UNLINKED, actor, null, summary);
+    }
+
+    /**
+     * A defect that is done or rejected is documented in the logbook of its aircraft, unless an entry already documents
+     * it (e.g. the one that reported it as done, or one of an earlier closing): today, kind repair, the title of the
+     * defect as summary, the comment of the closing (the reason of a rejection) as details, the user who closed it as creator and performer, linked
+     * to the defect. An ordinary entry, editable like any other. Without the module LOGBOOK nothing is written.
+     */
+    private void documentInLogbook(MaintenanceDefect defect, User actor, String comment) {
+        if (!modules.isActive(ClubModule.LOGBOOK) || logbookEntryRepository.existsByDefectsId(defect.getId())) {
+            return;
+        }
+        String summary = defect.getTitle();
+        LogbookEntry entry = new LogbookEntry();
+        entry.setAircraft(defect.getAircraft());
+        entry.setDate(clock.today());
+        entry.setKind(LogbookKind.REPAIR);
+        entry.setSummary(summary.length() <= MAX_LOGBOOK_SUMMARY ? summary : summary.substring(0, MAX_LOGBOOK_SUMMARY - 1) + "…");
+        entry.setDetails(comment);
+        entry.setCreatedBy(actor);
+        if (actor != null) {
+            entry.getPerformers().add(actor);
+        }
+        entry.getDefects().add(defect);
+        logbookEntryRepository.save(entry);
+        logbookLinked(defect, actor, entry.getSummary(), true);
     }
 
     /**

@@ -13,7 +13,7 @@ modules: LOGBOOK
 1. Tippe auf {{t:maintenance.logbook.add}} und wähle Flugzeug oder Gerät.
 2. Wähle Datum und Art: {{t:maintenance.logbook.kinds.REPAIR}} oder {{t:maintenance.logbook.kinds.MAINTENANCE}}. Das Datum darf nicht in der Zukunft liegen.
 3. Fasse unter {{t:maintenance.logbook.summary}} die Arbeit zusammen. In die Details gehört, was andere wissen sollten.
-4. Ergänze unter {{t:maintenance.logbook.performers}} alle, die mitgearbeitet haben. Du stehst schon drin.
+4. Trage unter {{t:maintenance.logbook.performers}} alle ein, die mitgearbeitet haben, auch dich selbst.
 5. Trage das verbrauchte Material ein. Stückzahlen werden aus dem [Inventar](help:maintenance/inventory) abgebucht.
 6. Verknüpfe Mängel, die damit behoben sind. {{t:maintenance.logbook.markDefectsDone}} meldet sie gleich als erledigt.
 7. Füge Fotos hinzu und speichere.

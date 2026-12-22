@@ -135,7 +135,7 @@ it ('Opens the form for a defect when coming from the defect book', async () => 
   await vi.waitFor(() => expect(document.body.querySelector('[data-logbook-defects]')?.textContent).toContain('Riss in der Haube'))
   expect(document.body.querySelector('[data-logbook-aircraft]')?.textContent).toContain('D-1234 · ASK 21')
   expect(document.body.querySelector('[data-logbook-kind]')?.textContent).toContain('Repair')
-  expect(document.body.querySelector('[data-logbook-performers]')?.textContent).toContain('testuser')
+  expect(document.body.querySelector('[data-logbook-performers]')?.textContent).not.toContain('testuser')
   // the defect is still open, so it can be reported as done right away
   expect(document.body.querySelector('[data-mark-defects-done]')).not.toBeNull()
   page.unmount()

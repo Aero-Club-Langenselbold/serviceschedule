@@ -27,6 +27,9 @@ public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, Stri
     @Query(value = "SELECT e" + FILTER, countQuery = "SELECT COUNT(e)" + FILTER)
     Page<LogbookEntry> search(String aircraftId, LogbookKind kind, LocalDate dateFrom, LocalDate dateTo, String defectId, Pageable pageable);
 
+    /** Whether an entry documents the defect. */
+    boolean existsByDefectsId(String defectId);
+
     /** The entry of a day of the winch book. */
     Optional<LogbookEntry> findByWinchDay(WinchDay winchDay);
 

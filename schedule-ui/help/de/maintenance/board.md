@@ -12,7 +12,7 @@ modules: MAINTENANCE
 
 Jeder Werkstattaufenthalt hat sein eigenes Board. Oben wählst du den Aufenthalt. {{t:maintenance.board.unscheduled}} sammelt Arbeiten, die nebenbei anfallen. Die Spalten zeigen, ob eine Aufgabe offen, in Arbeit oder erledigt ist.
 
-Haben Aufgaben eine [Kategorie](help:maintenance/templates#categories), erscheint die ganze Karte in der Farbe der Kategorie: heller Hintergrund, kräftiger Streifen links und die Kategorie als Abzeichen. So erkennst du auf einen Blick, was zusammengehört. Mit {{t:maintenance.taskCategories.field}} oben zeigst du nur die Aufgaben einer Kategorie oder die {{t:maintenance.taskCategories.without}}.
+Haben Aufgaben einen [Aufgabenbereich](help:maintenance/templates#categories), erscheint die ganze Karte in der Farbe des Bereichs: heller Hintergrund, kräftiger Streifen links und der Bereich als Abzeichen. So erkennst du auf einen Blick, was zusammengehört. Mit {{t:maintenance.taskCategories.field}} oben zeigst du nur die Aufgaben eines Bereichs oder die {{t:maintenance.taskCategories.without}}.
 
 ## Aufgabe bearbeiten {#work}
 
@@ -37,10 +37,10 @@ Wartungs-Admins prüfen erledigte Aufgaben und bestätigen sie mit {{t:maintenan
 
 ## Aufgabe anlegen {#create}
 
-Wartungs-Admins legen Aufgaben auf dem gewählten Board an. In der Checkliste steht ein Schritt pro Zeile. Unter {{t:maintenance.documents.title}} verlinkst du Anleitungen, zusätzlich zu denen der Vorlage. {{t:maintenance.task.defect}} verknüpft die Aufgabe mit einem Mangel desselben Flugzeugs oder Geräts. Unter {{t:maintenance.taskCategories.field}} ordnest du sie einer Kategorie zu, wenn du möchtest. {{t:maintenance.task.duplicate}} legt eine Kopie ohne Haken, Notizen und Material an, mit derselben Kategorie.
+Wartungs-Admins legen Aufgaben auf dem gewählten Board an. In der Checkliste steht ein Schritt pro Zeile. Unter {{t:maintenance.documents.title}} verlinkst du Anleitungen, zusätzlich zu denen der Vorlage. {{t:maintenance.task.defect}} verknüpft die Aufgabe mit einem Mangel desselben Flugzeugs oder Geräts. Unter {{t:maintenance.taskCategories.field}} ordnest du sie einem Aufgabenbereich zu, wenn du möchtest. {{t:maintenance.task.duplicate}} legt eine Kopie ohne Haken, Notizen und Material an, mit demselben Aufgabenbereich.
 
 ## Aus Vorlagen anlegen {#templates}
 
 {{t:maintenance.board.importTemplates}} zeigt alle [Vorlagen](help:maintenance/templates), die zum Flugzeug oder Gerät passen. Wähle die Arbeiten, die bei diesem Aufenthalt anfallen. Vorlagen, die schon auf dem Board sind, werden nicht doppelt angelegt.
 
-Die Vorlagen sind nach Kategorie gruppiert. Der Haken bei einer Kategorie wählt alle ihre Vorlagen auf einmal, so bekommt das Flugzeug oder Gerät zum Beispiel alle Arbeiten am Rumpf. Einzelne Vorlagen kannst du danach wieder abwählen. Die neuen Aufgaben übernehmen die Kategorie ihrer Vorlage.
+Die Vorlagen sind nach Aufgabenbereich gruppiert. Der Haken bei einem Bereich wählt alle ihre Vorlagen auf einmal, so bekommt das Flugzeug oder Gerät zum Beispiel alle Arbeiten am Rumpf. Einzelne Vorlagen kannst du danach wieder abwählen. Die neuen Aufgaben übernehmen den Aufgabenbereich ihrer Vorlage.

@@ -31,6 +31,7 @@ import de.ct.manager.schedule.util.AbstractIntegrationTest;
 @SuppressWarnings("null") // null warnings in assertions are false-positives
 @SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
 @Sql(statements = {
+    "DELETE FROM maintenance_logbook_defect", "DELETE FROM maintenance_logbook_performer", "DELETE FROM maintenance_logbook_entry",
     "DELETE FROM user_notification", "DELETE FROM maintenance_defect_event", "DELETE FROM maintenance_defect_assignee",
     "DELETE FROM maintenance_task", "DELETE FROM maintenance_defect", "DELETE FROM maintenance_aircraft",
     "DELETE FROM tenant_membership_permission"
@@ -150,7 +151,7 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(call(HttpMethod.POST, "maintenance/defects/" + defect + "/sign", USER, null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         JsonNode signed = json(call(HttpMethod.POST, "maintenance/defects/" + defect + "/sign", ADMIN, null));
         Assertions.assertThat(signed.at("/defect/signedBy/name").asText()).isEqualTo("admin@test.de");
-        Assertions.assertThat(actions(signed)).containsExactly("REPORTED", "STARTED", "DONE", "SIGNED");
+        Assertions.assertThat(actions(signed)).containsExactly("REPORTED", "STARTED", "DONE", "LOGBOOK_LINKED", "SIGNED");
         Assertions.assertThat(signed.at("/events/2/content").asText()).isEqualTo("Auspoliert");
 
         // signed off defects are locked
@@ -165,6 +166,44 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
         JsonNode reopened = json(setStatus(defect, USER, "OPEN", null));
         Assertions.assertThat(reopened.at("/defect/doneBy").isNull()).isTrue();
         Assertions.assertThat(actions(reopened)).endsWith("UNSIGNED", "REOPENED");
+    }
+
+    private JsonNode logbookOf(String defectId) throws Exception {
+        return json(call(HttpMethod.GET, "maintenance/logbook?defectId=" + defectId, USER, null)).get("content");
+    }
+
+    @Test
+    void testADoneOrRejectedDefectIsDocumentedInTheLogbookOnce() throws Exception {
+        String aircraft = createAircraft("ASK 21", "D-1234");
+        String done = report(aircraft, ADMIN, "Kratzer");
+        String rejected = report(aircraft, USER, "Reifen platt");
+
+        JsonNode finished = json(setStatus(done, USER, "DONE", null));
+        Assertions.assertThat(actions(finished)).endsWith("DONE", "LOGBOOK_LINKED");
+        JsonNode entries = logbookOf(done);
+        Assertions.assertThat(entries).hasSize(1);
+        JsonNode entry = entries.get(0);
+        Assertions.assertThat(entry.get("aircraftId").asText()).isEqualTo(aircraft);
+        Assertions.assertThat(entry.get("kind").asText()).isEqualTo("REPAIR");
+        Assertions.assertThat(entry.get("summary").asText()).isEqualTo("Kratzer");
+        Assertions.assertThat(entry.get("details").isNull()).isTrue();
+        Assertions.assertThat(entry.get("performers").findValuesAsString("id")).containsExactly(USER_ID);
+
+        // closed again after reopening: the entry of the first time documents it already
+        setStatus(done, USER, "OPEN", null);
+        setStatus(done, USER, "DONE", null);
+        Assertions.assertThat(logbookOf(done)).hasSize(1);
+
+        json(setStatus(rejected, ADMIN, "REJECTED", "Luftdruck war nur niedrig"));
+        JsonNode rejection = logbookOf(rejected).get(0);
+        Assertions.assertThat(rejection.get("summary").asText()).isEqualTo("Reifen platt");
+        Assertions.assertThat(rejection.get("details").asText()).isEqualTo("Luftdruck war nur niedrig");
+        Assertions.assertThat(rejection.get("performers").findValuesAsString("id")).containsExactly(ADMIN_ID);
+
+        // in progress is no closing
+        String started = report(aircraft, USER, "Haube klemmt");
+        setStatus(started, USER, "IN_PROGRESS", null);
+        Assertions.assertThat(logbookOf(started)).isEmpty();
     }
 
     @Test

@@ -117,7 +117,6 @@ const KINDS: LogbookKind[] = ['MAINTENANCE', 'REPAIR']
 
 const { t } = useI18n()
 const toast = useToast()
-const { user } = storeToRefs(useUserStore())
 const { uses } = useClubsStore()
 const { isDefectOpen, defectStatusLabel, groupedAircraftItems } = useMaintenance()
 const { uploadPhotos } = useLogbookPhotos()
@@ -211,8 +210,8 @@ watch(open, (isOpen) => {
     date: entry?.date ?? today,
     kind: entry?.kind ?? (props.defectId ? 'REPAIR' : 'MAINTENANCE'),
     summary: entry?.summary ?? '',
-    // the signed in user did the work, unless said otherwise
-    performerIds: entry ? entry.performers.map(person => person.id) : (user.value?.id ? [user.value.id] : []),
+    // nobody is preset: who did the work is chosen deliberately
+    performerIds: entry ? entry.performers.map(person => person.id) : [],
     defectIds: [],
     markDefectsDone: false
   }

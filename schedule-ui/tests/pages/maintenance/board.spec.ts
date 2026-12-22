@@ -151,7 +151,7 @@ it ('Chooses every template of a category at once', async () => {
   const groups = [...document.body.querySelectorAll('[data-template-group]')].slice(-2).map(element => element.getAttribute('data-template-group'))
   expect(groups).toEqual(['c1', 'none'])
   expect(group('c1').textContent).toContain('Rumpf')
-  expect(group('none').textContent).toContain('Without category')
+  expect(group('none').textContent).toContain('Without task area')
   // t2 (without category) is already on the board: nothing left to choose there
   expect((group('none').querySelector('[data-group-toggle]') as HTMLButtonElement).disabled).toBe(true)
 

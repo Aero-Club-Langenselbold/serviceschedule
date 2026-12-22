@@ -13,7 +13,7 @@ modules: LOGBOOK
 1. Tap {{t:maintenance.logbook.add}} and choose the aircraft or equipment.
 2. Choose the date and kind: {{t:maintenance.logbook.kinds.REPAIR}} or {{t:maintenance.logbook.kinds.MAINTENANCE}}. The date cannot be in the future.
 3. Sum up the work under {{t:maintenance.logbook.summary}}. The details are for what others should know.
-4. Add everybody who helped under {{t:maintenance.logbook.performers}}. You are already listed.
+4. Add everybody who did the work under {{t:maintenance.logbook.performers}}, yourself included.
 5. Enter the material used. Counted items are deducted from the [inventory](help:maintenance/inventory).
 6. Link the defects this has fixed. {{t:maintenance.logbook.markDefectsDone}} reports them as done right away.
 7. Add photos and save.

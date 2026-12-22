@@ -33,16 +33,22 @@ const type = (selector: string, value: string) => {
   element.value = value
   element.dispatchEvent(new Event('input'))
 }
+const performersOf = (wrapper: { findAllComponents: Function }) => (wrapper.findAllComponents({ name: 'USelectMenu' }) as any[])
+  .find(select => select.vm.$attrs['data-logbook-performers'] !== undefined)!
 const saveButton = () => document.body.querySelector('[data-save-logbook]') as HTMLButtonElement
 
-it ('Prefills today and the signed in user and needs a summary', async () => {
+it ('Prefills today but no performer and needs a summary and a performer', async () => {
   const wrapper = await mountForm({ aircraftId: 'a1' })
   expect(input('[data-logbook-date]').value).toBe(today())
   expect(input('[data-logbook-date]').max).toBe(today())
-  await vi.waitFor(() => expect(document.body.querySelector('[data-logbook-performers]')?.textContent).toContain('testuser'))
+  const performers = performersOf(wrapper)
+  expect(performers.props('modelValue')).toEqual([])
   expect(saveButton().disabled).toBe(true)
 
   type('[data-logbook-summary]', 'Reifen gewechselt')
+  await flushPromises()
+  expect(saveButton().disabled).toBe(true)
+  performers.vm.$emit('update:modelValue', ['1'])
   await vi.waitFor(() => expect(saveButton().disabled).toBe(false))
   saveButton().click()
   await vi.waitFor(() => expect(wrapper.emitted('saved')).toBeTruthy())
@@ -100,6 +106,7 @@ it ('Removes material lines and shows fill levels and deleted items as such', as
 it ('Uploads the chosen photos after saving', async () => {
   const wrapper = await mountForm({ aircraftId: 'a1' })
   type('[data-logbook-summary]', 'Mit Foto')
+  performersOf(wrapper).vm.$emit('update:modelValue', ['1'])
   const files = input('[data-photo-input]')
   Object.defineProperty(files, 'files', { value: [new File(['jpeg'], 'rad.jpg', { type: 'image/jpeg' })], configurable: true })
   files.dispatchEvent(new Event('change'))

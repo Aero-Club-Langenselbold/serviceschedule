@@ -33,6 +33,8 @@ Everybody may work on every defect:
 
 Add questions and findings as comments and enter the material used. {{t:maintenance.logbook.document}} starts an entry in the [logbook](help:maintenance/logbook) that is linked to the defect.
 
+When a defect is finished or rejected and no logbook entry documents it yet, one is created automatically: today, as a repair, with the title of the defect, your comment and you as the one who did the work. You can add to it in the logbook afterwards.
+
 ## Assigning, rejecting, accepting {#admin}
 
 Maintenance administrators assign defects, and those assigned are [notified](help:start/notifications). With {{t:maintenance.defect.reject}} they close a defect without a repair, which needs a reason. {{t:maintenance.defect.sign}} closes a finished or rejected defect for good. It is then locked until this is withdrawn.

@@ -58,7 +58,7 @@ Maintenance, defect book, logbook, checklists and winch book share them. [Create
 
 ### {{t:settings.club.moduleNames.MAINTENANCE}} {#maintenance}
 
-Describe recurring work as [templates](help:maintenance/templates#create), sort them into [categories](help:maintenance/templates#categories) such as fuselage or wings if you like, and plan the first visit in the [workshop schedule](help:maintenance/schedule#plan).
+Describe recurring work as [templates](help:maintenance/templates#create), sort them into [task areas](help:maintenance/templates#categories) such as fuselage or wings if you like, and plan the first visit in the [workshop schedule](help:maintenance/schedule#plan).
 
 ### {{t:settings.club.moduleNames.INVENTORY}} {#inventory}
 

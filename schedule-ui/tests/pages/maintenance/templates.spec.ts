@@ -26,7 +26,7 @@ it ('Shows the category of the templates and lets maintenance administrators kee
   expect(page.find('[data-category-chip="c1"]').text()).toMatch(/^Rumpf\s*· 1 template$/)
   expect(page.findAll('[data-template-group]').map(group => group.attributes('data-template-group'))).toEqual(['c1', 'none'])
   expect(page.find('[data-template-group="c1"]').text()).toContain('Rumpf reinigen')
-  expect(page.find('[data-template-group="none"]').text()).toContain('Without category')
+  expect(page.find('[data-template-group="none"]').text()).toContain('Without task area')
   expect(page.findAll('[data-task-category]')).toHaveLength(0)
 
   await page.find('[data-edit-categories]').trigger('click')
