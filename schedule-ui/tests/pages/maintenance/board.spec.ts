@@ -1,5 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import Board from '~/pages/maintenance/[id].vue'
 
 const mountBoard = async (username = 'testuser', route = '/maintenance/a1') => {
@@ -104,4 +105,77 @@ it ('Opens the copy of a duplicated task for editing right away', async () => {
   const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
   await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/tasks/k-copy' && call.options.method === 'PUT')).toBe(true))
   page.unmount()
+})
+
+it ('Shows the category of a card and filters the board by it', async () => {
+  const page = await mountBoard()
+  expect(page.find('li[data-task="k1"] [data-card-category]').text()).toBe('Rumpf')
+  expect(page.find('li[data-task="k2"] [data-card-category]').exists()).toBe(false)
+  // the whole card is drawn in shades of the colour of its category, cards without one stay plain
+  const card = page.find('li[data-task="k1"] [role="button"]')
+  expect(card.attributes('data-card-color')).toBe('BLUE')
+  expect(card.attributes('style')).toContain('--category-50: var(--color-blue-50)')
+  expect(card.classes()).toContain('bg-(--category-50)')
+  expect(page.find('li[data-task="k2"] [role="button"]').classes()).toContain('bg-default')
+  expect(page.find('[data-category-filter]').exists()).toBe(true)
+
+  const fuselage = await mountSuspended(Board, { route: '/maintenance/a1?category=c1', global: { stubs: { ConfirmationDialog: true, MaintenanceTaskDetail: true } } })
+  await vi.waitFor(() => expect(fuselage.html()).toContain('Reifen prüfen'))
+  expect(fuselage.find('li[data-task="k2"]').exists()).toBe(false)
+
+  const without = await mountSuspended(Board, { route: '/maintenance/a1?category=none', global: { stubs: { ConfirmationDialog: true, MaintenanceTaskDetail: true } } })
+  await vi.waitFor(() => expect(without.find('li[data-task="k2"]').exists()).toBe(true))
+  expect(without.find('li[data-task="k1"]').exists()).toBe(false)
+})
+
+it ('Hides the category filter while the club has no categories', async () => {
+  ;(globalThis as any).__taskCategories = []
+  try {
+    const page = await mountBoard()
+    await flushPromises()
+    expect(page.find('[data-category-filter]').exists()).toBe(false)
+  } finally {
+    delete (globalThis as any).__taskCategories
+  }
+})
+
+it ('Chooses every template of a category at once', async () => {
+  const page = await mountBoard('testmaintenanceadmin')
+  const button = page.findAll('button').find(candidate => candidate.text() === 'Create from templates')!
+  await button.trigger('click')
+
+  // (a dialog of an earlier test may still be in the document: take the last one)
+  const group = (id: string) => [...document.body.querySelectorAll(`[data-template-group="${id}"]`)].at(-1)!
+  await vi.waitFor(() => expect(document.body.querySelector('[data-template-group="c1"]')).not.toBeNull())
+  // in the order of the categories, the templates without one last
+  const groups = [...document.body.querySelectorAll('[data-template-group]')].slice(-2).map(element => element.getAttribute('data-template-group'))
+  expect(groups).toEqual(['c1', 'none'])
+  expect(group('c1').textContent).toContain('Rumpf')
+  expect(group('none').textContent).toContain('Without category')
+  // t2 (without category) is already on the board: nothing left to choose there
+  expect((group('none').querySelector('[data-group-toggle]') as HTMLButtonElement).disabled).toBe(true)
+
+  ;(group('c1').querySelector('[data-group-toggle]') as HTMLButtonElement).click()
+  const submit = [...document.body.querySelectorAll<HTMLButtonElement>('[data-import-submit]')].at(-1)!
+  await vi.waitFor(() => expect(submit.textContent).toContain('Create 1 task'))
+  expect(group('c1').textContent).toContain('1 of 1 selected')
+  page.unmount()
+})
+
+it ('Keeps the category of a task when it is edited', async () => {
+  const page = await mountBoard('testmaintenanceadmin', '/maintenance/a1?task=k1')
+  const task = { id: 'k1', aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
+    title: 'Reifen prüfen', description: null, templateDocuments: [], documents: [], level: 'BEGINNER', status: 'OPEN', durationMinutes: null, deadline: null,
+    fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null, checklist: [], notes: [], materials: [], history: [],
+    taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } }
+
+  page.findComponent({ name: 'MaintenanceTaskDetail' }).vm.$emit('edit', task)
+
+  const form = () => [...document.body.querySelectorAll<HTMLFormElement>('form#task-form')].at(-1)!
+  await vi.waitFor(() => expect(form().querySelector('[data-testid="task-category"]')?.textContent).toContain('Rumpf'))
+  form().requestSubmit()
+
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/tasks/k1' && call.options?.method === 'PUT')).toBe(true))
+  expect(calls.filter(call => call.url === '/maintenance/tasks/k1' && call.options?.method === 'PUT').at(-1)!.options.body.taskCategoryId).toBe('c1')
 })

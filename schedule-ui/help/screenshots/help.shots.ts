@@ -39,6 +39,7 @@ const SHOTS: Shot[] = [
   { name: 'users', path: '/users/list', role: 'admin', height: 620, width: 1280 },
   { name: 'maintenance', path: '/maintenance', role: 'admin', height: 520 },
   { name: 'board', path: '/maintenance/a1', role: 'user', height: 620 },
+  { name: 'templates', path: '/maintenance/templates', role: 'admin', height: 620 },
   { name: 'defects', path: '/maintenance/defects', role: 'user', height: 560 },
   { name: 'logbook', path: '/maintenance/logbook', role: 'user', height: 520 },
   { name: 'workshop', path: '/maintenance/schedule', role: 'admin', height: 520 },

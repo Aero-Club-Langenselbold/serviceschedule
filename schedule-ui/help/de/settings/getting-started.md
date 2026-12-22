@@ -58,7 +58,7 @@ Wartung, Mängelbuch, Logbuch, Checklisten und Windenbuch brauchen sie gemeinsam
 
 ### {{t:settings.club.moduleNames.MAINTENANCE}} {#maintenance}
 
-Beschreibe wiederkehrende Arbeiten als [Vorlagen](help:maintenance/templates#create) und plane im [Werkstattplan](help:maintenance/schedule#plan) den ersten Aufenthalt.
+Beschreibe wiederkehrende Arbeiten als [Vorlagen](help:maintenance/templates#create), ordne sie bei Bedarf [Kategorien](help:maintenance/templates#categories) wie Rumpf oder Tragflächen zu und plane im [Werkstattplan](help:maintenance/schedule#plan) den ersten Aufenthalt.
 
 ### {{t:settings.club.moduleNames.INVENTORY}} {#inventory}
 

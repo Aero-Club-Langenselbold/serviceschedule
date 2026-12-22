@@ -54,11 +54,13 @@ public class MaintenanceTaskService {
     private final MaintenanceAccess access;
     private final AchievementService achievements;
     private final ModuleAccess modules;
+    private final MaintenanceTaskCategoryService categoryService;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements,
-            ModuleAccess modules) {
+            ModuleAccess modules, MaintenanceTaskCategoryService categoryService) {
+        this.categoryService = categoryService;
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.aircraftService = aircraftService;
@@ -91,7 +93,8 @@ public class MaintenanceTaskService {
                     task.getStatus(), task.getDurationMinutes(), task.getDeadline(), task.getTemplate() != null, defectRef(task.getDefect()),
                     checklist == null ? 0 : checklist.getTotal(), checklist == null ? 0 : checklist.getDone(),
                     notes.getOrDefault(task.getId(), 0L),
-                    names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt());
+                    names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt(),
+                    MaintenanceTaskCategoryService.ref(task.getTaskCategory()));
         }).toList();
     }
 
@@ -138,6 +141,7 @@ public class MaintenanceTaskService {
         copy.setLevel(original.getLevel());
         copy.setDurationMinutes(original.getDurationMinutes());
         copy.setDeadline(original.getDeadline());
+        copy.setTaskCategory(original.getTaskCategory());
         replaceChecklist(copy, original.getChecklist().stream().map(MaintenanceTaskChecklistItem::getText).toList());
         copy.log(TaskHistoryAction.CREATED, actor);
         MaintenanceTask saved = taskRepository.save(copy);
@@ -353,6 +357,7 @@ public class MaintenanceTaskService {
         task.setDescription(template.getDescription());
         task.setLevel(template.getLevel());
         task.setDurationMinutes(template.getDurationMinutes());
+        task.setTaskCategory(template.getTaskCategory());
         replaceChecklist(task, template.getChecklist());
         task.log(TaskHistoryAction.CREATED, actor);
         return task;
@@ -387,6 +392,7 @@ public class MaintenanceTaskService {
         task.setDeadline(request.deadline());
         task.setWorkshopSlot(workshopService.resolve(task.getAircraft(), request.workshopId()));
         task.setDefect(resolveDefect(task, request.defectId()));
+        task.setTaskCategory(categoryService.resolve(request.taskCategoryId()));
         replaceChecklist(task, cleanChecklist(request.checklist()));
     }
 
@@ -537,6 +543,7 @@ public class MaintenanceTaskService {
                 materialService.responses(materials, names, currentUser, locked),
                 task.getHistory().stream()
                         .map(entry -> new HistoryResponse(entry.getId(), entry.getAction(), names.of(entry.getActor()), entry.getCreatedAt()))
-                        .toList());
+                        .toList(),
+                MaintenanceTaskCategoryService.ref(task.getTaskCategory()));
     }
 }

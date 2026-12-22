@@ -59,6 +59,14 @@ public class MaintenanceTask extends AbstractTenantEntity {
     @EqualsAndHashCode.Exclude
     private MaintenanceTemplate template;
 
+    /** Optional category of the task, e.g. "Rumpf". */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "task_category_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private MaintenanceTaskCategory taskCategory;
+
     /** Defect or finding the task resolves. */
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "defect_id", unique = true)

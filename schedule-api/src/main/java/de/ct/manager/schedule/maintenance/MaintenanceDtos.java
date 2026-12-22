@@ -106,7 +106,9 @@ public final class MaintenanceDtos {
             @NotNull EquipmentCategory category,
             /** … and of these types of it, empty = every type. */
             Set<@NotBlank @Size(max = 100) String> aircraftTypes,
-            List<@NotBlank @Size(max = 500) String> checklist) {
+            List<@NotBlank @Size(max = 500) String> checklist,
+            /** Optional category of the tasks created from it, null = none. */
+            @Size(max = 36) String taskCategoryId) {
     }
 
     public record TemplateResponse(
@@ -118,7 +120,24 @@ public final class MaintenanceDtos {
             Integer durationMinutes,
             EquipmentCategory category,
             List<String> aircraftTypes,
-            List<String> checklist) {
+            List<String> checklist,
+            TaskCategoryRef taskCategory) {
+    }
+
+    // --- task categories
+
+    public record TaskCategoryRef(String id, String name, TaskCategoryColor color) {
+    }
+
+    public record TaskCategoryRequest(@NotBlank @Size(max = 100) String name, TaskCategoryColor color) {
+    }
+
+    /** Every category exactly once, in the new order. */
+    public record TaskCategoryOrderRequest(@NotNull List<@NotBlank @Size(max = 36) String> ids) {
+    }
+
+    /** taskCount/templateCount: how many tasks and templates name it, they lose it when it is deleted. */
+    public record TaskCategoryResponse(String id, String name, TaskCategoryColor color, int position, long taskCount, long templateCount) {
     }
 
     // --- tasks
@@ -133,7 +152,9 @@ public final class MaintenanceDtos {
             String defectId,
             /** Workshop visit of the same aircraft, null for the board without period. */
             @Size(max = 36) String workshopId,
-            List<@NotBlank @Size(max = 500) String> checklist) {
+            List<@NotBlank @Size(max = 500) String> checklist,
+            /** Optional category, null = none. */
+            @Size(max = 36) String taskCategoryId) {
     }
 
     public record DefectRef(String id, String title, DefectStatus status) {
@@ -159,7 +180,8 @@ public final class MaintenanceDtos {
             Person doneBy,
             Instant doneAt,
             Person signedBy,
-            Instant signedAt) {
+            Instant signedAt,
+            TaskCategoryRef taskCategory) {
     }
 
     public record ChecklistItemResponse(String id, String text, boolean done, Person doneBy, Instant doneAt) {
@@ -198,7 +220,8 @@ public final class MaintenanceDtos {
             List<ChecklistItemResponse> checklist,
             List<NoteResponse> notes,
             List<MaterialUsageResponse> materials,
-            List<HistoryResponse> history) {
+            List<HistoryResponse> history,
+            TaskCategoryRef taskCategory) {
     }
 
     public record ChecklistToggleRequest(boolean done) {

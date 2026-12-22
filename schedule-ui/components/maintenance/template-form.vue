@@ -11,6 +11,9 @@
         <UFormField :label="$t('maintenance.level.name')">
           <URadioGroup v-model="form.level" orientation="horizontal" variant="table" :items="levelItems" />
         </UFormField>
+        <UFormField v-if="taskCategories.length" :label="$t('maintenance.taskCategories.field')" :help="$t('maintenance.taskCategories.templateHint')" class="sm:w-1/2 sm:pr-2">
+          <USelect v-model="taskCategoryId" :items="taskCategoryItems" class="w-full" data-testid="template-task-category" />
+        </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="$t('maintenance.templates.category')" required>
             <USelect v-model="category" :items="categoryItems" class="w-full" data-testid="template-category" />
@@ -46,16 +49,18 @@
 <script lang="ts" setup>
 import type { AircraftTypeOption, EquipmentCategory, TaskTemplate, TaskTemplateInput } from '~/types/maintenance'
 import type { DocumentDraft } from '~/composables/useMaintenance'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
-const props = defineProps<{ template?: TaskTemplate | null, aircraftTypes: AircraftTypeOption[] }>()
+const props = defineProps<{ template?: TaskTemplate | null, taskCategoryId?: string | null, aircraftTypes: AircraftTypeOption[] }>()
 const emit = defineEmits<{ saved: [template: TaskTemplate] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
 const { durationItems, levelItems, categoryItems } = useMaintenance()
+const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories()
 
-const empty = (): TaskTemplateInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [] })
+const empty = (): TaskTemplateInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [], taskCategoryId: null })
 const form = ref<TaskTemplateInput>(empty())
 const description = ref('')
 const documents = ref<DocumentDraft[]>([])
@@ -63,6 +68,10 @@ const documentsInvalid = computed(() => documents.value.some(isDocumentInvalid))
 const checklist = ref('')
 const createdTypes = ref<string[]>([])
 const saving = ref(false)
+const taskCategoryId = computed({
+  get: () => form.value.taskCategoryId ?? NO_SELECTION,
+  set: (id: string) => { form.value.taskCategoryId = id === NO_SELECTION ? null : id }
+})
 const duration = computed({
   get: () => toDuration(form.value.durationMinutes),
   set: (minutes: number) => { form.value.durationMinutes = fromDuration(minutes) }
@@ -87,7 +96,12 @@ const typeItems = computed(() => [...new Set([
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    form.value = props.template ? { ...props.template, aircraftTypes: [...props.template.aircraftTypes] } : empty()
+    if (props.template) {
+      const { id: _id, taskCategory, ...template } = props.template
+      form.value = { ...template, aircraftTypes: [...template.aircraftTypes], taskCategoryId: taskCategory?.id ?? null }
+    } else {
+      form.value = { ...empty(), taskCategoryId: props.taskCategoryId ?? null }
+    }
     description.value = props.template?.description ?? ''
     documents.value = toDocumentDrafts(props.template?.documents)
     checklist.value = (props.template?.checklist ?? []).join('\n')

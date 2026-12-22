@@ -188,7 +188,9 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("item", id("maintenance_inventory_item", tenantId));
         create(admin, "POST", "maintenance/inventory", ITEM.formatted(""));
         ids.put("otherItem", id("maintenance_inventory_item", tenantId, "id <> '" + ids.get("item") + "'"));
-        create(admin, "POST", "maintenance/templates", TEMPLATE);
+        create(admin, "POST", "maintenance/task-categories", "{\"name\":\"Rumpf\"}");
+        ids.put("taskCategory", id("maintenance_task_category", tenantId));
+        create(admin, "POST", "maintenance/templates", TEMPLATE.replace("}]}", "}],\"taskCategoryId\":\"" + ids.get("taskCategory") + "\"}"));
         ids.put("template", id("maintenance_template", tenantId));
         create(admin, "POST", "maintenance/workshop", SLOT.formatted(ids.get("aircraft")).replace("2027", "2028"));
         ids.put("slot", id("maintenance_workshop_slot", tenantId));

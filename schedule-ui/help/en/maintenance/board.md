@@ -12,6 +12,8 @@ modules: MAINTENANCE
 
 Every workshop visit has its own board. Choose the visit at the top. {{t:maintenance.board.unscheduled}} collects work done on the side. The columns show whether a task is open, in progress or done.
 
+If tasks have a [category](help:maintenance/templates#categories), the whole card is shown in the colour of the category: a light background, a strong strip on the left and the category as a badge. So you see at a glance what belongs together. With {{t:maintenance.taskCategories.field}} at the top you show only the tasks of one category or the ones {{t:maintenance.taskCategories.without}}.
+
 ## Working on a task {#work}
 
 Tap a card to open it.
@@ -35,8 +37,10 @@ Maintenance administrators check finished tasks and confirm them with {{t:mainte
 
 ## Creating a task {#create}
 
-Maintenance administrators create tasks on the chosen board. The checklist has one step per line. Under {{t:maintenance.documents.title}} you link instructions, in addition to the ones of the template. {{t:maintenance.task.defect}} links the task to a defect of the same aircraft or equipment. {{t:maintenance.task.duplicate}} creates a copy without ticks, notes and material.
+Maintenance administrators create tasks on the chosen board. The checklist has one step per line. Under {{t:maintenance.documents.title}} you link instructions, in addition to the ones of the template. {{t:maintenance.task.defect}} links the task to a defect of the same aircraft or equipment. Under {{t:maintenance.taskCategories.field}} you assign it to a category if you like. {{t:maintenance.task.duplicate}} creates a copy without ticks, notes and material, with the same category.
 
 ## Creating from templates {#templates}
 
 {{t:maintenance.board.importTemplates}} shows all [templates](help:maintenance/templates) that fit the aircraft or equipment. Choose the work to be done during this visit. Templates that are already on the board are not added twice.
+
+The templates are grouped by category. The tick at a category chooses all of its templates at once, so the aircraft or equipment gets, for example, all work on the fuselage. You can deselect single templates afterwards. The new tasks take over the category of their template.

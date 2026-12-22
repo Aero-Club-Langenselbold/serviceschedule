@@ -135,6 +135,26 @@ type DocumentLink = {
     url: string
 }
 
+/** The colours of task categories (TaskCategoryColor of the backend), drawn as shades of the Tailwind colour of the same name. */
+type TaskCategoryColor = 'BLUE' | 'ORANGE' | 'EMERALD' | 'VIOLET' | 'AMBER' | 'PINK' | 'CYAN' | 'RED' | 'LIME' | 'INDIGO' | 'FUCHSIA' | 'STONE'
+
+/** Category of tasks, e.g. "Rumpf"; kept by maintenance administrators. */
+type TaskCategory = {
+    id: string
+    name: string
+    color: TaskCategoryColor
+    position: number
+    /** How many tasks and templates name it, they lose it when it is deleted. */
+    taskCount: number
+    templateCount: number
+}
+
+type TaskCategoryRef = {
+    id: string
+    name: string
+    color: TaskCategoryColor
+}
+
 type TaskTemplate = {
     id: string
     title: string
@@ -147,9 +167,11 @@ type TaskTemplate = {
     /** … and of these types of it, empty means every type of the category. */
     aircraftTypes: string[]
     checklist: string[]
+    /** Optional category, the tasks created from the template take it over. */
+    taskCategory: TaskCategoryRef | null
 }
 
-type TaskTemplateInput = Omit<TaskTemplate, 'id'>
+type TaskTemplateInput = Omit<TaskTemplate, 'id' | 'taskCategory'> & { taskCategoryId: string | null }
 
 type TaskSummary = {
     id: string
@@ -172,6 +194,7 @@ type TaskSummary = {
     doneAt: string | null
     signedBy: Person | null
     signedAt: string | null
+    taskCategory: TaskCategoryRef | null
 }
 
 type ChecklistItem = {
@@ -221,6 +244,7 @@ type TaskInput = {
     defectId: string | null
     workshopId: string | null
     checklist: string[]
+    taskCategoryId: string | null
 }
 
 /** Entry of the defect book; belongs to an aircraft or other equipment, not to a workshop visit. */
@@ -347,6 +371,6 @@ export type {
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
-    DocumentLink, TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
+    DocumentLink, TaskCategory, TaskCategoryColor, TaskCategoryRef, TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail
 }

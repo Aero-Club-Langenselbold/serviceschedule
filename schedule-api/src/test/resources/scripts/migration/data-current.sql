@@ -105,3 +105,8 @@ INSERT INTO club_event_motion_mover (motion_id, position, participant_id, name) 
     ('motion-1', 0, (SELECT min(id) FROM participant), 'Muster, Eva'), ('motion-1', 1, NULL, 'Vorstand');
 INSERT INTO club_event_motion_file (id, version, motion_id, data) VALUES ('motion-file-1', 0, 'motion-1', '\x25504446');
 UPDATE club_event_poll SET motion_id = 'motion-1' WHERE id = 'poll-1';
+
+-- V4.30: a task category named by a template and a task
+INSERT INTO maintenance_task_category (id, version, name, position, color) VALUES ('tcat-1', 0, 'Rumpf', 0, 'ORANGE');
+UPDATE maintenance_template SET task_category_id = 'tcat-1' WHERE id = 'tpl-doc';
+UPDATE maintenance_task SET task_category_id = 'tcat-1' WHERE id = 'task-doc';

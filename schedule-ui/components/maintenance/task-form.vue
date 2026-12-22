@@ -14,6 +14,9 @@
         <UFormField :label="$t('maintenance.level.name')">
           <URadioGroup v-model="form.level" orientation="horizontal" variant="table" :items="levelItems" />
         </UFormField>
+        <UFormField v-if="taskCategories.length" :label="$t('maintenance.taskCategories.field')" class="sm:w-1/2 sm:pr-2">
+          <USelect v-model="taskCategoryId" :items="taskCategoryItems" class="w-full" data-testid="task-category" />
+        </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="$t('maintenance.duration.name')">
             <USelect v-model="duration" :items="durationItems" class="w-full" />
@@ -71,8 +74,9 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { durationItems, levelItems, formatPeriod } = useMaintenance()
+const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories()
 
-const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [] })
+const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [], taskCategoryId: null })
 const form = ref<TaskInput>(empty())
 const description = ref('')
 const documents = ref<DocumentDraft[]>([])
@@ -83,6 +87,10 @@ const saving = ref(false)
 const defectId = computed({
   get: () => form.value.defectId ?? NO_SELECTION,
   set: (id: string) => { form.value.defectId = id === NO_SELECTION ? null : id }
+})
+const taskCategoryId = computed({
+  get: () => form.value.taskCategoryId ?? NO_SELECTION,
+  set: (id: string) => { form.value.taskCategoryId = id === NO_SELECTION ? null : id }
 })
 const workshopId = computed({
   get: () => form.value.workshopId ?? NO_SELECTION,
@@ -103,7 +111,7 @@ watch(open, (isOpen) => {
   }
   const task = props.task
   if (task) {
-    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [] }
+    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [], taskCategoryId: task.taskCategory?.id ?? null }
   } else if (props.defect) {
     form.value = { ...empty(), title: props.defect.title, level: 'EXPERIENCED', defectId: props.defect.id }
   } else {

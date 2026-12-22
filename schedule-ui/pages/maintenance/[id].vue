@@ -35,6 +35,11 @@
         <span id="visit-label" class="shrink-0 text-sm text-muted">{{ $t('maintenance.board.visit') }}</span>
         <USelect v-model="visit" :items="visitItems" aria-labelledby="visit-label" class="w-full sm:w-80" data-visit-select />
       </div>
+      <!-- only with categories: the club may not use any -->
+      <div v-if="taskCategories.length" class="flex items-center gap-2">
+        <span id="category-label" class="shrink-0 text-sm text-muted">{{ $t('maintenance.taskCategories.field') }}</span>
+        <USelect v-model="categoryFilter" :items="categoryFilterItems" aria-labelledby="category-label" class="w-full sm:w-56" data-category-filter />
+      </div>
       <div class="flex flex-wrap items-center gap-2">
         <span class="mr-1 text-sm text-muted">{{ $t('maintenance.level.name') }}</span>
         <UButton
@@ -70,8 +75,9 @@
             <!-- a div instead of a button: Firefox does not start a drag on buttons -->
             <div
               role="button" tabindex="0"
-              class="flex min-h-26 w-full flex-col gap-2 rounded-lg border border-default bg-default p-3.5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
-              :class="task.signedAt ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'"
+              class="flex min-h-26 w-full flex-col gap-2 rounded-lg border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+              :class="[task.signedAt ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing', task.taskCategory ? CATEGORY_CARD : 'border-default bg-default hover:border-primary']"
+              :style="taskCategoryStyle(task.taskCategory)" :data-card-color="task.taskCategory?.color"
               :title="task.signedAt ? $t('maintenance.board.locked') : $t('maintenance.board.dragHint')"
               @click="openTask(task.id)" @keydown.enter.prevent="openTask(task.id)" @keydown.space.prevent="openTask(task.id)"
             >
@@ -81,6 +87,9 @@
                 <UBadge v-else :color="levelColor(task.level)" variant="outline" size="sm" class="shrink-0">{{ levelLabel(task.level) }}</UBadge>
               </span>
               <span v-if="task.description" class="line-clamp-2 text-sm text-muted">{{ task.description }}</span>
+              <span v-if="task.taskCategory" class="flex">
+                <MaintenanceTaskCategoryBadge :category="task.taskCategory" data-card-category />
+              </span>
               <span v-if="task.defect" class="flex min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
                 <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
                 <span class="truncate">{{ task.defect.title }}</span>
@@ -119,6 +128,9 @@
 <script lang="ts" setup>
 import type { Aircraft, Defect, SkillLevel, TaskDetail, TaskStatus, TaskSummary, WorkshopSlot } from '~/types/maintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
+
+// a card of a category: its lightest shade as background, a strip of the full colour on the left
+const CATEGORY_CARD = 'border-(--category-200) border-l-4 border-l-(--category-500) bg-(--category-50) hover:border-(--category-400) hover:border-l-(--category-500)'
 
 definePageMeta({
   help: 'maintenance/board',
@@ -191,7 +203,25 @@ const levelFilters = computed(() => [
   ...SKILL_LEVELS.map(value => ({ label: levelLabel(value), value }))
 ])
 const dotClass: Record<TaskStatus, string> = { OPEN: 'bg-(--ui-text-dimmed)', IN_PROGRESS: 'bg-warning', DONE: 'bg-success' }
-const column = (status: TaskStatus) => tasks.value.filter(task => task.status === status && (level.value === 'ALL' || task.level === level.value))
+const column = (status: TaskStatus) => tasks.value.filter(task => task.status === status && (level.value === 'ALL' || task.level === level.value) && matchesCategory(task))
+
+// --- categories of the tasks: filter in the URL (?category=<id>|none), all without it
+const { categories: taskCategories, load: loadCategories } = useTaskCategories()
+const ALL_CATEGORIES = 'ALL'
+const categoryFilter = computed({
+  get: () => {
+    const chosen = route.query.category
+    return typeof chosen === 'string' && (chosen === NO_SELECTION || taskCategories.value.some(category => category.id === chosen)) ? chosen : ALL_CATEGORIES
+  },
+  set: (value: string) => router.replace({ query: { ...route.query, category: value === ALL_CATEGORIES ? undefined : value } })
+})
+const categoryFilterItems = computed(() => [
+  { label: t('maintenance.taskCategories.all'), value: ALL_CATEGORIES },
+  ...taskCategories.value.map(category => ({ label: category.name, value: category.id })),
+  { label: t('maintenance.taskCategories.without'), value: NO_SELECTION }
+])
+const matchesCategory = (task: TaskSummary) => categoryFilter.value === ALL_CATEGORIES
+  || (categoryFilter.value === NO_SELECTION ? !task.taskCategory : task.taskCategory?.id === categoryFilter.value)
 
 const existingTemplateIds = computed(() => tasks.value.map(task => task.templateId).filter((id): id is string => !!id))
 
@@ -216,7 +246,8 @@ const fetchData = async () => {
   const [aircraftResult, visitResult, defectResult] = await Promise.all([
     useAPI<Aircraft>(`/maintenance/aircraft/${id}`, { method: 'GET' }),
     useAPI<WorkshopSlot[]>('/maintenance/workshop', { method: 'GET', query: { aircraftId: id } }),
-    uses('DEFECTS') ? useAPI<Defect[]>(`/maintenance/aircraft/${id}/defects`, { method: 'GET' }) : null
+    uses('DEFECTS') ? useAPI<Defect[]>(`/maintenance/aircraft/${id}/defects`, { method: 'GET' }) : null,
+    loadCategories()
   ])
   if (aircraftResult.error.value?.statusCode === 404) {
     return navigateTo('/maintenance')

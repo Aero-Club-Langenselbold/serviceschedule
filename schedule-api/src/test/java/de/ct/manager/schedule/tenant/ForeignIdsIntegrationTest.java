@@ -143,6 +143,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("DELETE /maintenance/defects/{id}/materials/{materialId}", null, "defect", "defectMaterial");
         path("PUT /maintenance/templates/{id}", TEMPLATE, "template");
         path("DELETE /maintenance/templates/{id}", null, "template");
+        path("PUT /maintenance/task-categories/{id}", "{\"name\":\"Neu\"}", "taskCategory");
+        path("DELETE /maintenance/task-categories/{id}", null, "taskCategory");
         path("PUT /maintenance/workshop/{id}", null, "slot");
         path("DELETE /maintenance/workshop/{id}", null, "slot");
         path("GET /maintenance/inventory/{id}/history", null, "item");
@@ -226,6 +228,11 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "POST", "maintenance/aircraft/<aircraft>/tasks", TASK.formatted(",\"defectId\":\">defect<\"") },
             new String[] { "POST", "maintenance/aircraft/<aircraft>/tasks", TASK.formatted(",\"workshopId\":\">slot<\"") },
             new String[] { "PUT", "maintenance/tasks/<task>", TASK.formatted(",\"defectId\":\">defect<\"") },
+            new String[] { "POST", "maintenance/aircraft/<aircraft>/tasks", TASK.formatted(",\"taskCategoryId\":\">taskCategory<\"") },
+            new String[] { "PUT", "maintenance/tasks/<task>", TASK.formatted(",\"taskCategoryId\":\">taskCategory<\"") },
+            new String[] { "POST", "maintenance/templates", TEMPLATE.replace("}]}", "}],\"taskCategoryId\":\">taskCategory<\"}") },
+            new String[] { "PUT", "maintenance/templates/<template>", TEMPLATE.replace("}]}", "}],\"taskCategoryId\":\">taskCategory<\"}") },
+            new String[] { "PUT", "maintenance/task-categories/order", "{\"ids\":[\">taskCategory<\"]}" },
             new String[] { "GET", "maintenance/aircraft/<aircraft>/tasks?workshopId=>slot<", null },
             new String[] { "POST", "maintenance/aircraft/<aircraft>/import-templates", "{\"templateIds\":[\">template<\"]}" },
             new String[] { "POST", "maintenance/aircraft/<aircraft>/import-templates", "{\"workshopId\":\">slot<\",\"templateIds\":[\"<template>\"]}" },

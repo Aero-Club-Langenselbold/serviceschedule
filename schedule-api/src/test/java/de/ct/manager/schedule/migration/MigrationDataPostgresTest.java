@@ -215,6 +215,17 @@ class MigrationDataPostgresTest {
         Assertions.assertThat(query("SELECT logo_content_type || encode(logo, 'hex') FROM tenant_branding")).containsExactly("image/jpeg01");
     }
 
+    @Test
+    void testV4_32_categoriesGetTheColoursInTheirOrder() throws Exception {
+        migrateWithData("4.31");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO maintenance_task_category (id, version, name, position) VALUES ('c0', 0, 'Rumpf', 0), ('c1', 0, 'Fahrwerk', 1), "
+                + "('c11', 0, 'Anhänger', 11), ('c13', 0, 'Leitwerk', 13)");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT id || ':' || color FROM maintenance_task_category ORDER BY position"))
+                .containsExactly("c0:BLUE", "c1:ORANGE", "c11:STONE", "c13:ORANGE");
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {

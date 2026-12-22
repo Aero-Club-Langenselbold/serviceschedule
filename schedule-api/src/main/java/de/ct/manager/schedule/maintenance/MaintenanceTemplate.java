@@ -15,6 +15,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.ToString;
@@ -48,6 +49,14 @@ public class MaintenanceTemplate extends AbstractTenantEntity {
     @ColumnDefault("'AIRCRAFT'")
     @Column(length = 20, nullable = false)
     private EquipmentCategory category = EquipmentCategory.AIRCRAFT;
+
+    /** Optional category of the tasks created from the template, e.g. "Rumpf"; the tasks take it over. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "task_category_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private MaintenanceTaskCategory taskCategory;
 
     /** Types of the category the template applies to, empty means every aircraft/equipment of the category. */
     @ElementCollection(fetch = FetchType.EAGER)

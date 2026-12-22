@@ -106,6 +106,10 @@ It needs `app.settingsEncryptionKey`. If that key is lost or changed, the admin 
 
 Administrators and holders of the right for the schedules close a generated plan with **Schließen** in the plan list. Everybody can still read and export it, but nobody can change it any more: no new generation, no changes of entries, days, day comments or availabilities, and it cannot be deleted. A service with dates in a closed plan cannot be deleted either. **Closing is final**, there is no button to open the plan again.
 
+## Task categories (maintenance)
+
+Maintenance administrators keep the categories of tasks (e.g. Rumpf, Tragflächen, Anhänger) at the top of **Wartung › Vorlagen** (**Aufgabenkategorien**, a row of categories with their number of templates; **Bearbeiten** opens the list to add, rename, put in order and delete). Every category has a colour (12 to choose from, a new category gets the one used least; the colour field in front of the name changes it): the board draws the whole card in shades of it (light background, strong strip on the left, badge). Below it the templates are grouped by category (the ones without last); the plus next to a category heading adds a template in that category. A category is optional on every task and template. Tasks created from a template, and copies of a task, take over its category. **Aus Vorlagen anlegen** on the board of an aircraft groups the templates by category, so one tick takes every template of a category for that aircraft. The board shows the category on the cards and filters by it (`?category=<id>`, `none` = without). Deleting a category keeps its tasks and templates, only without category. Existing tasks start without category (migration `V4.30`).
+
 ## Using the bug list
 
 Under **Bugs & Wünsche** every member reports bugs and feature requests:

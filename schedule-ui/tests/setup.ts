@@ -880,11 +880,33 @@ mockNuxtImport('useAPI', () => {
                 ] },
                 error: {}
             }
+        } else if (url.startsWith('/maintenance/task-categories')) {
+            // like the backend: every change answers the whole list and is kept (globalThis.__taskCategories replaces it)
+            type Category = { id: string, name: string, color: string, position: number, taskCount: number, templateCount: number }
+            const state = globalThis as any
+            state.__taskCategories ??= [
+                { id: 'c1', name: 'Rumpf', color: 'BLUE', position: 0, taskCount: 1, templateCount: 1 },
+                { id: 'c2', name: 'Tragflächen', color: 'ORANGE', position: 1, taskCount: 0, templateCount: 0 }
+            ]
+            const list: Category[] = state.__taskCategories
+            const keep = (next: Category[]) => ({ data: { value: (state.__taskCategories = next) }, error: {} })
+            const id = url.split('/')[3]
+            const method = options?.method ?? 'GET'
+            if (method === 'POST') {
+                return keep([...list, { id: 'c-new', name: options.body.name, color: options.body.color ?? 'EMERALD', position: list.length, taskCount: 0, templateCount: 0 }])
+            } else if (method === 'PUT' && id === 'order') {
+                return keep(options.body.ids.map((categoryId: string) => list.find(category => category.id === categoryId)!))
+            } else if (method === 'PUT') {
+                return keep(list.map(category => category.id === id ? { ...category, name: options.body.name, color: options.body.color ?? category.color } : category))
+            } else if (method === 'DELETE') {
+                return keep(list.filter(category => category.id !== id))
+            }
+            return { data: { value: list }, error: {} }
         } else if (url === '/maintenance/templates') {
             return {
                 data: { value: [
-                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', documents: [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'] },
-                    { id: 't2', title: 'Haube polieren', description: null, documents: [], level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [] }
+                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', documents: [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'], taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } },
+                    { id: 't2', title: 'Haube polieren', description: null, documents: [], level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [], taskCategory: null }
                 ] },
                 error: {}
             }
@@ -895,9 +917,9 @@ mockNuxtImport('useAPI', () => {
             if (options.query?.workshopId === 's0') {
                 return { data: { value: [{ id: 'k0', aircraftId: 'a1', workshopId: 's0', templateId: null, title: 'Reifen wechseln', status: 'DONE', description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null }] }, error: {} }
             }
-            const task = { aircraftId: 'a1', workshopId: 's1', templateId: null, description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null }
+            const task = { aircraftId: 'a1', workshopId: 's1', templateId: null, description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, taskCategory: null }
             return { data: { value: [
-                { ...task, id: 'k1', title: 'Reifen prüfen', status: 'OPEN' },
+                { ...task, id: 'k1', title: 'Reifen prüfen', status: 'OPEN', taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } },
                 { ...task, id: 'k2', title: 'Haube polieren', templateId: 't2', fromTemplate: true, status: 'DONE', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-10T10:00:00Z' }
             ] }, error: {} }
         } else if (/^\/maintenance\/tasks\/[^/]+$/.test(url) && options?.method === 'PUT') {

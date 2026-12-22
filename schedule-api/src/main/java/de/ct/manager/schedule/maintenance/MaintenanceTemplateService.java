@@ -20,10 +20,13 @@ public class MaintenanceTemplateService {
 
     private final MaintenanceTemplateRepository templateRepository;
     private final MaintenanceTaskRepository taskRepository;
+    private final MaintenanceTaskCategoryService categoryService;
 
-    public MaintenanceTemplateService(MaintenanceTemplateRepository templateRepository, MaintenanceTaskRepository taskRepository) {
+    public MaintenanceTemplateService(MaintenanceTemplateRepository templateRepository, MaintenanceTaskRepository taskRepository,
+            MaintenanceTaskCategoryService categoryService) {
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
+        this.categoryService = categoryService;
     }
 
     @Transactional(readOnly = true)
@@ -67,13 +70,14 @@ public class MaintenanceTemplateService {
         return templateRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Template"));
     }
 
-    private static void apply(MaintenanceTemplate template, TemplateRequest request) {
+    private void apply(MaintenanceTemplate template, TemplateRequest request) {
         template.setTitle(request.title().strip());
         template.setDescription(MaintenanceTaskService.blankToNull(request.description()));
         MaintenanceTaskService.replaceDocuments(template.getDocuments(), request.documents());
         template.setLevel(request.level());
         template.setDurationMinutes(request.durationMinutes());
         template.setCategory(request.category());
+        template.setTaskCategory(categoryService.resolve(request.taskCategoryId()));
 
         Set<String> types = request.aircraftTypes() == null ? Set.of()
                 : request.aircraftTypes().stream().map(String::strip).collect(Collectors.toSet());
@@ -86,6 +90,7 @@ public class MaintenanceTemplateService {
 
     private static TemplateResponse toResponse(MaintenanceTemplate template) {
         return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), MaintenanceTaskService.documents(template.getDocuments()), template.getLevel(),
-                template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()));
+                template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()),
+                MaintenanceTaskCategoryService.ref(template.getTaskCategory()));
     }
 }

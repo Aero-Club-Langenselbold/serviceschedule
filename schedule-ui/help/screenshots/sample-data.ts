@@ -20,7 +20,8 @@ const ENGLISH: [string, string][] = [
   ['Seil 1', 'Rope 1'], ['Seil 2', 'Rope 2'], ['Winde 1', 'Winch 1'], ['"Winde"', '"Winch"'], ['· Winde', '· Winch'],
   ['Am Seilende gespleißt', 'Spliced at the end of the rope'], ['Böiger Westwind', 'Gusty west wind'], ['Wurde der Rope break behoben?', 'Was the rope break fixed?'],
   ['Jahresnachprüfung', 'Annual inspection'], ['Lackierung', 'Painting'],
-  ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Bremsbeläge wechseln', 'Replace the brake pads'],
+  ['Rumpf waschen und wachsen', 'Wash and wax the fuselage'], ['Batterie laden', 'Charge the battery'], 
+  ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Rumpf', 'Fuselage'], ['Fahrwerk', 'Landing gear'], ['Leitwerk', 'Tail unit'], ['Bremsbeläge wechseln', 'Replace the brake pads'],
   ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
   ['Jahreshauptversammlung', 'Annual general meeting'], ['Vereinsheim', 'Clubhouse'], ['Sommerfest', 'Summer party'], ['1. Begrüßung', '1. Welcome'],
   ['2. Berichte', '2. Reports'], ['3. Entlastung', '3. Discharge'], ['4. Wahlen', '4. Elections'], ['Soll der Vorstand entlastet werden?', 'Shall the board be discharged?'],
@@ -126,8 +127,26 @@ const visits = () => [
 
 const task = (values: Record<string, unknown>) => ({
   aircraftId: 'a1', workshopId: 'v2', templateId: null, description: null, level: 'BEGINNER', status: 'OPEN', durationMinutes: 60, deadline: null, fromTemplate: true,
-  defect: null, checklistTotal: 3, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, ...values
+  defect: null, checklistTotal: 3, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, taskCategory: null, ...values
 })
+
+const taskCategories = () => [
+  { id: 'c1', color: 'BLUE', name: 'Rumpf', position: 0, taskCount: 1, templateCount: 2 },
+  { id: 'c2', color: 'ORANGE', name: 'Fahrwerk', position: 1, taskCount: 1, templateCount: 1 },
+  { id: 'c3', color: 'EMERALD', name: 'Leitwerk', position: 2, taskCount: 1, templateCount: 1 }
+]
+
+const template = (values: Record<string, unknown>) => ({
+  description: null, documents: [], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['1', '2'], taskCategory: null, ...values
+})
+
+const templates = () => [
+  template({ id: 'tp1', title: 'Haube polieren', taskCategory: { id: 'c1', color: 'BLUE', name: 'Rumpf' }, durationMinutes: 30, aircraftTypes: ['ASK 21'] }),
+  template({ id: 'tp2', title: 'Rumpf waschen und wachsen', taskCategory: { id: 'c1', color: 'BLUE', name: 'Rumpf' }, durationMinutes: 120, checklist: ['1', '2', '3'] }),
+  template({ id: 'tp3', title: 'Bremsbeläge wechseln', taskCategory: { id: 'c2', color: 'ORANGE', name: 'Fahrwerk' }, level: 'EXPERIENCED', durationMinutes: 180, checklist: ['1', '2', '3', '4'] }),
+  template({ id: 'tp4', title: 'Höhenruder-Anschlüsse schmieren', taskCategory: { id: 'c3', color: 'EMERALD', name: 'Leitwerk' } }),
+  template({ id: 'tp5', title: 'Batterie laden', category: 'OTHER', checklist: ['1'] })
+]
 
 const logbookEntry = (values: Record<string, unknown>) => ({
   version: 0, details: null, materials: [], defects: [], photos: [], createdBy: ANNA, createdAt: `${isoDay(-2)}T16:00:00Z`, updatedBy: null, updatedAt: null,
@@ -138,12 +157,14 @@ const logbookEntry = (values: Record<string, unknown>) => ({
 const answers = (): [RegExp, unknown][] => [
   [/\/maintenance\/workshop(\?|$)/, visits()],
   [/\/maintenance\/aircraft\/a1\/tasks/, [
-    task({ id: 't1', title: 'Haube polieren', checklistTotal: 2 }),
-    task({ id: 't2', title: 'Bremsbeläge wechseln', level: 'EXPERIENCED', status: 'IN_PROGRESS', durationMinutes: 180, checklistTotal: 4, checklistDone: 3, noteCount: 1 }),
-    task({ id: 't3', title: 'Höhenruder-Anschlüsse schmieren', status: 'DONE', checklistTotal: 2, checklistDone: 2, doneBy: BEN, doneAt: `${isoDay(-1)}T15:00:00Z`,
+    task({ id: 't1', title: 'Haube polieren', checklistTotal: 2, taskCategory: { id: 'c1', color: 'BLUE', name: 'Rumpf' } }),
+    task({ id: 't2', title: 'Bremsbeläge wechseln', taskCategory: { id: 'c2', color: 'ORANGE', name: 'Fahrwerk' }, level: 'EXPERIENCED', status: 'IN_PROGRESS', durationMinutes: 180, checklistTotal: 4, checklistDone: 3, noteCount: 1 }),
+    task({ id: 't3', title: 'Höhenruder-Anschlüsse schmieren', taskCategory: { id: 'c3', color: 'EMERALD', name: 'Leitwerk' }, status: 'DONE', checklistTotal: 2, checklistDone: 2, doneBy: BEN, doneAt: `${isoDay(-1)}T15:00:00Z`,
       signedBy: ANNA, signedAt: `${isoDay(0)}T09:00:00Z` })
   ]],
   [/\/maintenance\/aircraft\/a1\/defects/, []],
+  [/\/maintenance\/task-categories$/, taskCategories()],
+  [/\/maintenance\/templates$/, templates()],
   [/\/maintenance\/logbook\?/, { totalElements: 2, content: [
     logbookEntry({ id: 'l1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: isoDay(-2), kind: 'REPAIR', summary: 'Reifen Hauptrad gewechselt', performers: [ANNA, BEN],
       defects: [{ id: 'd3', title: 'Reifen platt', status: 'DONE' }] }),

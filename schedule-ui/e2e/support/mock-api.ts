@@ -1176,6 +1176,7 @@ export class MockApi {
 
     // maintenance: the defect book
     if (key === 'GET /maintenance/aircraft') return s.aircraft
+    if (key === 'GET /maintenance/task-categories') return (s as any).taskCategories ?? []
     if (key === 'GET /maintenance/aircraft/types') return s.aircraft.map((a: any) => ({ category: a.category, type: a.type }))
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))

@@ -11,6 +11,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <UBadge :color="statusColor(task.status)" variant="subtle">{{ statusLabel(task.status) }}</UBadge>
           <UBadge :color="levelColor(task.level)" variant="outline">{{ levelLabel(task.level) }}</UBadge>
+          <MaintenanceTaskCategoryBadge v-if="task.taskCategory" :category="task.taskCategory" size="md" data-detail-category />
           <UBadge v-if="task.fromTemplate" color="neutral" variant="outline" icon="i-lucide-copy">{{ $t('maintenance.task.fromTemplate') }}</UBadge>
           <div v-if="canManage" class="ml-auto flex gap-1">
             <UButton v-if="!locked" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.task.edit')" @click="emit('edit', task)" />
