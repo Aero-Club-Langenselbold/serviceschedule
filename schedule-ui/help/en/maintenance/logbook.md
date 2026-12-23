@@ -27,3 +27,14 @@ An entry can be edited and deleted by everybody who took part, whoever wrote it 
 Every day of the [winch book](help:operations/winch) has its own entry in the logbook of the winch. It is created automatically and can only be changed in the winch book. {{t:maintenance.logbook.openWinchDay}} leads there.
 
 The note {{t:maintenance.logbook.incompatibleMaterial}} means that parts which do not belong together were used for an incident. Please check this.
+
+## Changes and deletions {#changes}
+
+The application writes an entry of the kind {{t:maintenance.logbook.kinds.CHANGE}} into the logbook of the equipment by itself when
+
+- a checklist for the start or the end of operations is changed or deleted (changed items, approval required),
+- a started checklist of today is discarded because its checklist was deleted and created anew (with what was ticked already),
+- a defect is deleted (description, status, priority),
+- a maintenance task is deleted (description, status and its checklist).
+
+So it stays clear who changed what and when, even once the record itself is gone. Nobody can change or delete these entries. {{t:maintenance.logbook.kinds.CHANGE}} above the list shows only them.

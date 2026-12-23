@@ -204,8 +204,14 @@ const winchSettings = () => ({
 // by somebody else and an old entry whose material was deleted from the inventory.
 const logbookEntries = () => {
     const base = { version: 0, details: null, materials: [], defects: [], photos: [], createdAt: '2026-11-20T10:00:00Z', updatedBy: null, updatedAt: null, editable: false, deletable: false,
-        incompatibleMaterial: false }
-    return [
+        incompatibleMaterial: false, change: null }
+    // a record of a deleted checklist, only while a test sets globalThis.__logbookChange
+    const change = (globalThis as any).__logbookChange
+        ? [{ ...base, id: 'lb-change', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-11-21', kind: 'CHANGE', summary: 'START',
+            performers: [{ id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' },
+            change: { action: 'CHECKLIST_DELETED', lines: [{ field: 'item', before: 'Haube prüfen', after: null }] } }]
+        : []
+    return [...change,
         { ...base, id: 'lb1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', date: '2026-11-20', kind: 'REPAIR', summary: 'Haube geklebt', details: 'Mit Acrifix, 24 h aushärten lassen',
           performers: [{ id: '1', name: 'testuser' }], createdBy: { id: '1', name: 'testuser' }, version: 2,
           materials: [{ id: 'm1', itemId: 'i1', name: 'Politur', unit: 'Dosen', counting: 'COUNT', quantity: 1 }],

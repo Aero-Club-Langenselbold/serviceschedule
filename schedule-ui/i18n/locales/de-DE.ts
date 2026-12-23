@@ -1678,7 +1678,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Flugzeug/Gerät',
           allKinds: 'Alle',
           kind: 'Art',
-          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung', WINCH_BOOK: 'Windenbuch' },
+          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung', WINCH_BOOK: 'Windenbuch', CHANGE: 'Änderung' },
           date: 'Datum',
           futureDate: 'Einträge können nicht in der Zukunft liegen.',
           summary: 'Was wurde gemacht?',
@@ -1716,7 +1716,28 @@ export default defineI18nLocale(async locale => {
           incompatibleMaterial: 'Unpassendes Material',
           incompatibleMaterialHint: 'Bei einem Vorfall wurde Material verbraucht, das nicht zueinander passt (verschiedene Verbundmaterialien). Bitte prüfen.',
           openWinchDay: 'Im Windenbuch öffnen',
-          document: 'Im Logbuch dokumentieren'
+          document: 'Im Logbuch dokumentieren',
+          changes: {
+            hint: 'Diesen Eintrag hat die Anwendung geschrieben, als etwas an diesem Gerät geändert oder gelöscht wurde. Er kann nicht geändert werden.',
+            changed: 'Änderungen',
+            lost: 'Was es war',
+            unchecked: 'Nicht abgehakt',
+            done: 'Erledigt',
+            actions: {
+              CHECKLIST_CHANGED: 'Checkliste {name} geändert',
+              CHECKLIST_DELETED: 'Checkliste {name} gelöscht',
+              CHECKLIST_DISCARDED: 'Begonnene Checkliste {name} verworfen',
+              DEFECT_DELETED: 'Mangel gelöscht: {name}',
+              TASK_DELETED: 'Aufgabe gelöscht: {name}'
+            },
+            fields: {
+              item: 'Punkt',
+              approvalRequired: 'Freigabe nötig',
+              description: 'Beschreibung',
+              status: 'Status',
+              priority: 'Priorität'
+            }
+          }
         },
         schedule: {
           title: 'Werkstattplan',

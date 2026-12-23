@@ -77,6 +77,12 @@ public final class LogbookDtos {
             /** Written by the winch book: the day (= date) is changed there, the entry follows it. */
             boolean winchBook,
             /** Written by the winch book: an incident of the day used material that does not work together. */
-            boolean incompatibleMaterial) {
+            boolean incompatibleMaterial,
+            /** Entries of the kind CHANGE: what happened to the record (the summary is its subject); null otherwise. */
+            ChangeResponse change) {
+    }
+
+    /** A record of a change: the action and its lines, both translated by the UI. */
+    public record ChangeResponse(LogbookChangeAction action, List<LogbookChanges.Line> lines) {
     }
 }

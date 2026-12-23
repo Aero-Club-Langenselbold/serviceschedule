@@ -33,6 +33,8 @@ import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.ChecklistCou
 import de.ct.manager.schedule.maintenance.MaintenanceTaskRepository.NoteCounts;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.ModuleAccess;
+import de.ct.manager.schedule.logbook.LogbookChangeAction;
+import de.ct.manager.schedule.logbook.LogbookChanges;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -55,12 +57,14 @@ public class MaintenanceTaskService {
     private final AchievementService achievements;
     private final ModuleAccess modules;
     private final MaintenanceTaskCategoryService categoryService;
+    private final LogbookChanges logbookChanges;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements,
-            ModuleAccess modules, MaintenanceTaskCategoryService categoryService) {
+            ModuleAccess modules, MaintenanceTaskCategoryService categoryService, LogbookChanges logbookChanges) {
         this.categoryService = categoryService;
+        this.logbookChanges = logbookChanges;
         this.taskRepository = taskRepository;
         this.defectRepository = defectRepository;
         this.aircraftService = aircraftService;
@@ -167,7 +171,16 @@ public class MaintenanceTaskService {
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceTask task = find(id);
-        materialService.removeAll(Target.of(task), access.currentUser(currentUser));
+        User actor = access.currentUser(currentUser);
+        // the task, its checklist and history go: what it was stays in the logbook of the aircraft
+        List<LogbookChanges.Line> lines = new ArrayList<>();
+        if (task.getDescription() != null && !task.getDescription().isBlank()) {
+            lines.add(LogbookChanges.Line.removed(LogbookChanges.DESCRIPTION, task.getDescription()));
+        }
+        lines.add(LogbookChanges.Line.removed(LogbookChanges.STATUS, task.getStatus().name()));
+        task.getChecklist().forEach(item -> lines.add(new LogbookChanges.Line(LogbookChanges.ITEM, item.getText(), item.isDone() ? "DONE" : null)));
+        logbookChanges.record(task.getAircraft(), LogbookChangeAction.TASK_DELETED, task.getTitle(), lines, actor);
+        materialService.removeAll(Target.of(task), actor);
         taskRepository.delete(task);
         log.info("User {} deleted task {}", currentUser.getUsername(), task.getTitle());
     }

@@ -45,6 +45,25 @@ it ('Shows a day of the winch book read only and opens it in the winch book', as
   expect(page.find('[data-kind-filter="WINCH_BOOK"]').text()).toBe('Winch book')
 })
 
+it ('Shows a record of a change read only, with what the record was', async () => {
+  (globalThis as any).__logbookChange = true
+  try {
+    const page = await mountLogbook('/maintenance/logbook?entry=lb-change', 'testmaintenanceadmin')
+    expect(page.find('[data-entry="lb-change"]').text()).toContain('Checklist Start of operations deleted')
+    expect(page.find('[data-entry="lb-change"]').text()).toContain('Change')
+    await vi.waitFor(() => expect(document.querySelector('[data-logbook-detail]')).not.toBeNull())
+    const detail = document.querySelector('[data-logbook-detail]')!
+    expect(detail.querySelector('[data-change-entry]')!.textContent).toContain('cannot be changed')
+    expect(detail.querySelector('[data-entry-change]')!.textContent).toContain('What it was')
+    expect(detail.querySelector('[data-change-line="item"]')!.textContent).toContain('Haube prüfen')
+    expect(detail.querySelector('[data-edit-entry]')).toBeNull()
+    expect(detail.querySelector('[data-add-photo]')).toBeNull()
+    expect(page.find('[data-kind-filter="CHANGE"]').text()).toBe('Change')
+  } finally {
+    delete (globalThis as any).__logbookChange
+  }
+})
+
 it ('Marks days of the winch book whose incidents used material that does not work together', async () => {
   const page = await mountLogbook('/maintenance/logbook?entry=lb-winch')
   expect(page.find('[data-entry="lb-winch"] [data-incompatible-material]').text()).toBe('Mismatched material')

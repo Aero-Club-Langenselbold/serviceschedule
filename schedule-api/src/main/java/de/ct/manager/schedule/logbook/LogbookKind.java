@@ -4,5 +4,10 @@ package de.ct.manager.schedule.logbook;
 public enum LogbookKind {
     REPAIR, MAINTENANCE,
     /** A day of the winch book, written by the winch book only (see {@link LogbookEntry#getWinchDay()}). */
-    WINCH_BOOK
+    WINCH_BOOK,
+    /**
+     * A record of the equipment that was changed or deleted, written by the application only (see {@link LogbookChanges}):
+     * what was there is kept in the logbook, even once the record is gone.
+     */
+    CHANGE
 }

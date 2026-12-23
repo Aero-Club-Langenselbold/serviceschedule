@@ -36,8 +36,9 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
 /**
- * An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day, or a day of the
- * winch book (written and kept up to date by the winch book, see {@link #winchDay}).
+ * An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day, a day of the
+ * winch book (written and kept up to date by the winch book, see {@link #winchDay}) or a record of the equipment that
+ * was changed or deleted (written by {@link LogbookChanges}).
  */
 @Entity
 @Table(name = "maintenance_logbook_entry")
@@ -102,6 +103,18 @@ public class LogbookEntry extends AbstractTenantEntity {
     @Column(name = "incompatible_material", nullable = false)
     private boolean incompatibleMaterial;
 
+    /** Entries of the kind {@link LogbookKind#CHANGE}: what happened; null for every other entry. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "change_action", length = 30)
+    private LogbookChangeAction changeAction;
+
+    /**
+     * Entries of the kind {@link LogbookKind#CHANGE}: the lines of the change as JSON (a list of
+     * {@link LogbookChanges.Line}), written and read by {@link LogbookChanges} only.
+     */
+    @Column(name = "change_lines", columnDefinition = "TEXT")
+    private String changeLines;
+
     /** The people who did the work. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "maintenance_logbook_performer",
@@ -137,5 +150,10 @@ public class LogbookEntry extends AbstractTenantEntity {
     /** Written by the winch book, not in the logbook. */
     public boolean isFromWinchBook() {
         return winchDay != null;
+    }
+
+    /** Written by the application when a record of the equipment was changed or deleted; nobody changes it. */
+    public boolean isChangeRecord() {
+        return kind == LogbookKind.CHANGE;
     }
 }

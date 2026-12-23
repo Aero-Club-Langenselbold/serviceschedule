@@ -22,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.logbook.LogbookChangeAction;
+import de.ct.manager.schedule.logbook.LogbookChanges;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
@@ -74,11 +76,12 @@ public class OperationsChecklistService {
     private final MaintenanceAccess access;
     private final ClubClock clock;
     private final AchievementService achievements;
+    private final LogbookChanges logbookChanges;
 
     public OperationsChecklistService(OperationsChecklistTemplateRepository templateRepository, OperationsChecklistRepository checklistRepository,
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
-            MaintenanceAccess access, ClubClock clock, AchievementService achievements) {
+            MaintenanceAccess access, ClubClock clock, AchievementService achievements, LogbookChanges logbookChanges) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -89,6 +92,7 @@ public class OperationsChecklistService {
         this.access = access;
         this.clock = clock;
         this.achievements = achievements;
+        this.logbookChanges = logbookChanges;
     }
 
     /** The day of the club, see {@link ClubClock}. */
@@ -153,12 +157,22 @@ public class OperationsChecklistService {
         if (items.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A checklist needs at least one item");
         }
-        OperationsChecklistTemplate template = templateRepository.findByAircraftAndKind(aircraft, kind).orElseGet(() -> {
+        Optional<OperationsChecklistTemplate> existing = templateRepository.findByAircraftAndKind(aircraft, kind);
+        OperationsChecklistTemplate template = existing.orElseGet(() -> {
             OperationsChecklistTemplate created = new OperationsChecklistTemplate();
             created.setAircraft(aircraft);
             created.setKind(kind);
             return created;
         });
+        // a changed checklist is recorded in the logbook of the aircraft (a new one is not)
+        List<LogbookChanges.Line> changes = new ArrayList<>();
+        if (existing.isPresent()) {
+            changes.addAll(LogbookChanges.itemChanges(List.copyOf(template.getItems()), items));
+            if (request.approvalRequired() != null && request.approvalRequired() != template.isApprovalRequired()) {
+                changes.add(new LogbookChanges.Line(LogbookChanges.APPROVAL_REQUIRED, String.valueOf(template.isApprovalRequired()),
+                        String.valueOf(request.approvalRequired())));
+            }
+        }
         template.getItems().clear();
         template.getItems().addAll(items);
         if (request.approvalRequired() != null) {
@@ -166,6 +180,9 @@ public class OperationsChecklistService {
         }
         template.setUpdatedAt(Instant.now());
         OperationsChecklistTemplate saved = templateRepository.save(template);
+        if (!changes.isEmpty()) {
+            logbookChanges.record(aircraft, LogbookChangeAction.CHECKLIST_CHANGED, kind.name(), changes, access.currentUser(currentUser));
+        }
         log.info("User {} saved the {} checklist of {}", currentUser.getUsername(), kind, aircraft.getRegistration());
         return toTemplate(saved);
     }
@@ -205,6 +222,9 @@ public class OperationsChecklistService {
         MaintenanceAircraft aircraft = aircraftService.find(aircraftId);
         OperationsChecklistTemplate template = templateRepository.findByAircraftAndKind(aircraft, kind)
                 .orElseThrow(() -> MaintenanceAccess.notFound("Checklist template"));
+        logbookChanges.record(aircraft, LogbookChangeAction.CHECKLIST_DELETED, kind.name(),
+                template.getItems().stream().map(text -> LogbookChanges.Line.removed(LogbookChanges.ITEM, text)).toList(),
+                access.currentUser(currentUser));
         templateRepository.delete(template);
         log.info("User {} deleted the {} checklist of {}", currentUser.getUsername(), kind, aircraft.getRegistration());
     }
@@ -240,6 +260,13 @@ public class OperationsChecklistService {
             if (!isOutdated(found, template)) {
                 return true;
             }
+            // what was checked so far stays in the logbook
+            logbookChanges.record(aircraft, LogbookChangeAction.CHECKLIST_DISCARDED, kind.name(),
+                    itemRepository.findAllByChecklistOrderByPosition(found).stream()
+                            .map(item -> new LogbookChanges.Line(LogbookChanges.ITEM, item.getText(),
+                                    item.getResult() == null ? null : item.getResult().name()))
+                            .toList(),
+                    access.currentUser(currentUser));
             checklistRepository.delete(found);
             checklistRepository.flush();
             log.info("User {} opened the outdated {} checklist of {} on {}, it was discarded", currentUser.getUsername(), kind,

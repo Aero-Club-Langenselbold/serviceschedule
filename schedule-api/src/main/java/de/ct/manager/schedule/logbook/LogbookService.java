@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.logbook.LogbookDtos.ChangeResponse;
 import de.ct.manager.schedule.logbook.LogbookDtos.LinkedDefect;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryRequest;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryResponse;
@@ -235,6 +236,9 @@ public class LogbookService {
         if (request.kind() == LogbookKind.WINCH_BOOK) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Entries of the winch book are written in the winch book");
         }
+        if (request.kind() == LogbookKind.CHANGE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Records of changes are written by the application");
+        }
         entry.setAircraft(aircraft);
         entry.setDate(request.date());
         entry.setKind(request.kind());
@@ -369,15 +373,21 @@ public class LogbookService {
         return entryRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Logbook entry"));
     }
 
-    /** The creator, the people who did the work and maintenance administrators; nobody changes a day of the winch book here. */
+    /**
+     * The creator, the people who did the work and maintenance administrators; nobody changes a day of the winch book
+     * here, nor a record of a change.
+     */
     private boolean isEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
-        return !entry.isFromWinchBook() && (access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
+        return !entry.isFromWinchBook() && !entry.isChangeRecord() && (access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
                 || entry.getPerformers().stream().anyMatch(user -> MaintenanceAccess.isSameUser(user, currentUser)));
     }
 
     private void requireEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
         if (entry.isFromWinchBook()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The entry follows the winch book, change the day there");
+        }
+        if (entry.isChangeRecord()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A record of a change is kept as it was written");
         }
         if (!isEditable(entry, currentUser)) {
             throw new AccessDeniedException("Only the creator, the people who did the work and maintenance administrators change an entry");
@@ -426,7 +436,8 @@ public class LogbookService {
         return new LogbookEntryResponse(entry.getId(), entry.getVersion(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(),
                 entry.getDate(), entry.getKind(), entry.getSummary(), entry.getDetails(), performers, materials, defects, photoResponses,
                 names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable,
-                entry.isFromWinchBook(), entry.isIncompatibleMaterial());
+                entry.isFromWinchBook(), entry.isIncompatibleMaterial(),
+                entry.isChangeRecord() ? new ChangeResponse(entry.getChangeAction(), LogbookChanges.lines(entry)) : null);
     }
 
     private static Set<String> ids(Collection<? extends AbstractPersistentEntity> entities) {

@@ -246,6 +246,36 @@ class ServiceIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    @Sql(scripts = {"classpath:scripts/test-services.sql", "classpath:scripts/test-participants.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = {"INSERT INTO participant_service (participant_id, service_id, min_assignments, max_assignments) VALUES ('4711', '5111', 2, 5), ('4712', '5111', 0, 0), ('4712', '5112', 1, NULL)"},
+        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @Sql(statements = {"DELETE FROM participant_service", "DELETE FROM service_settings", "DELETE FROM service", "DELETE FROM participant"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testSavingAServiceKeepsTheMembersWhoHaveIt() throws Exception {
+        HttpEntity<String> entity = new HttpEntity<>(null, createHeadersWithToken(UserRole.ROLE_ADMIN));
+        Service service = restTemplate.exchange(createURLWithPort("service/") + "fetch/5111", HttpMethod.GET, entity,
+            new ParameterizedTypeReference<Service>() {}).getBody();
+
+        // as the service form does: a changed range, sent without the members (not part of the JSON)
+        service.setSettings(java.util.Set.of(settings("03-15", "10-31")));
+        entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        ResponseEntity<Service> response = restTemplate.exchange(
+            createURLWithPort("service/") + "save", HttpMethod.POST, entity, new ParameterizedTypeReference<Service>() {});
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // and once more, with the id of the saved range
+        service = response.getBody();
+        service.getSettings().forEach(settings -> settings.setRangeTo("11-15"));
+        entity = new HttpEntity<>(objectMapper.writeValueAsString(service), createHeadersWithToken(UserRole.ROLE_ADMIN));
+        Assertions.assertThat(restTemplate.exchange(createURLWithPort("service/") + "save", HttpMethod.POST, entity, String.class)
+            .getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Assertions.assertThat(jdbcTemplate.queryForList(
+            "SELECT participant_id || '/' || service_id || '/' || min_assignments || '/' || COALESCE(CAST(max_assignments AS VARCHAR), '-') FROM participant_service",
+            String.class)).containsExactlyInAnyOrder("4711/5111/2/5", "4712/5111/0/0", "4712/5112/1/-");
+    }
+
     private static ServiceSettings settings(String from, String to) {
         ServiceSettings settings = new ServiceSettings();
         settings.setRangeFrom(from);

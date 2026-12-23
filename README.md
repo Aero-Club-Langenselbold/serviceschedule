@@ -114,6 +114,17 @@ Maintenance administrators keep the task areas (**Aufgabenbereiche**, e.g. Rumpf
 
 When a defect is set to done or rejected in the defect book, the logbook of its aircraft or equipment gets an entry linked to it (today, kind **Reparatur**, the title of the defect as summary, the comment of the closing, e.g. the reason of a rejection, as details, the member who closed it as performer), unless an entry already documents the defect (e.g. the one that reported it as done). Closing it again after reopening writes no second entry. It is an ordinary entry, editable and deletable like any other; without the module Logbuch nothing is written. New entries written by hand start without performer.
 
+## Changes and deletions in the logbook
+
+Some records of an aircraft or equipment leave an entry of the kind **Änderung** in its logbook when they change or go, so nothing disappears without a trace (written by the application, today, the member who did it as performer; read only for everybody, also administrators; without the module Logbuch nothing is written):
+
+- a checklist of the operations (Betriebsbeginn/Betriebsende) changed (items removed or added, approval required) or deleted (its items),
+- the started checklist of today discarded because its checklist was deleted and created anew (its items with what was ticked),
+- a defect deleted (description, status, priority),
+- a maintenance task deleted (description, status, its checklist with what was done).
+
+Creating a checklist, a defect or a task writes nothing, nor do changes of defects and tasks (they have their own history). The filter **Änderung** of the logbook shows only these entries; the statistics do not count them. Deleting the aircraft still deletes its whole logbook.
+
 ## Using the bug list
 
 Under **Bugs & Wünsche** every member reports bugs and feature requests:

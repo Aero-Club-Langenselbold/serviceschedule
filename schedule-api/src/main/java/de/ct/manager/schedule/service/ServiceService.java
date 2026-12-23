@@ -45,9 +45,13 @@ public class ServiceService {
             service.getSettings().forEach(ServiceService::validate);
         }
         SavedEntities.checkId(service, serviceRepository, "Service");
+        Optional<Service> existing = serviceRepository.findById(service.getId());
+        // never part of the JSON: without them the merge would empty the collection and orphan removal would delete
+        // the services of every member (which happened whenever a service was saved)
+        service.setParticipantServices(existing.map(Service::getParticipantServices).map(HashSet::new).orElse(null));
         if (service.getSettings() != null && !service.getSettings().isEmpty()) {
             List<ServiceSettings> settingsSent = new ArrayList<>(service.getSettings());
-            SavedEntities.checkPartIds(settingsSent, serviceRepository.findById(service.getId()).map(Service::getSettings).orElse(null));
+            SavedEntities.checkPartIds(settingsSent, existing.map(Service::getSettings).orElse(null));
             service.setSettings(new HashSet<>(settingsSent)); // a set anew: the hash codes include the ids
             service.getSettings().forEach(settings -> settings.setService(service));
         }

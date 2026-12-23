@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.maintenance;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -21,6 +22,8 @@ import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookEntry;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
+import de.ct.manager.schedule.logbook.LogbookChangeAction;
+import de.ct.manager.schedule.logbook.LogbookChanges;
 import de.ct.manager.schedule.logbook.LogbookKind;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.ModuleAccess;
@@ -66,11 +69,12 @@ public class MaintenanceDefectService {
     private final AchievementService achievements;
     private final ModuleAccess modules;
     private final ClubClock clock;
+    private final LogbookChanges logbookChanges;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
-            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock) {
+            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock, LogbookChanges logbookChanges) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -84,6 +88,7 @@ public class MaintenanceDefectService {
         this.achievements = achievements;
         this.modules = modules;
         this.clock = clock;
+        this.logbookChanges = logbookChanges;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -258,8 +263,17 @@ public class MaintenanceDefectService {
         if (!isDeletable(defect, currentUser)) {
             throw new AccessDeniedException("Only the reporter (until it is signed off) and maintenance administrators delete a defect");
         }
+        User actor = access.currentUser(currentUser);
+        // the defect and its activity log go: what it was stays in the logbook of the aircraft
+        List<LogbookChanges.Line> lines = new ArrayList<>();
+        if (defect.getDescription() != null && !defect.getDescription().isBlank()) {
+            lines.add(LogbookChanges.Line.removed(LogbookChanges.DESCRIPTION, defect.getDescription()));
+        }
+        lines.add(LogbookChanges.Line.removed(LogbookChanges.STATUS, defect.getStatus().name()));
+        lines.add(LogbookChanges.Line.removed(LogbookChanges.PRIORITY, defect.getPriority().name()));
+        logbookChanges.record(defect.getAircraft(), LogbookChangeAction.DEFECT_DELETED, defect.getTitle(), lines, actor);
         taskRepository.findByDefect(defect).ifPresent(task -> task.setDefect(null));
-        materialService.removeAll(Target.of(defect), access.currentUser(currentUser));
+        materialService.removeAll(Target.of(defect), actor);
         logbookEntryRepository.deleteDefectLinks(defect.getId());
         defectRepository.delete(defect);
         log.info("User {} deleted defect {}", currentUser.getUsername(), defect.getTitle());

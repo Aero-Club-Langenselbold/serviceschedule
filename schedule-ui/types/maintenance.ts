@@ -299,8 +299,20 @@ type DefectInput = {
     assigneeIds: string[] | null
 }
 
-/** WINCH_BOOK: a day of the winch book, written and kept up to date by the winch book. */
-type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK'
+/**
+ * WINCH_BOOK: a day of the winch book, written and kept up to date by the winch book. CHANGE: a record of the equipment
+ * that was changed or deleted, written by the application (read only).
+ */
+type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK' | 'CHANGE'
+
+/** What happened to the record of a CHANGE entry; its summary is the subject (title, for checklists the ChecklistKind). */
+type LogbookChangeAction = 'CHECKLIST_CHANGED' | 'CHECKLIST_DELETED' | 'CHECKLIST_DISCARDED' | 'DEFECT_DELETED' | 'TASK_DELETED'
+
+/**
+ * A line of a change: a field with its value before and after (null = not there). Fields: item (of a checklist; after
+ * is its result when a checklist of today or a task was deleted), approvalRequired, description, status, priority.
+ */
+type LogbookChangeLine = { field: string, before: string | null, after: string | null }
 
 /** Material of the inventory used for an entry; itemId/counting are null once the item was deleted (the name stays). */
 type LogbookMaterial = {
@@ -347,6 +359,8 @@ type LogbookEntry = {
     winchBook: boolean
     /** Written by the winch book: an incident of the day used material that does not work together. */
     incompatibleMaterial: boolean
+    /** Entries of the kind CHANGE: what happened to the record and its lines; null otherwise. */
+    change: { action: LogbookChangeAction, lines: LogbookChangeLine[] } | null
 }
 
 /** A material line: id keeps a line of the entry, itemId adds one; quantity for items counted as COUNT. */
@@ -367,7 +381,7 @@ type LogbookEntryInput = {
 }
 
 export type {
-    LogbookKind, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
+    LogbookKind, LogbookChangeAction, LogbookChangeLine, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,

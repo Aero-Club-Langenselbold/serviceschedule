@@ -27,3 +27,14 @@ Bearbeiten und löschen können den Eintrag alle, die daran beteiligt waren, wer
 Jeder Tag aus dem [Windenbuch](help:operations/winch) steht als eigener Eintrag im Logbuch der Winde. Er entsteht von selbst und lässt sich nur im Windenbuch ändern. {{t:maintenance.logbook.openWinchDay}} führt dorthin.
 
 Der Hinweis {{t:maintenance.logbook.incompatibleMaterial}} bedeutet, dass bei einem Vorfall Teile verwendet wurden, die nicht zusammengehören. Bitte prüft das.
+
+## Änderungen und Löschungen {#changes}
+
+Die Anwendung schreibt von selbst einen Eintrag der Art {{t:maintenance.logbook.kinds.CHANGE}} ins Logbuch des Geräts, wenn
+
+- eine Checkliste für Betriebsbeginn oder Betriebsende geändert oder gelöscht wird (geänderte Punkte, Freigabe nötig),
+- eine begonnene Checkliste des Tages verworfen wird, weil ihre Checkliste gelöscht und neu angelegt wurde (mit dem, was schon abgehakt war),
+- ein Mangel gelöscht wird (Beschreibung, Status, Priorität),
+- eine Wartungsaufgabe gelöscht wird (Beschreibung, Status und ihre Checkliste).
+
+So bleibt nachvollziehbar, wer wann was geändert hat, auch wenn es selbst nicht mehr da ist. Diese Einträge kann niemand ändern oder löschen. Mit {{t:maintenance.logbook.kinds.CHANGE}} über der Liste siehst du nur sie.

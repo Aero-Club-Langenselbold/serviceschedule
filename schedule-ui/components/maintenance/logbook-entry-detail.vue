@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="open" :title="entry?.summary ?? ''" :description="entry?.aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="entry ? logbookTitle(entry) : ''" :description="entry?.aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/logbook#change" dialog />
     </template>
@@ -29,6 +29,10 @@
           <p class="text-sm text-muted">{{ $t('maintenance.logbook.winchBookHint') }}</p>
           <UButton v-if="winchDayReachable" :to="winchDayPath(entry.date)" icon="i-lucide-truck" :label="$t('maintenance.logbook.openWinchDay')" data-open-winch-day />
         </div>
+
+        <!-- a record of a change is written by the application and kept as it is -->
+        <p v-if="entry.change" class="rounded-lg bg-elevated p-3 text-sm text-muted" data-change-entry>{{ $t('maintenance.logbook.changes.hint') }}</p>
+        <MaintenanceLogbookChange v-if="entry.change" :change="entry.change" />
 
         <UAlert
           v-if="entry.incompatibleMaterial" color="warning" variant="subtle" icon="i-lucide-triangle-alert"
@@ -79,7 +83,7 @@
           </ul>
         </section>
 
-        <section v-if="!entry.winchBook" class="space-y-2">
+        <section v-if="!entry.winchBook && !entry.change" class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.photos') }}</h3>
             <PhotoPicker v-if="entry.editable" :loading="uploading" data-add-photo @files="upload" />
@@ -112,7 +116,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
-const { formatDay, formatWhen, defectStatusLabel, defectStatusColor, logbookKindColor, logbookKindIcon } = useMaintenance()
+const { formatDay, formatWhen, defectStatusLabel, defectStatusColor, logbookKindColor, logbookKindIcon, logbookTitle } = useMaintenance()
 const { uploadPhotos } = useLogbookPhotos()
 
 const entry = ref<LogbookEntry | null>(null)

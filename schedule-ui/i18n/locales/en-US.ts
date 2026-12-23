@@ -1678,7 +1678,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Aircraft/equipment',
           allKinds: 'All',
           kind: 'Kind',
-          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance', WINCH_BOOK: 'Winch book' },
+          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance', WINCH_BOOK: 'Winch book', CHANGE: 'Change' },
           date: 'Date',
           futureDate: 'Entries cannot be dated in the future.',
           summary: 'What was done?',
@@ -1716,7 +1716,28 @@ export default defineI18nLocale(async locale => {
           incompatibleMaterial: 'Mismatched material',
           incompatibleMaterialHint: 'An incident used material that does not work together (different compound materials). Please check.',
           openWinchDay: 'Open in the winch book',
-          document: 'Document in logbook'
+          document: 'Document in logbook',
+          changes: {
+            hint: 'The application wrote this entry when something of this equipment was changed or deleted. It cannot be changed.',
+            changed: 'Changes',
+            lost: 'What it was',
+            unchecked: 'Not ticked',
+            done: 'Done',
+            actions: {
+              CHECKLIST_CHANGED: 'Checklist {name} changed',
+              CHECKLIST_DELETED: 'Checklist {name} deleted',
+              CHECKLIST_DISCARDED: 'Started checklist {name} discarded',
+              DEFECT_DELETED: 'Defect deleted: {name}',
+              TASK_DELETED: 'Task deleted: {name}'
+            },
+            fields: {
+              item: 'Item',
+              approvalRequired: 'Approval required',
+              description: 'Description',
+              status: 'Status',
+              priority: 'Priority'
+            }
+          }
         },
         schedule: {
           title: 'Workshop schedule',

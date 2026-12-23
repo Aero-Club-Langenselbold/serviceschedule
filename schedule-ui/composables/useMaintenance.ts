@@ -1,4 +1,4 @@
-import type { Aircraft, Defect, DefectPriority, DefectStatus, DocumentLink, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectPriority, DefectStatus, DocumentLink, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookChangeAction, LogbookEntry, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -76,8 +76,10 @@ const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROG
 const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info', VERY_LOW: 'neutral' }
 const DEFECT_STATUS_COLORS: Record<DefectStatus | 'SIGNED', BadgeColor> = { OPEN: 'error', IN_PROGRESS: 'warning', DONE: 'success', REJECTED: 'neutral', SIGNED: 'primary' }
 const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', LOW: 'warning', EMPTY: 'error' }
-const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary' }
-const LOGBOOK_KIND_ICONS: Record<LogbookKind, string> = { REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck' }
+const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral' }
+const LOGBOOK_KIND_ICONS: Record<LogbookKind, string> = {
+    REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck', CHANGE: 'i-lucide-history'
+}
 
 /** Labels, colors and formatting shared by the maintenance pages. */
 export function useMaintenance() {
@@ -149,6 +151,36 @@ export function useMaintenance() {
     const logbookKindColor = (kind: LogbookKind) => LOGBOOK_KIND_COLORS[kind]
     const logbookKindIcon = (kind: LogbookKind) => LOGBOOK_KIND_ICONS[kind]
 
+    /** The title of an entry: its summary, for a record of a change what happened to which record. */
+    const logbookTitle = (entry: Pick<LogbookEntry, 'summary' | 'change'>) => {
+        if (!entry.change) {
+            return entry.summary
+        }
+        const name = entry.change.action.startsWith('CHECKLIST_') ? t(`operations.kind.${entry.summary}`) : entry.summary
+        return t(`maintenance.logbook.changes.actions.${entry.change.action}`, { name })
+    }
+
+    /** A value of a line of a change in words (statuses, priorities, results); texts of the records as they are. */
+    const logbookChangeValue = (action: LogbookChangeAction, field: string, value: string | null) => {
+        if (value === null) {
+            return null
+        }
+        switch (field) {
+            case 'status': return action === 'TASK_DELETED' ? t(`maintenance.status.${value}`) : t(`maintenance.defect.status.${value}`)
+            case 'priority': return t(`maintenance.priority.${value}`)
+            case 'approvalRequired': return t(value === 'true' ? 'common.yes' : 'common.no')
+            default: return value
+        }
+    }
+
+    /** The result of an item of a checklist that was deleted with the record (checklist of today, task), null = not checked. */
+    const logbookChangeResult = (action: LogbookChangeAction, result: string | null) => {
+        if (result === null) {
+            return t('maintenance.logbook.changes.unchecked')
+        }
+        return action === 'TASK_DELETED' ? t('maintenance.logbook.changes.done') : t(`operations.result.${result}`)
+    }
+
     /** A change of the stock with sign and unit, e.g. "−3 Dosen" or "+2"; levels by name. */
     const formatChange = (item: Pick<InventoryItem, 'counting' | 'unit'>, change: number) => {
         const sign = change > 0 ? '+' : change < 0 ? '−' : '±'
@@ -171,6 +203,6 @@ export function useMaintenance() {
         categoryLabel, categoryItems, appliesToLabel, groupedAircraftItems,
         defectStatusLabel, defectStatusColor, isDefectOpen,
         levelLabel, statusLabel, priorityLabel, levelColor, statusColor, priorityColor,
-        stockColor, levelName, formatStock, formatChange, logbookKindColor, logbookKindIcon, formatDuration, formatDay, formatPeriod, formatWhen, progressPercent, durationItems, levelItems, priorityItems
+        stockColor, levelName, formatStock, formatChange, logbookKindColor, logbookKindIcon, logbookTitle, logbookChangeValue, logbookChangeResult, formatDuration, formatDay, formatPeriod, formatWhen, progressPercent, durationItems, levelItems, priorityItems
     }
 }
