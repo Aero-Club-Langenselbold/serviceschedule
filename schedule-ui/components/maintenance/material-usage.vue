@@ -38,7 +38,11 @@
         <USelectMenu
           v-model="itemId" :items="choices" value-key="value" class="min-w-0 flex-1 basis-56" :placeholder="$t('maintenance.material.itemPlaceholder')"
           :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package" :aria-label="$t('maintenance.material.item')" data-add-material
-        />
+        >
+          <template #item-leading="{ item }">
+            <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
+          </template>
+        </USelectMenu>
         <span v-if="chosen?.counting === 'COUNT'" class="flex items-center gap-2">
           <UInputNumber v-model="quantity" :min="1" :max="1000000" class="w-32" :aria-label="$t('maintenance.material.quantity')" data-add-material-quantity />
           <span v-if="chosen.unit" class="text-sm text-muted">{{ chosen.unit }}</span>
@@ -79,7 +83,7 @@ const drafts = ref<Record<string, number | null>>({})
 /** Items of the inventory that fit the aircraft (spare parts: its category and types, no types = all of the category). */
 const choices = computed(() => items.value
   .filter(item => itemFits(item, { category: props.aircraftCategory, type: props.aircraftType }))
-  .map(item => ({ label: item.name, value: item.id })))
+  .map(item => ({ label: item.name, value: item.id, photoId: item.photoId ?? null })))
 const chosen = computed(() => items.value.find(item => item.id === itemId.value))
 const canAdd = computed(() => !!chosen.value && !props.busy && (chosen.value.counting !== 'COUNT' || (quantity.value ?? 0) >= 1))
 

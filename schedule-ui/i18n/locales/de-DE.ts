@@ -1406,12 +1406,29 @@ export default defineI18nLocale(async locale => {
           IN_PROGRESS: 'In Arbeit',
           DONE: 'Erledigt'
         },
+        classification: {
+          name: 'Klassifizierung',
+          hint: 'Optional. Die Wahl setzt die Priorität vor, die du danach noch ändern kannst.',
+          none: 'Keine',
+          title: 'Klassifizierungen',
+          description: 'Arten von Mängeln, die beim Melden gewählt werden können. Jede setzt eine Priorität vor.',
+          empty: 'Noch keine Klassifizierungen.',
+          namePlaceholder: 'z. B. Lackschäden',
+          add: 'Klassifizierung hinzufügen',
+          up: 'Nach oben',
+          down: 'Nach unten',
+          remove: '{name} entfernen',
+          used: 'Bei {n} Mangel vergeben | Bei {n} Mängeln vergeben',
+          removeHint: 'Entfernte Klassifizierungen verschwinden von ihren Mängeln; deren Priorität bleibt.',
+          nameMissing: 'Jede Klassifizierung braucht einen Namen.',
+          duplicate: 'Jeder Name darf nur einmal vorkommen.',
+          saved: 'Klassifizierungen gespeichert.'
+        },
         priority: {
           name: 'Priorität',
           HIGH: 'Hoch',
           NORMAL: 'Normal',
-          LOW: 'Niedrig',
-          VERY_LOW: 'Sehr niedrig'
+          LOW: 'Niedrig'
         },
         duration: {
           name: 'Geschätzte Dauer',
@@ -1851,6 +1868,18 @@ export default defineI18nLocale(async locale => {
           compatible: 'Verbundmaterial – funktioniert mit',
           compatibleHint: 'Material, das nur zusammen mit diesem funktioniert (z. B. Mutter und passende Schraube). Die Verbindung gilt für beide Materialien und muss nur bei einem gepflegt werden. Sie gilt nicht über Ecken: passt A zu B und B zu C, passt A nicht automatisch zu C.',
           compatibleNone: 'Kein Verbundmaterial',
+          photo: {
+            title: 'Foto',
+            hint: 'Ein Foto des Artikels, damit er beim Auswählen leichter zu erkennen ist. Es wird mit „Speichern“ hochgeladen.',
+            alt: 'Foto von {name}',
+            choose: 'Foto auswählen',
+            replace: 'Anderes Foto',
+            remove: 'Foto entfernen',
+            show: 'Foto von {name} anzeigen',
+            notAccepted: 'Das Foto kann nicht hochgeladen werden (nur JPEG, PNG, WebP oder GIF bis 10 MB).',
+            tooLarge: 'Das Foto ist größer als 10 MB.',
+            error: 'Das Foto konnte nicht gespeichert werden.'
+          },
           worksWith: 'Funktioniert mit: {names}',
           allEquipment: 'Alle Geräte',
           allEquipmentHint: 'Ohne Geräteart passt der Verbrauchsstoff für alle Flugzeuge, Fahrzeuge und Geräte.',
@@ -2340,10 +2369,18 @@ export default defineI18nLocale(async locale => {
         defect: {
           report: 'Mangel melden',
           title: 'Mangel ins Mängelbuch eintragen',
-          hint: 'Der Mangel wird im Mängelbuch des Flugzeugs bzw. Geräts erfasst, der Prüfpunkt als nicht OK markiert.',
+          hint: 'Der Mangel wird im Mängelbuch des Flugzeugs bzw. Geräts erfasst; ein gewählter Prüfpunkt wird als nicht OK markiert.',
           submit: 'Mangel melden',
           reported: 'Mangel ins Mängelbuch eingetragen.',
-          linked: 'Mangel: {title}'
+          linked: 'Mangel: {title}',
+          point: 'Prüfpunkt',
+          pointHint: 'Der Punkt der Checkliste, bei dem der Mangel aufgefallen ist. Er wird als nicht OK markiert.',
+          noPoint: 'Kein bestimmter Prüfpunkt'
+        },
+        openDefects: {
+          title: 'Bekannte offene Mängel',
+          none: 'Keine offenen Mängel bekannt.',
+          reported: 'gemeldet {when}'
         },
         archive: {
           title: 'Checklisten-Archiv',

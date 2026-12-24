@@ -45,7 +45,11 @@
             <USelectMenu
               v-model="materialToAdd" :items="itemChoices" value-key="value" class="w-full sm:w-64" :placeholder="$t('winch.materials.add')"
               :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :loading="loadingItems" data-add-material
-            />
+            >
+              <template #item-leading="{ item }">
+                <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
+              </template>
+            </USelectMenu>
           </div>
           <p class="text-xs text-muted">{{ type?.materialItemIds?.length ? $t('winch.materials.hintOfType') : $t('winch.materials.hint') }}</p>
           <ul v-if="materials.length" class="divide-y divide-default rounded-lg border border-default" data-materials>
@@ -132,7 +136,7 @@ const itemChoices = computed(() => items.value
   .filter(item => !props.type?.materialItemIds?.length || props.type.materialItemIds.includes(item.id))
   .filter(item => itemFits(item, winchEquipment.value))
   .filter(item => !materials.value.some(line => line.item.id === item.id))
-  .map(item => ({ label: item.name, value: item.id })))
+  .map(item => ({ label: item.name, value: item.id, photoId: item.photoId ?? null })))
 
 /** Compound material that does not work with another chosen item (checked again by the backend). */
 const incompatible = computed(() => incompatibleItems(materials.value.map(line => ({ id: line.item.id, compatibleItemIds: line.item.compatibleItemIds ?? [] }))))

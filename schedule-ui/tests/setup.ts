@@ -22,7 +22,7 @@ const defects = () => {
         { ...base, id: 'd1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', status: 'OPEN', assignees: [{ id: '1', name: 'testuser' }], assignedToMe: true, commentCount: 1, editable: true },
         { ...base, id: 'd2', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', title: 'Seil ausgefranst', priority: 'LOW', status: 'IN_PROGRESS', assignees: [{ id: 'u3', name: 'Becker, Ben' }] },
         { ...base, id: 'd3', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Reifen platt', status: 'DONE', doneBy: { id: 'u3', name: 'Becker, Ben' }, doneAt: '2026-11-12T10:00:00Z' },
-        { ...base, id: 'd4', aircraftId: 'a2', aircraftLabel: 'D-5678 · LS 8', title: 'Kratzer', priority: 'VERY_LOW', status: 'REJECTED', doneBy: { id: 'u3', name: 'Becker, Ben' }, doneAt: '2026-11-12T10:00:00Z', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-13T10:00:00Z' }
+        { ...base, id: 'd4', aircraftId: 'a2', aircraftLabel: 'D-5678 · LS 8', title: 'Kratzer', priority: 'LOW', classification: { id: 'dc1', name: 'Lackschäden' }, status: 'REJECTED', doneBy: { id: 'u3', name: 'Becker, Ben' }, doneAt: '2026-11-12T10:00:00Z', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-13T10:00:00Z' }
     ]
 }
 // a photo of the first defect, uploaded by the member
@@ -330,7 +330,7 @@ const statistics = (area: string, params: URLSearchParams) => {
         }
         case 'defects': return {
             ...period, reported: 3, resolved: 2, rejected: 1, signed: 1, openNow: 2, averageResolutionHours: 60, averageSignOffHours: 72,
-            reportedByPriority: { VERY_LOW: 0, LOW: 1, NORMAL: 1, HIGH: 1 }, resolutionHoursByPriority: { VERY_LOW: null, LOW: null, NORMAL: 72, HIGH: 48 },
+            reportedByPriority: { LOW: 1, NORMAL: 1, HIGH: 1 }, resolutionHoursByPriority: { LOW: null, NORMAL: 72, HIGH: 48 },
             aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', reported: 2, resolved: 1, openNow: 1, averageResolutionHours: 48 }],
             months: statisticsMonths(['REPORTED', 'RESOLVED'], { '2026-02': { REPORTED: 2, RESOLVED: 1 } }),
             openAges: { UNDER_7: 1, UNDER_30: 0, UNDER_90: 0, OVER_90: 1 },
@@ -892,6 +892,18 @@ mockNuxtImport('useAPI', () => {
                 ] },
                 error: {}
             }
+        } else if (url === '/maintenance/defect-classifications') {
+            // like the backend: saving answers the whole list and is kept (globalThis.__defectClassifications replaces it)
+            const state = globalThis as any
+            state.__defectClassifications ??= [
+                { id: 'dc1', name: 'Lackschäden', priority: 'LOW', defectCount: 1 },
+                { id: 'dc2', name: 'Unklar', priority: 'HIGH', defectCount: 0 },
+                { id: 'dc3', name: 'Piloteninfos', priority: 'NORMAL', defectCount: 0 }
+            ]
+            if (options.method === 'PUT') {
+                state.__defectClassifications = options.body.classifications.map((row: any, index: number) => ({ id: row.id ?? `dc-new-${index}`, name: row.name, priority: row.priority, defectCount: 0 }))
+            }
+            return { data: { value: state.__defectClassifications }, error: {} }
         } else if (url.startsWith('/maintenance/task-categories')) {
             // like the backend: every change answers the whole list and is kept (globalThis.__taskCategories replaces it)
             type Category = { id: string, name: string, color: string, position: number, taskCount: number, templateCount: number }
@@ -1007,13 +1019,19 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { id: url.split('/')[3], status: options.body.status } }, error: {} }
         } else if (url === '/maintenance/workshop') {
             return { data: { value: workshopSlots() }, error: {} }
+        } else if (/^\/maintenance\/inventory\/[^/]+\/photo(\/thumbnail)?(\?.*)?$/.test(url)) {
+            // the photo of an item and its small version; uploading answers the item with a new photo id
+            if (options.method === 'GET') return { data: { value: new Blob(['jpeg'], { type: 'image/jpeg' }) }, error: {} }
+            const item = { id: url.split('/')[3], name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, stocks: [], minQuantity: null, unit: null, comment: null,
+                category: null, aircraftTypes: [], compatibleItemIds: [], status: 'OK' }
+            return { data: { value: { ...item, photoId: options.method === 'PUT' ? 'iph-new' : null } }, error: {} }
         } else if (url === '/maintenance/inventory') {
             // compound material: Politur works with the inner tube, Mehrzweckfett with the battery (so Politur and Mehrzweckfett do not work together)
             const item = { stocks: [], minQuantity: null, unit: null, comment: null, category: null, aircraftTypes: [], compatibleItemIds: [] }
             return { data: { value: [
                 { ...item, id: 'i1', name: 'Politur', kind: 'CONSUMABLE', counting: 'COUNT', quantity: 2, minQuantity: 2, unit: 'Dosen', stocks: [{ location: 'Regal A', quantity: 2 }], status: 'LOW',
                   compatibleItemIds: ['i3'], supplier: 'Flugsportbedarf Meier', supplierPhone: '+49 6184 12345-0', supplierWebsite: 'https://www.meier.de/',
-                  articleNumber: 'P-100', price: 12.5 },
+                  articleNumber: 'P-100', price: 12.5, photoId: 'iph1' },
                 { ...item, id: 'i2', name: 'Mehrzweckfett', kind: 'CONSUMABLE', counting: 'LEVEL', quantity: 2, status: 'OK', compatibleItemIds: ['i4'] },
                 { ...item, id: 'i6', name: 'Seilfett', kind: 'CONSUMABLE', category: 'OTHER', aircraftTypes: ['Winde'], counting: 'LEVEL', quantity: 2, status: 'OK' },
                 { ...item, id: 'i3', name: 'Reifenschlauch 4.00-4', kind: 'SPARE_PART', category: 'AIRCRAFT', counting: 'COUNT', quantity: 0, unit: 'Stk.', aircraftTypes: ['ASK 21'], status: 'EMPTY', compatibleItemIds: ['i1'] },

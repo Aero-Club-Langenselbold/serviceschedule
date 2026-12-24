@@ -47,20 +47,30 @@ public class MaintenanceInventoryService {
     private final MaintenanceAccess access;
     private final AchievementService achievements;
     private final MaintenanceInventoryCompatibilityRepository compatibilityRepository;
+    private final InventoryPhotoService photoService;
 
     public MaintenanceInventoryService(MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryHistoryRepository historyRepository,
-            MaintenanceAccess access, AchievementService achievements, MaintenanceInventoryCompatibilityRepository compatibilityRepository) {
+            MaintenanceAccess access, AchievementService achievements, MaintenanceInventoryCompatibilityRepository compatibilityRepository,
+            InventoryPhotoService photoService) {
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.access = access;
         this.achievements = achievements;
         this.compatibilityRepository = compatibilityRepository;
+        this.photoService = photoService;
     }
 
     @Transactional(readOnly = true)
     public List<InventoryItemResponse> getItems() {
         Map<String, Set<String>> links = compatibility();
-        return itemRepository.findAllByOrderByNameAsc().stream().map(item -> toResponse(item, links)).toList();
+        Map<String, String> photoIds = photoService.photoIds();
+        return itemRepository.findAllByOrderByNameAsc().stream().map(item -> toResponse(item, links, photoIds)).toList();
+    }
+
+    /** One item as the list shows it (after its photo changed). */
+    @Transactional(readOnly = true)
+    public InventoryItemResponse getItem(String id) {
+        return toResponse(find(id));
     }
 
     /** Compound material: every linked item with the items it works with, both directions. */
@@ -76,7 +86,7 @@ public class MaintenanceInventoryService {
     }
 
     private InventoryItemResponse toResponse(MaintenanceInventoryItem item) {
-        return toResponse(item, compatibility());
+        return toResponse(item, compatibility(), photoService.photoIds());
     }
 
     /**
@@ -143,7 +153,7 @@ public class MaintenanceInventoryService {
 
     /**
      * A new item with everything of the original (kind, locations, counting, unit, minimum, comment, master data, category, types and
-     * the compound material it works with) except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
+     * the compound material it works with, the photo) except the stock: nothing of the copy has been counted yet, so it starts empty. The history starts anew.
      */
     @Transactional
     public InventoryItemResponse duplicate(String id, String name, UserDetailsImpl currentUser) {
@@ -168,6 +178,7 @@ public class MaintenanceInventoryService {
         MaintenanceInventoryItem saved = itemRepository.saveAndFlush(copy);
         // a variant of the original works with the same compound material
         setCompatible(saved, compatibility().getOrDefault(original.getId(), Set.of()));
+        photoService.copy(original, saved);
         addHistory(saved, InventoryHistoryAction.CREATED, null, access.currentUser(currentUser));
         log.info("User {} duplicated inventory item {} as {}", currentUser.getUsername(), original.getName(), saved.getName());
         return toResponse(saved);
@@ -193,6 +204,7 @@ public class MaintenanceInventoryService {
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceInventoryItem item = find(id);
+        photoService.remove(item);
         itemRepository.delete(item);
         log.info("User {} deleted inventory item {}", currentUser.getUsername(), item.getName());
     }
@@ -434,12 +446,13 @@ public class MaintenanceInventoryService {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static InventoryItemResponse toResponse(MaintenanceInventoryItem item, Map<String, Set<String>> links) {
+    private static InventoryItemResponse toResponse(MaintenanceInventoryItem item, Map<String, Set<String>> links, Map<String, String> photoIds) {
         return new InventoryItemResponse(item.getId(), item.getName(), item.getKind(),
                 item.getStocks().stream().map(stock -> new InventoryStockResponse(stock.getLocation(), stock.getQuantity())).toList(), item.getCounting(),
                 item.getQuantity(), item.getMinQuantity(), item.getUnit(), item.getComment(),
                 item.getCategory(), item.getAircraftTypes().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), item.getStatus(),
                 links.getOrDefault(item.getId(), Set.of()).stream().sorted().toList(),
-                item.getSupplier(), item.getSupplierPhone(), item.getSupplierWebsite(), item.getArticleNumber(), item.getPrice());
+                item.getSupplier(), item.getSupplierPhone(), item.getSupplierWebsite(), item.getArticleNumber(), item.getPrice(),
+                photoIds.get(item.getId()));
     }
 }

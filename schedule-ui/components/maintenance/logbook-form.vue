@@ -41,7 +41,11 @@
             <USelectMenu
               v-if="uses('INVENTORY')" v-model="materialToAdd" :items="itemChoices" value-key="value" class="w-full sm:w-72" :placeholder="$t('maintenance.logbook.addMaterial')"
               :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :disabled="!form.aircraftId" data-add-material
-            />
+            >
+              <template #item-leading="{ item }">
+                <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
+              </template>
+            </USelectMenu>
           </div>
           <p v-if="uses('INVENTORY')" class="text-xs text-muted">{{ $t('maintenance.logbook.materialHint') }}</p>
           <ul v-if="materials.length" class="divide-y divide-default rounded-lg border border-default" data-materials>
@@ -150,7 +154,7 @@ const peopleItems = computed(() => {
 const itemChoices = computed(() => items.value
   .filter(item => itemFits(item, chosenAircraft.value))
   .filter(item => !materials.value.some(line => line.itemId === item.id))
-  .map(item => ({ label: item.name, value: item.id })))
+  .map(item => ({ label: item.name, value: item.id, photoId: item.photoId ?? null })))
 
 /** Defects of the aircraft that are not signed off, and the ones already linked. */
 const defectItems = computed(() => defects.value

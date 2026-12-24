@@ -2,7 +2,7 @@
 type EquipmentCategory = 'AIRCRAFT' | 'VEHICLE' | 'OTHER'
 type SkillLevel = 'BEGINNER' | 'EXPERIENCED' | 'WORKSHOP_LEAD'
 type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE'
-type DefectPriority = 'VERY_LOW' | 'LOW' | 'NORMAL' | 'HIGH'
+type DefectPriority = 'LOW' | 'NORMAL' | 'HIGH'
 type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
     | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED' | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED' | 'PHOTO_ADDED' | 'PHOTO_REMOVED'
@@ -124,9 +124,11 @@ type InventoryItem = {
     articleNumber?: string | null
     /** Price of one unit (or container) in euro. */
     price?: number | null
+    /** Changes with every new photo (added to its address, so a replaced one loads anew); null without photo. */
+    photoId?: string | null
 }
 
-type InventoryItemInput = Omit<InventoryItem, 'id' | 'status'>
+type InventoryItemInput = Omit<InventoryItem, 'id' | 'status' | 'photoId'>
 
 type InventoryHistoryEntry = {
     id: string
@@ -268,6 +270,8 @@ type Defect = {
     title: string
     description: string | null
     priority: DefectPriority
+    /** Optional; when it was chosen it preset the priority, which stays the defect's own. */
+    classification?: { id: string, name: string } | null
     status: DefectStatus
     reportedBy: Person | null
     reportedAt: string
@@ -319,6 +323,17 @@ type DefectInput = {
     priority: DefectPriority
     /** null keeps the assignees; only maintenance administrators change them. */
     assigneeIds: string[] | null
+    /** null = none; replaced like the other fields when editing. */
+    classificationId?: string | null
+}
+
+/** A classification of defects kept by maintenance administrators; choosing it presets the priority. */
+type DefectClassification = {
+    id: string
+    name: string
+    priority: DefectPriority
+    /** Defects that have it (deleting it leaves them without). */
+    defectCount: number
 }
 
 /**
@@ -409,5 +424,4 @@ export type {
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
     DocumentLink, TaskCategory, TaskCategoryColor, TaskCategoryRef, TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
-    TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail
-}
+    TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail, DefectClassification }

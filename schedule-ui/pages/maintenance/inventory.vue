@@ -24,46 +24,55 @@
     </p>
     <ul v-else class="divide-y divide-default overflow-hidden rounded-xl border border-default bg-default">
       <li v-for="item in visible" :key="item.id" :data-item="item.id" class="flex flex-col gap-3 p-4 md:flex-row md:items-center">
-        <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium text-highlighted">{{ item.name }}</span>
-            <UBadge v-if="item.status !== 'OK'" :color="stockColor(item.status)" variant="subtle" size="sm">{{ $t(`maintenance.inventory.status.${item.status}`) }}</UBadge>
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          <button
+            v-if="item.photoId" type="button" class="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-primary"
+            :aria-label="$t('maintenance.inventory.photo.show', { name: item.name })" data-show-inventory-photo @click="photoItem = item"
+          >
+            <MaintenanceInventoryThumbnail :item-id="item.id" :photo-id="item.photoId" :alt="item.name" size="lg" />
+          </button>
+          <MaintenanceInventoryThumbnail v-else :item-id="item.id" size="lg" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-medium text-highlighted">{{ item.name }}</span>
+              <UBadge v-if="item.status !== 'OK'" :color="stockColor(item.status)" variant="subtle" size="sm">{{ $t(`maintenance.inventory.status.${item.status}`) }}</UBadge>
+            </div>
+            <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+              <span v-if="item.stocks.length" class="inline-flex items-center gap-1" data-item-locations>
+                <UIcon name="i-lucide-map-pin" class="size-3.5" />{{ locationsLabel(item) }}
+              </span>
+              <span v-if="item.category" class="inline-flex items-center gap-1" data-item-fits>
+                <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
+              </span>
+              <span v-if="item.compatibleItemIds?.length" class="inline-flex items-center gap-1" data-item-compatible>
+                <UIcon name="i-lucide-link" class="size-3.5" />{{ $t('maintenance.inventory.worksWith', { names: compatibleNames(item) }) }}
+              </span>
+              <span v-if="item.counting === 'COUNT' && item.minQuantity !== null" class="inline-flex items-center gap-1">
+                <UIcon name="i-lucide-arrow-down-to-line" class="size-3.5" />{{ $t('maintenance.inventory.minimum', { stock: formatStock({ ...item, quantity: item.minQuantity }) }) }}
+              </span>
+            </p>
+            <p v-if="hasMasterData(item)" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-item-master>
+              <span v-if="item.supplier" class="inline-flex items-center gap-1"><UIcon name="i-lucide-store" class="size-3.5" />{{ item.supplier }}</span>
+              <ULink v-if="item.supplierPhone" :href="`tel:${item.supplierPhone.replace(/[^0-9+]/g, '')}`" class="inline-flex items-center gap-1" data-item-phone>
+                <UIcon name="i-lucide-phone" class="size-3.5" />{{ item.supplierPhone }}
+              </ULink>
+              <ULink
+                v-if="item.supplierWebsite" :href="item.supplierWebsite" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1"
+                data-item-website
+              >
+                <UIcon name="i-lucide-globe" class="size-3.5" />{{ websiteLabel(item.supplierWebsite) }}
+              </ULink>
+              <span v-if="item.articleNumber" class="inline-flex items-center gap-1">
+                <UIcon name="i-lucide-barcode" class="size-3.5" />{{ $t('maintenance.inventory.articleNumberShort', { number: item.articleNumber }) }}
+              </span>
+              <span v-if="item.price !== null && item.price !== undefined" class="inline-flex items-center gap-1" data-item-price>
+                <UIcon name="i-lucide-euro" class="size-3.5" />{{ formatPrice(item) }}
+              </span>
+            </p>
+            <p v-if="item.comment" class="flex items-start gap-1 text-sm text-default">
+              <UIcon name="i-lucide-message-square" class="mt-0.5 size-3.5 shrink-0 text-muted" /><span class="whitespace-pre-line">{{ item.comment }}</span>
+            </p>
           </div>
-          <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <span v-if="item.stocks.length" class="inline-flex items-center gap-1" data-item-locations>
-              <UIcon name="i-lucide-map-pin" class="size-3.5" />{{ locationsLabel(item) }}
-            </span>
-            <span v-if="item.category" class="inline-flex items-center gap-1" data-item-fits>
-              <UIcon :name="categoryIcon(item.category)" class="size-3.5" />{{ appliesToLabel(item) }}
-            </span>
-            <span v-if="item.compatibleItemIds?.length" class="inline-flex items-center gap-1" data-item-compatible>
-              <UIcon name="i-lucide-link" class="size-3.5" />{{ $t('maintenance.inventory.worksWith', { names: compatibleNames(item) }) }}
-            </span>
-            <span v-if="item.counting === 'COUNT' && item.minQuantity !== null" class="inline-flex items-center gap-1">
-              <UIcon name="i-lucide-arrow-down-to-line" class="size-3.5" />{{ $t('maintenance.inventory.minimum', { stock: formatStock({ ...item, quantity: item.minQuantity }) }) }}
-            </span>
-          </p>
-          <p v-if="hasMasterData(item)" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" data-item-master>
-            <span v-if="item.supplier" class="inline-flex items-center gap-1"><UIcon name="i-lucide-store" class="size-3.5" />{{ item.supplier }}</span>
-            <ULink v-if="item.supplierPhone" :href="`tel:${item.supplierPhone.replace(/[^0-9+]/g, '')}`" class="inline-flex items-center gap-1" data-item-phone>
-              <UIcon name="i-lucide-phone" class="size-3.5" />{{ item.supplierPhone }}
-            </ULink>
-            <ULink
-              v-if="item.supplierWebsite" :href="item.supplierWebsite" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1"
-              data-item-website
-            >
-              <UIcon name="i-lucide-globe" class="size-3.5" />{{ websiteLabel(item.supplierWebsite) }}
-            </ULink>
-            <span v-if="item.articleNumber" class="inline-flex items-center gap-1">
-              <UIcon name="i-lucide-barcode" class="size-3.5" />{{ $t('maintenance.inventory.articleNumberShort', { number: item.articleNumber }) }}
-            </span>
-            <span v-if="item.price !== null && item.price !== undefined" class="inline-flex items-center gap-1" data-item-price>
-              <UIcon name="i-lucide-euro" class="size-3.5" />{{ formatPrice(item) }}
-            </span>
-          </p>
-          <p v-if="item.comment" class="flex items-start gap-1 text-sm text-default">
-            <UIcon name="i-lucide-message-square" class="mt-0.5 size-3.5 shrink-0 text-muted" /><span class="whitespace-pre-line">{{ item.comment }}</span>
-          </p>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-4">
@@ -105,6 +114,13 @@
 
     <MaintenanceInventoryForm v-model:open="formOpen" :item="edited" :kind="kind" :aircraft-types="aircraftTypes" :items="items" @saved="onSaved" />
     <MaintenanceInventoryHistory v-model:open="historyOpen" :item="historyItem" />
+    <UModal :open="!!photoItem" :title="photoItem?.name ?? ''" @update:open="(value: boolean) => { if (!value) photoItem = null }">
+      <template #body>
+        <MaintenanceInventoryPhoto
+          v-if="photoItem?.photoId" :item-id="photoItem.id" :photo-id="photoItem.photoId" :alt="$t('maintenance.inventory.photo.alt', { name: photoItem.name })"
+        />
+      </template>
+    </UModal>
     <MaintenanceInventoryReceipt v-model:open="receiptOpen" :item="receiptItem" @saved="onReceived" />
   </AppPage>
 </template>
@@ -249,6 +265,9 @@ const openHistory = (item: InventoryItem) => {
   historyItem.value = item
   historyOpen.value = true
 }
+
+/** The item whose photo is shown large. */
+const photoItem = ref<InventoryItem | null>(null)
 
 const onSaved = async (saved: InventoryItem) => {
   toast.add({ title: t('maintenance.saved'), icon: 'i-lucide-circle-check', color: 'primary' })

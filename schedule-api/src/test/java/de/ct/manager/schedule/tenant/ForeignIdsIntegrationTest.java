@@ -112,6 +112,10 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("DELETE /maintenance/aircraft/{id}", null, "aircraft");
         path("POST /maintenance/aircraft/{id}/import-templates", "{\"templateIds\":[\"x\"]}", "aircraft");
         path("GET /maintenance/aircraft/{id}/photo", null, "aircraft");
+        path("GET /maintenance/inventory/{id}/photo", null, "item");
+        path("GET /maintenance/inventory/{id}/photo/thumbnail", null, "item");
+        path("PUT /maintenance/inventory/{id}/photo", "photo", "item");
+        path("DELETE /maintenance/inventory/{id}/photo", null, "item");
         path("PUT /maintenance/aircraft/{id}/photo", "photo", "aircraft");
         path("DELETE /maintenance/aircraft/{id}/photo", null, "aircraft");
         path("GET /maintenance/aircraft/{id}/manual", null, "aircraft");
@@ -248,6 +252,10 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "POST", "maintenance/aircraft/<aircraft>/import-templates", "{\"workshopId\":\">slot<\",\"templateIds\":[\"<template>\"]}" },
             new String[] { "POST", "maintenance/aircraft/<aircraft>/defects", DEFECT.formatted(",\"assigneeIds\":[\">user<\"]") },
             new String[] { "PUT", "maintenance/defects/<defect>", DEFECT.formatted(",\"assigneeIds\":[\">user<\"]") },
+            new String[] { "POST", "maintenance/aircraft/<aircraft>/defects", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
+            new String[] { "PUT", "maintenance/defects/<defect>", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
+            new String[] { "POST", "operations/checklists/<checklist>/items/<checklistItem>/defect", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
+            new String[] { "PUT", "maintenance/defect-classifications", "{\"classifications\":[{\"id\":\">defectClassification<\",\"name\":\"x\",\"priority\":\"LOW\"}]}" },
             new String[] { "POST", "maintenance/workshop", SLOT.formatted(">aircraft<") },
             new String[] { "PUT", "maintenance/workshop/<slot>", SLOT.formatted(">aircraft<") },
             new String[] { "POST", "maintenance/tasks/<task>/materials", MATERIAL.formatted(">item<") },

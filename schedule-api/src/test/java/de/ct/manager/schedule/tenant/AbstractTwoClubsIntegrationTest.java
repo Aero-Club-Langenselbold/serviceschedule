@@ -189,10 +189,13 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/manual", "pdf");
         create(admin, "POST", "maintenance/inventory", ITEM.formatted("").replace("\"quantity\":1", "\"quantity\":50"));
         ids.put("item", id("maintenance_inventory_item", tenantId));
+        create(admin, "PUT", "maintenance/inventory/" + ids.get("item") + "/photo", "photo");
         create(admin, "POST", "maintenance/inventory", ITEM.formatted(""));
         ids.put("otherItem", id("maintenance_inventory_item", tenantId, "id <> '" + ids.get("item") + "'"));
         create(admin, "POST", "maintenance/task-categories", "{\"name\":\"Rumpf\"}");
         ids.put("taskCategory", id("maintenance_task_category", tenantId));
+        create(admin, "PUT", "maintenance/defect-classifications", "{\"classifications\":[{\"name\":\"Unklar\",\"priority\":\"HIGH\"}]}");
+        ids.put("defectClassification", id("maintenance_defect_classification", tenantId));
         create(admin, "POST", "maintenance/templates", TEMPLATE.replace("}]}", "}],\"taskCategoryId\":\"" + ids.get("taskCategory") + "\"}"));
         ids.put("template", id("maintenance_template", tenantId));
         create(admin, "POST", "maintenance/workshop", SLOT.formatted(ids.get("aircraft")).replace("2027", "2028"));

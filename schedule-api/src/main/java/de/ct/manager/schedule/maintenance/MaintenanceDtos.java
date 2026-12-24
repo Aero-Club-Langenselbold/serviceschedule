@@ -251,7 +251,27 @@ public final class MaintenanceDtos {
             @NotBlank @Size(max = 255) String title,
             @Size(max = 5000) String description,
             @NotNull DefectPriority priority,
-            Set<@NotBlank @Size(max = 36) String> assigneeIds) {
+            Set<@NotBlank @Size(max = 36) String> assigneeIds,
+            /** Optional, null = none (also when editing: the request replaces it like the other fields). */
+            @Size(max = 36) String classificationId) {
+
+        public DefectRequest(String title, String description, DefectPriority priority, Set<String> assigneeIds) {
+            this(title, description, priority, assigneeIds, null);
+        }
+    }
+
+    /** A classification of defects; defectCount: the defects that have it (a deleted one leaves them without). */
+    public record DefectClassificationResponse(String id, String name, DefectPriority priority, long defectCount) {
+    }
+
+    /** One classification of the list sent by the settings; without id it is new. */
+    public record DefectClassificationInput(@Size(max = 36) String id, @NotBlank @Size(max = 100) String name, @NotNull DefectPriority priority) {
+    }
+
+    public record DefectClassificationsRequest(@NotNull @Size(max = 100) List<@Valid @NotNull DefectClassificationInput> classifications) {
+    }
+
+    public record ClassificationRef(String id, String name) {
     }
 
     /** comment: optional reason, required for REJECTED. */
@@ -275,6 +295,8 @@ public final class MaintenanceDtos {
             String title,
             String description,
             DefectPriority priority,
+            /** null without classification */
+            ClassificationRef classification,
             DefectStatus status,
             Person reportedBy,
             Instant reportedAt,
@@ -394,7 +416,9 @@ public final class MaintenanceDtos {
             String supplierPhone,
             String supplierWebsite,
             String articleNumber,
-            BigDecimal price) {
+            BigDecimal price,
+            /** Changes with every new photo (the UI adds it to the address, so the browser loads a replaced one anew); null without photo. */
+            String photoId) {
     }
 
     /** quantity: the stock after the action; change: what the action changed (negative = taken out), null on creation. */

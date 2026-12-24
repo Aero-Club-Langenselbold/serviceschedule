@@ -125,3 +125,12 @@ INSERT INTO maintenance_defect_photo (id, version, defect_id, uploaded_by_id, up
 INSERT INTO maintenance_defect_photo_content (id, version, photo_id, data) VALUES ('dph-1-c', 0, 'dph-1', '\xffd8ffe0');
 INSERT INTO maintenance_defect_event (id, version, defect_id, action, actor_id, content, created_at) VALUES
     ('dev-photo', 0, 'd-1', 'PHOTO_ADDED', 'u-member', 'haube.jpg', now());
+
+-- V4.38: an inventory item with a photo and its small version
+INSERT INTO maintenance_inventory_item (id, version, name, kind, counting, quantity) VALUES ('inv-photo', 0, 'Motoröl', 'CONSUMABLE', 'COUNT', 3);
+INSERT INTO maintenance_inventory_photo (id, version, item_id, filename, content_type, thumbnail_content_type, size_bytes, uploaded_at) VALUES
+    ('iph-1', 0, 'inv-photo', 'oel.jpg', 'image/jpeg', 'image/jpeg', 4, now());
+INSERT INTO maintenance_inventory_photo_content (id, version, photo_id, data, thumbnail) VALUES ('iph-1-c', 0, 'iph-1', '\xffd8ffe0', '\xffd8ffe0');
+
+-- V4.40: a defect with one of the classifications every club got
+UPDATE maintenance_defect SET classification_id = (SELECT id FROM maintenance_defect_classification WHERE name = 'Unklar') WHERE id = 'd-1';

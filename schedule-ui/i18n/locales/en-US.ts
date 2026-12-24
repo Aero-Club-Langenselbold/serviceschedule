@@ -1406,12 +1406,29 @@ export default defineI18nLocale(async locale => {
           IN_PROGRESS: 'In progress',
           DONE: 'Done'
         },
+        classification: {
+          name: 'Classification',
+          hint: 'Optional. Choosing one presets the priority, which you can still change afterwards.',
+          none: 'None',
+          title: 'Classifications',
+          description: 'Kinds of defects that can be chosen when reporting one. Each presets a priority.',
+          empty: 'No classifications yet.',
+          namePlaceholder: 'e.g. paint damage',
+          add: 'Add classification',
+          up: 'Move up',
+          down: 'Move down',
+          remove: 'Remove {name}',
+          used: 'Given to {n} defect | Given to {n} defects',
+          removeHint: 'Removed classifications disappear from their defects; their priority stays.',
+          nameMissing: 'Every classification needs a name.',
+          duplicate: 'Every name may appear only once.',
+          saved: 'Classifications saved.'
+        },
         priority: {
           name: 'Priority',
           HIGH: 'High',
           NORMAL: 'Normal',
-          LOW: 'Low',
-          VERY_LOW: 'Very low'
+          LOW: 'Low'
         },
         duration: {
           name: 'Estimated duration',
@@ -1851,6 +1868,18 @@ export default defineI18nLocale(async locale => {
           compatible: 'Compound material – works with',
           compatibleHint: 'Items that only work together with this one (e.g. a nut and the matching bolt). The link counts for both items and is set in one of them. It does not carry over: if A works with B and B with C, A does not automatically work with C.',
           compatibleNone: 'No compound material',
+          photo: {
+            title: 'Photo',
+            hint: 'A photo of the item, so it is easier to recognise when choosing it. It is uploaded with "Save".',
+            alt: 'Photo of {name}',
+            choose: 'Choose photo',
+            replace: 'Other photo',
+            remove: 'Remove photo',
+            show: 'Show photo of {name}',
+            notAccepted: 'The photo cannot be uploaded (only JPEG, PNG, WebP or GIF up to 10 MB).',
+            tooLarge: 'The photo is larger than 10 MB.',
+            error: 'The photo could not be saved.'
+          },
           worksWith: 'Works with: {names}',
           allEquipment: 'All equipment',
           allEquipmentHint: 'Without a kind of equipment the consumable fits every aircraft, vehicle and equipment.',
@@ -2340,10 +2369,18 @@ export default defineI18nLocale(async locale => {
         defect: {
           report: 'Report defect',
           title: 'Report a defect to the defect book',
-          hint: 'The defect is added to the defect book of the aircraft or equipment and the item is marked not OK.',
+          hint: 'The defect is added to the defect book of the aircraft or equipment; a chosen item is marked not OK.',
           submit: 'Report defect',
           reported: 'Defect added to the defect book.',
-          linked: 'Defect: {title}'
+          linked: 'Defect: {title}',
+          point: 'Checklist item',
+          pointHint: 'The item of the checklist where the defect was noticed. It is marked not OK.',
+          noPoint: 'No particular item'
+        },
+        openDefects: {
+          title: 'Known open defects',
+          none: 'No open defects known.',
+          reported: 'reported {when}'
         },
         archive: {
           title: 'Checklist archive',

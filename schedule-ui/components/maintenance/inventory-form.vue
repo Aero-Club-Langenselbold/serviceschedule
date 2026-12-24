@@ -31,7 +31,11 @@
             v-model="form.compatibleItemIds" :items="compatibleChoices" value-key="value" multiple class="w-full"
             :placeholder="$t('maintenance.inventory.compatibleNone')" :search-input="{ placeholder: $t('maintenance.inventory.search') }"
             icon="i-lucide-link" data-testid="inventory-compatible"
-          />
+          >
+            <template #item-leading="{ item }">
+              <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
+            </template>
+          </USelectMenu>
         </UFormField>
         <UFormField :label="$t('maintenance.inventory.counting')">
           <URadioGroup v-model="counting" orientation="horizontal" variant="table" :items="countingItems" />
@@ -117,6 +121,25 @@
         <UFormField :label="$t('maintenance.inventory.comment')" :help="$t('maintenance.inventory.commentHint')">
           <UTextarea v-model="comment" :rows="2" autoresize maxlength="5000" class="w-full" />
         </UFormField>
+        <!-- the photo is stored with the button "Speichern", also for a new item -->
+        <fieldset class="space-y-2" data-testid="inventory-photo">
+          <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.inventory.photo.title') }}</legend>
+          <p class="text-xs text-muted">{{ $t('maintenance.inventory.photo.hint') }}</p>
+          <MaintenanceInventoryPhoto
+            v-if="photoFile || shownPhotoId" :item-id="item?.id" :photo-id="shownPhotoId" :file="photoFile"
+            :alt="$t('maintenance.inventory.photo.alt', { name: form.name })" class="max-w-sm"
+          />
+          <div class="flex flex-wrap items-center gap-2">
+            <PhotoPicker
+              :multiple="false" :label="photoFile || shownPhotoId ? $t('maintenance.inventory.photo.replace') : $t('maintenance.inventory.photo.choose')"
+              data-choose-inventory-photo @files="choosePhoto"
+            />
+            <UButton
+              v-if="photoFile || shownPhotoId" color="error" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="$t('maintenance.inventory.photo.remove')"
+              data-remove-inventory-photo @click="dropPhoto"
+            />
+          </div>
+        </fieldset>
       </form>
     </template>
     <template #footer>
@@ -159,6 +182,23 @@ const createdTypes = ref<string[]>([])
 // master data as typed; blank values are sent as null
 const master = ref({ supplier: '', supplierPhone: '', supplierWebsite: '', articleNumber: '', price: null as number | null })
 const saving = ref(false)
+// the photo chosen (uploaded after saving) or the stored one to be removed with saving
+const photoFile = ref<File | null>(null)
+const photoRemoved = ref(false)
+const shownPhotoId = computed(() => photoRemoved.value ? null : props.item?.photoId ?? null)
+
+const choosePhoto = (files: File[]) => {
+  const file = files[0]
+  if (file) {
+    photoFile.value = file
+    photoRemoved.value = false
+  }
+}
+
+const dropPhoto = () => {
+  photoFile.value = null
+  photoRemoved.value = true
+}
 
 const kindItems = computed(() => (['CONSUMABLE', 'SPARE_PART'] as const).map(value => ({ label: t(`maintenance.inventory.kinds.${value}`), value })))
 const countingItems = computed(() => (['COUNT', 'LEVEL'] as const).map(value => ({ label: t(`maintenance.inventory.countings.${value}`), value })))
@@ -187,7 +227,7 @@ watch(() => form.value.kind, (kind) => {
 // every other item; a link counts for both items, so the list shows links set in the other item too
 const compatibleChoices = computed(() => (props.items ?? [])
   .filter(other => other.id !== props.item?.id)
-  .map(other => ({ label: other.name, value: other.id, description: t(`maintenance.inventory.kinds.${other.kind}`) })))
+  .map(other => ({ label: other.name, value: other.id, description: t(`maintenance.inventory.kinds.${other.kind}`), photoId: other.photoId ?? null })))
 const typeItems = computed(() => [...new Set([
   ...props.aircraftTypes.filter(option => option.category === form.value.category).map(option => option.type),
   ...createdTypes.value, ...form.value.aircraftTypes
@@ -225,6 +265,8 @@ watch(open, (isOpen) => {
       price: props.item?.price ?? null
     }
     createdTypes.value = []
+    photoFile.value = null
+    photoRemoved.value = false
   }
 }, { immediate: true })
 
@@ -292,13 +334,29 @@ const save = async () => {
   const { data, error } = props.item
     ? await useAPI<InventoryItem>(`/maintenance/inventory/${props.item.id}`, { method: 'PUT', body })
     : await useAPI<InventoryItem>('/maintenance/inventory', { method: 'POST', body })
-  saving.value = false
 
   if (error.value) {
+    saving.value = false
     toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
+  let saved = data.value as InventoryItem
+  // the item is saved; a photo that fails is reported, the item stays saved
+  if (photoFile.value) {
+    const { item, errorKey } = await uploadInventoryPhoto(saved.id, photoFile.value)
+    if (errorKey) {
+      toast.add({ title: t(errorKey), icon: 'i-lucide-bomb', color: 'error' })
+    }
+    saved = item ?? saved
+  } else if (photoRemoved.value && saved.photoId) {
+    const { data: withoutPhoto, error: photoError } = await useAPI<InventoryItem>(`/maintenance/inventory/${saved.id}/photo`, { method: 'DELETE' })
+    if (photoError.value) {
+      toast.add({ title: t('maintenance.inventory.photo.error'), icon: 'i-lucide-bomb', color: 'error' })
+    }
+    saved = withoutPhoto.value ?? saved
+  }
+  saving.value = false
   open.value = false
-  emit('saved', data.value as InventoryItem)
+  emit('saved', saved)
 }
 </script>

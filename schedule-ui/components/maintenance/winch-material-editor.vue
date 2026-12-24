@@ -11,7 +11,11 @@
             v-model="chosen" :items="choices" value-key="value" multiple class="w-full" :loading="loading"
             :placeholder="$t('winch.typeMaterials.all')" :search-input="{ placeholder: $t('maintenance.inventory.search') }"
             icon="i-lucide-package" data-type-materials
-          />
+          >
+            <template #item-leading="{ item }">
+              <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
+            </template>
+          </USelectMenu>
         </UFormField>
         <!-- compound material offered together that does not work together: allowed, the winch driver is warned -->
         <UAlert
@@ -56,7 +60,7 @@ const open = computed({
 })
 
 const choices = computed(() => items.value.map(item => ({
-  label: item.name, value: item.id, description: t(`maintenance.inventory.kinds.${item.kind}`)
+  label: item.name, value: item.id, description: t(`maintenance.inventory.kinds.${item.kind}`), photoId: item.photoId ?? null
 })))
 const incompatible = computed(() => incompatibleItems(items.value.filter(item => chosen.value.includes(item.id))))
 
