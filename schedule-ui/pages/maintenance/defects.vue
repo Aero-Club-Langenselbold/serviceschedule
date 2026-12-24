@@ -4,8 +4,13 @@
     :back="equipmentPage" :back-label="equipmentLabel" :error-message="errorMessage" width="full"
   >
     <template #actions>
+      <UButton
+        v-if="canManageMaintenance && !isKiosk" color="neutral" variant="outline" icon="i-lucide-tags" :label="$t('maintenance.classification.title')"
+        data-edit-classifications @click="classificationsOpen = true"
+      />
       <UButton icon="i-lucide-triangle-alert" :label="$t('maintenance.defect.add')" :disabled="!aircraft.length" @click="openForm(null)" />
     </template>
+    <MaintenanceDefectClassifications v-model:open="classificationsOpen" />
 
     <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -38,6 +43,7 @@
             <span class="font-semibold text-highlighted [overflow-wrap:anywhere]" :class="{ 'text-muted line-through': defect.status === 'REJECTED' }">{{ defect.title }}</span>
             <UBadge :color="defectStatusColor(defect)" variant="subtle" size="sm">{{ defectStatusLabel(defect) }}</UBadge>
             <UBadge :color="priorityColor(defect.priority)" variant="outline" size="sm">{{ priorityLabel(defect.priority) }}</UBadge>
+            <UBadge v-if="defect.classification" color="neutral" variant="subtle" size="sm" icon="i-lucide-tag" data-defect-classification>{{ defect.classification.name }}</UBadge>
             <UBadge v-if="defect.assignedToMe" color="primary" variant="soft" size="sm" icon="i-lucide-user-check">{{ $t('maintenance.defect.assignedToMe') }}</UBadge>
           </span>
           <span v-if="defect.description" class="line-clamp-2 text-sm text-muted">{{ defect.description }}</span>
@@ -71,7 +77,7 @@ definePageMeta({
 type StatusFilter = 'OPEN' | 'CLOSED' | 'SIGNED' | 'ALL'
 const STATUS_FILTERS: StatusFilter[] = ['OPEN', 'CLOSED', 'SIGNED', 'ALL']
 const ALL_AIRCRAFT = 'all'
-const PRIORITY_RANK: Record<DefectPriority, number> = { HIGH: 0, NORMAL: 1, LOW: 2, VERY_LOW: 3 }
+const PRIORITY_RANK: Record<DefectPriority, number> = { HIGH: 0, NORMAL: 1, LOW: 2 }
 
 const route = useRoute()
 const router = useRouter()
@@ -84,6 +90,8 @@ const defects = ref<Defect[]>([])
 const aircraft = ref<Aircraft[]>([])
 const loaded = ref(false)
 const errorMessage = ref<string | null>(null)
+const { canManageMaintenance, isKiosk } = storeToRefs(useUserStore())
+const classificationsOpen = ref(false)
 
 // Filters and the open defect live in the URL, so a notification or a shared link opens exactly this view.
 const queryValue = (key: string) => (typeof route.query[key] === 'string' ? route.query[key] as string : undefined)

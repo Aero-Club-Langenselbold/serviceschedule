@@ -34,8 +34,9 @@ Maintenance administrators do this with {{t:maintenance.inventory.add}}.
 - {{t:maintenance.inventory.locations}}: Every storage location has its own stock. Material is taken from the first location that has any.
 - {{t:maintenance.inventory.minQuantity}}: Below this stock the item counts as low.
 - {{t:maintenance.inventory.masterData}}: supplier, phone, website, article number and price for the next order. All members see these details.
+- {{t:maintenance.inventory.photo.title}}: a photo of the item. It shows small in the inventory list and wherever material is chosen (task, defect, logbook, winch book), so the right item is easier to recognise. Tap the small photo in the list to see it large. It is uploaded with {{t:common.save}}.
 
-{{t:maintenance.inventory.duplicate}} copies everything except the stock, which starts at 0.
+{{t:maintenance.inventory.duplicate}} copies everything except the stock, which starts at 0; the photo is copied too.
 
 ## Compound material {#compound}
 

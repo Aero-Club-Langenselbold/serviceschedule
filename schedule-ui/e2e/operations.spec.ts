@@ -17,12 +17,18 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     await item(page, 0).getByRole('button', { name: 'OK', exact: true }).click()
     await expect(item(page, 0)).toContainText('Geprüft von user@example.org')
 
-    await item(page, 1).getByRole('button', { name: 'Mangel melden' }).click()
+    // one button for the whole checklist, at the bottom of the window; the item just checked as not OK is suggested
+    await expect(item(page, 1).getByRole('button', { name: 'Mangel melden' })).toHaveCount(0)
+    await item(page, 1).getByRole('button', { name: 'Nicht OK', exact: true }).click()
+    await page.locator('[data-checklist-actions]').getByRole('button', { name: 'Mangel melden' }).click()
+    await expect(page.getByRole('dialog')).toContainText('2. Reifendruck prüfen')
     await page.getByRole('dialog').getByRole('textbox').first().fill('Ventil undicht')
     await page.getByRole('dialog').getByRole('button', { name: 'Mangel melden' }).click()
     await expect(toast(page, 'Mangel ins Mängelbuch eingetragen')).toBeVisible()
     await expect(item(page, 1)).toContainText('Mangel: Ventil undicht')
     expect(api.state.defects[0]).toMatchObject({ title: 'Ventil undicht', aircraftId: 'a1' })
+    // the open defects above the checklist are read again
+    await expect(page.locator('[data-open-defects]')).toContainText('Ventil undicht')
 
     await page.getByRole('button', { name: 'Abgeschlossen', exact: true }).click()
     await expect(page.locator('[data-checklist-status]')).toHaveText('Freigabe offen')

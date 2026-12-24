@@ -11,7 +11,11 @@
     </template>
 
     <template v-if="today">
-      <OperationsChecklistView v-if="today.checklist" :detail="today.checklist" @update="today.checklist = $event" />
+      <!-- what is known to be wrong with the aircraft, before and while it is checked -->
+      <OperationsOpenDefects ref="openDefects" :aircraft-id="today.aircraftId" class="mb-6" />
+      <OperationsChecklistView
+        v-if="today.checklist" :detail="today.checklist" @update="today.checklist = $event" @defect-reported="openDefects?.load()"
+      />
       <div v-else-if="today.templateItems" class="rounded-xl border border-default bg-default p-4" data-start>
         <p class="font-medium text-highlighted">{{ $t('operations.today.notStarted', { date: formatDay(today.date) }) }}</p>
         <p class="mt-1 text-sm text-muted">{{ $t('operations.today.startHint') }}</p>
@@ -39,6 +43,7 @@ const kind = computed(() => parseKind(route.params.kind))
 const today = ref<TodayChecklist | null>(null)
 const errorMessage = ref<string | null>(null)
 const starting = ref(false)
+const openDefects = useTemplateRef<{ load: () => Promise<void> }>('openDefects')
 
 const title = computed(() => kind.value ? kindLabel(kind.value) : t('operations.overview.title'))
 

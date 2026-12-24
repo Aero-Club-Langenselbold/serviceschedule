@@ -12,13 +12,19 @@ modules: DEFECTS
 
 1. Tap {{t:maintenance.defect.add}}.
 2. Choose the aircraft or equipment. The winch and vehicles are included.
-3. Describe briefly what is wrong and where exactly. Choose the {{t:maintenance.priority.name}}.
+3. Describe briefly what is wrong and where exactly. If it fits, choose a {{t:maintenance.classification.name}}, for example paint damage, unclear or pilot information. It presets the {{t:maintenance.priority.name}}; change it if needed.
 4. Take a photo: on phones and tablets {{t:photos.take}} opens the camera directly, {{t:photos.choose}} takes a picture that is already on the device.
 5. Save. The photos are uploaded afterwards.
 
 > The entry does not replace talking to each other: if an aircraft is no longer airworthy, tell the person in charge at once.
 
 You can also report defects from a [checklist](help:operations/checklists#defect) and in the winch book.
+
+## Classifications {#classification}
+
+A {{t:maintenance.classification.name}} tells what kind of defect it is. It is optional, a defect has at most one. Each presets a {{t:maintenance.priority.name}} when reporting: paint damage {{t:maintenance.priority.LOW}}, for example, something unclear {{t:maintenance.priority.HIGH}}. The priority stays the defect's own and can be changed at any time.
+
+Maintenance administrators keep the list with {{t:maintenance.classification.title}} at the top of the defect book: change names, choose the priority, set the order, add new ones or remove them. A removed classification disappears from its defects, their priority stays.
 
 ## Finding defects {#filter}
 

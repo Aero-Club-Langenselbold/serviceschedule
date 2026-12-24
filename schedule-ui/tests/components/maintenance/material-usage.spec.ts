@@ -56,6 +56,8 @@ it ('Offers the inventory items fitting the aircraft and adds one', async () => 
   const choices = (wrapper.findComponent({ name: 'USelectMenu' }).props('items') as { label: string, value: string }[]).map(item => item.value)
   // spare parts for other types (i5 fits the LS 8 only) and consumables of the winch (i6) are not offered
   expect(choices).toEqual(['i1', 'i2', 'i3', 'i4'])
+  // the small photo shows next to the name (Politur has one)
+  expect(wrapper.findComponent({ name: 'USelectMenu' }).props('items')).toContainEqual(expect.objectContaining({ value: 'i1', photoId: 'iph1' }))
 
   const submit = wrapper.find('[data-add-material-submit]')
   expect(submit.attributes('disabled')).toBeDefined()

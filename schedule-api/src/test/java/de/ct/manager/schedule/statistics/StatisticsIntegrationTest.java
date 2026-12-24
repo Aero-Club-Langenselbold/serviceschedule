@@ -293,7 +293,7 @@ class StatisticsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(defects.get("averageResolutionHours").asDouble()).isEqualTo(60.0);
         Assertions.assertThat(defects.get("averageSignOffHours").asDouble()).isEqualTo(72.0);
         Assertions.assertThat(counts(defects.get("reportedByPriority")))
-                .containsExactly(Map.entry("VERY_LOW", 0L), Map.entry("LOW", 1L), Map.entry("NORMAL", 1L), Map.entry("HIGH", 1L));
+                .containsExactly(Map.entry("LOW", 1L), Map.entry("NORMAL", 1L), Map.entry("HIGH", 1L));
         Assertions.assertThat(defects.at("/resolutionHoursByPriority/HIGH").asDouble()).isEqualTo(48.0);
         Assertions.assertThat(defects.at("/resolutionHoursByPriority/NORMAL").asDouble()).isEqualTo(72.0);
         Assertions.assertThat(defects.at("/resolutionHoursByPriority/LOW").isNull()).isTrue();

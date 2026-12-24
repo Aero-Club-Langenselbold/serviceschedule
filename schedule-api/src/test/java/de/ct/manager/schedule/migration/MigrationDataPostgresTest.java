@@ -226,6 +226,17 @@ class MigrationDataPostgresTest {
                 .containsExactly("c0:BLUE", "c1:ORANGE", "c11:STONE", "c13:ORANGE");
     }
 
+    @Test
+    void testV4_40_everyClubGetsTheClassificationsAndVeryLowBecomesLow() throws Exception {
+        migrateWithData("4.39");
+        execute("UPDATE maintenance_defect SET priority = 'VERY_LOW' WHERE id = 'd-1'");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT priority FROM maintenance_defect WHERE id = 'd-1'")).containsExactly("LOW");
+        Assertions.assertThat(query("SELECT tenant_id || ':' || name || ':' || priority FROM maintenance_defect_classification ORDER BY position"))
+                .containsExactly(TestTenant.ID + ":Lackschäden:LOW", TestTenant.ID + ":Unklar:HIGH", TestTenant.ID + ":Piloteninfos:NORMAL");
+        Assertions.assertThatThrownBy(() -> execute("UPDATE maintenance_defect SET priority = 'VERY_LOW' WHERE id = 'd-1'")).isInstanceOf(SQLException.class);
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {

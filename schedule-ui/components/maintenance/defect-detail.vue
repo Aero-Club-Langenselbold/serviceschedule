@@ -11,6 +11,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <UBadge :color="defectStatusColor(defect)" variant="subtle" data-defect-status>{{ defectStatusLabel(defect) }}</UBadge>
           <UBadge :color="priorityColor(defect.priority)" variant="outline">{{ priorityLabel(defect.priority) }}</UBadge>
+          <UBadge v-if="defect.classification" color="neutral" variant="subtle" icon="i-lucide-tag" data-defect-classification>{{ defect.classification.name }}</UBadge>
           <UBadge v-if="defect.assignedToMe" color="primary" variant="soft" icon="i-lucide-user-check">{{ $t('maintenance.defect.assignedToMe') }}</UBadge>
           <div class="ml-auto flex gap-1">
             <UButton v-if="defect.editable" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.defect.edit')" @click="emit('edit', defect)" />

@@ -120,9 +120,23 @@ Maintenance and operations administrators add a photo and a manual to an aircraf
 
 **Betrieb › Checklisten** colours every card by the checklist of the start of operations (**Betriebsbeginn**) of today: red = not started, orange = in progress, blue = confirmed and waiting for approval, green = approved (or confirmed, for a checklist without approval). The end of operations does not change the colour; equipment without a start of operations checklist stays white.
 
+## Classifications of defects
+
+A defect may get one classification when it is reported or edited, e.g. **Lackschäden**, **Unklar** or **Piloteninfos**. Choosing it presets the priority (Lackschäden low, Unklar high, Piloteninfos normal); the member can still change the priority, and it stays the defect's own afterwards. Maintenance administrators keep the list with **Klassifizierungen** at the top of the defect book: names, the priority each presets, the order, new ones; a removed classification disappears from its defects, their priority stays. Every club starts with the three above (existing clubs by migration `V4.40`, new ones from the template).
+
+The priority **Sehr niedrig** is gone: there are three priorities (Hoch, Normal, Niedrig), defects that had it became **Niedrig** (`V4.40`).
+
+## Defects on the checklist page
+
+The checklist of a day shows the known open defects of its aircraft or equipment above the items (open or in progress, the highest priority first, each linked to the defect book), already before the checklist is started. **Mangel melden** is one button at the bottom of the page that stays in view while the list scrolls (together with **Abgeschlossen** and the approval). The dialog asks for the item the defect was noticed at, the item just checked as not OK is suggested; that item is then marked not OK. **Kein bestimmter Prüfpunkt** reports a defect of the aircraft that belongs to no item and leaves the checklist as it is.
+
 ## Photos of defects
 
 Every member adds photos to a defect: when reporting it (also from a checklist item; the photos are uploaded right after saving) and in the detail of the defect. On phones and tablets the main button opens the camera, the second one the gallery, as in the winch book. Photos are scaled down in the browser, up to 10 MB are accepted. Whoever uploaded a photo and maintenance administrators delete it until the defect is signed off; adding and removing shows in the activity of the defect. The photos are exported (`files/defects/`) and go with the defect.
+
+## Photos of inventory items
+
+Maintenance administrators add a photo to an item of the inventory in its form (**Foto auswählen**; on phones and tablets the camera first). It is uploaded with **Speichern**, also for a new item, and removed the same way. The browser scales it down and makes a small version of it (160 px), which shows next to the item in the inventory list (tap it to see the photo large) and in every list where material is chosen: tasks, defects, logbook, winch book incidents, the material of an incident type and the compound material. **Duplizieren** copies the photo. The photo is part of the data export (`files/inventory/`, the small version is not) and goes with the item.
 
 ## Defects in the logbook
 

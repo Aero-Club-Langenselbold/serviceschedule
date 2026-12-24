@@ -60,7 +60,7 @@ const props = defineProps<{ period: StatisticsPeriod }>()
 const UButton = resolveComponent('UButton')
 const { t } = useI18n()
 const { load, formatNumber, formatHours, monthLabel } = useStatistics()
-const priorities = ['HIGH', 'NORMAL', 'LOW', 'VERY_LOW'] as const
+const priorities = ['HIGH', 'NORMAL', 'LOW'] as const
 const ages = ['UNDER_7', 'UNDER_30', 'UNDER_90', 'OVER_90'] as const
 
 const stats = ref<DefectStatistics | null>(null)

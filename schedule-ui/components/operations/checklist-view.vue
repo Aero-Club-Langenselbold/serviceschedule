@@ -55,14 +55,10 @@
           </div>
         </div>
 
-        <div v-if="detail.editable" class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div v-if="detail.editable" class="mt-3">
           <UInput
             v-model="comments[item.id]" :placeholder="$t('operations.checklist.commentPlaceholder')" class="w-full"
             :aria-label="$t('operations.checklist.comment')" data-comment @blur="saveComment(item)" @keydown.enter.prevent="saveComment(item)"
-          />
-          <UButton
-            v-if="!item.defect && uses('DEFECTS')" icon="i-lucide-triangle-alert" color="error" variant="soft" class="shrink-0"
-            :label="$t('operations.defect.report')" :disabled="busy" data-report-defect @click="openDefect(item)"
           />
         </div>
         <p v-else-if="item.comment" class="mt-2 text-sm text-default" data-comment-text>{{ item.comment }}</p>
@@ -80,8 +76,17 @@
       </li>
     </ol>
 
-    <div v-if="detail.submittable || detail.approvable || detail.reopenable || (detail.editable && !detail.submittable)" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-      <p v-if="detail.editable && !detail.submittable" class="text-sm text-muted sm:mr-auto">
+    <!-- reporting a defect and the actions stay at the bottom of the window while the list scrolls, like saving the availabilities -->
+    <div
+      v-if="canReport || detail.submittable || detail.approvable || detail.reopenable || detail.editable"
+      class="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-default bg-default/95 px-4 py-3 backdrop-blur sm:mx-0 sm:flex-row sm:items-center sm:justify-end sm:rounded-xl sm:border"
+      data-checklist-actions
+    >
+      <UButton
+        v-if="canReport" icon="i-lucide-triangle-alert" color="error" variant="soft" class="shrink-0 sm:mr-auto"
+        :label="$t('operations.defect.report')" :disabled="busy" data-report-defect @click="defectOpen = true"
+      />
+      <p v-if="detail.editable && !detail.submittable" class="text-sm text-muted" :class="canReport ? '' : 'sm:mr-auto'">
         {{ $t(summary.approvalRequired ? 'operations.checklist.submitHint' : 'operations.checklist.submitHintNoApproval') }}
       </p>
       <UButton
@@ -98,7 +103,7 @@
       />
     </div>
 
-    <OperationsChecklistDefectForm v-model:open="defectOpen" :checklist-id="summary.id" :item="defectItem" @saved="emit('update', $event)" />
+    <OperationsChecklistDefectForm v-model:open="defectOpen" :detail="detail" @saved="onDefectReported" />
   </div>
 </template>
 
@@ -110,7 +115,7 @@ import type { ChecklistDetail, ChecklistPoint, ChecklistItemResult } from '~/typ
  * approve and send back for operations administrators.
  */
 const props = defineProps<{ detail: ChecklistDetail }>()
-const emit = defineEmits<{ update: [detail: ChecklistDetail] }>()
+const emit = defineEmits<{ update: [detail: ChecklistDetail], defectReported: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -122,7 +127,8 @@ const summary = computed(() => props.detail.checklist)
 const busy = ref(false)
 const comments = reactive<Record<string, string>>({})
 const defectOpen = ref(false)
-const defectItem = ref<ChecklistPoint | null>(null)
+// one button for the whole checklist; the dialog asks which item the defect is about
+const canReport = computed(() => props.detail.editable && uses('DEFECTS'))
 
 watch(() => props.detail.items, (items) => {
   items.forEach((item) => { comments[item.id] = item.comment ?? '' })
@@ -151,9 +157,9 @@ const saveComment = (item: ChecklistPoint) => {
   }
 }
 
-const openDefect = (item: ChecklistPoint) => {
-  defectItem.value = item
-  defectOpen.value = true
+const onDefectReported = (detail: ChecklistDetail) => {
+  emit('update', detail)
+  emit('defectReported')
 }
 
 const act = async (action: 'submit' | 'approve' | 'reopen') => {

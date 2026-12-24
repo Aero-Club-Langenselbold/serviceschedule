@@ -45,3 +45,18 @@ it ('Offers the QR code to those who maintain the checklists', async () => {
   expect((await mountToday('/operations/checklist/a1/start')).text()).not.toContain('Print QR code')
   expect((await mountToday('/operations/checklist/a1/start', 'testoperationsadmin')).text()).toContain('Print QR code')
 })
+
+it ('Shows the known open defects of the aircraft above the checklist', async () => {
+  const page = await mountToday('/operations/checklist/a1/start')
+  await vi.waitFor(() => expect(page.find('[data-open-defects]').exists()).toBe(true))
+  // open and in progress only: the done one of the same aircraft is left out
+  expect(page.findAll('[data-open-defects] [data-defect]').map(row => row.attributes('data-defect'))).toEqual(['d1'])
+  expect(page.find('[data-open-defects]').text()).toContain('Riss in der Haube')
+  expect(page.find('[data-open-defects] a').attributes('href')).toBe('/maintenance/defects?aircraft=a1&defect=d1')
+})
+
+it ('Shows the open defects also before the checklist is started', async () => {
+  const page = await mountToday('/operations/checklist/a1/end')
+  await vi.waitFor(() => expect(page.find('[data-start]').exists()).toBe(true))
+  await vi.waitFor(() => expect(page.find('[data-open-defects]').exists()).toBe(true))
+})

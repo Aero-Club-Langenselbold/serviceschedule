@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import ChecklistView from '~/components/operations/checklist-view.vue'
 import type { ChecklistDetail } from '~/types/operations'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
 const calls = () => (globalThis as any).__apiCalls as { url: string, options: any }[]
 
@@ -69,23 +70,52 @@ it ('Saves a remark when leaving the field', async () => {
   expect(calls().filter(entry => entry.url === '/operations/checklists/c1/items/ci2').at(-1)!.options.body).toEqual({ result: null, comment: 'nur 1,8 bar' })
 })
 
-it ('Reports a defect to the defect book from an item', async () => {
-  const wrapper = await mountView(detail())
-  await wrapper.find('[data-item="1"] [data-report-defect]').trigger('click')
-  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-title]')).not.toBeNull())
-  expect(document.body.textContent).toContain('Reifendruck prüfen')
-
+const typeTitleAndReport = async (text: string) => {
   const title = document.body.querySelector<HTMLInputElement>('[data-defect-title]')!
-  title.value = 'Ventil undicht'
+  title.value = text
   title.dispatchEvent(new Event('input'))
   await vi.waitFor(() => expect(document.body.querySelector<HTMLButtonElement>('button[form="checklist-defect-form"]')!.disabled).toBe(false))
   document.body.querySelector<HTMLButtonElement>('button[form="checklist-defect-form"]')!.click()
+}
+const pointSelect = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
+  wrapper.findAllComponents({ name: 'USelect' }).find(select => select.vm.$attrs['data-defect-point'] !== undefined)!
 
-  await vi.waitFor(() => expect(wrapper.emitted('update')).toBeTruthy())
+it ('Offers one button to report a defect, not one per item', async () => {
+  const wrapper = await mountView(detail())
+  expect(wrapper.findAll('[data-report-defect]')).toHaveLength(1)
+  expect(wrapper.find('[data-item="1"] [data-report-defect]').exists()).toBe(false)
+  // it stays at the bottom of the window while the list scrolls
+  expect(wrapper.find('[data-checklist-actions]').classes()).toContain('sticky')
+  expect(wrapper.find('[data-checklist-actions] [data-report-defect]').exists()).toBe(true)
+})
+
+it ('Reports a defect from the item just checked as not OK', async () => {
+  const wrapper = await mountView(detail({}, 'NOT_OK'))
+  await wrapper.find('[data-report-defect]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-title]')).not.toBeNull())
+  // suggested: the item not OK without defect
+  expect(pointSelect(wrapper).props('modelValue')).toBe('ci2')
+
+  await typeTitleAndReport('Ventil undicht')
+  await vi.waitFor(() => expect(wrapper.emitted('defectReported')).toBeTruthy())
   const call = calls().filter(entry => entry.url === '/operations/checklists/c1/items/ci2/defect').at(-1)!
   expect(call.options).toMatchObject({ method: 'POST', body: { title: 'Ventil undicht', priority: 'NORMAL', assigneeIds: null } })
   const updated = wrapper.emitted('update')!.at(-1)![0] as ChecklistDetail
   expect(updated.items[1]!.defect?.title).toBe('Ventil undicht')
+})
+
+it ('Reports a defect that belongs to no item to the aircraft', async () => {
+  const wrapper = await mountView(detail())
+  await wrapper.find('[data-report-defect]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-title]')).not.toBeNull())
+  expect(pointSelect(wrapper).props('modelValue')).toBe(NO_SELECTION)
+  const before = calls().length
+
+  await typeTitleAndReport('Kratzer an der Tragfläche')
+  await vi.waitFor(() => expect(wrapper.emitted('defectReported')).toBeTruthy())
+  const sent = calls().slice(before)
+  expect(sent.find(entry => entry.url === '/maintenance/aircraft/a1/defects')!.options).toMatchObject({ method: 'POST', body: { title: 'Kratzer an der Tragfläche' } })
+  expect(sent.some(entry => entry.url.includes('/items/'))).toBe(false)
 })
 
 it ('Links a reported defect and keeps its item not OK', async () => {
@@ -94,7 +124,6 @@ it ('Links a reported defect and keeps its item not OK', async () => {
   const wrapper = await mountView(value)
   expect(wrapper.find('[data-item="1"] [data-defect-link]').attributes('href')).toBe('/maintenance/defects?defect=d9')
   expect(wrapper.find('[data-item="1"] [data-result="OK"]').attributes('disabled')).toBeDefined()
-  expect(wrapper.find('[data-item="1"] [data-report-defect]').exists()).toBe(false)
 })
 
 it ('Confirms the checklist only once every item is checked', async () => {
@@ -122,4 +151,17 @@ it ('Shows a submitted checklist read only', async () => {
   expect(wrapper.find('input[data-comment]').exists()).toBe(false)
   expect(wrapper.find('[data-submit]').exists()).toBe(false)
   wrapper.findAll('[data-result]').forEach(button => expect(button.attributes('disabled')).toBeDefined())
+})
+
+it ('Presets the priority of a defect from its classification', async () => {
+  const wrapper = await mountView(detail())
+  await wrapper.find('[data-report-defect]').trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-classification]')).not.toBeNull())
+  const select = (attribute: string) => wrapper.findAllComponents({ name: 'USelect' }).find(candidate => candidate.vm.$attrs[attribute] !== undefined)!
+  select('data-defect-classification').vm.$emit('update:modelValue', 'dc1')
+  await vi.waitFor(() => expect(select('data-defect-priority').props('modelValue')).toBe('LOW'))
+  const before = calls().length
+  await typeTitleAndReport('Lack abgeplatzt')
+  await vi.waitFor(() => expect(wrapper.emitted('defectReported')).toBeTruthy())
+  expect(calls().slice(before).find(entry => entry.url === '/maintenance/aircraft/a1/defects')!.options.body).toMatchObject({ priority: 'LOW', classificationId: 'dc1' })
 })

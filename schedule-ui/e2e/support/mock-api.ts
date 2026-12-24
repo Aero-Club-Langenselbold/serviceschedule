@@ -1178,6 +1178,11 @@ export class MockApi {
     // maintenance: the defect book
     if (key === 'GET /maintenance/aircraft') return s.aircraft
     if (key === 'GET /maintenance/task-categories') return (s as any).taskCategories ?? []
+    if (key === 'GET /maintenance/defect-classifications') return (s as any).defectClassifications ?? [
+      { id: 'dc1', name: 'Lackschäden', priority: 'LOW', defectCount: 0 },
+      { id: 'dc2', name: 'Unklar', priority: 'HIGH', defectCount: 0 },
+      { id: 'dc3', name: 'Piloteninfos', priority: 'NORMAL', defectCount: 0 }
+    ]
     if (key === 'GET /maintenance/aircraft/types') return s.aircraft.map((a: any) => ({ category: a.category, type: a.type }))
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))
@@ -1605,7 +1610,7 @@ function statisticsOf(area: string, query: URLSearchParams, retiredRopes: any[] 
     }
     case 'defects': return {
       ...period, reported: 6, resolved: 4, rejected: 1, signed: 3, openNow: 2, averageResolutionHours: 80, averageSignOffHours: 120,
-      reportedByPriority: { VERY_LOW: 0, LOW: 2, NORMAL: 3, HIGH: 1 }, resolutionHoursByPriority: { VERY_LOW: null, LOW: 100, NORMAL: 80, HIGH: 20 },
+      reportedByPriority: { LOW: 2, NORMAL: 3, HIGH: 1 }, resolutionHoursByPriority: { LOW: 100, NORMAL: 80, HIGH: 20 },
       aircraft: [{ aircraftId: 'a1', label: 'D-1234 · ASK 21', reported: 6, resolved: 4, openNow: 2, averageResolutionHours: 80 }],
       months: monthRows(['REPORTED', 'RESOLVED']), openAges: { UNDER_7: 1, UNDER_30: 1, UNDER_90: 0, OVER_90: 0 },
       oldestOpen: [{ id: 'd1', aircraftId: 'a1', label: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', status: 'OPEN', reportedAt: '2026-05-01T10:00:00Z', ageDays: 20 }],

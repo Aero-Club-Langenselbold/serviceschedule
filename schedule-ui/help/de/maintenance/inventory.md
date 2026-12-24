@@ -34,8 +34,9 @@ Das machen Wartungs-Admins mit {{t:maintenance.inventory.add}}.
 - {{t:maintenance.inventory.locations}}: Jeder Lagerort hat seinen eigenen Bestand. Entnommen wird zuerst am ersten Lagerort, an dem etwas liegt.
 - {{t:maintenance.inventory.minQuantity}}: Liegt der Bestand darunter, gilt der Artikel als knapp.
 - {{t:maintenance.inventory.masterData}}: Lieferant, Telefon, Website, Artikelnummer und Preis für die nächste Bestellung. Alle Mitglieder sehen diese Angaben.
+- {{t:maintenance.inventory.photo.title}}: Ein Foto des Artikels. Es erscheint klein in der Inventarliste und überall, wo Material ausgewählt wird (Aufgabe, Mangel, Logbuch, Windenbuch), damit der richtige Artikel leichter zu erkennen ist. Ein Tipp auf das kleine Foto in der Liste zeigt es groß. Hochgeladen wird es mit {{t:common.save}}.
 
-{{t:maintenance.inventory.duplicate}} übernimmt alles bis auf den Bestand, der bei 0 beginnt.
+{{t:maintenance.inventory.duplicate}} übernimmt alles bis auf den Bestand, der bei 0 beginnt; auch das Foto wird übernommen.
 
 ## Verbundmaterial {#compound}
 

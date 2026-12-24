@@ -1,15 +1,21 @@
 <template>
-  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="item?.text">
+  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="detail.checklist.registration">
     <template #actions>
       <HelpButton topic="operations/checklists#defect" dialog />
     </template>
     <template #body>
       <form id="checklist-defect-form" class="space-y-5" @submit.prevent="save">
+        <UFormField :label="$t('operations.defect.point')" :help="$t('operations.defect.pointHint')">
+          <USelect v-model="pointId" :items="pointItems" class="w-full" data-defect-point />
+        </UFormField>
         <UFormField :label="$t('maintenance.defect.title')" required>
           <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus data-defect-title />
         </UFormField>
+        <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
+          <USelect v-model="classificationId" :items="classificationItems(null)" class="w-full" data-defect-classification />
+        </UFormField>
         <UFormField :label="$t('maintenance.priority.name')">
-          <USelect v-model="form.priority" :items="priorityItems" class="w-full" />
+          <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
         </UFormField>
         <UFormField :label="$t('maintenance.defect.description')">
           <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
@@ -28,52 +34,96 @@
 </template>
 
 <script lang="ts" setup>
-import type { DefectPriority } from '~/types/maintenance'
-import type { ChecklistDetail, ChecklistPoint } from '~/types/operations'
+import type { DefectDetail, DefectPriority } from '~/types/maintenance'
+import type { ChecklistDetail } from '~/types/operations'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
-/** Reports a defect to the defect book from a checklist item, which is then checked as not OK. */
-const props = defineProps<{ checklistId: string, item: ChecklistPoint | null }>()
+/**
+ * Reports a defect of the aircraft of a checklist to the defect book. With a checklist item it is reported from the item,
+ * which is then checked as not OK; without one it is an ordinary defect of the aircraft and the checklist stays as it is.
+ * saved: the checklist as it is now (unchanged without item).
+ */
+const props = defineProps<{ detail: ChecklistDetail }>()
 const emit = defineEmits<{ saved: [detail: ChecklistDetail] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const toast = useToast()
 const { priorityItems } = useMaintenance()
+const { classifications, load: loadClassifications, classificationItems, presetPriority } = useDefectClassifications()
+// choosing a classification presets the priority, which can still be changed afterwards
+const classificationId = ref<string>(NO_SELECTION)
+watch(classificationId, (id) => {
+  const priority = presetPriority(id)
+  if (priority) {
+    form.value.priority = priority
+  }
+})
 
 const form = ref<{ title: string, description: string, priority: DefectPriority }>({ title: '', description: '', priority: 'NORMAL' })
+// the item the defect is about; items that already reported one cannot report another
+const pointId = ref<string>(NO_SELECTION)
+const pointItems = computed(() => [
+  { label: t('operations.defect.noPoint'), value: NO_SELECTION },
+  ...props.detail.items.filter(point => !point.defect).map(point => ({ label: `${point.position + 1}. ${point.text}`, value: point.id }))
+])
+const point = computed(() => props.detail.items.find(candidate => candidate.id === pointId.value) ?? null)
 const saving = ref(false)
 const photos = ref<File[]>([])
 const { uploadPhotos } = useDefectPhotos()
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    // the comment of the item is a good start for the description
-    form.value = { title: '', description: props.item?.comment ?? '', priority: 'NORMAL' }
+    // most likely the item just checked as not OK
+    pointId.value = props.detail.items.find(candidate => candidate.result === 'NOT_OK' && !candidate.defect)?.id ?? NO_SELECTION
+    form.value = { title: '', description: point.value?.comment ?? '', priority: 'NORMAL' }
+    classificationId.value = NO_SELECTION
+    loadClassifications()
     photos.value = []
   }
 }, { immediate: true })
 
+// the comment of the item is a good start for the description, as long as nothing else was typed
+watch(point, (chosen, before) => {
+  if (!form.value.description.trim() || form.value.description === (before?.comment ?? '')) {
+    form.value.description = chosen?.comment ?? ''
+  }
+})
+
 const save = async () => {
-  if (!props.item || !form.value.title.trim()) {
+  if (!form.value.title.trim()) {
     return
   }
   saving.value = true
-  const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${props.checklistId}/items/${props.item.id}/defect`,
-    { method: 'POST', body: { ...form.value, assigneeIds: null } })
-
-  if (error.value) {
-    saving.value = false
-    toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
-    return
+  const body = { ...form.value, assigneeIds: null, classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value }
+  const chosen = point.value
+  let detail = props.detail
+  let defectId: string | undefined
+  if (chosen) {
+    const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${props.detail.checklist.id}/items/${chosen.id}/defect`, { method: 'POST', body })
+    if (error.value) {
+      saving.value = false
+      toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+      return
+    }
+    detail = data.value as ChecklistDetail
+    // the item now names the defect it reported
+    defectId = detail.items.find(candidate => candidate.id === chosen.id)?.defect?.id
+  } else {
+    const { data, error } = await useAPI<DefectDetail>(`/maintenance/aircraft/${props.detail.checklist.aircraftId}/defects`, { method: 'POST', body })
+    if (error.value) {
+      saving.value = false
+      toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+      return
+    }
+    defectId = (data.value as DefectDetail).defect.id
   }
-  // the item now names the defect it reported
-  const defectId = (data.value as ChecklistDetail).items.find(point => point.id === props.item!.id)?.defect?.id
   if (defectId && photos.value.length) {
     await uploadPhotos(defectId, photos.value)
   }
   saving.value = false
   toast.add({ title: t('operations.defect.reported'), icon: 'i-lucide-circle-check', color: 'primary' })
   open.value = false
-  emit('saved', data.value as ChecklistDetail)
+  emit('saved', detail)
 }
 </script>

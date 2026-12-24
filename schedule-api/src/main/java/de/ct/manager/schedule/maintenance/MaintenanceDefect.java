@@ -50,6 +50,14 @@ public class MaintenanceDefect extends AbstractTenantEntity {
     @Column(length = 20, nullable = false)
     private DefectPriority priority = DefectPriority.NORMAL;
 
+    /** Optional; it only preset the priority when it was chosen. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "classification_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private MaintenanceDefectClassification classification;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)
     private DefectStatus status = DefectStatus.OPEN;

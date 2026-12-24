@@ -37,7 +37,9 @@ Nur die Checkliste von heute lässt sich ausfüllen. Für jeden Tag gibt es je G
 
 ## Mangel beim Prüfen {#defect}
 
-Stimmt etwas nicht, tippe beim Punkt auf {{t:operations.defect.report}}. Mit {{t:photos.take}} hältst du gleich fest, was du siehst. Der Mangel landet im [Mängelbuch](help:maintenance/defects), und der Punkt gilt als nicht in Ordnung.
+Über der Checkliste stehen die {{t:operations.openDefects.title}} des Geräts, die wichtigsten zuerst. So weißt du schon beim Prüfen, was bereits gemeldet ist, und meldest es nicht doppelt. Ein Tipp öffnet den Mangel im Mängelbuch.
+
+Stimmt etwas nicht, tippe auf {{t:operations.defect.report}}. Der Button steht nur einmal unten am Bildschirmrand und läuft beim Scrollen mit. Wähle im Dialog den {{t:operations.defect.point}}, bei dem es dir aufgefallen ist; vorgeschlagen wird der Punkt, den du gerade als {{t:operations.result.NOT_OK}} markiert hast. Mit {{t:photos.take}} hältst du gleich fest, was du siehst. Der Mangel landet im [Mängelbuch](help:maintenance/defects), und der gewählte Punkt gilt als nicht in Ordnung. Mit {{t:operations.defect.noPoint}} meldest du etwas, das zu keinem Punkt gehört; die Checkliste bleibt dann, wie sie ist.
 
 ## Verklickt? {#reopen}
 

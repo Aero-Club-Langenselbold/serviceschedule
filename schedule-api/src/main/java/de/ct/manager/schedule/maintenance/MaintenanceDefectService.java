@@ -28,6 +28,7 @@ import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.logbook.LogbookKind;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectEventRepository.CommentCounts;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.ClassificationRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectDetail;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectEventResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectPhotoResponse;
@@ -75,12 +76,14 @@ public class MaintenanceDefectService {
     private final LogbookChanges logbookChanges;
     private final MaintenanceDefectPhotoRepository photoRepository;
     private final MaintenanceDefectPhotoContentRepository photoContentRepository;
+    private final DefectClassificationService classifications;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock, LogbookChanges logbookChanges,
-            MaintenanceDefectPhotoRepository photoRepository, MaintenanceDefectPhotoContentRepository photoContentRepository) {
+            MaintenanceDefectPhotoRepository photoRepository, MaintenanceDefectPhotoContentRepository photoContentRepository,
+            DefectClassificationService classifications) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -97,6 +100,7 @@ public class MaintenanceDefectService {
         this.logbookChanges = logbookChanges;
         this.photoRepository = photoRepository;
         this.photoContentRepository = photoContentRepository;
+        this.classifications = classifications;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -489,7 +493,8 @@ public class MaintenanceDefectService {
     }
 
     private static String summary(MaintenanceDefect defect) {
-        return defect.getTitle() + '\u0000' + defect.getDescription() + '\u0000' + defect.getPriority();
+        return defect.getTitle() + '\u0000' + defect.getDescription() + '\u0000' + defect.getPriority() + '\u0000'
+                + (defect.getClassification() == null ? "" : defect.getClassification().getId());
     }
 
     private static Stream<User> people(MaintenanceDefect defect) {
@@ -514,10 +519,11 @@ public class MaintenanceDefectService {
                 && (MaintenanceAccess.isSameUser(event.getActor(), currentUser) || access.canManage(currentUser));
     }
 
-    private static void apply(MaintenanceDefect defect, DefectRequest request) {
+    private void apply(MaintenanceDefect defect, DefectRequest request) {
         defect.setTitle(request.title().strip());
         defect.setDescription(MaintenanceTaskService.blankToNull(request.description()));
         defect.setPriority(request.priority());
+        defect.setClassification(classifications.find(request.classificationId()));
     }
 
     private DefectDetail toDetail(MaintenanceDefect defect, UserDetailsImpl currentUser) {
@@ -544,7 +550,9 @@ public class MaintenanceDefectService {
         List<Person> assignees = defect.getAssignees().stream().map(names::of).filter(Objects::nonNull)
                 .sorted(Comparator.comparing(Person::name, String.CASE_INSENSITIVE_ORDER)).toList();
         return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(), aircraft.getType(), aircraft.getCategory(),
-                defect.getTitle(), defect.getDescription(), defect.getPriority(), defect.getStatus(),
+                defect.getTitle(), defect.getDescription(), defect.getPriority(),
+                defect.getClassification() == null ? null : new ClassificationRef(defect.getClassification().getId(), defect.getClassification().getName()),
+                defect.getStatus(),
                 names.of(defect.getReportedBy()), defect.getReportedAt(), names.of(defect.getDoneBy()), defect.getDoneAt(),
                 names.of(defect.getSignedBy()), defect.getSignedAt(), assignees, isAssigned(defect, currentUser), commentCount,
                 task == null ? null : new TaskRef(task.getId(), task.getTitle(), task.getStatus()),

@@ -36,3 +36,43 @@ it ('Leaves the photos of a defect that exists to its detail', async () => {
   expect(document.body.querySelector('#defect-form [data-photo-queue]')).toBeNull()
   wrapper.unmount()
 })
+
+const selectByAttribute = (wrapper: Awaited<ReturnType<typeof mountSuspended>>, attribute: string) =>
+  wrapper.findAllComponents({ name: 'USelect' }).find(select => select.vm.$attrs[attribute] !== undefined)!
+
+it ('Presets the priority from the classification and sends both', async () => {
+  await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
+  const wrapper = await mountSuspended(DefectForm, { props: { aircraftId: 'a1', open: true } })
+  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-classification]')).not.toBeNull())
+  const classification = selectByAttribute(wrapper, 'data-defect-classification')
+  expect((classification.props('items') as { label: string }[]).map(item => item.label))
+    .toEqual(['None', 'Lackschäden (Low)', 'Unklar (High)', 'Piloteninfos (Normal)'])
+
+  classification.vm.$emit('update:modelValue', 'dc2')
+  await vi.waitFor(() => expect(selectByAttribute(wrapper, 'data-defect-priority').props('modelValue')).toBe('HIGH'))
+  // the member may still change it
+  selectByAttribute(wrapper, 'data-defect-priority').vm.$emit('update:modelValue', 'NORMAL')
+
+  const title = document.body.querySelector('#defect-form input') as HTMLInputElement
+  title.value = 'Geräusch beim Ausfahren'
+  title.dispatchEvent(new Event('input'))
+  await vi.waitFor(() => expect((document.body.querySelector('button[form="defect-form"]') as HTMLButtonElement).disabled).toBe(false))
+  ;(document.body.querySelector('button[form="defect-form"]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(wrapper.emitted('saved')).toBeTruthy())
+  const report = calls().filter(call => call.url === '/maintenance/aircraft/a1/defects' && call.options.method === 'POST').at(-1)!
+  expect(report.options.body).toMatchObject({ title: 'Geräusch beim Ausfahren', priority: 'NORMAL', classificationId: 'dc2' })
+  wrapper.unmount()
+})
+
+it ('Keeps the priority of a defect opened for editing', async () => {
+  await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
+  const { data } = await useAPI<DefectDetail>('/maintenance/defects/d4', { method: 'GET' })
+  const defect = { ...(data.value as DefectDetail).defect, priority: 'HIGH' as const, classification: { id: 'dc1', name: 'Lackschäden' } }
+  const wrapper = await mountSuspended(DefectForm, { props: { defect, open: true } })
+  await vi.waitFor(() => expect(document.body.querySelector('[data-defect-classification]')).not.toBeNull())
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(selectByAttribute(wrapper, 'data-defect-classification').props('modelValue')).toBe('dc1')
+  // Lackschäden presets LOW, but opening the defect does not change its priority
+  expect(selectByAttribute(wrapper, 'data-defect-priority').props('modelValue')).toBe('HIGH')
+  wrapper.unmount()
+})

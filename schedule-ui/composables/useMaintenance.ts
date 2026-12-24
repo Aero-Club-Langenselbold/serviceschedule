@@ -44,7 +44,7 @@ export const byCategory = <T extends Pick<Aircraft, 'category' | 'registration'>
 
 export const SKILL_LEVELS: SkillLevel[] = ['BEGINNER', 'EXPERIENCED', 'WORKSHOP_LEAD']
 export const TASK_STATUSES: TaskStatus[] = ['OPEN', 'IN_PROGRESS', 'DONE']
-export const DEFECT_PRIORITIES: DefectPriority[] = ['HIGH', 'NORMAL', 'LOW', 'VERY_LOW']
+export const DEFECT_PRIORITIES: DefectPriority[] = ['HIGH', 'NORMAL', 'LOW']
 export const DURATIONS = [15, 30, 60, 90, 120, 180, 240, 480]
 
 export const NO_SELECTION = 'none'
@@ -73,7 +73,7 @@ export const documentsToSave = (links: DocumentDraft[]): DocumentLink[] =>
 
 const LEVEL_COLORS: Record<SkillLevel, BadgeColor> = { BEGINNER: 'success', EXPERIENCED: 'info', WORKSHOP_LEAD: 'secondary' }
 const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROGRESS: 'warning', DONE: 'success' }
-const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info', VERY_LOW: 'neutral' }
+const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info' }
 const DEFECT_STATUS_COLORS: Record<DefectStatus | 'SIGNED', BadgeColor> = { OPEN: 'error', IN_PROGRESS: 'warning', DONE: 'success', REJECTED: 'neutral', SIGNED: 'primary' }
 const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', LOW: 'warning', EMPTY: 'error' }
 const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral' }

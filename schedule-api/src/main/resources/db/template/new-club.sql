@@ -19,6 +19,11 @@ INSERT INTO member_status (id, version, name, add_to_schedule, default_available
     ('${uuid}', 0, 'Passiv (fliegend)', true, false, 4),
     ('${uuid}', 0, 'Fördernd', false, false, 5);
 
+INSERT INTO maintenance_defect_classification (id, version, name, priority, position) VALUES
+    ('${uuid}', 0, 'Lackschäden', 'LOW', 0),
+    ('${uuid}', 0, 'Unklar', 'HIGH', 1),
+    ('${uuid}', 0, 'Piloteninfos', 'NORMAL', 2);
+
 INSERT INTO winch_book_setting (id, version) VALUES ('${uuid}', 0);
 
 INSERT INTO winch_rope (id, version, name, position, active, retirement_key, launch_offset) VALUES

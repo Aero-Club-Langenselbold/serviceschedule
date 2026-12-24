@@ -202,3 +202,43 @@ it ('Lists only the names of the locations of a fill level', async () => {
   await submit()
   expect(lastCall('/maintenance/inventory/i6')!.options.body).toMatchObject({ quantity: 2, stocks: [{ location: 'Winde', quantity: 0 }] })
 })
+
+const photoPicker = (wrapper: Awaited<ReturnType<typeof mountForm>>) =>
+  wrapper.findAllComponents({ name: 'PhotoPicker' }).find(picker => picker.vm.$attrs['data-choose-inventory-photo'] !== undefined)!
+
+it ('Uploads a chosen photo after saving the item', async () => {
+  const wrapper = await mountForm({ item: grease })
+  expect(document.body.querySelector('[data-inventory-photo]')).toBeNull()
+  photoPicker(wrapper).vm.$emit('files', [new File(['jpeg'], 'fett.jpg', { type: 'image/jpeg' })])
+  await flushPromises()
+  // shown before it is uploaded
+  expect(document.body.querySelector('[data-inventory-photo="new"]')).not.toBeNull()
+  expect(lastCall('/maintenance/inventory/i6/photo')).toBeUndefined()
+
+  await submit()
+  const upload = lastCall('/maintenance/inventory/i6/photo')!
+  expect(upload.options.method).toBe('PUT')
+  expect((upload.options.body as FormData).get('file')).toBeInstanceOf(File)
+  expect((wrapper.emitted('saved')!.at(-1)![0] as InventoryItem).photoId).toBe('iph-new')
+})
+
+it ('Removes the stored photo with saving', async () => {
+  const wrapper = await mountForm({ item: { ...grease, photoId: 'iph-old' } })
+  expect(document.body.querySelector('[data-inventory-photo="iph-old"]')).not.toBeNull()
+  ;(document.body.querySelector('[data-remove-inventory-photo]') as HTMLButtonElement).click()
+  await flushPromises()
+  expect(document.body.querySelector('[data-inventory-photo]')).toBeNull()
+
+  await submit()
+  expect(lastCall('/maintenance/inventory/i6/photo')!.options.method).toBe('DELETE')
+  expect((wrapper.emitted('saved')!.at(-1)![0] as InventoryItem).photoId).toBeNull()
+})
+
+it ('Offers the compound material with the small photos', async () => {
+  const wrapper = await mountForm({ item: grease, items: [grease, pin, { ...shackle, photoId: 'iph8' }] })
+  const select = wrapper.findAllComponents({ name: 'USelectMenu' }).find(menu => menu.vm.$attrs['data-testid'] === 'inventory-compatible')!
+  expect(select.props('items')).toEqual([
+    expect.objectContaining({ value: 'i7', photoId: null }),
+    expect.objectContaining({ value: 'i8', photoId: 'iph8' })
+  ])
+})

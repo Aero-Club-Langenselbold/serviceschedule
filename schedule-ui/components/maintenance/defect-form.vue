@@ -12,8 +12,11 @@
         <UFormField :label="$t('maintenance.defect.title')" required>
           <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus />
         </UFormField>
+        <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
+          <USelect v-model="classificationId" :items="classificationItems(defect?.classification)" class="w-full" data-defect-classification />
+        </UFormField>
         <UFormField :label="$t('maintenance.priority.name')">
-          <USelect v-model="form.priority" :items="priorityItems" class="w-full" />
+          <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
         </UFormField>
         <UFormField :label="$t('maintenance.defect.description')">
           <UTextarea v-model="description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
@@ -39,6 +42,7 @@
 
 <script lang="ts" setup>
 import type { Aircraft, Defect, DefectDetail, DefectInput, Person } from '~/types/maintenance'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /** Reports a defect (for aircraftId, or for one chosen from aircraft) or edits one; maintenance administrators also assign it. */
 const props = defineProps<{ aircraftId?: string | null, aircraft?: Aircraft[], defect?: Defect | null }>()
@@ -49,6 +53,19 @@ const { t } = useI18n()
 const toast = useToast()
 const { priorityItems, groupedAircraftItems } = useMaintenance()
 const { canManageMaintenance } = storeToRefs(useUserStore())
+const { classifications, load: loadClassifications, classificationItems, presetPriority } = useDefectClassifications()
+// choosing a classification presets the priority, which can still be changed afterwards
+const classificationId = ref<string>(NO_SELECTION)
+// opening a defect sets its classification without touching its priority
+let keepPriority = false
+watch(classificationId, (id) => {
+  const priority = presetPriority(id)
+  if (keepPriority) {
+    keepPriority = false
+  } else if (priority) {
+    form.value.priority = priority
+  }
+})
 
 const form = ref<Omit<DefectInput, 'assigneeIds'>>({ title: '', description: null, priority: 'NORMAL' })
 const description = ref('')
@@ -75,6 +92,10 @@ const loadUsers = async () => {
 watch(open, (isOpen) => {
   if (isOpen) {
     form.value = { title: props.defect?.title ?? '', description: null, priority: props.defect?.priority ?? 'NORMAL' }
+    const opened = props.defect?.classification?.id ?? NO_SELECTION
+    keepPriority = opened !== classificationId.value
+    classificationId.value = opened
+    loadClassifications()
     description.value = props.defect?.description ?? ''
     chosenAircraft.value = props.aircraft?.length === 1 ? props.aircraft[0]!.id : undefined
     assigneeIds.value = props.defect?.assignees.map(person => person.id) ?? []
@@ -89,7 +110,10 @@ const save = async () => {
   }
   saving.value = true
   // only maintenance administrators send assignees, for everybody else null keeps them
-  const body: DefectInput = { ...form.value, description: description.value, assigneeIds: canManageMaintenance.value ? assigneeIds.value : null }
+  const body: DefectInput = {
+    ...form.value, description: description.value, assigneeIds: canManageMaintenance.value ? assigneeIds.value : null,
+    classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value
+  }
   const { data, error } = props.defect
     ? await useAPI<DefectDetail>(`/maintenance/defects/${props.defect.id}`, { method: 'PUT', body })
     : await useAPI<DefectDetail>(`/maintenance/aircraft/${targetAircraft.value}/defects`, { method: 'POST', body })
