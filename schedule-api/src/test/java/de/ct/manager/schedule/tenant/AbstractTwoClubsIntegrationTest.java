@@ -30,6 +30,7 @@ import de.ct.manager.schedule.util.ClubClock;
 abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
 
     protected static final String OTHER = "other-club";
+    protected static final byte[] PDF = "%PDF-1.4\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
     protected static final byte[] JPEG = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, 4, (byte) 0xFF, (byte) 0xD9 };
 
     protected static final String TASK = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"checklist\":[\"a\"]%s}";
@@ -184,6 +185,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         }
         create(admin, "POST", "maintenance/aircraft", AIRCRAFT);
         ids.put("aircraft", id("maintenance_aircraft", tenantId));
+        create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/photo", "photo");
+        create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/manual", "pdf");
         create(admin, "POST", "maintenance/inventory", ITEM.formatted("").replace("\"quantity\":1", "\"quantity\":50"));
         ids.put("item", id("maintenance_inventory_item", tenantId));
         create(admin, "POST", "maintenance/inventory", ITEM.formatted(""));
@@ -200,6 +203,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "POST", "maintenance/defects/" + defect + "/comments", "{\"content\":\"x\"}");
         ids.put("defectComment", id("maintenance_defect_event", tenantId, "action = 'COMMENTED'"));
         create(admin, "POST", "maintenance/defects/" + defect + "/materials", MATERIAL.formatted(ids.get("item")));
+        create(admin, "POST", "maintenance/defects/" + defect + "/photos", "photo");
+        ids.put("defectPhoto", id("maintenance_defect_photo", tenantId));
         ids.put("defectMaterial", id("maintenance_material_usage", tenantId, "defect_id IS NOT NULL"));
         create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/tasks", TASK.formatted(""));
         String task = id("maintenance_task", tenantId);
@@ -253,17 +258,18 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
 
     protected ResponseEntity<String> send(HttpHeaders admin, String method, String path, String body) {
         HttpEntity<?> entity = new HttpEntity<>(body, admin);
-        if ("photo".equals(body)) {
+        if ("photo".equals(body) || "pdf".equals(body)) {
+            boolean pdf = "pdf".equals(body);
             HttpHeaders headers = new HttpHeaders();
             headers.addAll(admin);
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
             LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
             HttpHeaders part = new HttpHeaders();
-            part.setContentType(MediaType.IMAGE_JPEG);
-            form.add("file", new HttpEntity<>(new ByteArrayResource(JPEG) {
+            part.setContentType(pdf ? MediaType.APPLICATION_PDF : MediaType.IMAGE_JPEG);
+            form.add("file", new HttpEntity<>(new ByteArrayResource(pdf ? PDF : JPEG) {
                 @Override
                 public String getFilename() {
-                    return "photo.jpg";
+                    return pdf ? "manual.pdf" : "photo.jpg";
                 }
             }, part));
             entity = new HttpEntity<>(form, headers);

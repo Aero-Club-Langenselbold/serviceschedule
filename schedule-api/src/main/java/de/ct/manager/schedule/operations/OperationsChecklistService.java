@@ -24,6 +24,7 @@ import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookChangeAction;
 import de.ct.manager.schedule.logbook.LogbookChanges;
+import de.ct.manager.schedule.maintenance.AircraftFileService;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
@@ -77,11 +78,13 @@ public class OperationsChecklistService {
     private final ClubClock clock;
     private final AchievementService achievements;
     private final LogbookChanges logbookChanges;
+    private final AircraftFileService fileService;
 
     public OperationsChecklistService(OperationsChecklistTemplateRepository templateRepository, OperationsChecklistRepository checklistRepository,
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
-            MaintenanceAccess access, ClubClock clock, AchievementService achievements, LogbookChanges logbookChanges) {
+            MaintenanceAccess access, ClubClock clock, AchievementService achievements, LogbookChanges logbookChanges,
+            AircraftFileService fileService) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -93,6 +96,7 @@ public class OperationsChecklistService {
         this.clock = clock;
         this.achievements = achievements;
         this.logbookChanges = logbookChanges;
+        this.fileService = fileService;
     }
 
     /** The day of the club, see {@link ClubClock}. */
@@ -131,12 +135,14 @@ public class OperationsChecklistService {
                 .toList();
         Map<String, ChecklistSummary> summaries = summaries(checklists).stream()
                 .collect(Collectors.toMap(summary -> summary.aircraftId() + ':' + summary.kind(), Function.identity()));
+        Map<String, AircraftFileService.Media> media = fileService.media();
 
         List<AircraftChecklists> aircraft = aircraftRepository.findAll().stream()
                 .sorted(Comparator.comparing(MaintenanceAircraft::getRegistration, String.CASE_INSENSITIVE_ORDER))
-                .map(found -> new AircraftChecklists(found.getId(), found.getRegistration(), found.getType(),
+                .map(found -> new AircraftChecklists(found.getId(), found.getRegistration(), found.getType(), found.getCategory(),
                         toTemplate(templates.get(key(found, ChecklistKind.START))), toTemplate(templates.get(key(found, ChecklistKind.END))),
-                        summaries.get(key(found, ChecklistKind.START)), summaries.get(key(found, ChecklistKind.END))))
+                        summaries.get(key(found, ChecklistKind.START)), summaries.get(key(found, ChecklistKind.END)),
+                        AircraftFileService.of(media, found.getId()).photoId(), AircraftFileService.of(media, found.getId()).manual()))
                 .toList();
         return new OverviewResponse(today, aircraft);
     }

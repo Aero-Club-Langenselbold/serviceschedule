@@ -68,7 +68,7 @@ public final class Achievements {
             of(KIOSK_PIN_SET, AchievementCategory.GENERAL, "red-question-mark"),
             of(KIOSK_SIGNED_IN, AchievementCategory.GENERAL, "rainbow"),
             of(WINCH_LAUNCH_COUNTED, AchievementCategory.OPERATIONS, "knot", ClubModule.WINCH),
-            of(PHOTO_UPLOADED, AchievementCategory.GENERAL, "camera-with-flash", ClubModule.WINCH, ClubModule.LOGBOOK),
+            of(PHOTO_UPLOADED, AchievementCategory.GENERAL, "camera-with-flash", ClubModule.WINCH, ClubModule.LOGBOOK, ClubModule.DEFECTS),
             of(WINCH_INCIDENT_REPORTED, AchievementCategory.OPERATIONS, "scissors", ClubModule.WINCH),
             of(WINCH_TEN_INCIDENTS_A_DAY, AchievementCategory.OPERATIONS, "collision", ClubModule.WINCH),
             of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck", ClubModule.MAINTENANCE),

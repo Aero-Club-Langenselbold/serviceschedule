@@ -128,3 +128,32 @@ it ('Says so when every aircraft has both checklists', async () => {
   expect(document.body.querySelector<HTMLButtonElement>('button[form="checklist-duplicate-form"]')!.disabled).toBe(true)
   wrapper.unmount()
 })
+
+it ('Colours every card by the start of operations checklist of today, the end of operations changes nothing', async () => {
+  const page = await mountOverview()
+  // in progress: orange
+  expect(page.find('[data-aircraft="a1"]').attributes('data-start-state')).toBe('IN_PROGRESS')
+  expect(page.find('[data-aircraft="a1"]').classes()).toContain('bg-orange-50')
+  // not started: red
+  expect(page.find('[data-aircraft="w1"]').attributes('data-start-state')).toBe('NOT_STARTED')
+  expect(page.find('[data-aircraft="w1"]').classes()).toContain('bg-error/10')
+  // no checklist of the start of operations: nothing to show
+  expect(page.find('[data-aircraft="a2"]').attributes('data-start-state')).toBeUndefined()
+  expect(page.find('[data-aircraft="a2"]').classes()).toContain('bg-default')
+})
+
+it ('Shows the photo above the registration and opens the manual', async () => {
+  const page = await mountOverview()
+  const ask21 = page.find('[data-aircraft="a1"]')
+  expect(ask21.find('[data-aircraft-photo="ph-a1"]').exists()).toBe(true)
+  const photoCalls = ((globalThis as any).__apiCalls as { url: string }[]).filter(call => call.url.startsWith('/maintenance/aircraft/a1/photo'))
+  await vi.waitFor(() => expect(photoCalls.length || ((globalThis as any).__apiCalls as { url: string }[]).filter(call => call.url === '/maintenance/aircraft/a1/photo?v=ph-a1').length).toBeGreaterThan(0))
+  // the photo comes before the registration
+  expect(ask21.html().indexOf('data-aircraft-photo')).toBeLessThan(ask21.html().indexOf('D-1234'))
+  expect(ask21.find('[data-manual-link]').attributes('href')).toBe('https://example.com/ask21.pdf')
+  expect(ask21.find('[data-manual-link]').text()).toBe('Flight manual')
+  expect(page.find('[data-aircraft="a2"] [data-aircraft-photo]').exists()).toBe(false)
+  expect(page.find('[data-aircraft="a2"] [data-manual-link], [data-aircraft="a2"] [data-manual-file]').exists()).toBe(false)
+  // equipment that is no aircraft has operating instructions, uploaded as PDF
+  expect(page.find('[data-aircraft="w1"] [data-manual-file]').text()).toBe('Operating instructions')
+})

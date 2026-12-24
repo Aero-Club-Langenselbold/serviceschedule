@@ -111,6 +111,13 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /maintenance/aircraft/{id}", AIRCRAFT, "aircraft");
         path("DELETE /maintenance/aircraft/{id}", null, "aircraft");
         path("POST /maintenance/aircraft/{id}/import-templates", "{\"templateIds\":[\"x\"]}", "aircraft");
+        path("GET /maintenance/aircraft/{id}/photo", null, "aircraft");
+        path("PUT /maintenance/aircraft/{id}/photo", "photo", "aircraft");
+        path("DELETE /maintenance/aircraft/{id}/photo", null, "aircraft");
+        path("GET /maintenance/aircraft/{id}/manual", null, "aircraft");
+        path("PUT /maintenance/aircraft/{id}/manual", "pdf", "aircraft");
+        path("PUT /maintenance/aircraft/{id}/manual/link", "{\"url\":\"https://example.com/x.pdf\"}", "aircraft");
+        path("DELETE /maintenance/aircraft/{id}/manual", null, "aircraft");
         path("GET /maintenance/aircraft/{aircraftId}/tasks", null, "aircraft");
         path("POST /maintenance/aircraft/{aircraftId}/tasks", TASK.formatted(""), "aircraft");
         path("GET /maintenance/aircraft/{aircraftId}/defects", null, "aircraft");
@@ -156,6 +163,9 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("GET /maintenance/logbook/{id}", null, "logbookEntry");
         path("PUT /maintenance/logbook/{id}", null, "logbookEntry");
         path("DELETE /maintenance/logbook/{id}", null, "logbookEntry");
+        path("POST /maintenance/defects/{id}/photos", "photo", "defect");
+        path("GET /maintenance/defects/photos/{photoId}", null, "defectPhoto");
+        path("DELETE /maintenance/defects/photos/{photoId}", null, "defectPhoto");
         path("POST /maintenance/logbook/{id}/photos", "photo", "logbookEntry");
         path("GET /maintenance/logbook/photos/{id}", null, "logbookPhoto");
         path("DELETE /maintenance/logbook/photos/{id}", null, "logbookPhoto");

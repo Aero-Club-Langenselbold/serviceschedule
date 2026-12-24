@@ -6,9 +6,21 @@
 
     <p v-if="loaded && !overview?.aircraft.length" class="text-sm text-muted">{{ $t('operations.overview.noAircraft') }}</p>
     <div class="grid gap-4 md:grid-cols-2">
-      <section v-for="aircraft in overview?.aircraft ?? []" :key="aircraft.aircraftId" class="rounded-xl border border-default bg-default p-4" :data-aircraft="aircraft.aircraftId">
-        <h2 class="text-lg font-semibold text-highlighted">{{ aircraft.registration }}</h2>
-        <p class="text-sm text-muted">{{ aircraft.aircraftType }}</p>
+      <section
+        v-for="aircraft in overview?.aircraft ?? []" :key="aircraft.aircraftId" class="rounded-xl border p-4" :class="cardClass(aircraft)"
+        :data-aircraft="aircraft.aircraftId" :data-start-state="startState(aircraft) ?? undefined"
+      >
+        <MaintenanceAircraftPhoto
+          v-if="aircraft.photoId" :aircraft-id="aircraft.aircraftId" :photo-id="aircraft.photoId"
+          :alt="$t('maintenance.media.photoAlt', { name: aircraft.registration })" class="mb-3"
+        />
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold text-highlighted">{{ aircraft.registration }}</h2>
+            <p class="text-sm text-muted">{{ aircraft.aircraftType }}</p>
+          </div>
+          <MaintenanceAircraftManualButton :aircraft-id="aircraft.aircraftId" :category="aircraft.category" :manual="aircraft.manual" class="shrink-0" />
+        </div>
 
         <div class="mt-4 divide-y divide-default">
           <div v-for="kind in CHECKLIST_KINDS" :key="kind" class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0" :data-kind="kind">
@@ -75,6 +87,7 @@
 
 <script lang="ts" setup>
 import type { AircraftChecklists, ChecklistKind, ChecklistTemplate, OperationsOverview } from '~/types/operations'
+import { CHECKLIST_STATE_CLASSES, checklistState } from '~/composables/useOperations'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -89,6 +102,10 @@ const formOpen = ref(false)
 
 const template = (aircraft: AircraftChecklists, kind: ChecklistKind) => kind === 'START' ? aircraft.startTemplate : aircraft.endTemplate
 const today = (aircraft: AircraftChecklists, kind: ChecklistKind) => kind === 'START' ? aircraft.todayStart : aircraft.todayEnd
+
+/** The card shows how far the checklist of the start of operations is today; the one of the end changes nothing. */
+const startState = (aircraft: AircraftChecklists) => checklistState(!!aircraft.startTemplate, aircraft.todayStart)
+const cardClass = (aircraft: AircraftChecklists) => CHECKLIST_STATE_CLASSES[startState(aircraft) ?? 'NONE']
 
 const load = async () => {
   const { data, error } = await useAPI<OperationsOverview>('/operations/overview', { method: 'GET' })

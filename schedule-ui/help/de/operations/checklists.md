@@ -12,6 +12,19 @@ modules: CHECKLISTS
 
 Öffne {{t:nav.operations.checklists}} und tippe beim Flugzeug oder Gerät auf {{t:operations.overview.open}}. Schneller geht es mit dem QR-Code am Gerät: Er führt immer zur Checkliste des heutigen Tages.
 
+Über dem Kennzeichen steht das Bild des Geräts, daneben öffnet ein Knopf das Flughandbuch bzw. die Betriebsanleitung, sofern sie hinterlegt sind.
+
+## Farben der Karten {#colors}
+
+Die Farbe einer Karte zeigt, wie weit die Checkliste für {{t:operations.kind.START}} heute ist:
+
+- rot: noch nicht begonnen
+- orange: in Bearbeitung
+- blau: bestätigt, die Freigabe steht noch aus
+- grün: freigegeben, oder bestätigt bei einer Checkliste ohne Freigabe
+
+Die Checkliste für {{t:operations.kind.END}} färbt die Karte nicht. Geräte ohne Checkliste für {{t:operations.kind.START}} bleiben weiß.
+
 ## Ausfüllen {#fill}
 
 1. Tippe auf {{t:operations.today.start}}, falls es noch niemand getan hat.
@@ -24,7 +37,7 @@ Nur die Checkliste von heute lässt sich ausfüllen. Für jeden Tag gibt es je G
 
 ## Mangel beim Prüfen {#defect}
 
-Stimmt etwas nicht, tippe beim Punkt auf {{t:operations.defect.report}}. Der Mangel landet im [Mängelbuch](help:maintenance/defects), und der Punkt gilt als nicht in Ordnung.
+Stimmt etwas nicht, tippe beim Punkt auf {{t:operations.defect.report}}. Mit {{t:photos.take}} hältst du gleich fest, was du siehst. Der Mangel landet im [Mängelbuch](help:maintenance/defects), und der Punkt gilt als nicht in Ordnung.
 
 ## Verklickt? {#reopen}
 

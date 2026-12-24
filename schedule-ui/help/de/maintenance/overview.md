@@ -10,11 +10,12 @@ modules: MAINTENANCE, DEFECTS, LOGBOOK, CHECKLISTS, WINCH
 
 ## Übersicht {#list}
 
-{{t:nav.maintenance.overview}} zeigt jedes Flugzeug, Fahrzeug und Gerät als Karte:
+{{t:nav.maintenance.overview}} zeigt jedes Flugzeug, Fahrzeug und Gerät als Karte, oben mit seinem Bild, falls eines hinterlegt ist:
 
 - laufende und geplante Werkstattaufenthalte mit ihrem Fortschritt. Ein Tippen öffnet das [Board](help:maintenance/board) des Aufenthalts.
 - Aufgaben außerhalb eines Aufenthalts
 - offene Mängel. Ein Tippen führt ins [Mängelbuch](help:maintenance/defects).
+- das Flughandbuch (bei Fahrzeugen und Geräten die Betriebsanleitung), falls hinterlegt
 
 Abgeschlossene Aufenthalte lassen sich einblenden.
 
@@ -27,5 +28,15 @@ Alle Mitglieder können Aufgaben bearbeiten, Mängel melden, Logbuch schreiben u
 ## Flugzeug oder Gerät anlegen {#create}
 
 Wartungs- und Betriebsadmins tippen auf {{t:maintenance.aircraft.add}}. Die {{t:maintenance.aircraft.category}} bestimmt, welche [Vorlagen](help:maintenance/templates) und Ersatzteile dazu passen. Muster oder Typ schreibst du bei gleichen Geräten immer gleich, sonst werden sie getrennt behandelt.
+
+## Bild und Handbuch {#media}
+
+Ist das Gerät gespeichert, findest du beim Bearbeiten darunter {{t:maintenance.media.photo}} und das Handbuch. Beides wird sofort gespeichert, nicht erst mit {{t:common.save}}.
+
+- {{t:maintenance.media.uploadPhoto}}: Das Bild steht in den [Checklisten](help:operations/checklists#open) und auf den Karten über dem Kennzeichen. Ein neues ersetzt das alte.
+- {{t:maintenance.media.uploadManual}}: das Handbuch als PDF, bis 50 MB.
+- {{t:maintenance.media.manualLink}}: statt der Datei ein Link, z. B. zur Seite des Herstellers.
+
+PDF und Link schließen sich aus: Was du zuletzt hinterlegst, ersetzt das andere. Alle Mitglieder können Bild und Handbuch ansehen.
 
 > Beim Löschen verschwinden auch alle Aufgaben, Mängel, Werkstattzeiträume, Logbucheinträge und Checklisten des Geräts.

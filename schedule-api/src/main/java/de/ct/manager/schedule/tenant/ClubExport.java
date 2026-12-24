@@ -71,10 +71,13 @@ public class ClubExport {
 
     private static final List<FileTable> FILE_TABLES = List.of(new FileTable("winch_photo_content", "winch_photo", "photo_id", "files/winch/"),
             new FileTable("maintenance_logbook_photo_content", "maintenance_logbook_photo", "photo_id", "files/logbook/"),
-            new FileTable("club_event_motion_file", "club_event_motion", "motion_id", "files/events/"));
+            new FileTable("club_event_motion_file", "club_event_motion", "motion_id", "files/events/"),
+            new FileTable("maintenance_aircraft_file_content", "maintenance_aircraft_file", "file_id", "files/aircraft/"),
+            new FileTable("maintenance_defect_photo_content", "maintenance_defect_photo", "photo_id", "files/defects/"));
 
     /** Columns with files: they never get into the JSON. */
     static final Set<String> FILE_COLUMNS = Set.of("winch_photo_content.data", "maintenance_logbook_photo_content.data", "club_event_motion_file.data",
+            "maintenance_aircraft_file_content.data", "maintenance_defect_photo_content.data",
             "tenant_branding.logo", "tenant_branding.favicon");
 
     private static final Map<String, String> EXTENSIONS = Map.ofEntries(Map.entry("image/jpeg", ".jpg"), Map.entry("image/png", ".png"), Map.entry("image/webp", ".webp"),
@@ -288,7 +291,7 @@ public class ClubExport {
         return value == null ? null : value.toString();
     }
 
-    /** One after another, a photo has up to 10 MB. They are compressed already. */
+    /** One after another, a photo has up to 10 MB, a manual up to 50 MB. They are compressed already. */
     private void writeFiles(Connection connection, String tenantId, ZipOutputStream zip) throws SQLException, IOException {
         zip.setLevel(0);
         for (FileTable files : FILE_TABLES) {

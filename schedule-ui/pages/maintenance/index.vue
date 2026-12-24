@@ -22,6 +22,7 @@
       </h2>
       <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="item in group.aircraft" :key="item.id" :data-aircraft="item.id" class="flex h-full flex-col gap-4 rounded-xl border border-default bg-default p-4">
+          <MaintenanceAircraftPhoto v-if="item.photoId" :aircraft-id="item.id" :photo-id="item.photoId" :alt="$t('maintenance.media.photoAlt', { name: item.registration })" />
           <NuxtLink v-if="boards" :to="`/maintenance/${item.id}`" class="-m-1 flex items-start gap-3 rounded-lg p-1 hover:bg-elevated/60 focus-visible:outline-2 focus-visible:outline-primary">
             <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <UIcon :name="categoryIcon(item.category)" class="size-5" />
@@ -88,6 +89,7 @@
           </div>
 
           <div class="mt-auto flex flex-wrap items-center gap-2">
+            <MaintenanceAircraftManualButton :aircraft-id="item.id" :category="item.category" :manual="item.manual" />
             <UButton
               v-if="boards && item.unscheduledTaskCount" :to="`/maintenance/${item.id}?visit=${NO_SELECTION}`" color="neutral" variant="outline" size="sm"
               icon="i-lucide-square-kanban" :label="$t('maintenance.unscheduledTasks', item.unscheduledTaskCount)"
@@ -101,7 +103,7 @@
       </ul>
     </section>
 
-    <MaintenanceAircraftForm v-model:open="formOpen" :aircraft="edited" @saved="onSaved" />
+    <MaintenanceAircraftForm v-model:open="formOpen" :aircraft="edited" @saved="onSaved" @changed="fetchData" />
   </AppPage>
 </template>
 

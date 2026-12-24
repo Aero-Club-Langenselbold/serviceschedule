@@ -121,7 +121,7 @@
       v-if="aircraft" v-model:open="importOpen" :aircraft="aircraft" :workshop-id="selectedVisit?.id ?? null" :board-label="boardLabel"
       :existing="existingTemplateIds" @imported="onImported"
     />
-    <MaintenanceAircraftForm v-model:open="aircraftFormOpen" :aircraft="aircraft" @saved="refresh" />
+    <MaintenanceAircraftForm v-model:open="aircraftFormOpen" :aircraft="aircraft" @saved="refresh" @changed="refresh" />
   </AppPage>
 </template>
 

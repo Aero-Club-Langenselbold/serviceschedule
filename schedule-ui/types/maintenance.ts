@@ -5,7 +5,7 @@ type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE'
 type DefectPriority = 'VERY_LOW' | 'LOW' | 'NORMAL' | 'HIGH'
 type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
-    | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED' | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED'
+    | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED' | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED' | 'PHOTO_ADDED' | 'PHOTO_REMOVED'
 type TaskHistoryAction = 'CREATED' | 'UPDATED' | 'STARTED' | 'RESET' | 'FINISHED' | 'REOPENED' | 'SIGNED' | 'UNSIGNED' | 'NOTE_ADDED' | 'NOTE_DELETED'
     | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED'
 
@@ -29,6 +29,16 @@ type Aircraft = {
     /** Tasks on the board without workshop period. */
     unscheduledTaskCount: number
     openDefectCount: number
+    /** Id of the photo, changes with every upload (GET /maintenance/aircraft/{id}/photo); null without. */
+    photoId: string | null
+    manual: AircraftManual | null
+}
+
+/** The manual of an aircraft/equipment: an uploaded PDF (fileName, sizeBytes) or a link (url). */
+type AircraftManual = {
+    fileName: string | null
+    sizeBytes: number | null
+    url: string | null
 }
 
 /** A type in use and the category of its aircraft/equipment (suggestions for templates and spare parts). */
@@ -289,6 +299,18 @@ type DefectDetail = {
     defect: Defect
     events: DefectEvent[]
     materials: MaterialUsage[]
+    photos: DefectPhoto[]
+}
+
+/** A photo of a defect; deletable: the uploader and maintenance administrators until it is signed off. */
+type DefectPhoto = {
+    id: string
+    filename: string | null
+    contentType: string
+    size: number
+    uploadedBy: Person | null
+    uploadedAt: string
+    deletable: boolean
 }
 
 type DefectInput = {
@@ -381,6 +403,7 @@ type LogbookEntryInput = {
 }
 
 export type {
+    AircraftManual, DefectPhoto,
     LogbookKind, LogbookChangeAction, LogbookChangeLine, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,

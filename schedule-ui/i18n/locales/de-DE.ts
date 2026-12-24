@@ -1434,7 +1434,35 @@ export default defineI18nLocale(async locale => {
           name: 'Bezeichnung',
           namePlaceholder: { VEHICLE: 'z. B. Lepo 1', OTHER: 'z. B. Winde 1' },
           exists: 'Dieses Kennzeichen bzw. diese Bezeichnung gibt es bereits',
-          scheduleHint: 'Wann es in der Werkstatt ist, wird im Werkstattplan festgelegt.'
+          scheduleHint: 'Wann es in der Werkstatt ist, wird im Werkstattplan festgelegt.',
+          mediaAfterSave: 'Bild und Handbuch kannst du nach dem Speichern hinterlegen.'
+        },
+        media: {
+          photo: 'Bild',
+          photoAlt: 'Bild von {name}',
+          photoHint: 'Wird in den Checklisten und in der Übersicht über dem Kennzeichen gezeigt.',
+          uploadPhoto: 'Bild hochladen',
+          replacePhoto: 'Bild ersetzen',
+          deletePhoto: 'Bild entfernen',
+          photoError: 'Das Bild konnte nicht gespeichert werden',
+          manual: { AIRCRAFT: 'Flughandbuch', OTHER: 'Betriebsanleitung' },
+          manualHint: 'Als PDF (bis 50 MB) hochladen oder einen Link hinterlegen; das eine ersetzt das andere.',
+          noManual: 'Noch nicht hinterlegt',
+          uploadManual: 'PDF hochladen',
+          replaceManual: 'PDF ersetzen',
+          manualLink: 'Link zum Handbuch',
+          manualLinkPlaceholder: 'https://…',
+          saveLink: 'Link speichern',
+          invalidLink: 'Bitte eine Webadresse (http/https) angeben',
+          deleteManual: 'Handbuch entfernen',
+          linked: 'Verlinkt: {url}',
+          uploaded: '{name} ({size})',
+          openManual: '{label} öffnen',
+          manualTooLarge: 'Das PDF ist größer als 50 MB',
+          manualNotPdf: 'Nur PDF-Dateien können hochgeladen werden',
+          manualError: 'Das Handbuch konnte nicht gespeichert werden',
+          manualOpenError: 'Das Handbuch konnte nicht geladen werden',
+          saved: 'Gespeichert'
         },
         visits: {
           running: 'Läuft',
@@ -1585,6 +1613,11 @@ export default defineI18nLocale(async locale => {
         },
         defect: {
           add: 'Mangel melden',
+          photos: 'Fotos',
+          addPhotos: 'Fotos hinzufügen',
+          noPhotos: 'Keine Fotos',
+          photosAfterSave: 'Die Fotos werden direkt nach dem Speichern hochgeladen.',
+          photoError: 'Das Foto konnte nicht hochgeladen werden.',
           edit: 'Mangel bearbeiten',
           delete: 'Mangel löschen',
           deleteConfirm: 'Mangel löschen? Eine verknüpfte Aufgabe bleibt erhalten, eingetragenes Material wird ins Inventar zurückgebucht.',
@@ -1647,7 +1680,9 @@ export default defineI18nLocale(async locale => {
             LOGBOOK_UNLINKED: 'hat ihn aus einem Logbucheintrag entfernt',
             MATERIAL_ADDED: 'hat Material eingetragen',
             MATERIAL_CHANGED: 'hat die Materialmenge geändert',
-            MATERIAL_REMOVED: 'hat Material entfernt'
+            MATERIAL_REMOVED: 'hat Material entfernt',
+            PHOTO_ADDED: 'hat ein Foto hinzugefügt',
+            PHOTO_REMOVED: 'hat ein Foto entfernt'
           }
         },
         defects: {

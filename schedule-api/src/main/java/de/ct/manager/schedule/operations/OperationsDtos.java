@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import de.ct.manager.schedule.maintenance.EquipmentCategory;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftManual;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import jakarta.validation.constraints.NotBlank;
@@ -93,10 +95,15 @@ public final class OperationsDtos {
             String aircraftId,
             String registration,
             String aircraftType,
+            EquipmentCategory category,
             TemplateResponse startTemplate,
             TemplateResponse endTemplate,
             ChecklistSummary todayStart,
-            ChecklistSummary todayEnd) {
+            ChecklistSummary todayEnd,
+            /** Id of the photo of the aircraft (GET /maintenance/aircraft/{id}/photo), null without. */
+            String photoId,
+            /** The manual of the aircraft, null without. */
+            AircraftManual manual) {
     }
 
     public record OverviewResponse(LocalDate today, List<AircraftChecklists> aircraft) {

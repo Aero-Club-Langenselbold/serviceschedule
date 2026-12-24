@@ -77,6 +77,19 @@
           <p v-else class="text-sm text-muted">{{ $t('maintenance.logbook.noEntriesOfDefect') }}</p>
         </section>
 
+        <section class="space-y-2" data-defect-photos>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.defect.photos') }}</h3>
+            <PhotoPicker v-if="!locked" :label="$t('maintenance.defect.addPhotos')" :loading="uploading" data-add-defect-photo @files="addPhotos" />
+          </div>
+          <ul v-if="detail?.photos?.length" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <li v-for="photo in detail.photos" :key="photo.id">
+              <MaintenanceWinchPhoto :photo="photo" :src="defectPhotoPath(photo.id)" with-date @delete="deletePhoto" />
+            </li>
+          </ul>
+          <p v-else class="text-sm text-muted">{{ $t('maintenance.defect.noPhotos') }}</p>
+        </section>
+
         <MaintenanceMaterialUsage v-if="uses('INVENTORY')" :materials="detail?.materials ?? []" :aircraft-type="defect.aircraftType" :aircraft-category="defect.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
 
         <UAlert
@@ -159,7 +172,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { Defect, DefectDetail, DefectEvent, DefectEventAction, DefectStatus, LogbookEntry, Person } from '~/types/maintenance'
+import type { Defect, DefectDetail, DefectEvent, DefectEventAction, DefectPhoto, DefectStatus, LogbookEntry, Person } from '~/types/maintenance'
 import type { Page } from '~/types/page'
 
 const EVENT_ICONS: Record<DefectEventAction, string> = {
@@ -178,7 +191,9 @@ const EVENT_ICONS: Record<DefectEventAction, string> = {
   LOGBOOK_UNLINKED: 'i-lucide-notebook',
   MATERIAL_ADDED: 'i-lucide-package-plus',
   MATERIAL_CHANGED: 'i-lucide-package',
-  MATERIAL_REMOVED: 'i-lucide-package-minus'
+  MATERIAL_REMOVED: 'i-lucide-package-minus',
+  PHOTO_ADDED: 'i-lucide-image-plus',
+  PHOTO_REMOVED: 'i-lucide-image-minus'
 }
 
 /** A defect of the defect book with its activity; everything the user may do with it (the server decides). */
@@ -301,6 +316,31 @@ const remove = async () => {
   toast.add({ title: t('maintenance.deleted'), icon: 'i-lucide-circle-check', color: 'primary' })
   open.value = false
   emit('deleted')
+}
+
+const { uploadPhotos } = useDefectPhotos()
+const uploading = ref(false)
+const addPhotos = async (files: File[]) => {
+  if (!defect.value) {
+    return
+  }
+  uploading.value = true
+  const updated = await uploadPhotos(defect.value.id, files)
+  uploading.value = false
+  if (updated) {
+    detail.value = updated
+    emit('changed')
+  }
+}
+
+const deletePhoto = async (photo: DefectPhoto) => {
+  const { data, error } = await useAPI<DefectDetail>(defectPhotoPath(photo.id), { method: 'DELETE' })
+  if (error.value) {
+    toast.add({ title: t(error.value.statusCode === 409 ? 'maintenance.conflict' : 'maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  detail.value = data.value as DefectDetail
+  emit('changed')
 }
 
 /** After editing elsewhere (the form), the parent shows the stored state. */

@@ -16,32 +16,35 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
-import de.ct.manager.schedule.logbook.LogbookEntry;
-import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.logbook.LogbookChangeAction;
 import de.ct.manager.schedule.logbook.LogbookChanges;
+import de.ct.manager.schedule.logbook.LogbookEntry;
+import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.logbook.LogbookKind;
-import de.ct.manager.schedule.tenant.ClubModule;
-import de.ct.manager.schedule.tenant.ModuleAccess;
-import de.ct.manager.schedule.util.ClubClock;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectEventRepository.CommentCounts;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectDetail;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectEventResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectPhotoResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
 import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.notification.NotificationService;
+import de.ct.manager.schedule.tenant.ClubModule;
+import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
+import de.ct.manager.schedule.util.ClubClock;
+import de.ct.manager.schedule.util.PhotoUpload;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -70,11 +73,14 @@ public class MaintenanceDefectService {
     private final ModuleAccess modules;
     private final ClubClock clock;
     private final LogbookChanges logbookChanges;
+    private final MaintenanceDefectPhotoRepository photoRepository;
+    private final MaintenanceDefectPhotoContentRepository photoContentRepository;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
-            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock, LogbookChanges logbookChanges) {
+            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock, LogbookChanges logbookChanges,
+            MaintenanceDefectPhotoRepository photoRepository, MaintenanceDefectPhotoContentRepository photoContentRepository) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -89,6 +95,8 @@ public class MaintenanceDefectService {
         this.modules = modules;
         this.clock = clock;
         this.logbookChanges = logbookChanges;
+        this.photoRepository = photoRepository;
+        this.photoContentRepository = photoContentRepository;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -310,6 +318,61 @@ public class MaintenanceDefectService {
         return toDetail(defect, currentUser);
     }
 
+    // --- photos
+
+    /** Every member adds photos to a defect that is not signed off: JPEG, PNG, WebP or GIF up to 10 MB ({@link PhotoUpload}). */
+    @Transactional
+    public DefectDetail addPhoto(String id, MultipartFile file, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        PhotoUpload upload = PhotoUpload.of(file);
+        User actor = access.currentUser(currentUser);
+        MaintenanceDefectPhoto photo = new MaintenanceDefectPhoto();
+        photo.setDefect(defect);
+        photo.setUploadedBy(actor);
+        photo.setFilename(upload.filename());
+        photo.setContentType(upload.contentType());
+        photo.setSize(upload.data().length);
+        photo = photoRepository.save(photo);
+        MaintenanceDefectPhotoContent content = new MaintenanceDefectPhotoContent();
+        content.setPhoto(photo);
+        content.setData(upload.data());
+        photoContentRepository.save(content);
+        log(defect, DefectEventAction.PHOTO_ADDED, actor, null, upload.filename());
+        achievements.award(actor, Achievements.PHOTO_UPLOADED);
+        log.info("User {} added a photo to defect {}", currentUser.getUsername(), defect.getTitle());
+        return toDetail(defect, currentUser);
+    }
+
+    public record PhotoData(String contentType, String filename, byte[] data) {
+    }
+
+    @Transactional(readOnly = true)
+    public PhotoData getPhoto(String photoId) {
+        MaintenanceDefectPhoto photo = photoRepository.findById(photoId).orElseThrow(() -> MaintenanceAccess.notFound("Photo"));
+        MaintenanceDefectPhotoContent content = photoContentRepository.findByPhoto(photo).orElseThrow(() -> MaintenanceAccess.notFound("Photo"));
+        return new PhotoData(photo.getContentType(), photo.getFilename(), content.getData());
+    }
+
+    /** The uploader and maintenance administrators delete a photo until the defect is signed off. */
+    @Transactional
+    public DefectDetail deletePhoto(String photoId, UserDetailsImpl currentUser) {
+        MaintenanceDefectPhoto photo = photoRepository.findById(photoId).orElseThrow(() -> MaintenanceAccess.notFound("Photo"));
+        MaintenanceDefect defect = findUnlocked(photo.getDefect().getId());
+        if (!isPhotoDeletable(photo, currentUser)) {
+            throw new AccessDeniedException("Only the uploader and maintenance administrators delete a photo");
+        }
+        photoContentRepository.deleteByPhoto(photo);
+        photoRepository.delete(photo);
+        photoRepository.flush();
+        log(defect, DefectEventAction.PHOTO_REMOVED, access.currentUser(currentUser), null, photo.getFilename());
+        log.info("User {} deleted a photo of defect {}", currentUser.getUsername(), defect.getTitle());
+        return toDetail(defect, currentUser);
+    }
+
+    private boolean isPhotoDeletable(MaintenanceDefectPhoto photo, UserDetailsImpl currentUser) {
+        return photo.getDefect().getSignedAt() == null && (MaintenanceAccess.isSameUser(photo.getUploadedBy(), currentUser) || access.canManage(currentUser));
+    }
+
     // --- logbook
 
     /** Records in the activity log that a logbook entry documents work on the defect (or no longer does); also for signed off defects. */
@@ -460,16 +523,20 @@ public class MaintenanceDefectService {
     private DefectDetail toDetail(MaintenanceDefect defect, UserDetailsImpl currentUser) {
         List<MaintenanceDefectEvent> events = eventRepository.findAllByDefectOrderByCreatedAtAscIdAsc(defect);
         List<MaintenanceMaterialUsage> materials = materialService.lines(Target.of(defect));
+        List<MaintenanceDefectPhoto> photos = photoRepository.findAllByDefectOrderByUploadedAtAscIdAsc(defect);
         Names names = access.names(Stream.of(people(defect),
                 events.stream().flatMap(event -> Stream.of(event.getActor(), event.getSubject())),
-                materials.stream().map(MaintenanceMaterialUsage::getUsedBy)).flatMap(stream -> stream).toList());
+                materials.stream().map(MaintenanceMaterialUsage::getUsedBy), photos.stream().map(MaintenanceDefectPhoto::getUploadedBy))
+                .flatMap(stream -> stream).toList());
         long comments = events.stream().filter(event -> event.getAction() == DefectEventAction.COMMENTED).count();
         DefectResponse response = toResponse(defect, taskRepository.findByDefect(defect).orElse(null), comments, names, currentUser);
         return new DefectDetail(response, events.stream()
                 .map(event -> new DefectEventResponse(event.getId(), event.getAction(), event.getContent(), names.of(event.getActor()),
                         names.of(event.getSubject()), event.getCreatedAt(), isCommentDeletable(event, currentUser)))
                 .toList(),
-                materialService.responses(materials, names, currentUser, defect.getSignedAt() != null));
+                materialService.responses(materials, names, currentUser, defect.getSignedAt() != null),
+                photos.stream().map(photo -> new DefectPhotoResponse(photo.getId(), photo.getFilename(), photo.getContentType(), photo.getSize(),
+                        names.of(photo.getUploadedBy()), photo.getUploadedAt(), isPhotoDeletable(photo, currentUser))).toList());
     }
 
     private DefectResponse toResponse(MaintenanceDefect defect, MaintenanceTask task, long commentCount, Names names, UserDetailsImpl currentUser) {

@@ -1,4 +1,4 @@
-import type { DefectStatus, Person } from '~/types/maintenance'
+import type { AircraftManual, DefectStatus, EquipmentCategory, Person } from '~/types/maintenance'
 
 type ChecklistKind = 'START' | 'END'
 type ChecklistStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'COMPLETED'
@@ -72,10 +72,13 @@ type AircraftChecklists = {
     aircraftId: string
     registration: string
     aircraftType: string
+    category: EquipmentCategory
     startTemplate: ChecklistTemplate | null
     endTemplate: ChecklistTemplate | null
     todayStart: ChecklistSummary | null
     todayEnd: ChecklistSummary | null
+    photoId: string | null
+    manual: AircraftManual | null
 }
 
 type OperationsOverview = {

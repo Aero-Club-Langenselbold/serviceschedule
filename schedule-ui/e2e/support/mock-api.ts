@@ -213,8 +213,8 @@ function createState() {
     ] as any[],
     // maintenance: an aircraft and the winch, with the defect book and the notification about an assignment
     aircraft: [
-      { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
-      { id: 'w1', category: 'OTHER', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1 },
+      { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null },
+      { id: 'w1', category: 'OTHER', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null },
     ] as any[],
     defects: [
       defect({ id: 'd1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', assignees: [{ id: 'u-user', name: 'User, Uta' }], assignedToMe: true }),
@@ -1035,8 +1035,9 @@ export class MockApi {
         const found = s.checklists.find(c => c.aircraftId === id && c.kind === kind && c.date === today())
         return found ? checklistDetail(found, this.caller).checklist : null
       }
-      return { today: today(), aircraft: s.aircraft.map(a => ({ aircraftId: a.id, registration: a.registration, aircraftType: a.type,
-        startTemplate: template(a.id, 'START'), endTemplate: template(a.id, 'END'), todayStart: todays(a.id, 'START'), todayEnd: todays(a.id, 'END') })) }
+      return { today: today(), aircraft: s.aircraft.map(a => ({ aircraftId: a.id, registration: a.registration, aircraftType: a.type, category: a.category,
+        startTemplate: template(a.id, 'START'), endTemplate: template(a.id, 'END'), todayStart: todays(a.id, 'START'), todayEnd: todays(a.id, 'END'),
+        photoId: null, manual: null })) }
     }
     if ((m = path.match(/^\/operations\/aircraft\/([^/]+)\/templates\/(START|END)$/))) {
       if (!findAircraft(m[1]!)) return new HttpError(404)
@@ -1181,7 +1182,7 @@ export class MockApi {
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))
     if (key === 'GET /maintenance/inventory') return s.inventory
-    const detail = (d: any) => ({ defect: d, materials: s.defectMaterials[d.id] ??= [], events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
+    const detail = (d: any) => ({ defect: d, photos: [], materials: s.defectMaterials[d.id] ??= [], events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
     const log = (d: any, action: string, content: string | null = null) =>
       detail(d).events.push({ id: `${d.id}-${detail(d).events.length}`, action, content, actor: { id: 'u-user', name: 'User, Uta' }, subject: null, createdAt: time('2026-11-20', '10:00'), deletable: action === 'COMMENTED' })
     if ((m = path.match(/^\/maintenance\/aircraft\/([^/]+)\/defects$/)) && method === 'POST') {

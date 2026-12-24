@@ -123,3 +123,24 @@ it ('Lists the logbook entries of the defect and documents it in the logbook', a
   await vi.waitFor(() => expect(body().querySelector('[data-defect-logbook]')?.textContent).toContain('Not documented in the logbook yet.'))
   without.unmount()
 })
+
+it ('Shows the photos of a defect and adds new ones from the camera or the gallery', async () => {
+  const wrapper = await mountDetail('d1')
+  await vi.waitFor(() => expect(body().querySelectorAll('[data-defect-photos] [data-photo]')).toHaveLength(1))
+  const files = body().querySelector('[data-defect-photos] [data-photo-input]') as HTMLInputElement
+  Object.defineProperty(files, 'files', { value: [new File(['jpeg'], 'riss.jpg', { type: 'image/jpeg' })], configurable: true })
+  files.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(body().querySelectorAll('[data-defect-photos] [data-photo]')).toHaveLength(2))
+  const upload = ((globalThis as any).__apiCalls as { url: string, options: any }[]).filter(call => call.url === '/maintenance/defects/d1/photos').at(-1)!
+  expect(upload.options.method).toBe('POST')
+  expect((upload.options.body.get('file') as File).name).toBe('riss.jpg')
+  expect(wrapper.emitted('changed')).toBeTruthy()
+  wrapper.unmount()
+})
+
+it ('Offers no new photos on a signed off defect', async () => {
+  const wrapper = await mountDetail('d4')
+  await vi.waitFor(() => expect(body().querySelector('[data-defect-photos]')).not.toBeNull())
+  expect(body().querySelector('[data-add-defect-photo]')).toBeNull()
+  wrapper.unmount()
+})

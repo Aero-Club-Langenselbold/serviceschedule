@@ -1,4 +1,4 @@
-import type { ChecklistKind, ChecklistStatus } from '~/types/operations'
+import type { ChecklistKind, ChecklistStatus, ChecklistSummary } from '~/types/operations'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -6,6 +6,30 @@ export const CHECKLIST_KINDS: ChecklistKind[] = ['START', 'END']
 export const CHECKLIST_STATUSES: ChecklistStatus[] = ['IN_PROGRESS', 'SUBMITTED', 'APPROVED', 'COMPLETED']
 
 const STATUS_COLORS: Record<ChecklistStatus, BadgeColor> = { IN_PROGRESS: 'warning', SUBMITTED: 'info', APPROVED: 'success', COMPLETED: 'success' }
+
+/** How far the checklist of a day is: not started, in progress, waiting for approval or done (approved, or completed without approval). */
+export type ChecklistState = 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'DONE'
+
+/** The state of today's checklist; null without template (nothing to do). */
+export const checklistState = (hasTemplate: boolean, today: Pick<ChecklistSummary, 'status'> | null | undefined): ChecklistState | null => {
+    if (!hasTemplate) {
+        return null
+    }
+    if (!today) {
+        return 'NOT_STARTED'
+    }
+    return today.status === 'APPROVED' || today.status === 'COMPLETED' ? 'DONE' : today.status
+}
+
+/** Background and border of a card by the state of its checklist: red, orange, blue, green. */
+export const CHECKLIST_STATE_CLASSES: Record<ChecklistState | 'NONE', string> = {
+    NONE: 'border-default bg-default',
+    NOT_STARTED: 'border-error/40 bg-error/10',
+    // the semantic warning colour is amber, which reads as yellow on a whole card
+    IN_PROGRESS: 'border-orange-300 bg-orange-50',
+    SUBMITTED: 'border-info/40 bg-info/10',
+    DONE: 'border-success/40 bg-success/10'
+}
 
 /** The fixed link behind the QR code of an aircraft and kind; it always opens the checklist of the current day. */
 export const todayPath = (aircraftId: string, kind: ChecklistKind) => `/operations/checklist/${aircraftId}/${kind.toLowerCase()}`

@@ -17,7 +17,13 @@
           </UFormField>
         </div>
         <p class="text-xs text-muted">{{ $t('maintenance.aircraft.scheduleHint') }}</p>
+        <p v-if="!aircraft" class="text-xs text-muted" data-media-after-save>{{ $t('maintenance.aircraft.mediaAfterSave') }}</p>
       </form>
+      <!-- stored at once, apart from the form: it may hold a form of its own -->
+      <template v-if="aircraft">
+        <USeparator class="my-5" />
+        <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
+      </template>
     </template>
     <template #footer>
       <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -32,7 +38,7 @@
 import type { Aircraft, AircraftInput } from '~/types/maintenance'
 
 const props = defineProps<{ aircraft?: Aircraft | null }>()
-const emit = defineEmits<{ saved: [aircraft: Aircraft] }>()
+const emit = defineEmits<{ saved: [aircraft: Aircraft], changed: [aircraft: Aircraft] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()

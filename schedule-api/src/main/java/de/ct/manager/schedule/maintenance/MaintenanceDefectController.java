@@ -3,6 +3,7 @@ package de.ct.manager.schedule.maintenance;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,7 +16,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectCommentRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectDetail;
@@ -28,6 +31,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.PhotoUpload;
 import jakarta.validation.Valid;
 
 /** The defect book: every signed in user reports and works on defects; finer rules are decided in the service. */
@@ -123,5 +127,23 @@ public class MaintenanceDefectController {
     @RequiresModule(ClubModule.INVENTORY)
     public ResponseEntity<DefectDetail> removeMaterial(@PathVariable String id, @PathVariable String materialId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(defectService.removeMaterial(id, materialId, currentUser));
+    }
+
+    // --- photos
+
+    @PostMapping(path = "/defects/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DefectDetail> addPhoto(@PathVariable String id, @RequestPart("file") MultipartFile file, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(defectService.addPhoto(id, file, currentUser));
+    }
+
+    @GetMapping("/defects/photos/{photoId}")
+    public ResponseEntity<byte[]> getPhoto(@PathVariable String photoId) {
+        MaintenanceDefectService.PhotoData photo = defectService.getPhoto(photoId);
+        return PhotoUpload.response(photoId, photo.contentType(), photo.filename(), photo.data());
+    }
+
+    @DeleteMapping("/defects/photos/{photoId}")
+    public ResponseEntity<DefectDetail> deletePhoto(@PathVariable String photoId, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(defectService.deletePhoto(photoId, currentUser));
     }
 }

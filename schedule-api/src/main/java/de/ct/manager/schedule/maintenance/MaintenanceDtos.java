@@ -45,7 +45,18 @@ public final class MaintenanceDtos {
             WorkshopSlotResponse workshop,
             /** Tasks on the board without workshop period. */
             long unscheduledTaskCount,
-            long openDefectCount) {
+            long openDefectCount,
+            /** Id of the photo (changes with every upload, GET /maintenance/aircraft/{id}/photo), null without. */
+            String photoId,
+            /** The manual, null without. */
+            AircraftManual manual) {
+    }
+
+    /** The manual of an aircraft: an uploaded PDF (fileName, sizeBytes; GET /maintenance/aircraft/{id}/manual) or a link (url). */
+    public record AircraftManual(String fileName, Long sizeBytes, String url) {
+    }
+
+    public record ManualLinkRequest(@NotBlank @Size(max = 2000) String url) {
     }
 
     /** A type in use and the category of its aircraft/equipment, suggestions for templates and spare parts. */
@@ -285,7 +296,11 @@ public final class MaintenanceDtos {
             boolean deletable) {
     }
 
-    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events, List<MaterialUsageResponse> materials) {
+    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events, List<MaterialUsageResponse> materials, List<DefectPhotoResponse> photos) {
+    }
+
+    /** A photo of a defect (GET /maintenance/defects/photos/{id}); deletable: the uploader and maintenance administrators until sign-off. */
+    public record DefectPhotoResponse(String id, String filename, String contentType, long size, Person uploadedBy, Instant uploadedAt, boolean deletable) {
     }
 
     // --- material of tasks and defects

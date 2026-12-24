@@ -13,7 +13,8 @@ modules: DEFECTS
 1. Tippe auf {{t:maintenance.defect.add}}.
 2. Wähle das Flugzeug oder Gerät. Auch die Winde und Fahrzeuge gehören dazu.
 3. Beschreibe kurz, was ist und wo genau. Wähle die {{t:maintenance.priority.name}}.
-4. Speichere.
+4. Mach ein Foto: Auf Handy und Tablet öffnet {{t:photos.take}} direkt die Kamera, {{t:photos.choose}} nimmt ein Bild, das schon auf dem Gerät ist.
+5. Speichere. Die Fotos werden danach hochgeladen.
 
 > Der Eintrag ersetzt nicht das Gespräch: Ist ein Flugzeug nicht mehr flugklar, sag sofort der zuständigen Person Bescheid.
 
@@ -31,7 +32,7 @@ Jeder darf jeden Mangel bearbeiten:
 - {{t:maintenance.defect.markDone}}: Der Mangel ist behoben.
 - {{t:maintenance.defect.reopen}}: Er besteht doch noch.
 
-Schreibe Fragen und Erkenntnisse als Kommentar dazu und trage verbrauchtes Material ein. {{t:maintenance.logbook.document}} legt gleich einen Eintrag im [Logbuch](help:maintenance/logbook) an, der mit dem Mangel verknüpft ist.
+Schreibe Fragen und Erkenntnisse als Kommentar dazu, füge unter {{t:maintenance.defect.photos}} weitere Fotos hinzu und trage verbrauchtes Material ein. Fotos löschen kann, wer sie hochgeladen hat, und die Wartungs-Admins; nach der Abnahme bleiben sie, wie sie sind. {{t:maintenance.logbook.document}} legt gleich einen Eintrag im [Logbuch](help:maintenance/logbook) an, der mit dem Mangel verknüpft ist.
 
 Wird ein Mangel erledigt oder abgewiesen und steht er noch in keinem Logbucheintrag, entsteht einer von selbst: heute, als Reparatur, mit dem Titel des Mangels, deinem Kommentar dazu und dir als Durchführendem. Du kannst ihn danach im Logbuch ergänzen.
 

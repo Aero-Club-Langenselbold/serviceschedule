@@ -13,7 +13,8 @@ modules: DEFECTS
 1. Tap {{t:maintenance.defect.add}}.
 2. Choose the aircraft or equipment. The winch and vehicles are included.
 3. Describe briefly what is wrong and where exactly. Choose the {{t:maintenance.priority.name}}.
-4. Save.
+4. Take a photo: on phones and tablets {{t:photos.take}} opens the camera directly, {{t:photos.choose}} takes a picture that is already on the device.
+5. Save. The photos are uploaded afterwards.
 
 > The entry does not replace talking to each other: if an aircraft is no longer airworthy, tell the person in charge at once.
 
@@ -31,7 +32,7 @@ Everybody may work on every defect:
 - {{t:maintenance.defect.markDone}}: The defect is fixed.
 - {{t:maintenance.defect.reopen}}: It is still there after all.
 
-Add questions and findings as comments and enter the material used. {{t:maintenance.logbook.document}} starts an entry in the [logbook](help:maintenance/logbook) that is linked to the defect.
+Add questions and findings as comments, add more photos under {{t:maintenance.defect.photos}} and enter the material used. Photos can be deleted by whoever uploaded them and by the maintenance administrators; after sign-off they stay as they are. {{t:maintenance.logbook.document}} starts an entry in the [logbook](help:maintenance/logbook) that is linked to the defect.
 
 When a defect is finished or rejected and no logbook entry documents it yet, one is created automatically: today, as a repair, with the title of the defect, your comment and you as the one who did the work. You can add to it in the logbook afterwards.
 

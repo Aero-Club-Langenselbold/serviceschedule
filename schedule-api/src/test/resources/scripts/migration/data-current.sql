@@ -110,3 +110,18 @@ UPDATE club_event_poll SET motion_id = 'motion-1' WHERE id = 'poll-1';
 INSERT INTO maintenance_task_category (id, version, name, position, color) VALUES ('tcat-1', 0, 'Rumpf', 0, 'ORANGE');
 UPDATE maintenance_template SET task_category_id = 'tcat-1' WHERE id = 'tpl-doc';
 UPDATE maintenance_task SET task_category_id = 'tcat-1' WHERE id = 'task-doc';
+
+-- V4.34: a photo and an uploaded manual of an aircraft, a link to the manual of another one
+INSERT INTO maintenance_aircraft_file (id, version, aircraft_id, kind, file_name, content_type, size_bytes, uploaded_at) VALUES
+    ('acf-photo', 0, 'ac-doc', 'PHOTO', 'ask21.jpg', 'image/jpeg', 4, now()),
+    ('acf-manual', 0, 'ac-doc', 'MANUAL', 'afm.pdf', 'application/pdf', 4, now());
+INSERT INTO maintenance_aircraft_file_content (id, version, file_id, data) VALUES
+    ('acf-photo-c', 0, 'acf-photo', '\xffd8ffe0'), ('acf-manual-c', 0, 'acf-manual', '\x25504446');
+UPDATE maintenance_aircraft SET manual_url = 'https://example.com/handbuch.pdf' WHERE id <> 'ac-doc';
+
+-- V4.36: a photo of a defect and its entry in the activity log
+INSERT INTO maintenance_defect_photo (id, version, defect_id, uploaded_by_id, uploaded_at, filename, content_type, size_bytes) VALUES
+    ('dph-1', 0, 'd-1', 'u-member', now(), 'haube.jpg', 'image/jpeg', 4);
+INSERT INTO maintenance_defect_photo_content (id, version, photo_id, data) VALUES ('dph-1-c', 0, 'dph-1', '\xffd8ffe0');
+INSERT INTO maintenance_defect_event (id, version, defect_id, action, actor_id, content, created_at) VALUES
+    ('dev-photo', 0, 'd-1', 'PHOTO_ADDED', 'u-member', 'haube.jpg', now());

@@ -24,6 +24,8 @@
             :placeholder="$t('maintenance.defect.assigneesPlaceholder')" data-assignee-select
           />
         </UFormField>
+        <!-- new defects: photos are uploaded once it is saved; afterwards they are managed in the detail -->
+        <MaintenancePhotoQueue v-if="!defect" v-model="photos" />
       </form>
     </template>
     <template #footer>
@@ -54,6 +56,8 @@ const chosenAircraft = ref<string | undefined>(undefined)
 const assigneeIds = ref<string[]>([])
 const users = ref<Person[]>([])
 const saving = ref(false)
+const photos = ref<File[]>([])
+const { uploadPhotos } = useDefectPhotos()
 
 const aircraftItems = computed(() => groupedAircraftItems(props.aircraft ?? [], item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 const userItems = computed(() => users.value.map(user => ({ label: user.name ?? '', value: user.id })))
@@ -74,6 +78,7 @@ watch(open, (isOpen) => {
     description.value = props.defect?.description ?? ''
     chosenAircraft.value = props.aircraft?.length === 1 ? props.aircraft[0]!.id : undefined
     assigneeIds.value = props.defect?.assignees.map(person => person.id) ?? []
+    photos.value = []
     loadUsers()
   }
 }, { immediate: true })
@@ -88,13 +93,18 @@ const save = async () => {
   const { data, error } = props.defect
     ? await useAPI<DefectDetail>(`/maintenance/defects/${props.defect.id}`, { method: 'PUT', body })
     : await useAPI<DefectDetail>(`/maintenance/aircraft/${targetAircraft.value}/defects`, { method: 'POST', body })
-  saving.value = false
 
   if (error.value) {
+    saving.value = false
     toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
+  let saved = data.value as DefectDetail
+  if (!props.defect && photos.value.length) {
+    saved = await uploadPhotos(saved.defect.id, photos.value) ?? saved
+  }
+  saving.value = false
   open.value = false
-  emit('saved', data.value as DefectDetail)
+  emit('saved', saved)
 }
 </script>

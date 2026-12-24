@@ -50,3 +50,11 @@ it ('Offers the administration only to maintenance administrators', async () => 
   expect(adminPage.html()).toContain('Add aircraft')
   expect(adminPage.html()).toContain('/maintenance/templates')
 })
+
+it ('Shows the photo and the manual on the cards', async () => {
+  await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
+  const page = await mountSuspended(MaintenanceIndex, { route: '/maintenance' })
+  await vi.waitFor(() => expect(page.find('[data-aircraft="a1"] [data-aircraft-photo="ph-a1"]').exists()).toBe(true))
+  expect(page.find('[data-aircraft="a1"] [data-manual-link]').attributes('href')).toBe('https://example.com/ask21.pdf')
+  expect(page.find('[data-aircraft="a2"] [data-aircraft-photo]').exists()).toBe(false)
+})

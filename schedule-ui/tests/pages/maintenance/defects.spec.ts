@@ -68,3 +68,4 @@ it ('Offers the assignment only to maintenance administrators when reporting a d
   await adminPage.findAll('button').find(button => button.text() === 'Report defect')!.trigger('click')
   await vi.waitFor(() => expect(document.body.querySelector('[data-assignee-select]')).not.toBeNull())
 })
+

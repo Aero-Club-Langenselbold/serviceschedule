@@ -40,11 +40,13 @@ public class MaintenanceAircraftService {
     private final MaintenanceAccess access;
     private final AchievementService achievements;
     private final ClubClock clock;
+    private final AircraftFileService fileService;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
-            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements, ClubClock clock) {
+            LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements, ClubClock clock,
+            AircraftFileService fileService) {
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
@@ -55,6 +57,7 @@ public class MaintenanceAircraftService {
         this.access = access;
         this.achievements = achievements;
         this.clock = clock;
+        this.fileService = fileService;
     }
 
     @Transactional(readOnly = true)
@@ -64,10 +67,11 @@ public class MaintenanceAircraftService {
         Map<String, Long> openDefects = defectRepository.countOpenByAircraft().stream()
                 .collect(Collectors.toMap(MaintenanceDefectRepository.OpenDefectCounts::getAircraftId, MaintenanceDefectRepository.OpenDefectCounts::getTotal));
         Map<String, WorkshopSlotResponse> workshops = currentOrNextWorkshops();
+        Map<String, AircraftFileService.Media> media = fileService.media();
 
         return aircraftRepository.findAllByOrderByCategoryAscTypeAscRegistrationAsc().stream()
                 .map(aircraft -> toResponse(aircraft, workshops.get(aircraft.getId()), unscheduled.getOrDefault(aircraft.getId(), 0L),
-                        openDefects.getOrDefault(aircraft.getId(), 0L)))
+                        openDefects.getOrDefault(aircraft.getId(), 0L), AircraftFileService.of(media, aircraft.getId())))
                 .toList();
     }
 
@@ -105,7 +109,7 @@ public class MaintenanceAircraftService {
         apply(aircraft, request);
         MaintenanceAircraft saved = aircraftRepository.save(aircraft);
         log.info("User {} created aircraft {}", currentUser.getUsername(), saved.getRegistration());
-        return toResponse(saved, null, 0, 0);
+        return toResponse(saved, null, 0, 0, AircraftFileService.Media.NONE);
     }
 
     @Transactional
@@ -171,7 +175,9 @@ public class MaintenanceAircraftService {
         aircraft.setRegistration(request.registration().strip());
     }
 
-    private static AircraftResponse toResponse(MaintenanceAircraft aircraft, WorkshopSlotResponse workshop, long unscheduledTasks, long openDefects) {
-        return new AircraftResponse(aircraft.getId(), aircraft.getCategory(), aircraft.getType(), aircraft.getRegistration(), workshop, unscheduledTasks, openDefects);
+    private static AircraftResponse toResponse(MaintenanceAircraft aircraft, WorkshopSlotResponse workshop, long unscheduledTasks, long openDefects,
+            AircraftFileService.Media media) {
+        return new AircraftResponse(aircraft.getId(), aircraft.getCategory(), aircraft.getType(), aircraft.getRegistration(), workshop, unscheduledTasks, openDefects,
+                media.photoId(), media.manual());
     }
 }

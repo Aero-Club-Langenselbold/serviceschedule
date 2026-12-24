@@ -25,6 +25,8 @@ const defects = () => {
         { ...base, id: 'd4', aircraftId: 'a2', aircraftLabel: 'D-5678 · LS 8', title: 'Kratzer', priority: 'VERY_LOW', status: 'REJECTED', doneBy: { id: 'u3', name: 'Becker, Ben' }, doneAt: '2026-11-12T10:00:00Z', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-13T10:00:00Z' }
     ]
 }
+// a photo of the first defect, uploaded by the member
+const defectPhoto = () => ({ id: 'dp1', filename: 'haube.jpg', contentType: 'image/jpeg', size: 4, uploadedBy: { id: '1', name: 'testuser' }, uploadedAt: '2026-11-20T10:30:00Z', deletable: true })
 const defectEvents = (defect: { id: string, reportedBy: unknown, reportedAt: string }) => [
     { id: `${defect.id}-e1`, action: 'REPORTED', content: null, actor: defect.reportedBy, subject: null, createdAt: defect.reportedAt, deletable: false },
     ...(defect.id === 'd1' ? [
@@ -82,12 +84,15 @@ const taskDetail = (id: string) => ({
 const operationsOverview = () => withOperationsCopy({
     today: dayFromToday(0),
     aircraft: [
-        { aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', startTemplate: checklistTemplate('a1', 'START', ['Haube reinigen', 'Reifendruck prüfen']),
-          endTemplate: checklistTemplate('a1', 'END', ['Abdeckung drauf']), todayStart: checklistDetail().checklist, todayEnd: null },
-        { aircraftId: 'a2', registration: 'D-5678', aircraftType: 'LS 8', startTemplate: null, endTemplate: null, todayStart: null, todayEnd: null },
-        // the winch of the winch book: only a start of operations checklist, not started today
-        { aircraftId: 'w1', registration: 'Winde 1', aircraftType: 'Winde', startTemplate: checklistTemplate('w1', 'START', ['Seile prüfen']),
-          endTemplate: null, todayStart: null, todayEnd: null }
+        // with a photo and a link to the flight manual
+        { aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', category: 'AIRCRAFT', startTemplate: checklistTemplate('a1', 'START', ['Haube reinigen', 'Reifendruck prüfen']),
+          endTemplate: checklistTemplate('a1', 'END', ['Abdeckung drauf']), todayStart: checklistDetail().checklist, todayEnd: null,
+          photoId: 'ph-a1', manual: { fileName: null, sizeBytes: null, url: 'https://example.com/ask21.pdf' } },
+        { aircraftId: 'a2', registration: 'D-5678', aircraftType: 'LS 8', category: 'AIRCRAFT', startTemplate: null, endTemplate: null, todayStart: null, todayEnd: null,
+          photoId: null, manual: null },
+        // the winch of the winch book: only a start of operations checklist, not started today; its operating instructions uploaded
+        { aircraftId: 'w1', registration: 'Winde 1', aircraftType: 'Winde', category: 'OTHER', startTemplate: checklistTemplate('w1', 'START', ['Seile prüfen']),
+          endTemplate: null, todayStart: null, todayEnd: null, photoId: null, manual: { fileName: 'winde.pdf', sizeBytes: 2048, url: null } }
     ]
 })
 // Winch book: two ropes; today Seil 1 has a rope break of the signed in user, a photo and 14 launches (total 1514),
@@ -881,8 +886,9 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/aircraft') {
             return {
                 data: { value: [
-                    { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 2 },
-                    { id: 'a2', category: 'AIRCRAFT', type: 'LS 8', registration: 'D-5678', workshop: null, unscheduledTaskCount: 3, openDefectCount: 0 }
+                    { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 2,
+                      photoId: 'ph-a1', manual: { fileName: null, sizeBytes: null, url: 'https://example.com/ask21.pdf' } },
+                    { id: 'a2', category: 'AIRCRAFT', type: 'LS 8', registration: 'D-5678', workshop: null, unscheduledTaskCount: 3, openDefectCount: 0, photoId: null, manual: null }
                 ] },
                 error: {}
             }
@@ -917,7 +923,7 @@ mockNuxtImport('useAPI', () => {
                 error: {}
             }
         } else if (url === '/maintenance/aircraft/a1') {
-            return { data: { value: { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 0 } }, error: {} }
+            return { data: { value: { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: workshopSlots()[1], unscheduledTaskCount: 0, openDefectCount: 0, photoId: null, manual: null } }, error: {} }
         } else if (url === '/maintenance/aircraft/a1/tasks') {
             // the board of the visit s1 (the default), the past visit s0 has one done task
             if (options.query?.workshopId === 's0') {
@@ -933,10 +939,33 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { id: url.split('/')[3], aircraftId: 'a1', templateId: null, fromTemplate: false, defect: null, status: 'OPEN',
                 checklist: [], notes: [], materials: [], history: [], doneBy: null, doneAt: null, signedBy: null, signedAt: null, ...options.body,
                 workshopId: options.body?.workshopId ?? null } }, error: {} }
+        } else if (/^\/maintenance\/aircraft\/[^/]+\/defects$/.test(url) && options.method === 'POST') {
+            const defect = { ...defects()[0]!, id: 'd-new', aircraftId: url.split('/')[3], title: options.body.title, assignees: [], commentCount: 0 }
+            return { data: { value: { defect, events: [], materials: [], photos: [] } }, error: {} }
         } else if (url === '/maintenance/aircraft/a1/defects') {
             return { data: { value: defects().filter(defect => defect.aircraftId === 'a1') }, error: {} }
         } else if (url.startsWith('/maintenance/defects?aircraftId=')) {
             return { data: { value: defects().filter(defect => defect.aircraftId === url.split('=')[1]) }, error: {} }
+        } else if (/^\/maintenance\/aircraft\/[^/]+\/photo(\?.*)?$/.test(url)) {
+            const aircraft = { id: url.split('/')[3], category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 0, manual: null }
+            if (options.method === 'GET') return { data: { value: new Blob(['jpeg'], { type: 'image/jpeg' }) }, error: {} }
+            return { data: { value: { ...aircraft, photoId: options.method === 'PUT' ? 'ph-new' : null } }, error: {} }
+        } else if (/^\/maintenance\/aircraft\/[^/]+\/manual(\/link)?$/.test(url)) {
+            const aircraft = { id: url.split('/')[3], category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 0, photoId: null }
+            if (options.method === 'GET') return { data: { value: new Blob(['%PDF'], { type: 'application/pdf' }) }, error: {} }
+            const manual = options.method === 'DELETE' ? null
+                : url.endsWith('/link') ? { fileName: null, sizeBytes: null, url: options.body.url.startsWith('http') ? options.body.url : `https://${options.body.url}` }
+                    : { fileName: (options.body.get('file') as File).name, sizeBytes: 4, url: null }
+            return { data: { value: { ...aircraft, manual } }, error: {} }
+        } else if (/^\/maintenance\/defects\/photos\/[^/]+$/.test(url)) {
+            const defect = defects()[0]!
+            return { data: { value: options.method === 'GET' ? new Blob(['jpeg'], { type: 'image/jpeg' }) : { defect, events: defectEvents(defect), materials: [], photos: [] } }, error: {} }
+        } else if (/^\/maintenance\/defects\/[^/]+\/photos$/.test(url)) {
+            // also a defect reported just now
+            const defect = defects().find(candidate => candidate.id === url.split('/')[3]) ?? { ...defects()[0]!, id: url.split('/')[3]! }
+            const photo = { id: 'dp-new', filename: (options.body.get('file') as File).name, contentType: 'image/jpeg', size: 4, uploadedBy: { id: '1', name: 'testuser' },
+                uploadedAt: '2026-11-20T11:00:00Z', deletable: true }
+            return { data: { value: { defect, events: defectEvents(defect), materials: [], photos: [defectPhoto(), photo] } }, error: {} }
         } else if (url === '/maintenance/defects') {
             return { data: { value: defects() }, error: {} }
         } else if (url === '/maintenance/defects/assignable-users') {
@@ -950,7 +979,7 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
         } else if (/^\/maintenance\/defects\/[^/]+$/.test(url) && options.method === 'GET') {
             const defect = defects().find(candidate => candidate.id === url.split('/')[3])
-            return { data: { value: { defect, events: defectEvents(defect!) } }, error: {} }
+            return { data: { value: { defect, events: defectEvents(defect!), materials: [], photos: defect?.id === 'd1' ? [defectPhoto()] : [] } }, error: {} }
         } else if (/^\/maintenance\/defects\/[^/]+\/status$/.test(url)) {
             const defect = defects().find(candidate => candidate.id === url.split('/')[3])!
             const closed = options.body.status === 'DONE' || options.body.status === 'REJECTED'

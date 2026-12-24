@@ -38,4 +38,8 @@ public class MaintenanceAircraft extends AbstractTenantEntity {
 
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
+
+    /** A link to the manual (flight manual, operating instructions); null while there is none or an uploaded one ({@link MaintenanceAircraftFile}). */
+    @Column(name = "manual_url", length = 2000)
+    private String manualUrl;
 }

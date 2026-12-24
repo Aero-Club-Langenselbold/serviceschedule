@@ -1434,7 +1434,35 @@ export default defineI18nLocale(async locale => {
           name: 'Name',
           namePlaceholder: { VEHICLE: 'e.g. tow car 1', OTHER: 'e.g. winch 1' },
           exists: 'This registration or name already exists',
-          scheduleHint: 'When it is in the workshop is planned in the workshop schedule.'
+          scheduleHint: 'When it is in the workshop is planned in the workshop schedule.',
+          mediaAfterSave: 'You can add a photo and the manual after saving.'
+        },
+        media: {
+          photo: 'Photo',
+          photoAlt: 'Photo of {name}',
+          photoHint: 'Shown above the registration in the checklists and in the overview.',
+          uploadPhoto: 'Upload photo',
+          replacePhoto: 'Replace photo',
+          deletePhoto: 'Remove photo',
+          photoError: 'The photo could not be saved',
+          manual: { AIRCRAFT: 'Flight manual', OTHER: 'Operating instructions' },
+          manualHint: 'Upload it as PDF (up to 50 MB) or add a link; one replaces the other.',
+          noManual: 'Not added yet',
+          uploadManual: 'Upload PDF',
+          replaceManual: 'Replace PDF',
+          manualLink: 'Link to the manual',
+          manualLinkPlaceholder: 'https://…',
+          saveLink: 'Save link',
+          invalidLink: 'Please enter a web address (http/https)',
+          deleteManual: 'Remove manual',
+          linked: 'Linked: {url}',
+          uploaded: '{name} ({size})',
+          openManual: 'Open {label}',
+          manualTooLarge: 'The PDF is larger than 50 MB',
+          manualNotPdf: 'Only PDF files can be uploaded',
+          manualError: 'The manual could not be saved',
+          manualOpenError: 'The manual could not be loaded',
+          saved: 'Saved'
         },
         visits: {
           running: 'Running',
@@ -1585,6 +1613,11 @@ export default defineI18nLocale(async locale => {
         },
         defect: {
           add: 'Report defect',
+          photos: 'Photos',
+          addPhotos: 'Add photos',
+          noPhotos: 'No photos',
+          photosAfterSave: 'The photos are uploaded right after saving.',
+          photoError: 'The photo could not be uploaded.',
           edit: 'Edit defect',
           delete: 'Delete defect',
           deleteConfirm: 'Delete the defect? A linked task is kept, recorded material is booked back into the inventory.',
@@ -1647,7 +1680,9 @@ export default defineI18nLocale(async locale => {
             LOGBOOK_UNLINKED: 'removed it from a logbook entry',
             MATERIAL_ADDED: 'recorded material',
             MATERIAL_CHANGED: 'changed a material quantity',
-            MATERIAL_REMOVED: 'removed material'
+            MATERIAL_REMOVED: 'removed material',
+            PHOTO_ADDED: 'added a photo',
+            PHOTO_REMOVED: 'removed a photo'
           }
         },
         defects: {

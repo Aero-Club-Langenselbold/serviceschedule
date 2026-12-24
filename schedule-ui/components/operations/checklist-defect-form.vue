@@ -14,6 +14,7 @@
         <UFormField :label="$t('maintenance.defect.description')">
           <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
         </UFormField>
+        <MaintenancePhotoQueue v-model="photos" />
         <p class="text-sm text-muted">{{ $t('operations.defect.hint') }}</p>
       </form>
     </template>
@@ -41,11 +42,14 @@ const { priorityItems } = useMaintenance()
 
 const form = ref<{ title: string, description: string, priority: DefectPriority }>({ title: '', description: '', priority: 'NORMAL' })
 const saving = ref(false)
+const photos = ref<File[]>([])
+const { uploadPhotos } = useDefectPhotos()
 
 watch(open, (isOpen) => {
   if (isOpen) {
     // the comment of the item is a good start for the description
     form.value = { title: '', description: props.item?.comment ?? '', priority: 'NORMAL' }
+    photos.value = []
   }
 }, { immediate: true })
 
@@ -56,12 +60,18 @@ const save = async () => {
   saving.value = true
   const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${props.checklistId}/items/${props.item.id}/defect`,
     { method: 'POST', body: { ...form.value, assigneeIds: null } })
-  saving.value = false
 
   if (error.value) {
+    saving.value = false
     toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
+  // the item now names the defect it reported
+  const defectId = (data.value as ChecklistDetail).items.find(point => point.id === props.item!.id)?.defect?.id
+  if (defectId && photos.value.length) {
+    await uploadPhotos(defectId, photos.value)
+  }
+  saving.value = false
   toast.add({ title: t('operations.defect.reported'), icon: 'i-lucide-circle-check', color: 'primary' })
   open.value = false
   emit('saved', data.value as ChecklistDetail)

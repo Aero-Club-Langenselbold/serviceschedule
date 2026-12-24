@@ -12,6 +12,19 @@ modules: CHECKLISTS
 
 Open {{t:nav.operations.checklists}} and tap {{t:operations.overview.open}} at the aircraft or equipment. The QR code on the equipment is quicker: it always leads to the checklist of the current day.
 
+The photo of the equipment is shown above its registration, and a button next to it opens the flight manual or the operating instructions, if they were added.
+
+## Colours of the cards {#colors}
+
+The colour of a card shows how far the checklist for {{t:operations.kind.START}} is today:
+
+- red: not started yet
+- orange: in progress
+- blue: confirmed, waiting for approval
+- green: approved, or confirmed for a checklist without approval
+
+The checklist for {{t:operations.kind.END}} does not colour the card. Equipment without a checklist for {{t:operations.kind.START}} stays white.
+
 ## Filling it in {#fill}
 
 1. Tap {{t:operations.today.start}} if nobody has done so yet.
@@ -24,7 +37,7 @@ Only the checklist of today can be filled in. Every day there is one for {{t:ope
 
 ## A defect during the check {#defect}
 
-If something is wrong, tap {{t:operations.defect.report}} at the item. The defect goes into the [defect book](help:maintenance/defects), and the item counts as not OK.
+If something is wrong, tap {{t:operations.defect.report}} at the item. With {{t:photos.take}} you record right away what you see. The defect goes into the [defect book](help:maintenance/defects), and the item counts as not OK.
 
 ## Made a mistake? {#reopen}
 
