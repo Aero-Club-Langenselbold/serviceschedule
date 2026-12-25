@@ -141,10 +141,7 @@ class LogbookChangesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testADiscardedChecklistOfTodayKeepsWhatWasChecked() throws Exception {
         saveTemplate(List.of("Haube prüfen", "Reifen prüfen"), null);
-        JsonNode started = json(call(HttpMethod.POST, "operations/aircraft/" + aircraft + "/checklists/START/today", USER, null));
-        String checklistId = started.at("/checklist/id").asText();
-        String firstItem = started.at("/items/0/id").asText();
-        expectStatus(call(HttpMethod.PUT, "operations/checklists/" + checklistId + "/items/" + firstItem, USER, Map.of("result", "OK")), HttpStatus.OK);
+        expectStatus(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/0", USER, Map.of("result", "OK")), HttpStatus.OK);
         // the template deleted and created anew: opening today's checklist discards it
         expectStatus(call(HttpMethod.DELETE, "operations/aircraft/" + aircraft + "/templates/START", ADMIN, null), HttpStatus.NO_CONTENT);
         saveTemplate(List.of("Neue Haube prüfen"), null);

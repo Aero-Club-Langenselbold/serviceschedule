@@ -64,7 +64,9 @@ type TodayChecklist = {
     date: string
     /** null if the aircraft has no such checklist */
     templateItems: string[] | null
-    /** null until somebody starts it */
+    /** of the template, for the checklist not started yet */
+    approvalRequired: boolean
+    /** null until somebody fills in the first item */
     checklist: ChecklistDetail | null
 }
 

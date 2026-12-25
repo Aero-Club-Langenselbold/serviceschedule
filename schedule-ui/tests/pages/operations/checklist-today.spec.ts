@@ -19,16 +19,34 @@ it ('The fixed link opens the checklist of today', async () => {
   expect(page.findAll('[data-item]')).toHaveLength(2)
 })
 
-it ('Offers to start the checklist of today, which records the starter', async () => {
-  const page = await mountToday('/operations/checklist/a1/end')
-  await vi.waitFor(() => expect(page.find('[data-start]').exists()).toBe(true))
-  expect(page.find('[data-start]').text()).toContain('Abdeckung drauf')
-  expect(page.find('[data-start]').text()).toContain('recorded as the recorder')
+const calls = () => (globalThis as any).__apiCalls as { url: string, options: any }[]
 
-  await page.find('[data-start-button]').trigger('click')
-  await vi.waitFor(() => expect(page.find('[data-checklist-header]').exists()).toBe(true))
+it ('Shows a checklist not started yet ready to fill in; the first item starts it and records the starter', async () => {
+  const page = await mountToday('/operations/checklist/a1/end')
+  await vi.waitFor(() => expect(page.find('[data-not-started]').exists()).toBe(true))
+  expect(page.find('[data-checklist-status]').text()).toBe('Not started yet')
+  expect(page.find('[data-not-started]').text()).toContain('recorded as the recorder')
+  expect(page.find('[data-created-by]').exists()).toBe(false)
+  expect(page.find('[data-item="0"]').text()).toContain('Abdeckung drauf')
+  // nothing is sent by opening it
+  expect(calls().some(call => call.url.includes('/today/items/'))).toBe(false)
+
+  await page.find('[data-item="0"] [data-result="OK"]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-created-by]').exists()).toBe(true))
+  const call = calls().find(candidate => candidate.url === '/operations/aircraft/a1/checklists/END/today/items/0')!
+  expect(call.options).toMatchObject({ method: 'PUT', body: { result: 'OK' } })
   expect(page.find('[data-created-by]').text()).toContain('testuser')
-  expect(page.findAll('[data-item]')).toHaveLength(1)
+  expect(page.find('[data-checklist-status]').text()).toBe('In progress')
+})
+
+it ('Loads the checklist of somebody else who started it at the same moment', async () => {
+  const page = await mountToday('/operations/checklist/a1/end')
+  await vi.waitFor(() => expect(page.find('[data-not-started]').exists()).toBe(true))
+  ;(globalThis as any).__todayStatus = 409
+  const loads = calls().filter(call => call.url === '/operations/aircraft/a1/checklists/END/today').length
+  await page.find('[data-item="0"] [data-result="OK"]').trigger('click')
+  await vi.waitFor(() => expect(calls().filter(call => call.url === '/operations/aircraft/a1/checklists/END/today').length).toBe(loads + 1))
+  delete (globalThis as any).__todayStatus
 })
 
 it ('Tells when an aircraft has no such checklist', async () => {
@@ -57,6 +75,6 @@ it ('Shows the known open defects of the aircraft above the checklist', async ()
 
 it ('Shows the open defects also before the checklist is started', async () => {
   const page = await mountToday('/operations/checklist/a1/end')
-  await vi.waitFor(() => expect(page.find('[data-start]').exists()).toBe(true))
+  await vi.waitFor(() => expect(page.find('[data-not-started]').exists()).toBe(true))
   await vi.waitFor(() => expect(page.find('[data-open-defects]').exists()).toBe(true))
 })

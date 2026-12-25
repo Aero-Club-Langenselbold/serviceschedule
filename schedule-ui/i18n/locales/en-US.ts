@@ -295,7 +295,7 @@ export default defineI18nLocale(async locale => {
           schedule: 'See the workshop periods',
           inventory: 'Count the stock',
           winch: 'Record rope breaks and winch remarks',
-          logbook: 'Document repairs and maintenance'
+          logbook: 'Document repairs, maintenance, incidents and flight operations'
         }
       },
       register: {
@@ -336,6 +336,7 @@ export default defineI18nLocale(async locale => {
         club: 'Club',
         clubSignIn: 'Needs its own login',
         clubError: 'The club could not be changed.',
+        logbook: 'Logbook',
         statistics: 'Statistics',
         platform: 'Platform',
         achievements: 'My trophies',
@@ -365,8 +366,7 @@ export default defineI18nLocale(async locale => {
           templates: 'Task templates',
           schedule: 'Workshop schedule',
           inventory: 'Inventory',
-          defects: 'Defect book',
-          logbook: 'Logbook'
+          defects: 'Defect book'
         },
         operations: {
           menu: 'Operations',
@@ -2523,13 +2523,13 @@ export default defineI18nLocale(async locale => {
           deleteConfirm: 'Really delete the checklist? Checklists filled in stay in the archive. If it is created anew, a checklist started today and not yet confirmed is discarded the next time it is opened.'
         },
         today: {
-          notStarted: 'The checklist of {date} has not been started yet.',
-          startHint: 'Whoever starts it is recorded as the recorder. After that everybody can help.',
-          start: 'Start checklist',
+          notStarted: 'Not started yet',
+          startHint: 'The checklist starts with the first item you fill in. Whoever does is recorded as the recorder.',
           noTemplate: 'This aircraft or equipment has no such checklist.'
         },
         checklist: {
           createdBy: 'Recorder',
+          startedMeanwhile: 'Somebody else has just started the checklist. It is loaded now, please enter it there again.',
           submittedBy: 'Confirmed by',
           approvedBy: 'Approved by',
           unknownUser: 'Unknown',

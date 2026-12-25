@@ -100,12 +100,11 @@ const menu = computed(() => {
       ...(canManageWinchTraining.value ? [{ label: t('nav.members.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : [])
     ])
   }
-  // Every signed in user works on maintenance tasks and defects, writes the logbook and counts the inventory; the templates are for
+  // Every signed in user works on maintenance tasks and defects and counts the inventory; the templates are for
   // maintenance administrators.
   addMenu(t('nav.maintenance.menu'), 'i-lucide-wrench', [
     ...(equipmentPage.value ? [{ label: equipmentLabel.value, icon: 'i-lucide-plane', to: equipmentPage.value }] : []),
     ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
-    ...(uses(...EQUIPMENT_MODULES) ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
     ...(uses('MAINTENANCE') ? [{ label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' }] : []),
     ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : []),
     ...(uses('MAINTENANCE') && canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
@@ -130,6 +129,10 @@ const menu = computed(() => {
   }
   if (canManageAlarm.value) {
     addMenu(t('nav.alarms.menu'), 'i-lucide-bell', [{ label: t('nav.alarms.list'), icon: 'i-lucide-list', to: '/alarm/list' }])
+  }
+  // the logbook records more than the maintenance (incidents, flight operations, winch book), so it is an area of its own
+  if (uses(...EQUIPMENT_MODULES)) {
+    items.push({ label: t('nav.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook', iconOnly: true })
   }
   // evaluations of the areas the user administers
   if (canSeeStatistics.value) {

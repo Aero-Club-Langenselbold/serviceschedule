@@ -8,14 +8,16 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     await loginAs('user')
     await page.goto('/operations/checklist/a1/start')
     await expect(page.getByRole('heading', { name: 'Betriebsbeginn' })).toBeVisible()
-    await expect(page.locator('[data-start]')).toContainText('Reifendruck prüfen')
-
-    await page.getByRole('button', { name: 'Checkliste beginnen' }).click()
-    await expect(page.locator('[data-created-by]')).toContainText('user@example.org')
-    expect(api.sent('POST', '/operations/aircraft/a1/checklists/START/today')).toHaveLength(1)
+    // no start: the items are ready to fill in, the first one starts the checklist
+    await expect(page.locator('[data-checklist-status]')).toHaveText('Noch nicht begonnen')
+    await expect(item(page, 1)).toContainText('Reifendruck prüfen')
+    expect(api.state.checklists).toHaveLength(0)
 
     await item(page, 0).getByRole('button', { name: 'OK', exact: true }).click()
     await expect(item(page, 0)).toContainText('Geprüft von user@example.org')
+    await expect(page.locator('[data-created-by]')).toContainText('user@example.org')
+    await expect(page.locator('[data-checklist-status]')).toHaveText('In Bearbeitung')
+    expect(api.sent('PUT', '/operations/aircraft/a1/checklists/START/today/items/0')).toHaveLength(1)
 
     // one button for the whole checklist, at the bottom of the window; the item just checked as not OK is suggested
     await expect(item(page, 1).getByRole('button', { name: 'Mangel melden' })).toHaveCount(0)
@@ -39,7 +41,6 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     api.state.checklistTemplates[0].approvalRequired = false
     await loginAs('user')
     await page.goto('/operations/checklist/a1/start')
-    await page.getByRole('button', { name: 'Checkliste beginnen' }).click()
     await expect(page.getByText('kann die Checkliste abgeschlossen werden')).toBeVisible()
     for (const position of [0, 1]) {
       await item(page, position).getByRole('button', { name: 'OK', exact: true }).click()
@@ -55,8 +56,8 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
   test('pro Tag gibt es nur eine Checkliste: ein zweiter Besuch landet in derselben', async ({ page, api, loginAs }) => {
     await loginAs('user')
     await page.goto('/operations/checklist/a1/start')
-    await page.getByRole('button', { name: 'Checkliste beginnen' }).click()
-    await expect(page.locator('[data-checklist-header]')).toBeVisible()
+    await item(page, 0).getByRole('button', { name: 'OK', exact: true }).click()
+    await expect(page.locator('[data-created-by]')).toBeVisible()
 
     await page.goto('/operations')
     await expect(page.locator('[data-aircraft="a1"] [data-kind="START"]')).toContainText('In Bearbeitung')

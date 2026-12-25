@@ -87,10 +87,19 @@ public class OperationsChecklistController {
         return ResponseEntity.ok(checklistService.getToday(aircraftId, kind, currentUser));
     }
 
-    @PostMapping("/aircraft/{aircraftId}/checklists/{kind}/today")
-    public ResponseEntity<ChecklistDetail> start(@PathVariable String aircraftId, @PathVariable ChecklistKind kind,
-            @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(checklistService.start(aircraftId, kind, currentUser));
+    /** Fills in an item of the checklist of today by its position; the first one creates the checklist. */
+    @PutMapping("/aircraft/{aircraftId}/checklists/{kind}/today/items/{position}")
+    public ResponseEntity<ChecklistDetail> checkTodayItem(@PathVariable String aircraftId, @PathVariable ChecklistKind kind, @PathVariable int position,
+            @Valid @RequestBody ItemRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(checklistService.checkTodayItem(aircraftId, kind, position, request, currentUser));
+    }
+
+    /** Reports a defect from an item of the checklist of today by its position; the first one creates the checklist. */
+    @PostMapping("/aircraft/{aircraftId}/checklists/{kind}/today/items/{position}/defect")
+    @RequiresModule(ClubModule.DEFECTS)
+    public ResponseEntity<ChecklistDetail> reportTodayDefect(@PathVariable String aircraftId, @PathVariable ChecklistKind kind, @PathVariable int position,
+            @Valid @RequestBody DefectRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(checklistService.reportTodayDefect(aircraftId, kind, position, request, currentUser));
     }
 
     /** The archive, for operations administrators. */

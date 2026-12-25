@@ -44,7 +44,6 @@ import de.ct.manager.schedule.maintenance.TaskStatus;
 import de.ct.manager.schedule.operations.ChecklistItemResult;
 import de.ct.manager.schedule.operations.ChecklistKind;
 import de.ct.manager.schedule.operations.OperationsChecklistService;
-import de.ct.manager.schedule.operations.OperationsDtos.ChecklistDetail;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
@@ -216,10 +215,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testDefectsReportedFromAChecklistCount() {
         checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube"), null), admin);
-        ChecklistDetail checklist = checklistService.start(aircraftId, ChecklistKind.START, member);
-
-        checklistService.reportDefect(checklist.checklist().id(), checklist.items().get(0).id(),
-                new DefectRequest("Haube gesprungen", null, DefectPriority.HIGH, null), member);
+        checklistService.reportTodayDefect(aircraftId, ChecklistKind.START, 0, new DefectRequest("Haube gesprungen", null, DefectPriority.HIGH, null), member);
 
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.DEFECT_REPORTED);
     }
@@ -300,9 +296,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     @Test
     void testSubmittingAndApprovingAChecklist() {
         checklistService.saveTemplate(aircraftId, ChecklistKind.START, new de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest(List.of("Haube"), null), admin);
-        ChecklistDetail checklist = checklistService.start(aircraftId, ChecklistKind.START, member);
-        String id = checklist.checklist().id();
-        checklistService.checkItem(id, checklist.items().get(0).id(), new ItemRequest(ChecklistItemResult.OK, null), member);
+        String id = checklistService.checkTodayItem(aircraftId, ChecklistKind.START, 0, new ItemRequest(ChecklistItemResult.OK, null), member).checklist().id();
         Assertions.assertThat(achievementsOf(MEMBER_ID)).isEmpty();
 
         checklistService.submit(id, member);

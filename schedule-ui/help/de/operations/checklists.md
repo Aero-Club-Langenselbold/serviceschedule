@@ -27,9 +27,10 @@ Die Checkliste für {{t:operations.kind.END}} färbt die Karte nicht. Geräte oh
 
 ## Ausfüllen {#fill}
 
-1. Tippe auf {{t:operations.today.start}}, falls es noch niemand getan hat.
-2. Beantworte jeden Punkt mit {{t:operations.result.OK}} oder {{t:operations.result.NOT_OK}}. Wenn nötig, schreibe eine Bemerkung dazu.
-3. Sind alle Punkte geprüft, tippe auf {{t:operations.checklist.submit}}.
+1. Beantworte jeden Punkt mit {{t:operations.result.OK}} oder {{t:operations.result.NOT_OK}}. Wenn nötig, schreibe eine Bemerkung dazu.
+2. Sind alle Punkte geprüft, tippe auf {{t:operations.checklist.submit}}.
+
+Du musst die Checkliste nicht erst beginnen. Bis jemand den ersten Punkt bearbeitet, heißt sie {{t:operations.today.notStarted}}; wer das tut, steht als Erfasser darin, und sie ist in Bearbeitung.
 
 Mehrere können gleichzeitig mithelfen. Bei jedem Punkt steht, wer ihn geprüft hat. Je nach Checkliste gibt danach noch ein Betriebsadmin oder ein Fluglehrer frei.
 

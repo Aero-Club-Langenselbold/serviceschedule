@@ -10,8 +10,9 @@ audience: member
 Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts oben. Du siehst nur, was dein Verein nutzt und was du öffnen darfst. Deshalb fehlen dir vielleicht einige der folgenden Einträge. Das Vereinslogo links oben führt immer zur Startseite mit den Kacheln.
 
 - {{t:nav.schedules}}: [Verfügbarkeiten eintragen](help:schedules/availabilities) und [deine Dienste](help:schedules/my-services)
-- {{t:nav.maintenance.menu}}: [Flugzeuge und Aufgaben](help:maintenance/overview), [Mängelbuch](help:maintenance/defects), [Logbuch](help:maintenance/logbook), [Werkstattplan](help:maintenance/schedule) und [Inventar](help:maintenance/inventory)
+- {{t:nav.maintenance.menu}}: [Flugzeuge und Aufgaben](help:maintenance/overview), [Mängelbuch](help:maintenance/defects), [Werkstattplan](help:maintenance/schedule) und [Inventar](help:maintenance/inventory)
 - {{t:nav.operations.menu}}: [Checklisten](help:operations/checklists) und, für Windenfahrer, das [Windenbuch](help:operations/winch)
+- {{t:nav.logbook}} (Buch-Symbol): das [Logbuch](help:maintenance/logbook) mit Reparaturen, Wartungen, Vorfällen und den Tagen von Windenbuch und Flugbetrieb
 - {{t:nav.requests}}: [Fehler melden und Wünsche äußern](help:start/requests)
 
 Weitere Einträge erscheinen, wenn dir ein Administrator [Rechte](help:members/users#permissions) gibt.

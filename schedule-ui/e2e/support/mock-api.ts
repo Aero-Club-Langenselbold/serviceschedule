@@ -1055,23 +1055,26 @@ export class MockApi {
       }
       return s.checklistTemplates[index] ?? new HttpError(404)
     }
-    if ((m = path.match(/^\/operations\/aircraft\/([^/]+)\/checklists\/(START|END)\/today$/))) {
+    if ((m = path.match(/^\/operations\/aircraft\/([^/]+)\/checklists\/(START|END)\/today(\/items\/(\d+)(\/defect)?)?$/))) {
       const aircraft = findAircraft(m[1]!)
       if (!aircraft) return new HttpError(404)
       const template = s.checklistTemplates.find(t => t.aircraftId === aircraft.id && t.kind === m![2])
       let checklist = s.checklists.find(c => c.aircraftId === aircraft.id && c.kind === m![2] && c.date === today())
-      if (method === 'POST') {
+      // there is no start: the first item filled in creates the checklist of today, then it is filled in like any other
+      if (m[3]) {
         if (!template) return new HttpError(404)
-        if (checklist) return new HttpError(409)
-        checklist = { id: `cl${s.checklists.length + 1}`, aircraftId: aircraft.id, registration: aircraft.registration, aircraftType: aircraft.type,
+        if (!checklist && !body?.result && !body?.comment?.trim() && !m[5]) return new HttpError(400)
+        checklist ??= { id: `cl${s.checklists.length + 1}`, aircraftId: aircraft.id, registration: aircraft.registration, aircraftType: aircraft.type,
           kind: m[2], date: today(), status: 'IN_PROGRESS', approvalRequired: template.approvalRequired ?? true, createdBy: person(this.caller), createdAt: time(today(), '08:00'),
           submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
           items: template.items.map((text: string, position: number) => ({ id: `item${position}`, position, text, result: null, comment: null, checkedBy: null, checkedAt: null, defect: null })) }
-        s.checklists.push(checklist)
-        return checklistDetail(checklist, this.caller)
+        if (!s.checklists.includes(checklist)) s.checklists.push(checklist)
+        const point = checklist.items.find((i: any) => i.position === Number(m![4]))
+        if (!point) return new HttpError(404)
+        return this.respond(method, `/operations/checklists/${checklist.id}/items/${point.id}${m[5] ?? ''}`, query, body)
       }
       return { aircraftId: aircraft.id, registration: aircraft.registration, aircraftType: aircraft.type, kind: m[2], date: today(),
-        templateItems: template?.items ?? null, checklist: checklist ? checklistDetail(checklist, this.caller) : null }
+        templateItems: template?.items ?? null, approvalRequired: template ? template.approvalRequired ?? true : false, checklist: checklist ? checklistDetail(checklist, this.caller) : null }
     }
     if (key === 'GET /operations/checklists') {
       return page_(s.checklists.map(c => checklistDetail(c, this.caller).checklist), query)

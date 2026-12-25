@@ -43,8 +43,8 @@ import { NO_SELECTION } from '~/composables/useMaintenance'
  * which is then checked as not OK; without one it is an ordinary defect of the aircraft and the checklist stays as it is.
  * saved: the checklist as it is now (unchanged without item).
  */
-const props = defineProps<{ detail: ChecklistDetail }>()
-const emit = defineEmits<{ saved: [detail: ChecklistDetail] }>()
+const props = defineProps<{ detail: ChecklistDetail, todayPath?: string }>()
+const emit = defineEmits<{ saved: [detail: ChecklistDetail], outdated: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
@@ -100,7 +100,18 @@ const save = async () => {
   let detail = props.detail
   let defectId: string | undefined
   if (chosen) {
-    const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${props.detail.checklist.id}/items/${chosen.id}/defect`, { method: 'POST', body })
+    // a checklist not started yet is started by the defect of its first item
+    const path = props.detail.checklist.id
+      ? `/operations/checklists/${props.detail.checklist.id}/items/${chosen.id}/defect`
+      : `${props.todayPath}/items/${chosen.position}/defect`
+    const { data, error } = await useAPI<ChecklistDetail>(path, { method: 'POST', body })
+    if (error.value?.statusCode === 409 && !props.detail.checklist.id) {
+      saving.value = false
+      toast.add({ title: t('operations.checklist.startedMeanwhile'), icon: 'i-lucide-info', color: 'warning' })
+      open.value = false
+      emit('outdated')
+      return
+    }
     if (error.value) {
       saving.value = false
       toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })

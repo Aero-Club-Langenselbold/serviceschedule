@@ -2,10 +2,14 @@
   <div class="space-y-6">
     <div class="rounded-xl border border-default bg-default p-4" data-checklist-header>
       <div class="flex flex-wrap items-center gap-2">
-        <UBadge :color="statusColor(summary.status)" variant="subtle" :label="statusLabel(summary.status)" data-checklist-status />
+        <UBadge
+          :color="started ? statusColor(summary.status) : 'neutral'" variant="subtle" :label="started ? statusLabel(summary.status) : $t('operations.today.notStarted')"
+          data-checklist-status
+        />
         <span class="text-sm text-muted">{{ formatDay(summary.date) }}</span>
       </div>
-      <dl class="mt-3 space-y-1 text-sm">
+      <p v-if="!started" class="mt-2 text-sm text-muted" data-not-started>{{ $t('operations.today.startHint') }}</p>
+      <dl v-if="started" class="mt-3 space-y-1 text-sm">
         <div class="flex flex-wrap gap-x-1.5" data-created-by>
           <dt class="text-muted">{{ $t('operations.checklist.createdBy') }}:</dt>
           <dd class="font-medium text-highlighted">{{ summary.createdBy?.name ?? $t('operations.checklist.unknownUser') }}</dd>
@@ -103,7 +107,7 @@
       />
     </div>
 
-    <OperationsChecklistDefectForm v-model:open="defectOpen" :detail="detail" @saved="onDefectReported" />
+    <OperationsChecklistDefectForm v-model:open="defectOpen" :detail="detail" :today-path="todayPath" @saved="onDefectReported" @outdated="emit('outdated')" />
   </div>
 </template>
 
@@ -112,10 +116,11 @@ import type { ChecklistDetail, ChecklistPoint, ChecklistItemResult } from '~/typ
 
 /**
  * A checklist of a day: check items, comment, report defects, confirm complete (completes it unless it needs approval);
- * approve and send back for operations administrators.
+ * approve and send back for operations administrators. A checklist of today not started yet (no id) is filled in through
+ * `todayPath` by the position of the item: the first item creates it.
  */
-const props = defineProps<{ detail: ChecklistDetail }>()
-const emit = defineEmits<{ update: [detail: ChecklistDetail], defectReported: [] }>()
+const props = defineProps<{ detail: ChecklistDetail, todayPath?: string }>()
+const emit = defineEmits<{ update: [detail: ChecklistDetail], defectReported: [], outdated: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -124,6 +129,7 @@ const { statusLabel, statusColor } = useOperations()
 const { formatDay, formatWhen } = useMaintenance()
 
 const summary = computed(() => props.detail.checklist)
+const started = computed(() => !!summary.value.id)
 const busy = ref(false)
 const comments = reactive<Record<string, string>>({})
 const defectOpen = ref(false)
@@ -136,9 +142,15 @@ watch(() => props.detail.items, (items) => {
 
 const send = async (item: ChecklistPoint, result: ChecklistItemResult | null, comment: string | null) => {
   busy.value = true
-  const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${summary.value.id}/items/${item.id}`,
-    { method: 'PUT', body: { result, comment } })
+  const path = started.value ? `/operations/checklists/${summary.value.id}/items/${item.id}` : `${props.todayPath}/items/${item.position}`
+  const { data, error } = await useAPI<ChecklistDetail>(path, { method: 'PUT', body: { result, comment } })
   busy.value = false
+  if (error.value?.statusCode === 409 && !started.value) {
+    // somebody else filled in the first item at the same moment: their checklist is loaded, fill it in there
+    toast.add({ title: t('operations.checklist.startedMeanwhile'), icon: 'i-lucide-info', color: 'warning' })
+    emit('outdated')
+    return
+  }
   if (error.value) {
     toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return

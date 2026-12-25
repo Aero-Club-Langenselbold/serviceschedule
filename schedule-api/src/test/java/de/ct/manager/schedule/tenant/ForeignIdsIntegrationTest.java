@@ -200,7 +200,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("POST /operations/aircraft/{aircraftId}/templates/{kind}/duplicate", null, "aircraft", "=START");
         path("DELETE /operations/aircraft/{aircraftId}/templates/{kind}", null, "aircraft", "=START");
         path("GET /operations/aircraft/{aircraftId}/checklists/{kind}/today", null, "aircraft", "=START");
-        path("POST /operations/aircraft/{aircraftId}/checklists/{kind}/today", null, "aircraft", "=START");
+        path("PUT /operations/aircraft/{aircraftId}/checklists/{kind}/today/items/{position}", "{\"result\":\"OK\"}", "aircraft", "=START", "=0");
+        path("POST /operations/aircraft/{aircraftId}/checklists/{kind}/today/items/{position}/defect", DEFECT.formatted(""), "aircraft", "=START", "=0");
         path("GET /operations/checklists/{id}", null, "checklist");
         path("PUT /operations/checklists/{id}/items/{itemId}", "{\"result\":\"OK\"}", "checklist", "checklistItem");
         path("POST /operations/checklists/{id}/items/{itemId}/defect", DEFECT.formatted(""), "checklist", "checklistItem");
@@ -260,6 +261,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "POST", "maintenance/aircraft/<aircraft>/defects", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
             new String[] { "PUT", "maintenance/defects/<defect>", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
             new String[] { "POST", "operations/checklists/<checklist>/items/<checklistItem>/defect", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
+            new String[] { "POST", "operations/aircraft/<aircraft>/checklists/START/today/items/0/defect", DEFECT.formatted(",\"classificationId\":\">defectClassification<\"") },
             new String[] { "PUT", "maintenance/defect-classifications", "{\"classifications\":[{\"id\":\">defectClassification<\",\"name\":\"x\",\"priority\":\"LOW\"}]}" },
             new String[] { "POST", "maintenance/workshop", SLOT.formatted(">aircraft<") },
             new String[] { "PUT", "maintenance/workshop/<slot>", SLOT.formatted(">aircraft<") },
@@ -566,6 +568,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             "POST /request/save id",
             // always refused, also with own ids
             "POST /maintenance/logbook materials.id", "POST /operations/checklists/{id}/items/{itemId}/defect assigneeIds",
+            "POST /operations/aircraft/{aircraftId}/checklists/{kind}/today/items/{position}/defect assigneeIds",
             // public holidays, the same for all clubs; the row itself is always a new one
             "POST /settings/selected-state country.id", "POST /settings/selected-state state.id", "POST /settings/selected-state id");
 

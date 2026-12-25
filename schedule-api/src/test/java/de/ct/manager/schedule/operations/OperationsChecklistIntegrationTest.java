@@ -97,10 +97,17 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         return call(HttpMethod.PUT, "operations/aircraft/" + aircraftId + "/templates/" + kind, role, Map.of("items", items));
     }
 
+    /** Starts the checklist of today the way the page does (filling in the first item) and leaves it with nothing checked. */
     private String startToday(String aircraftId, String kind, HttpHeaders headers) throws Exception {
-        ResponseEntity<String> response = call(HttpMethod.POST, "operations/aircraft/" + aircraftId + "/checklists/" + kind + "/today", headers, null);
-        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        return json(response).at("/checklist/id").asText();
+        ResponseEntity<String> response = call(HttpMethod.PUT, "operations/aircraft/" + aircraftId + "/checklists/" + kind + "/today/items/0", headers, Map.of("result", "OK"));
+        Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode detail = json(response);
+        String id = detail.at("/checklist/id").asText();
+        Map<String, Object> unchecked = new HashMap<>();
+        unchecked.put("result", null);
+        Assertions.assertThat(call(HttpMethod.PUT, "operations/checklists/" + id + "/items/" + detail.at("/items/0/id").asText(), headers, unchecked).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        return id;
     }
 
     private List<String> itemIds(JsonNode detail) {
@@ -238,10 +245,30 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         // no template for the end of operations
         JsonNode end = json(call(HttpMethod.GET, "operations/aircraft/" + aircraft + "/checklists/END/today", USER, null));
         Assertions.assertThat(end.get("templateItems").isNull()).isTrue();
-        Assertions.assertThat(call(HttpMethod.POST, "operations/aircraft/" + aircraft + "/checklists/END/today", USER, null).getStatusCode())
+        Assertions.assertThat(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/END/today/items/0", USER, Map.of("result", "OK")).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
 
-        String id = startToday(aircraft, "START", createHeadersWithToken(USER));
+        // opening it and filling in nothing does not start it
+        Assertions.assertThat(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/0", USER, Map.of("comment", " ")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/aircraft/" + aircraft + "/checklists/START/today", USER, null)).get("checklist").isNull()).isTrue();
+        // an item that does not exist starts nothing either
+        Assertions.assertThat(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/5", USER, Map.of("result", "OK")).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/aircraft/" + aircraft + "/checklists/START/today", USER, null)).get("checklist").isNull()).isTrue();
+
+        // the first item filled in starts it, in progress, with the caller as its initial recorder
+        JsonNode first = json(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/1", USER, Map.of("result", "NOT_OK", "comment", "Platt")));
+        Assertions.assertThat(first.at("/checklist/status").asText()).isEqualTo("IN_PROGRESS");
+        Assertions.assertThat(first.at("/items/1/result").asText()).isEqualTo("NOT_OK");
+        Assertions.assertThat(first.at("/items/1/comment").asText()).isEqualTo("Platt");
+        Assertions.assertThat(first.at("/items/0/result").isNull()).isTrue();
+        // the next one by position goes into the same checklist
+        JsonNode second = json(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/0", other(), Map.of("result", "OK")));
+        Assertions.assertThat(second.at("/checklist/id").asText()).isEqualTo(first.at("/checklist/id").asText());
+        Assertions.assertThat(second.at("/checklist/checkedCount").asLong()).isEqualTo(2);
+
+        String id = first.at("/checklist/id").asText();
         JsonNode after = json(call(HttpMethod.GET, "operations/aircraft/" + aircraft + "/checklists/START/today", other(), null));
         Assertions.assertThat(after.at("/checklist/checklist/id").asText()).isEqualTo(id);
         Assertions.assertThat(after.at("/checklist/checklist/createdBy/id").asText()).isEqualTo(USER_ID);
@@ -254,9 +281,10 @@ class OperationsChecklistIntegrationTest extends AbstractIntegrationTest {
         String aircraft = aircraftWithStartChecklist();
         Assertions.assertThat(saveTemplate(aircraft, "END", ADMIN, List.of("Abdeckung")).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        startToday(aircraft, "START", createHeadersWithToken(USER));
-        Assertions.assertThat(call(HttpMethod.POST, "operations/aircraft/" + aircraft + "/checklists/START/today", other(), null).getStatusCode())
-                .isEqualTo(HttpStatus.CONFLICT);
+        String id = startToday(aircraft, "START", createHeadersWithToken(USER));
+        // filling in another item from the link goes into the checklist already there
+        Assertions.assertThat(json(call(HttpMethod.PUT, "operations/aircraft/" + aircraft + "/checklists/START/today/items/1", other(), Map.of("result", "OK")))
+                .at("/checklist/id").asText()).isEqualTo(id);
         // the end of operations is a checklist of its own
         startToday(aircraft, "END", other());
 

@@ -249,7 +249,8 @@ public class OperationsChecklistService {
         ChecklistDetail checklist = findCurrent(aircraft, kind, today, template, currentUser)
                 .map(found -> toDetail(found, currentUser)).orElse(null);
         List<String> templateItems = template == null ? null : List.copyOf(template.getItems());
-        return new TodayResponse(aircraft.getId(), aircraft.getRegistration(), aircraft.getType(), kind, today, templateItems, checklist);
+        return new TodayResponse(aircraft.getId(), aircraft.getRegistration(), aircraft.getType(), kind, today, templateItems,
+                template != null && template.isApprovalRequired(), checklist);
     }
 
     /**
@@ -284,15 +285,37 @@ public class OperationsChecklistService {
         });
     }
 
-    /** Starts the checklist of today from the template; the caller becomes the initial recorder. */
+    /**
+     * Checks an item of the checklist of today by its position. There is no explicit start: the first item filled in
+     * creates the checklist from the template (in progress from then on, the caller its initial recorder), so a checklist
+     * nobody has touched stays "not started". Filling in nothing (no result, no comment) creates none ({@code 400}).
+     */
     @Transactional
-    public ChecklistDetail start(String aircraftId, ChecklistKind kind, UserDetailsImpl currentUser) {
+    public ChecklistDetail checkTodayItem(String aircraftId, ChecklistKind kind, int position, ItemRequest request, UserDetailsImpl currentUser) {
+        boolean nothing = request.result() == null && blankToNull(request.comment()) == null;
+        OperationsChecklist checklist = today(aircraftId, kind, !nothing, currentUser);
+        return checkItem(checklist.getId(), itemAt(checklist, position).getId(), request, currentUser);
+    }
+
+    /** Reports a defect from an item of the checklist of today by its position; like checking it, it may create the checklist. */
+    @Transactional
+    public ChecklistDetail reportTodayDefect(String aircraftId, ChecklistKind kind, int position, DefectRequest request, UserDetailsImpl currentUser) {
+        OperationsChecklist checklist = today(aircraftId, kind, true, currentUser);
+        return reportDefect(checklist.getId(), itemAt(checklist, position).getId(), request, currentUser);
+    }
+
+    /** The checklist of today, created from the template if there is none yet and {@code create} is set (else {@code 400}). */
+    private OperationsChecklist today(String aircraftId, ChecklistKind kind, boolean create, UserDetailsImpl currentUser) {
         MaintenanceAircraft aircraft = aircraftService.find(aircraftId);
         LocalDate today = today();
         OperationsChecklistTemplate template = templateRepository.findByAircraftAndKind(aircraft, kind)
                 .orElseThrow(() -> MaintenanceAccess.notFound("Checklist template"));
-        if (findCurrent(aircraft, kind, today, template, currentUser).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The checklist of today has already been started");
+        Optional<OperationsChecklist> current = findCurrent(aircraft, kind, today, template, currentUser);
+        if (current.isPresent()) {
+            return current.get();
+        }
+        if (!create) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nothing to fill in");
         }
         OperationsChecklist checklist = new OperationsChecklist();
         checklist.setAircraft(aircraft);
@@ -304,7 +327,7 @@ public class OperationsChecklistService {
         try {
             checklist = checklistRepository.saveAndFlush(checklist);
         } catch (DataIntegrityViolationException e) {
-            // somebody else started it at the same moment
+            // somebody else filled in the first item at the same moment: the page loads theirs
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The checklist of today has already been started");
         }
         List<OperationsChecklistItem> items = new ArrayList<>();
@@ -315,9 +338,15 @@ public class OperationsChecklistService {
             item.setText(text);
             items.add(item);
         }
-        itemRepository.saveAll(items);
+        itemRepository.saveAllAndFlush(items);
         log.info("User {} started the {} checklist of {} on {}", currentUser.getUsername(), kind, aircraft.getRegistration(), today);
-        return toDetail(checklist, currentUser);
+        return checklist;
+    }
+
+    private OperationsChecklistItem itemAt(OperationsChecklist checklist, int position) {
+        return itemRepository.findAllByChecklistOrderByPosition(checklist).stream()
+                .filter(item -> item.getPosition() == position).findFirst()
+                .orElseThrow(() -> MaintenanceAccess.notFound("Checklist item"));
     }
 
     @Transactional(readOnly = true)

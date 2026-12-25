@@ -77,8 +77,9 @@ public final class OperationsDtos {
     }
 
     /**
-     * What the fixed link (QR code) of an aircraft and kind opens: the checklist of today, or (checklist null) the
-     * template items to start it with, templateItems null if the aircraft has no such checklist.
+     * What the fixed link (QR code) of an aircraft and kind opens: the checklist of today, or (checklist null, nobody
+     * filled in an item yet) the template items it will start with, templateItems null if the aircraft has no such
+     * checklist; approvalRequired is the one of the template (false without one).
      */
     public record TodayResponse(
             String aircraftId,
@@ -87,6 +88,7 @@ public final class OperationsDtos {
             ChecklistKind kind,
             LocalDate date,
             List<String> templateItems,
+            boolean approvalRequired,
             ChecklistDetail checklist) {
     }
 

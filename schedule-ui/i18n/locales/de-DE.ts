@@ -295,7 +295,7 @@ export default defineI18nLocale(async locale => {
           schedule: 'Werkstattzeiträume ansehen',
           inventory: 'Bestände zählen',
           winch: 'Seilrisse und Bemerkungen zur Winde eintragen',
-          logbook: 'Reparaturen und Wartungen dokumentieren'
+          logbook: 'Reparaturen, Wartungen, Vorfälle und Flugbetrieb dokumentieren'
         }
       },
       register: {
@@ -336,6 +336,7 @@ export default defineI18nLocale(async locale => {
         club: 'Verein',
         clubSignIn: 'Eigene Anmeldung nötig',
         clubError: 'Der Verein konnte nicht gewechselt werden.',
+        logbook: 'Logbuch',
         statistics: 'Statistik',
         platform: 'Plattform',
         achievements: 'Meine Trophäen',
@@ -365,8 +366,7 @@ export default defineI18nLocale(async locale => {
           templates: 'Aufgaben-Vorlagen',
           schedule: 'Werkstattplan',
           inventory: 'Inventar',
-          defects: 'Mängelbuch',
-          logbook: 'Logbuch'
+          defects: 'Mängelbuch'
         },
         operations: {
           menu: 'Betrieb',
@@ -2523,13 +2523,13 @@ export default defineI18nLocale(async locale => {
           deleteConfirm: 'Checkliste wirklich löschen? Ausgefüllte Checklisten bleiben im Archiv. Wird sie neu angelegt, wird eine heute begonnene, noch nicht bestätigte Checkliste beim nächsten Aufruf verworfen.'
         },
         today: {
-          notStarted: 'Die Checkliste vom {date} wurde noch nicht begonnen.',
-          startHint: 'Wer sie beginnt, wird als Erfasser hinterlegt. Danach können alle mithelfen.',
-          start: 'Checkliste beginnen',
+          notStarted: 'Noch nicht begonnen',
+          startHint: 'Die Checkliste beginnt mit dem ersten Prüfpunkt, den du bearbeitest. Wer das tut, wird als Erfasser hinterlegt.',
           noTemplate: 'Für dieses Flugzeug bzw. Gerät ist keine solche Checkliste hinterlegt.'
         },
         checklist: {
           createdBy: 'Erfasser',
+          startedMeanwhile: 'Jemand anderes hat die Checkliste gerade begonnen. Sie ist jetzt geladen, bitte trage es dort noch einmal ein.',
           submittedBy: 'Bestätigt von',
           approvedBy: 'Freigegeben von',
           unknownUser: 'Unbekannt',

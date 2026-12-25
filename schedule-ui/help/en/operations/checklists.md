@@ -27,9 +27,10 @@ The checklist for {{t:operations.kind.END}} does not colour the card. Equipment 
 
 ## Filling it in {#fill}
 
-1. Tap {{t:operations.today.start}} if nobody has done so yet.
-2. Answer every item with {{t:operations.result.OK}} or {{t:operations.result.NOT_OK}}. Add a remark if needed.
-3. Once all items are checked, tap {{t:operations.checklist.submit}}.
+1. Answer every item with {{t:operations.result.OK}} or {{t:operations.result.NOT_OK}}. Add a remark if needed.
+2. Once all items are checked, tap {{t:operations.checklist.submit}}.
+
+You do not have to start the checklist first. Until somebody fills in the first item it is {{t:operations.today.notStarted}}; whoever does is recorded as the recorder, and it is in progress.
 
 Several people can help at the same time. Every item shows who checked it. Depending on the checklist, an operations administrator or a flight instructor then approves it.
 

@@ -10,8 +10,9 @@ audience: member
 The areas are in the menu at the top, on a phone behind the menu icon at the top right. You only see what your club uses and what you may open. So some of the following entries may be missing. The club logo at the top left always leads to the home page with the tiles.
 
 - {{t:nav.schedules}}: [enter your availability](help:schedules/availabilities) and see [your services](help:schedules/my-services)
-- {{t:nav.maintenance.menu}}: [aircraft and tasks](help:maintenance/overview), [defect book](help:maintenance/defects), [logbook](help:maintenance/logbook), [workshop schedule](help:maintenance/schedule) and [inventory](help:maintenance/inventory)
+- {{t:nav.maintenance.menu}}: [aircraft and tasks](help:maintenance/overview), [defect book](help:maintenance/defects), [workshop schedule](help:maintenance/schedule) and [inventory](help:maintenance/inventory)
 - {{t:nav.operations.menu}}: [checklists](help:operations/checklists) and, for winch drivers, the [winch book](help:operations/winch)
+- {{t:nav.logbook}} (book icon): the [logbook](help:maintenance/logbook) with repairs, maintenance, incidents and the days of the winch book and the flight operations
 - {{t:nav.requests}}: [report errors and make suggestions](help:start/requests)
 
 More entries appear when an administrator gives you [rights](help:members/users#permissions).

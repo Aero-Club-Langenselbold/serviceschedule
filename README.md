@@ -120,6 +120,12 @@ Maintenance and operations administrators add a photo and a manual to an aircraf
 
 **Betrieb › Checklisten** colours every card by the checklist of the start of operations (**Betriebsbeginn**) of today: red = not started, orange = in progress, blue = confirmed and waiting for approval, green = approved (or confirmed, for a checklist without approval). The end of operations does not change the colour; equipment without a start of operations checklist stays white.
 
+A checklist is not started by a button: its page shows the items at once, ready to fill in, as **Noch nicht begonnen**. The first item answered or commented (or a defect reported from it) starts it: it is **In Bearbeitung** from then on and whoever did it is its recorder. Opening the page alone changes nothing, so the card stays red until somebody really checks something.
+
+## The logbook in the header
+
+The logbook has its own book icon in the header, before the statistics, and is no longer in the menu **Wartung**: besides repairs and maintenance it holds incidents, the days of the winch book and of the flight operations.
+
 ## Classifications of defects
 
 A defect may get one classification when it is reported or edited, e.g. **Lackschäden**, **Unklar** or **Piloteninfos**. Choosing it presets the priority (Lackschäden low, Unklar high, Piloteninfos normal); the member can still change the priority, and it stays the defect's own afterwards. Maintenance administrators keep the list with **Klassifizierungen** at the top of the defect book: names, the priority each presets, the order, new ones; a removed classification disappears from its defects, their priority stays. Every club starts with the three above (existing clubs by migration `V4.40`, new ones from the template).

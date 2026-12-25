@@ -62,7 +62,7 @@ const tiles = computed(() => [
   // the boards of the maintenance lead to defects, logbook and inventory; without them these get tiles of their own
   ...(uses('MAINTENANCE') ? [] : [
     ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
-    ...(uses(...EQUIPMENT_MODULES) ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
+    ...(uses(...EQUIPMENT_MODULES) ? [{ label: t('nav.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
     ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : [])
   ]),
   ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-check', to: '/operations' }] : []),

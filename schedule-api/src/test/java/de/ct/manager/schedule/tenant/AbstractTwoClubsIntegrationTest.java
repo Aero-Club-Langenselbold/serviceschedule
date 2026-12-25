@@ -240,7 +240,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
                 "{\"studentId\":\"" + p + "-student\",\"instructorId\":\"" + p + "-instructor\",\"launches\":1}");
         ids.put("training", id("winch_training", tenantId));
         create(admin, "PUT", "operations/aircraft/" + ids.get("aircraft") + "/templates/START", "{\"items\":[\"x\"]}");
-        create(admin, "POST", "operations/aircraft/" + ids.get("aircraft") + "/checklists/START/today", null);
+        create(admin, "PUT", "operations/aircraft/" + ids.get("aircraft") + "/checklists/START/today/items/0", "{\"comment\":\"x\"}");
         ids.put("checklist", id("operations_checklist", tenantId));
         ids.put("checklistItem", id("operations_checklist_item", tenantId));
         create(admin, "PUT", "operations/settings/directions", "{\"directions\":[{\"name\":\"25\"}]}");

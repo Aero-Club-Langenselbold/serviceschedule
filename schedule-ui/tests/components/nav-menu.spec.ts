@@ -121,6 +121,19 @@ it ('Shows bug list and settings as icons only in the header bar', async () => {
   }
 })
 
+it ('Shows the logbook as an icon of its own before the statistics, not in the maintenance menu', async () => {
+  await login({username: "testadmin", password: "howwouldiknow"})
+  const navMenu = await mountSuspended(NavMenu)
+  const link = navMenu.find('a[href="/maintenance/logbook"]')
+  expect(link.attributes('title')).toBe('Logbook')
+  expect(link.find('[data-slot="linkLabel"]').classes()).toContain('sr-only')
+  const hrefs = navMenu.findAll('a[href]').map(anchor => anchor.attributes('href'))
+  expect(hrefs.indexOf('/maintenance/logbook')).toBe(hrefs.indexOf('/statistics') - 1)
+  const maintenance = JSON.stringify(navMenu.findAllComponents({ name: 'UNavigationMenu' }).map(menu => menu.props('items'))
+    .flat().find((item: any) => item.label === 'Maintenance'))
+  expect(maintenance).not.toContain('/maintenance/logbook')
+})
+
 it ('Shows the service plans to a member holding another right, who is a user as well', async () => {
   await login({username: "testalarmadmin", password: "howwouldiknow"})
   const html = (await mountSuspended(NavMenu)).html()

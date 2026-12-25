@@ -1,6 +1,5 @@
 package de.ct.manager.schedule.operations;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -116,13 +115,9 @@ class OperationsRolesIntegrationTest extends AbstractIntegrationTest {
         String aircraftId = json(aircraft).get("id").asText();
         expectStatus(call(HttpMethod.PUT, "operations/aircraft/" + aircraftId + "/templates/START", ADMIN, Map.of("items", List.of("Haube"))), HttpStatus.OK);
         HttpHeaders user = createHeadersWithToken(USER);
-        ResponseEntity<String> started = call(HttpMethod.POST, "operations/aircraft/" + aircraftId + "/checklists/START/today", user, null);
-        expectStatus(started, HttpStatus.CREATED);
-        JsonNode detail = json(started);
-        String id = detail.at("/checklist/id").asText();
-        Map<String, Object> ok = new HashMap<>();
-        ok.put("result", "OK");
-        expectStatus(call(HttpMethod.PUT, "operations/checklists/" + id + "/items/" + detail.at("/items/0/id").asText(), user, ok), HttpStatus.OK);
+        ResponseEntity<String> started = call(HttpMethod.PUT, "operations/aircraft/" + aircraftId + "/checklists/START/today/items/0", user, Map.of("result", "OK"));
+        expectStatus(started, HttpStatus.OK);
+        String id = json(started).at("/checklist/id").asText();
         expectStatus(call(HttpMethod.POST, "operations/checklists/" + id + "/submit", user, null), HttpStatus.OK);
         return id;
     }

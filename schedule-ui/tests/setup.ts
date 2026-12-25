@@ -1153,16 +1153,23 @@ mockNuxtImport('useAPI', () => {
         } else if (/^\/operations\/aircraft\/[^/]+\/templates\/(START|END)$/.test(url)) {
             const [, , , aircraftId, , kind] = url.split('/')
             return { data: { value: options.method === 'PUT' ? checklistTemplate(aircraftId!, kind!, options.body.items, options.body.approvalRequired ?? true) : null }, error: {} }
+        } else if (/^\/operations\/aircraft\/[^/]+\/checklists\/(START|END)\/today\/items\/\d+(\/defect)?$/.test(url)) {
+            // the first item filled in starts the checklist of today (the END one of a1 is not started); globalThis.__todayStatus refuses it
+            const status = (globalThis as any).__todayStatus
+            if (status) {
+                return { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: status }) } }
+            }
+            const kind = url.split('/')[5]
+            const defect = url.endsWith('/defect')
+            return { data: { value: checklistDetail({ id: 'c2', kind, createdBy: { id: '1', name: 'testuser' }, checkedCount: 1, notOkCount: defect || options.body?.result === 'NOT_OK' ? 1 : 0 }, [
+                { id: 'ci3', position: 0, text: 'Abdeckung drauf', result: defect ? 'NOT_OK' : options.body?.result ?? null, comment: options.body?.comment ?? null,
+                  checkedBy: { id: '1', name: 'testuser' }, checkedAt: '2026-11-27T08:00:00Z', defect: defect ? { id: 'd9', title: options.body.title, status: 'OPEN' } : null }]) }, error: {} }
         } else if (/^\/operations\/aircraft\/[^/]+\/checklists\/(START|END)\/today$/.test(url)) {
             const [, , , aircraftId, , kind] = url.split('/')
             if (aircraftId === 'missing') {
                 return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
             }
-            if (options.method === 'POST') {
-                return { data: { value: checklistDetail({ id: 'c2', kind, createdBy: { id: '1', name: 'testuser' } }, [
-                    { id: 'ci3', position: 0, text: 'Abdeckung drauf', result: null, comment: null, checkedBy: null, checkedAt: null, defect: null }]) }, error: {} }
-            }
-            const base = { aircraftId, registration: aircraftId === 'a1' ? 'D-1234' : 'D-5678', aircraftType: aircraftId === 'a1' ? 'ASK 21' : 'LS 8', kind, date: dayFromToday(0) }
+            const base = { aircraftId, registration: aircraftId === 'a1' ? 'D-1234' : 'D-5678', aircraftType: aircraftId === 'a1' ? 'ASK 21' : 'LS 8', kind, date: dayFromToday(0), approvalRequired: true }
             if (aircraftId !== 'a1') {
                 return { data: { value: { ...base, templateItems: null, checklist: null } }, error: {} }
             }
