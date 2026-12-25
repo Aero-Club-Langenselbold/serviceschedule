@@ -113,7 +113,7 @@ import { EQUIPMENT_CATEGORIES, NO_SELECTION, categoryIcon } from '~/composables/
 
 definePageMeta({
   help: 'maintenance/overview',
-  modules: ['MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'CHECKLISTS', 'WINCH'],
+  modules: ['MAINTENANCE', 'DEFECTS', 'CHECKLISTS', 'WINCH'],
   middleware: ['authenticated']
 })
 

@@ -274,6 +274,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "maintenance/logbook/<logbookEntry>", LOGBOOK.formatted("<aircraft>", "5678", ",\"materials\":[{\"itemId\":\">item<\",\"quantity\":1}]") },
             new String[] { "PUT", "maintenance/winch/settings/defect-aircraft", "{\"aircraftId\":\">aircraft<\"}" },
             new String[] { "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\">service<\"}" },
+            new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[\">service<\"],\"flightInstructorServiceIds\":[]}" },
+            new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[],\"flightInstructorServiceIds\":[\">service<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/ropes/order", "{\"ids\":[\">rope<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/materials", "{\"itemIds\":[\">item<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/questions",

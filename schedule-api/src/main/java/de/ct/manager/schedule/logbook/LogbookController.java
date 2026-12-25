@@ -43,7 +43,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/logbook")
-@RequiresModule(ClubModule.LOGBOOK)
+@RequiresModule({ ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.CHECKLISTS, ClubModule.WINCH })
 @PreAuthorize("isAuthenticated()")
 public class LogbookController {
 

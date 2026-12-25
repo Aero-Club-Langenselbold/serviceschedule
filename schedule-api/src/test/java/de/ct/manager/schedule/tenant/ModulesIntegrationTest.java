@@ -54,7 +54,6 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
             Map.entry(ClubModule.MAINTENANCE, List.of("maintenance/templates", "maintenance/workshop", "maintenance/aircraft/a1/tasks", "statistics/maintenance")),
             Map.entry(ClubModule.DEFECTS, List.of("maintenance/defects", "statistics/defects")),
             Map.entry(ClubModule.INVENTORY, List.of("maintenance/inventory", "statistics/inventory")),
-            Map.entry(ClubModule.LOGBOOK, List.of("maintenance/logbook")),
             Map.entry(ClubModule.CHECKLISTS, List.of("operations/overview", "statistics/checklists")),
             Map.entry(ClubModule.WINCH, List.of("maintenance/winch/days/today", "maintenance/winch/access", "winch-training", "statistics/winch")),
             Map.entry(ClubModule.EVENTS, List.of("events", "events/settings")),
@@ -155,14 +154,16 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testAircraftAndServicesStayWhileAModuleNeedsThem() {
-        for (ClubModule module : List.of(ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.LOGBOOK, ClubModule.CHECKLISTS, ClubModule.WINCH)) {
+        for (ClubModule module : ClubModule.EQUIPMENT) {
             tenants.setModules(TestTenant.ID, EnumSet.of(module));
             Assertions.assertThat(get("maintenance/aircraft")).as(module.name()).isEqualTo(HttpStatus.OK);
+            Assertions.assertThat(get("maintenance/logbook")).as("the logbook with " + module).isEqualTo(HttpStatus.OK);
         }
         Assertions.assertThat(get("service/list")).as("the service of the winch drivers").isEqualTo(HttpStatus.OK);
 
         tenants.setModules(TestTenant.ID, EnumSet.of(ClubModule.INVENTORY, ClubModule.ALARM));
         Assertions.assertThat(get("maintenance/aircraft")).isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(get("maintenance/logbook")).isEqualTo(HttpStatus.NOT_FOUND);
         Assertions.assertThat(get("service/list")).isEqualTo(HttpStatus.NOT_FOUND);
 
         tenants.setModules(TestTenant.ID, EnumSet.noneOf(ClubModule.class));
@@ -311,7 +312,7 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testTheLogbookCatchesUpWithTheWinchBook() {
+    void testTheWinchBookWritesTheLogbookWithEveryModule() {
         admin(HttpMethod.PUT, "maintenance/winch/settings/defect-aircraft", "{\"aircraftId\":\"a1\"}");
         created("maintenance/winch/settings/ropes", "{\"name\":\"Seil 1\"}");
         String launches = "maintenance/winch/days/" + clock.today() + "/ropes/" + jdbcTemplate.queryForObject("SELECT id FROM winch_rope", String.class) + "/launches";
@@ -319,14 +320,10 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
         String written = jdbcTemplate.queryForObject("SELECT id FROM maintenance_logbook_entry", String.class);
         Assertions.assertThat(winchEntries()).singleElement().asString().contains("3");
 
-        moduleService.setModules(without(ClubModule.LOGBOOK));
+        moduleService.setModules(EnumSet.of(ClubModule.WINCH));
         admin(HttpMethod.PUT, launches, "{\"launches\":7}");
-        Assertions.assertThat(winchEntries()).as("nothing is written without the logbook").singleElement().asString().contains("3");
-        jdbcTemplate.update("INSERT INTO winch_day (id, version, tenant_id, day_date, remark) VALUES ('earlier', 0, ?, '2026-01-01', 'x')", TestTenant.ID);
-
-        moduleService.setModules(ALL);
-        Assertions.assertThat(winchEntries()).hasSize(2).anyMatch(summary -> summary.contains("7"));
-        Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM maintenance_logbook_entry", String.class)).as("the former entry stays the same one").contains(written);
+        Assertions.assertThat(winchEntries()).as("the logbook is no module").singleElement().asString().contains("7");
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT id FROM maintenance_logbook_entry", String.class)).as("the entry stays the same one").containsExactly(written);
     }
 
     // --- trophies

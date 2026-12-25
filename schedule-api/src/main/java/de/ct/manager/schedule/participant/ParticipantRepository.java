@@ -23,6 +23,10 @@ public interface ParticipantRepository extends JpaRepository<Participant, String
 
     List<Participant> findAllByEmailIn(Collection<String> emails);
 
+    /** The e-mail addresses (lower case) of the members holding one of the services; never call it with an empty list. */
+    @Query("SELECT DISTINCT LOWER(ps.participant.email) FROM ParticipantServiceEntity ps WHERE ps.service.id IN :serviceIds AND ps.participant.email IS NOT NULL")
+    List<String> findEmailsWithServices(@Param("serviceIds") Collection<String> serviceIds);
+
     /** The participant linked to a user; the e-mail address is compared ignoring case. */
     Optional<Participant> findFirstByEmailIgnoreCase(String email);
 

@@ -4,7 +4,7 @@ summary: Everything that is maintained, with workshop visits, tasks and open def
 section: maintenance
 order: 1
 audience: member
-modules: MAINTENANCE, DEFECTS, LOGBOOK, CHECKLISTS, WINCH
+modules: MAINTENANCE, DEFECTS, CHECKLISTS, WINCH
 ---
 ![The maintenance overview](maintenance.png)
 

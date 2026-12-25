@@ -1154,6 +1154,12 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/operations/checklists?')) {
             const past = { ...checklistDetail().checklist, id: 'c0', date: '2026-11-20', status: 'APPROVED', checkedCount: 2, notOkCount: 1 }
             return { data: { value: { content: [checklistDetail().checklist, past], totalElements: 2 } }, error: {} }
+        } else if (url === '/operations/settings/roles') {
+            const services = [{ id: 's-bl', name: 'Betriebsleiter' }, { id: 's-fl', name: 'Fluglehrer' }]
+            return { data: { value: { flightDirectorServices: [services[0]], flightInstructorServices: [services[1]], services } }, error: {} }
+        } else if (url === '/operations/access') {
+            // no role from services unless a test sets globalThis.__operationsAccess (rights count in the store anyway)
+            return { data: { value: (globalThis as any).__operationsAccess ?? { flightOperations: false, checklistApproval: false, settings: false } }, error: {} }
         } else if (url === '/maintenance/winch/access') {
             // winch driver unless a test sets globalThis.__winchNoAccess
             return { data: { value: { allowed: !(globalThis as any).__winchNoAccess } }, error: {} }

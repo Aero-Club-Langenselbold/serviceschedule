@@ -23,6 +23,7 @@ const { isKiosk, isLoggedIn } = storeToRefs(userStore)
 onMounted(() => {
   if (isLoggedIn.value) {
     userStore.refreshWinchAccess()
+    userStore.refreshOperationsAccess()
   }
 })
 

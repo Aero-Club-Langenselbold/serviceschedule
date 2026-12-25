@@ -75,7 +75,7 @@ test.describe('Darstellung', () => {
   })
 
   test('auch mit wenigen Modulen und als Verein läuft nichts über', async ({ page, api, loginAs }) => {
-    api.state.modules = ['WINCH', 'LOGBOOK']
+    api.state.modules = ['WINCH']
     await loginAs('super')
     await page.goto('/platform')
     await page.getByRole('button', { name: 'Als Verein arbeiten' }).click()

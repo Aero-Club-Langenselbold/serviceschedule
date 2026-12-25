@@ -58,7 +58,7 @@
         </template>
 
         <!-- work on the defect documented in the logbook (n:m) -->
-        <section v-if="uses('LOGBOOK')" class="space-y-2" data-defect-logbook>
+        <section class="space-y-2" data-defect-logbook>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.logbook.entriesOfDefect') }}</h3>
             <UButton
@@ -239,9 +239,6 @@ const load = async () => {
 /** The logbook entries documenting the defect, latest first. */
 const loadLogbook = async (defectId: string) => {
   logbook.value = []
-  if (!uses('LOGBOOK')) {
-    return
-  }
   const { data } = await useAPI<Page<LogbookEntry>>(`/maintenance/logbook?defectId=${defectId}&size=50`, { method: 'GET' })
   logbook.value = data.value?.content ?? []
 }

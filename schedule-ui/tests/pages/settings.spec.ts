@@ -13,7 +13,7 @@ const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role=
 
 it ('Shows administrators every tab and starts with the club', async () => {
   const page = await mountAs('testadmin')
-  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book', 'Events'])
+  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book', 'Operations', 'Events'])
   expect(page.find('[data-club-settings]').exists()).toBe(true)
   await vi.waitFor(() => expect(page.find('[data-admin-settings]').exists()).toBe(true))
   expect(page.find('[data-winch-settings]').exists()).toBe(false)
@@ -45,10 +45,10 @@ it ('Opens the tab named in the URL', async () => {
   expect(page.find('[data-admin-settings]').exists()).toBe(false)
 })
 
-it.each(['testoperationsadmin', 'testmaintenanceadmin'])('Shows %s only the winch book', async (username) => {
+it.each([['testoperationsadmin', ['Winch book', 'Operations']], ['testmaintenanceadmin', ['Winch book']]])('Shows %s only the winch book and the operations', async (username, expected) => {
   // even when the URL asks for the administration
   const page = await mountAs(username, '/settings?tab=admin')
-  expect(tabs(page)).toEqual(['Winch book'])
+  expect(tabs(page)).toEqual(expected)
   await vi.waitFor(() => expect(page.find('[data-option-list="ropes"]').exists()).toBe(true))
   expect(page.find('[data-admin-settings]').exists()).toBe(false)
 })
@@ -59,4 +59,11 @@ it ('Shows schedule administrators only the service plan administration', async 
   await vi.waitFor(() => expect(page.find('[data-schedule-settings]').exists()).toBe(true))
   expect(page.find('[data-admin-settings]').exists()).toBe(false)
   expect(page.find('[data-winch-settings]').exists()).toBe(false)
+})
+
+it ('Lets operations administrators choose the services of flight directors and flight instructors', async () => {
+  const page = await mountAs('testoperationsadmin', '/settings?tab=operations')
+  await vi.waitFor(() => expect(page.find('[data-operations-roles]').exists()).toBe(true))
+  expect(page.find('[data-flight-director-services]').exists()).toBe(true)
+  expect(page.find('[data-flight-instructor-services]').exists()).toBe(true)
 })

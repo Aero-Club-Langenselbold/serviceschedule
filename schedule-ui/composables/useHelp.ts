@@ -58,6 +58,9 @@ export function useHelpAudience() {
       case 'members': return store.canManageMembers
       case 'maintenance': return store.canManageMaintenance
       case 'checklists': return store.canManageChecklists
+      case 'approval': return store.canApproveChecklists
+      case 'operations': return store.canManageOperations
+      case 'flight': return store.canRunFlightOperations
       case 'winchBook': return store.canManageWinch
       case 'training': return store.canManageWinchTraining
       case 'events': return store.canManageEvents

@@ -8,8 +8,6 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
-import de.ct.manager.schedule.tenant.ClubModule;
-import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.util.ClubClock;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Writes a logbook entry of the kind {@link LogbookKind#CHANGE} when a record of an aircraft or other equipment is
  * changed or deleted, so what was there stays in the logbook. Called in the transaction of the change, before a record
- * is deleted; only with the module {@code LOGBOOK}. The entries carry no language texts: the action and the
+ * is deleted. The entries carry no language texts: the action and the
  * {@link Line lines} are translated by the UI.
  */
 @Component
@@ -56,12 +54,10 @@ public class LogbookChanges {
     }
 
     private final LogbookEntryRepository entryRepository;
-    private final ModuleAccess modules;
     private final ClubClock clock;
 
-    public LogbookChanges(LogbookEntryRepository entryRepository, ModuleAccess modules, ClubClock clock) {
+    public LogbookChanges(LogbookEntryRepository entryRepository, ClubClock clock) {
         this.entryRepository = entryRepository;
-        this.modules = modules;
         this.clock = clock;
     }
 
@@ -70,9 +66,6 @@ public class LogbookChanges {
      * checklists its kind.
      */
     public void record(MaintenanceAircraft aircraft, LogbookChangeAction action, String subject, List<Line> lines, User actor) {
-        if (!modules.isActive(ClubModule.LOGBOOK)) {
-            return;
-        }
         LogbookEntry entry = new LogbookEntry();
         entry.setAircraft(aircraft);
         entry.setDate(clock.today());

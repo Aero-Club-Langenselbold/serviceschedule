@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mockNavigateTo = vi.hoisted(() => vi.fn())
 mockNuxtImport('navigateTo', () => mockNavigateTo)
 
-describe('operations-admin middleware', () => {
+describe('checklist-approval middleware', () => {
     let userStore: ReturnType<typeof useUserStore>
 
     beforeEach(async () => {
@@ -18,7 +18,7 @@ describe('operations-admin middleware', () => {
         ['testadmin', 'ROLE_ADMIN'],
     ])('allows %s (%s) through', async (username) => {
         await userStore.login({ username, password: 'password' })
-        const { default: middleware } = await import('~/middleware/operations-admin')
+        const { default: middleware } = await import('~/middleware/checklist-approval')
         await middleware({} as any, {} as any)
         expect(mockNavigateTo).not.toHaveBeenCalled()
     })
@@ -28,7 +28,7 @@ describe('operations-admin middleware', () => {
         ['testmaintenanceadmin', 'PERMISSION_MAINTENANCE_MANAGE'],
     ])('redirects %s (%s) to /permission-denied', async (username) => {
         await userStore.login({ username, password: 'password' })
-        const { default: middleware } = await import('~/middleware/operations-admin')
+        const { default: middleware } = await import('~/middleware/checklist-approval')
         await middleware({} as any, {} as any)
         expect(mockNavigateTo).toHaveBeenCalledWith('/permission-denied')
     })

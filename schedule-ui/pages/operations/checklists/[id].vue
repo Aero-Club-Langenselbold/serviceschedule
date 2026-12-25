@@ -1,8 +1,8 @@
 <template>
   <AppPage
     :title="title" :description="detail ? `${detail.checklist.registration} · ${detail.checklist.aircraftType}` : undefined"
-    :error-message="errorMessage" :back="canManageOperations ? '/operations/archive' : '/operations'"
-    :back-label="canManageOperations ? $t('operations.archive.title') : $t('operations.overview.title')" width="md"
+    :error-message="errorMessage" :back="canApproveChecklists ? '/operations/archive' : '/operations'"
+    :back-label="canApproveChecklists ? $t('operations.archive.title') : $t('operations.overview.title')" width="md"
   >
     <OperationsChecklistView v-if="detail" :detail="detail" @update="detail = $event" />
   </AppPage>
@@ -15,7 +15,7 @@ import type { ChecklistDetail } from '~/types/operations'
 const route = useRoute()
 const { t } = useI18n()
 const { kindLabel } = useOperations()
-const { canManageOperations } = storeToRefs(useUserStore())
+const { canApproveChecklists } = storeToRefs(useUserStore())
 
 const detail = ref<ChecklistDetail | null>(null)
 const errorMessage = ref<string | null>(null)

@@ -40,9 +40,9 @@ describe('a club with few modules', () => {
 
   it('links only its areas on the home page', async () => {
     await login('testadmin', 'WINCH')
-    expect(links(await mountSuspended(Index))).toEqual(['/maintenance/winch', '/members/list', '/service/list', '/maintenance', '/request/list', '/users/list'])
+    expect(links(await mountSuspended(Index))).toEqual(['/maintenance/winch', '/members/list', '/service/list', '/maintenance', '/maintenance/logbook', '/request/list', '/users/list'])
     await login('testuser', 'INVENTORY', 'DEFECTS')
-    expect(links(await mountSuspended(Index))).toEqual(['/maintenance/defects', '/maintenance/inventory', '/request/list'])
+    expect(links(await mountSuspended(Index))).toEqual(['/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory', '/request/list'])
   })
 
   it('keeps the member statuses in the tab of the club without service plans', async () => {
@@ -53,7 +53,7 @@ describe('a club with few modules', () => {
   })
 
   it('lists its members without service plans', async () => {
-    await login('testadmin', 'LOGBOOK')
+    await login('testadmin', 'DEFECTS')
     const page = await mountSuspended(MemberList)
     await flushPromises()
     expect(page.find('[data-open-service-range-bulk]').exists()).toBe(false)
@@ -90,7 +90,7 @@ describe('a club with few modules', () => {
     await login('testadmin', 'WINCH')
     const page = await mountSuspended(Winch, { global: { stubs } })
     await flushPromises()
-    for (const part of ['[data-winch-defects]', '[data-winch-logbook]', '[data-winch-inventory]', '[data-winch-checklists]', '[data-winch-unlinked]']) expect(page.find(part).exists()).toBe(false)
+    for (const part of ['[data-winch-defects]', '[data-winch-inventory]', '[data-winch-checklists]']) expect(page.find(part).exists()).toBe(false)
     await vi.waitFor(() => expect(page.find('[data-settings-link]').exists()).toBe(true))
     expect(calls().some(url => url.startsWith('/maintenance/defects') || url.startsWith('/operations'))).toBe(false)
   })

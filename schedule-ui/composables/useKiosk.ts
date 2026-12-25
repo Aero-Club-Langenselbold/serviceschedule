@@ -73,13 +73,13 @@ export function storeLoginMode(mode: LoginMode) {
 
 /** The areas of the kiosk mode (start page tiles and header navigation); `label`/`hint` are i18n keys. */
 export const KIOSK_DESTINATIONS = [
-  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch', module: 'WINCH' },
-  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists', module: 'CHECKLISTS' },
-  { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance', module: 'MAINTENANCE' },
-  { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects', module: 'DEFECTS' },
-  { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook', module: 'LOGBOOK' },
-  { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule', module: 'MAINTENANCE' },
-  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory', module: 'INVENTORY' }
+  { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch', modules: ['WINCH'] },
+  { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists', modules: ['CHECKLISTS'] },
+  { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance', modules: ['MAINTENANCE'] },
+  { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects', modules: ['DEFECTS'] },
+  { to: '/maintenance/logbook', icon: 'i-lucide-notebook-pen', label: 'nav.maintenance.logbook', hint: 'kiosk.hints.logbook', modules: EQUIPMENT_MODULES },
+  { to: '/maintenance/schedule', icon: 'i-lucide-chart-gantt', label: 'nav.maintenance.schedule', hint: 'kiosk.hints.schedule', modules: ['MAINTENANCE'] },
+  { to: '/maintenance/inventory', icon: 'i-lucide-package', label: 'nav.maintenance.inventory', hint: 'kiosk.hints.inventory', modules: ['INVENTORY'] }
 ] as const
 
 export type KioskOperation = 'winch' | 'flight' | 'workshop'
@@ -152,7 +152,7 @@ export function useKioskOperation() {
 export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean, modules: string[] | null = null) {
   const allowed = operation ? kioskOperation(operation).destinations : KIOSK_DESTINATIONS.map(item => item.to)
   return allowed.map(to => KIOSK_DESTINATIONS.find(item => item.to === to)!)
-    .filter(item => (canUseWinch || item.to !== '/maintenance/winch') && usesOneOf(modules, [item.module]))
+    .filter(item => (canUseWinch || item.to !== '/maintenance/winch') && usesOneOf(modules, item.modules))
 }
 
 /**

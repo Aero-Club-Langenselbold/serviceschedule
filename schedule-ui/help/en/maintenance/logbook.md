@@ -4,19 +4,23 @@ summary: Record what was repaired and maintained, by whom and with which materia
 section: maintenance
 order: 4
 audience: member
-modules: LOGBOOK
+modules: MAINTENANCE, DEFECTS, CHECKLISTS, WINCH
 ---
 ![The logbook](logbook.png)
 
 ## Writing an entry {#create}
 
 1. Tap {{t:maintenance.logbook.add}} and choose the aircraft or equipment.
-2. Choose the date and kind: {{t:maintenance.logbook.kinds.REPAIR}} or {{t:maintenance.logbook.kinds.MAINTENANCE}}. The date cannot be in the future.
+2. Choose the date and kind: {{t:maintenance.logbook.kinds.REPAIR}}, {{t:maintenance.logbook.kinds.MAINTENANCE}} or {{t:maintenance.logbook.kinds.INCIDENT}}. The date cannot be in the future.
 3. Sum up the work under {{t:maintenance.logbook.summary}}. The details are for what others should know.
 4. Add everybody who did the work under {{t:maintenance.logbook.performers}}, yourself included.
 5. Enter the material used. Counted items are deducted from the [inventory](help:maintenance/inventory).
 6. Link the defects this has fixed. {{t:maintenance.logbook.markDefectsDone}} reports them as done right away.
 7. Add photos and save.
+
+## Incidents without equipment {#incident}
+
+Not everything that happens concerns an aircraft or equipment, e.g. a damaged fence. Choose {{t:maintenance.logbook.kinds.INCIDENT}} as the kind and {{t:maintenance.logbook.noAircraft}} as the equipment. Such entries have no defects and only material that fits everything. Above the list, {{t:maintenance.logbook.noAircraft}} shows only them.
 
 ## Editing and deleting {#change}
 

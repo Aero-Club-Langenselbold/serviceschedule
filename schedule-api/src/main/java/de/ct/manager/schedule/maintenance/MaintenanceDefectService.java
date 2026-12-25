@@ -38,8 +38,6 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
 import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
 import de.ct.manager.schedule.notification.NotificationService;
-import de.ct.manager.schedule.tenant.ClubModule;
-import de.ct.manager.schedule.tenant.ModuleAccess;
 import de.ct.manager.schedule.user.MembershipService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -71,7 +69,6 @@ public class MaintenanceDefectService {
     private final MaintenanceMaterialService materialService;
     private final MaintenanceAccess access;
     private final AchievementService achievements;
-    private final ModuleAccess modules;
     private final ClubClock clock;
     private final LogbookChanges logbookChanges;
     private final MaintenanceDefectPhotoRepository photoRepository;
@@ -81,7 +78,7 @@ public class MaintenanceDefectService {
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
-            MaintenanceAccess access, AchievementService achievements, ModuleAccess modules, ClubClock clock, LogbookChanges logbookChanges,
+            MaintenanceAccess access, AchievementService achievements, ClubClock clock, LogbookChanges logbookChanges,
             MaintenanceDefectPhotoRepository photoRepository, MaintenanceDefectPhotoContentRepository photoContentRepository,
             DefectClassificationService classifications) {
         this.defectRepository = defectRepository;
@@ -95,7 +92,6 @@ public class MaintenanceDefectService {
         this.materialService = materialService;
         this.access = access;
         this.achievements = achievements;
-        this.modules = modules;
         this.clock = clock;
         this.logbookChanges = logbookChanges;
         this.photoRepository = photoRepository;
@@ -388,10 +384,10 @@ public class MaintenanceDefectService {
      * A defect that is done or rejected is documented in the logbook of its aircraft, unless an entry already documents
      * it (e.g. the one that reported it as done, or one of an earlier closing): today, kind repair, the title of the
      * defect as summary, the comment of the closing (the reason of a rejection) as details, the user who closed it as creator and performer, linked
-     * to the defect. An ordinary entry, editable like any other. Without the module LOGBOOK nothing is written.
+     * to the defect. An ordinary entry, editable like any other.
      */
     private void documentInLogbook(MaintenanceDefect defect, User actor, String comment) {
-        if (!modules.isActive(ClubModule.LOGBOOK) || logbookEntryRepository.existsByDefectsId(defect.getId())) {
+        if (logbookEntryRepository.existsByDefectsId(defect.getId())) {
             return;
         }
         String summary = defect.getTitle();

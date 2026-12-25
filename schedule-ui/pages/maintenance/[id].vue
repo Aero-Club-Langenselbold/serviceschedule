@@ -14,7 +14,7 @@
         <UBadge v-if="openDefects" color="warning" variant="subtle" size="sm">{{ openDefects }}</UBadge>
       </UButton>
       <UButton
-        v-if="uses('LOGBOOK')" color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.open')"
+        color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.open')"
         :to="`/maintenance/logbook?aircraft=${aircraftId}`" data-logbook-link
       />
       <UButton v-if="canManageMaintenance" color="neutral" variant="outline" icon="i-lucide-copy-plus" :label="$t('maintenance.board.importTemplates')" @click="importOpen = true" />

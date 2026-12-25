@@ -14,7 +14,7 @@ import de.ct.manager.schedule.tenant.ClubModule;
 public enum UserPermission {
     PERMISSION_SCHEDULE_MANAGE(ClubModule.SCHEDULE),
     PERMISSION_ALARM_MANAGE(ClubModule.ALARM),
-    PERMISSION_MAINTENANCE_MANAGE(ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.INVENTORY, ClubModule.LOGBOOK, ClubModule.CHECKLISTS, ClubModule.WINCH),
+    PERMISSION_MAINTENANCE_MANAGE(ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.INVENTORY, ClubModule.CHECKLISTS, ClubModule.WINCH),
     /** "Betriebsadmin": manages the start/end of operations checklists, approves completed ones and reads the archive. */
     PERMISSION_OPERATIONS_MANAGE(ClubModule.CHECKLISTS, ClubModule.WINCH),
     /** "Mitglieder-Admin": the member list, adding and importing members (schedule administrators may do the same). No module, every club has members. */

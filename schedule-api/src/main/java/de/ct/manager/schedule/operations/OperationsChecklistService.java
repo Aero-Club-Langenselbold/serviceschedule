@@ -75,6 +75,7 @@ public class OperationsChecklistService {
     private final MaintenanceDefectService defectService;
     private final NotificationService notificationService;
     private final MaintenanceAccess access;
+    private final OperationsRoles roles;
     private final ClubClock clock;
     private final AchievementService achievements;
     private final LogbookChanges logbookChanges;
@@ -84,7 +85,7 @@ public class OperationsChecklistService {
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
             MaintenanceAccess access, ClubClock clock, AchievementService achievements, LogbookChanges logbookChanges,
-            AircraftFileService fileService) {
+            AircraftFileService fileService, OperationsRoles roles) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -97,6 +98,7 @@ public class OperationsChecklistService {
         this.achievements = achievements;
         this.logbookChanges = logbookChanges;
         this.fileService = fileService;
+        this.roles = roles;
     }
 
     /** The day of the club, see {@link ClubClock}. */
@@ -117,9 +119,10 @@ public class OperationsChecklistService {
         }
     }
 
-    private void requireOperations(UserDetailsImpl currentUser) {
-        if (!access.canManageOperations(currentUser)) {
-            throw new AccessDeniedException("Operations administrators only");
+    /** Approving, reopening and the archive: operations administrators and flight instructors ({@link OperationsRoles}). */
+    private void requireApproval(UserDetailsImpl currentUser) {
+        if (!roles.canApproveChecklists(currentUser)) {
+            throw new AccessDeniedException("Operations administrators and flight instructors only");
         }
     }
 
@@ -321,7 +324,7 @@ public class OperationsChecklistService {
     public ChecklistDetail getChecklist(String id, UserDetailsImpl currentUser) {
         OperationsChecklist checklist = find(id);
         if (!checklist.getDate().equals(today())) {
-            requireOperations(currentUser);
+            requireApproval(currentUser);
         }
         return toDetail(checklist, currentUser);
     }
@@ -385,7 +388,7 @@ public class OperationsChecklistService {
         checklist.setSubmittedAt(Instant.now());
         checklistRepository.save(checklist);
         if (checklist.isApprovalRequired()) {
-            notificationService.checklistSubmitted(checklist, actor);
+            notificationService.checklistSubmitted(checklist, actor, roles.usersWith(OperationsRole.FLIGHT_INSTRUCTOR));
         }
         achievements.award(actor, Achievements.CHECKLIST_SUBMITTED);
         log.info("User {} submitted the {} checklist of {} on {}", currentUser.getUsername(), checklist.getKind(),
@@ -395,7 +398,7 @@ public class OperationsChecklistService {
 
     @Transactional
     public ChecklistDetail approve(String id, UserDetailsImpl currentUser) {
-        requireOperations(currentUser);
+        requireApproval(currentUser);
         OperationsChecklist checklist = find(id);
         if (checklist.getStatus() != ChecklistStatus.SUBMITTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted checklists can be approved");
@@ -414,7 +417,7 @@ public class OperationsChecklistService {
     /** Sends a submitted, approved or completed checklist of today back to be filled in again. */
     @Transactional
     public ChecklistDetail reopen(String id, UserDetailsImpl currentUser) {
-        requireOperations(currentUser);
+        requireApproval(currentUser);
         OperationsChecklist checklist = find(id);
         if (!isReopenable(checklist, currentUser)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only submitted, approved or completed checklists of today can be reopened");
@@ -437,7 +440,7 @@ public class OperationsChecklistService {
     @Transactional(readOnly = true)
     public Page<ChecklistSummary> search(String aircraftId, ChecklistKind kind, ChecklistStatus status, LocalDate from, LocalDate to,
             String search, Pageable pageable, UserDetailsImpl currentUser) {
-        requireOperations(currentUser);
+        requireApproval(currentUser);
         String pattern = search == null || search.isBlank() ? null : '%' + search.strip().toLowerCase() + '%';
         Page<OperationsChecklist> page = checklistRepository.search(blankToNull(aircraftId), kind, status, from, to, pattern, pageable);
         Map<String, ChecklistSummary> summaries = summaries(page.getContent()).stream()
@@ -471,7 +474,7 @@ public class OperationsChecklistService {
     }
 
     private boolean isReopenable(OperationsChecklist checklist, UserDetailsImpl currentUser) {
-        return checklist.getStatus() != ChecklistStatus.IN_PROGRESS && checklist.getDate().equals(today()) && access.canManageOperations(currentUser);
+        return checklist.getStatus() != ChecklistStatus.IN_PROGRESS && checklist.getDate().equals(today()) && roles.canApproveChecklists(currentUser);
     }
 
     private static String key(MaintenanceAircraft aircraft, ChecklistKind kind) {
@@ -526,7 +529,7 @@ public class OperationsChecklistService {
                         item.getDefect() == null ? null : new DefectRef(item.getDefect().getId(), item.getDefect().getTitle(), item.getDefect().getStatus())))
                         .toList(),
                 editable, editable && checked == items.size(),
-                checklist.getStatus() == ChecklistStatus.SUBMITTED && access.canManageOperations(currentUser),
+                checklist.getStatus() == ChecklistStatus.SUBMITTED && roles.canApproveChecklists(currentUser),
                 isReopenable(checklist, currentUser));
     }
 }

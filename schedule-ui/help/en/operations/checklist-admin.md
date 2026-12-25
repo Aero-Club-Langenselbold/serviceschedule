@@ -10,7 +10,7 @@ modules: CHECKLISTS
 
 Under {{t:nav.operations.checklists}} maintenance and operations administrators create one checklist for the start and one for the end per piece of equipment, one item per line.
 
-{{t:operations.template.approvalRequired}}: If this is switched on, the operations administrators are notified after the checklist is filled in and approve it. Otherwise it is completed as soon as it is confirmed.
+{{t:operations.template.approvalRequired}}: If this is switched on, the operations administrators and the [flight instructors](help:operations/operations-settings#roles) are notified after the checklist is filled in and approve it. Otherwise it is completed as soon as it is confirmed.
 
 Changes to the items apply from the next checklist on. One already started today keeps its items.
 
@@ -24,8 +24,8 @@ Changes to the items apply from the next checklist on. One already started today
 
 ## Approving {#approve}
 
-Operations administrators check the answers and tap {{t:operations.checklist.approve}}. {{t:operations.checklist.reopen}} hands the checklist of today back to the members.
+Operations administrators and flight instructors check the answers and tap {{t:operations.checklist.approve}}. {{t:operations.checklist.reopen}} hands the checklist of today back to the members.
 
 ## Archive {#archive}
 
-In the {{t:nav.operations.archive}} operations administrators find all checklists, also those of earlier days. It can be filtered by equipment, kind, status and period, and searched.
+In the {{t:nav.operations.archive}} operations administrators and flight instructors find all checklists, also those of earlier days. It can be filtered by equipment, kind, status and period, and searched.

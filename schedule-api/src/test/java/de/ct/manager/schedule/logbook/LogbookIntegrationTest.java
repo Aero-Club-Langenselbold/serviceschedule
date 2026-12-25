@@ -292,6 +292,37 @@ class LogbookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void testOnlyIncidentsAreWrittenWithoutEquipment() throws Exception {
+        String ask21 = createAircraft("ASK 21", "D-1234");
+        HttpHeaders user = createHeadersWithToken(USER);
+        expectStatus(call(HttpMethod.POST, "maintenance/logbook", user, entry(null, today(), "REPAIR", "Ohne Gerät", Set.of(USER_ID))), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.POST, "maintenance/logbook", user, entry(null, today(), "MAINTENANCE", "Ohne Gerät", Set.of(USER_ID))), HttpStatus.BAD_REQUEST);
+
+        JsonNode fence = create(user, entry(null, today(), "INCIDENT", "Zaun beschädigt", Set.of(USER_ID)));
+        Assertions.assertThat(fence.get("aircraftId").isNull()).isTrue();
+        Assertions.assertThat(fence.get("aircraftLabel").isNull()).isTrue();
+        JsonNode bird = create(user, entry(ask21, today(), "INCIDENT", "Vogelschlag", Set.of(USER_ID)));
+
+        // no defects without equipment, only material that fits everything
+        Map<String, Object> withDefect = entry(null, today(), "INCIDENT", "Mit Mangel", Set.of(USER_ID));
+        withDefect.put("defectIds", Set.of(reportDefect(ask21, "Reifen platt")));
+        expectStatus(call(HttpMethod.POST, "maintenance/logbook", user, withDefect), HttpStatus.BAD_REQUEST);
+        Map<String, Object> withPart = entry(null, today(), "INCIDENT", "Mit Ersatzteil", Set.of(USER_ID));
+        withPart.put("materials", List.of(material(null, createItem("Reifen", "SPARE_PART", "COUNT", 3, Set.of()), 1)));
+        expectStatus(call(HttpMethod.POST, "maintenance/logbook", user, withPart), HttpStatus.BAD_REQUEST);
+        Map<String, Object> withTape = entry(null, today(), "INCIDENT", "Mit Klebeband", Set.of(USER_ID));
+        String tape = createItem("Klebeband", "CONSUMABLE", "COUNT", 3, Set.of());
+        withTape.put("materials", List.of(material(null, tape, 1)));
+        create(user, withTape);
+        Assertions.assertThat(stock(tape)).isEqualTo(2);
+
+        // the filter "none" keeps the entries without equipment
+        Assertions.assertThat(json(call(HttpMethod.GET, "maintenance/logbook?aircraftId=none", USER, null)).get("totalElements").asInt()).isEqualTo(2);
+        Assertions.assertThat(ids(json(call(HttpMethod.GET, "maintenance/logbook?aircraftId=" + ask21, USER, null)))).containsExactly(bird.get("id").asText());
+        Assertions.assertThat(ids(json(call(HttpMethod.GET, "maintenance/logbook?kind=INCIDENT", USER, null)))).hasSize(3).contains(fence.get("id").asText());
+    }
+
+    @Test
     void testCreatorPerformersAndMaintenanceAdministratorsChangeAnEntry() throws Exception {
         String ask21 = createAircraft("ASK 21", "D-1234");
         JsonNode entry = create(createHeadersWithToken(USER), entry(ask21, today(), "MAINTENANCE", "Ölwechsel", Set.of(USER_ID)));

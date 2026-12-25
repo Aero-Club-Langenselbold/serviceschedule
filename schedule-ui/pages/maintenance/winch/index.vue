@@ -8,7 +8,7 @@
           <UBadge v-if="openDefects.length" color="warning" variant="subtle" size="sm" :label="String(openDefects.length)" />
         </UButton>
         <UButton
-          v-if="uses('LOGBOOK')" :to="`/maintenance/logbook?aircraft=${winch.id}`" color="neutral" variant="outline" icon="i-lucide-notebook-pen"
+          :to="`/maintenance/logbook?aircraft=${winch.id}`" color="neutral" variant="outline" icon="i-lucide-notebook-pen"
           :label="$t('winch.logbook')" data-winch-logbook
         />
       </template>
@@ -22,7 +22,7 @@
 
     <!-- earlier days are in the logbook of the winch, which needs the link to the winch -->
     <UAlert
-      v-if="settingsLoaded && !winch && uses('DEFECTS', 'LOGBOOK', 'CHECKLISTS')" class="mb-6" color="neutral" variant="subtle" icon="i-lucide-notebook-pen"
+      v-if="settingsLoaded && !winch" class="mb-6" color="neutral" variant="subtle" icon="i-lucide-notebook-pen"
       :description="canManageWinch && !isKiosk ? $t('winch.unlinkedAdmin') : $t('winch.unlinked')" data-winch-unlinked
     />
 

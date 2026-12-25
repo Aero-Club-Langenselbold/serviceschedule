@@ -99,10 +99,13 @@ public class MaintenanceInventoryItem extends AbstractTenantEntity {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
-    /** Whether the item may be used on the aircraft/equipment: items without category always, others of their category and types. */
+    /**
+     * Whether the item may be used on the aircraft/equipment: consumables without category always, others of their category
+     * and types; without equipment (null) only consumables without category.
+     */
     public boolean fits(MaintenanceAircraft aircraft) {
         return category == null && kind != InventoryKind.SPARE_PART
-                || category == aircraft.getCategory() && (aircraftTypes.isEmpty() || aircraftTypes.contains(aircraft.getType()));
+                || aircraft != null && category == aircraft.getCategory() && (aircraftTypes.isEmpty() || aircraftTypes.contains(aircraft.getType()));
     }
 
     /** Whether the stock is kept per location: items counted in units with at least one location. */

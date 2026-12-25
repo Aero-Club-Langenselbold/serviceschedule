@@ -32,6 +32,7 @@
         </template>
         <SettingsEvents v-else-if="tab === 'events'" :section="section" />
         <SettingsWinch v-else-if="tab === 'winch'" :section="section" />
+        <SettingsOperations v-else-if="tab === 'operations'" :section="section as OperationsSettingsSection" />
       </div>
     </div>
   </AppPage>
@@ -39,6 +40,7 @@
 
 <script lang="ts" setup>
 import type { EventSettingsSection } from '~/types/event'
+import type { OperationsSettingsSection } from '~/types/flight-operations'
 import type { WinchSettingsSection } from '~/types/winch'
 
 /**
@@ -47,19 +49,20 @@ import type { WinchSettingsSection } from '~/types/winch'
  * administrators, the events for event administrators. Every tab is divided into sections, one is shown at a time. Both live in the URL (?tab=&section=, the
  * first section without).
  */
-type SettingsTab = 'club' | 'schedule' | 'winch' | 'events'
-type SettingsSection = 'general' | 'signIn' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | EventSettingsSection
+type SettingsTab = 'club' | 'schedule' | 'winch' | 'operations' | 'events'
+type SettingsSection = 'general' | 'signIn' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | OperationsSettingsSection | EventSettingsSection
 
 const { t } = useI18n()
 const { uses } = useClubsStore()
 const route = useRoute()
 const router = useRouter()
-const { isAdmin, canManageSchedule, canManageWinch, canManageEvents } = storeToRefs(useUserStore())
+const { isAdmin, canManageSchedule, canManageWinch, canManageOperations, canManageEvents } = storeToRefs(useUserStore())
 
 const tabs = computed<SettingsTab[]>(() => [
   ...(isAdmin.value ? ['club' as const] : []),
   ...(canManageSchedule.value ? ['schedule' as const] : []),
   ...(canManageWinch.value ? ['winch' as const] : []),
+  ...(canManageOperations.value ? ['operations' as const] : []),
   ...(canManageEvents.value ? ['events' as const] : [])
 ])
 
@@ -67,6 +70,7 @@ const TAB_ICONS: Record<SettingsTab, string> = {
   club: 'i-lucide-building-2',
   schedule: 'i-lucide-calendar-days',
   winch: 'i-lucide-truck',
+  operations: 'i-lucide-plane-takeoff',
   events: 'i-lucide-vote'
 }
 const tabItems = computed(() => tabs.value.map(value => ({ label: t(`settings.tabs.${value}`), value, icon: TAB_ICONS[value] })))
@@ -88,6 +92,7 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
   ropes: 'i-lucide-cable',
   incidentTypes: 'i-lucide-triangle-alert',
   texts: 'i-lucide-notebook-pen',
+  roles: 'i-lucide-id-card',
   voting: 'i-lucide-vote',
   eventData: 'i-lucide-shield'
 }
@@ -98,7 +103,9 @@ const sections = computed<SettingsSection[]>(() => {
     case 'schedule':
       return ['plans', 'statuses']
     case 'winch':
-      return ['links', 'ropes', 'incidentTypes', ...(uses('LOGBOOK') ? ['texts' as const] : [])]
+      return ['links', 'ropes', 'incidentTypes', 'texts']
+    case 'operations':
+      return ['roles']
     case 'events':
       return ['voting', 'eventData']
     default:
@@ -119,7 +126,7 @@ watch(tab, (value) => {
 })
 
 // the help of the tab shown
-useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'events' ? 'events/settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')
+useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'operations' ? 'operations/operations-settings' : tab.value === 'events' ? 'events/settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')
 
 definePageMeta({
   help: 'settings/administration',

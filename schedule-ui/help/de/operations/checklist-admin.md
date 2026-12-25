@@ -10,7 +10,7 @@ modules: CHECKLISTS
 
 Wartungs- und Betriebsadmins legen unter {{t:nav.operations.checklists}} je Gerät eine Checkliste für Beginn und Ende an, ein Prüfpunkt pro Zeile.
 
-{{t:operations.template.approvalRequired}}: Ist das eingeschaltet, werden die Betriebsadmins nach dem Ausfüllen benachrichtigt und geben die Checkliste frei. Sonst ist sie mit dem Bestätigen abgeschlossen.
+{{t:operations.template.approvalRequired}}: Ist das eingeschaltet, werden die Betriebsadmins und die [Fluglehrer](help:operations/operations-settings#roles) nach dem Ausfüllen benachrichtigt und geben die Checkliste frei. Sonst ist sie mit dem Bestätigen abgeschlossen.
 
 Änderungen an den Prüfpunkten gelten ab der nächsten Checkliste. Eine heute schon begonnene behält ihre Punkte.
 
@@ -24,8 +24,8 @@ Wartungs- und Betriebsadmins legen unter {{t:nav.operations.checklists}} je Ger�
 
 ## Freigeben {#approve}
 
-Betriebsadmins prüfen die Antworten und tippen auf {{t:operations.checklist.approve}}. Mit {{t:operations.checklist.reopen}} geht die Checkliste von heute zurück an die Mitglieder.
+Betriebsadmins und Fluglehrer prüfen die Antworten und tippen auf {{t:operations.checklist.approve}}. Mit {{t:operations.checklist.reopen}} geht die Checkliste von heute zurück an die Mitglieder.
 
 ## Archiv {#archive}
 
-Im {{t:nav.operations.archive}} finden Betriebsadmins alle Checklisten, auch die vergangener Tage. Es lässt sich nach Gerät, Art, Status und Zeitraum filtern und durchsuchen.
+Im {{t:nav.operations.archive}} finden Betriebsadmins und Fluglehrer alle Checklisten, auch die vergangener Tage. Es lässt sich nach Gerät, Art, Status und Zeitraum filtern und durchsuchen.

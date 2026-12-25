@@ -26,6 +26,8 @@ INSERT INTO maintenance_defect_classification (id, version, name, priority, posi
 
 INSERT INTO winch_book_setting (id, version) VALUES ('${uuid}', 0);
 
+INSERT INTO operations_setting (id, version) VALUES ('${uuid}', 0);
+
 INSERT INTO winch_rope (id, version, name, position, active, retirement_key, launch_offset) VALUES
     ('${uuid}', 0, 'Seil 1', 0, true, '', 0),
     ('${uuid}', 0, 'Seil 2', 1, true, '', 0);

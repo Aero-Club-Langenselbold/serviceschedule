@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="open" :title="entry ? logbookTitle(entry) : ''" :description="entry?.aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="entry ? logbookTitle(entry) : ''" :description="entry ? entry.aircraftLabel ?? $t('maintenance.logbook.noAircraft') : undefined" :ui="{ content: 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/logbook#change" dialog />
     </template>
@@ -49,8 +49,8 @@
           <div class="rounded-lg border border-default p-3">
             <dt class="text-xs text-muted">{{ $t('maintenance.logbook.aircraft') }}</dt>
             <dd class="flex items-center justify-between gap-2">
-              <span class="truncate font-medium text-highlighted">{{ entry.aircraftLabel }}</span>
-              <UButton v-if="uses('MAINTENANCE')" :to="`/maintenance/${entry.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
+              <span class="truncate font-medium text-highlighted">{{ entry.aircraftLabel ?? $t('maintenance.logbook.noAircraft') }}</span>
+              <UButton v-if="uses('MAINTENANCE') && entry.aircraftId" :to="`/maintenance/${entry.aircraftId}`" color="neutral" variant="link" size="xs" trailing-icon="i-lucide-arrow-right" :label="$t('maintenance.defect.openBoard')" class="shrink-0" />
             </dd>
           </div>
         </dl>

@@ -6,9 +6,9 @@
     <template #body>
       <form id="logbook-form" class="space-y-5" data-logbook-form @submit.prevent="save">
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="$t('maintenance.logbook.aircraft')" required class="sm:col-span-2">
+          <UFormField :label="$t('maintenance.logbook.aircraft')" :required="!incident" :help="incident ? undefined : $t('maintenance.logbook.noAircraftHint')" class="sm:col-span-2">
             <USelect
-              v-model="form.aircraftId" :items="aircraftItems" :placeholder="$t('maintenance.defect.aircraftPlaceholder')" class="w-full"
+              v-model="aircraftChoice" :items="aircraftItems" :placeholder="$t('maintenance.defect.aircraftPlaceholder')" class="w-full"
               data-logbook-aircraft
             />
           </UFormField>
@@ -40,7 +40,7 @@
             <h3 class="text-sm font-medium text-highlighted">{{ $t('maintenance.logbook.materials') }}</h3>
             <USelectMenu
               v-if="uses('INVENTORY')" v-model="materialToAdd" :items="itemChoices" value-key="value" class="w-full sm:w-72" :placeholder="$t('maintenance.logbook.addMaterial')"
-              :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :disabled="!form.aircraftId" data-add-material
+              :search-input="{ placeholder: $t('maintenance.inventory.search') }" icon="i-lucide-package-plus" :disabled="!form.aircraftId && !incident" data-add-material
             >
               <template #item-leading="{ item }">
                 <MaintenanceInventoryThumbnail :item-id="item.value" :photo-id="item.photoId" />
@@ -66,7 +66,7 @@
         </section>
 
         <!-- defects of the aircraft; without defect book the links of the entry stay as they are -->
-        <UFormField v-if="uses('DEFECTS')" :label="$t('maintenance.logbook.defects')" :help="form.aircraftId ? $t('maintenance.logbook.defectsHint') : $t('maintenance.logbook.chooseAircraftFirst')">
+        <UFormField v-if="uses('DEFECTS') && (form.aircraftId || !incident)" :label="$t('maintenance.logbook.defects')" :help="form.aircraftId ? $t('maintenance.logbook.defectsHint') : $t('maintenance.logbook.chooseAircraftFirst')">
           <USelectMenu
             v-model="form.defectIds" :items="defectItems" value-key="value" multiple class="w-full" :disabled="!form.aircraftId"
             :placeholder="$t('maintenance.logbook.defectsPlaceholder')" data-logbook-defects
@@ -105,6 +105,7 @@
 </template>
 
 <script lang="ts" setup>
+import { NO_SELECTION } from '~/composables/useMaintenance'
 import type { Aircraft, Defect, InventoryCounting, InventoryItem, LogbookEntry, LogbookEntryInput, LogbookKind, Person } from '~/types/maintenance'
 
 type MaterialLine = { id: string | null, itemId: string | null, name: string, unit: string | null, counting: InventoryCounting | null, quantity: number | null }
@@ -117,7 +118,7 @@ const props = defineProps<{ aircraft: Aircraft[], entry?: LogbookEntry | null, a
 const emit = defineEmits<{ saved: [entry: LogbookEntry] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const KINDS: LogbookKind[] = ['MAINTENANCE', 'REPAIR']
+const KINDS: LogbookKind[] = ['MAINTENANCE', 'REPAIR', 'INCIDENT']
 
 const { t } = useI18n()
 const toast = useToast()
@@ -140,7 +141,16 @@ const materialToAdd = ref<string | undefined>(undefined)
 const saving = ref(false)
 
 const chosenAircraft = computed(() => props.aircraft.find(item => item.id === form.value.aircraftId))
-const aircraftItems = computed(() => groupedAircraftItems(props.aircraft, item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
+// incidents may be written without equipment (NO_SELECTION), every other kind needs it
+const incident = computed(() => form.value.kind === 'INCIDENT')
+const aircraftItems = computed(() => [
+  ...(incident.value ? [[{ label: t('maintenance.logbook.noAircraft'), value: NO_SELECTION }]] : []),
+  ...groupedAircraftItems(props.aircraft, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
+])
+const aircraftChoice = computed({
+  get: () => form.value.aircraftId || (incident.value ? NO_SELECTION : undefined),
+  set: (value: string | undefined) => { form.value.aircraftId = !value || value === NO_SELECTION ? '' : value }
+})
 const kindItems = computed(() => KINDS.map(kind => ({ label: t(`maintenance.logbook.kinds.${kind}`), value: kind })))
 const peopleItems = computed(() => {
   const known = people.value.map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id }))
@@ -163,7 +173,7 @@ const defectItems = computed(() => defects.value
 const hasOpenDefect = computed(() => defects.value.some(defect => form.value.defectIds.includes(defect.id) && !defect.signedAt && isDefectOpen(defect)))
 
 const futureDate = computed(() => !!form.value.date && form.value.date > today)
-const canSave = computed(() => !!form.value.aircraftId && !!form.value.date && !futureDate.value && !!form.value.summary.trim()
+const canSave = computed(() => (!!form.value.aircraftId || incident.value) && !!form.value.date && !futureDate.value && !!form.value.summary.trim()
   && form.value.performerIds.length > 0 && materials.value.every(line => line.counting !== 'COUNT' || (line.quantity ?? 0) >= 1))
 
 watch(materialToAdd, (itemId) => {
@@ -208,7 +218,7 @@ watch(open, (isOpen) => {
     return
   }
   const entry = props.entry
-  const presetAircraft = entry?.aircraftId ?? props.aircraftId ?? (props.aircraft.length === 1 ? props.aircraft[0]!.id : '')
+  const presetAircraft = entry ? entry.aircraftId ?? '' : props.aircraftId ?? (props.aircraft.length === 1 ? props.aircraft[0]!.id : '')
   form.value = {
     aircraftId: '',
     date: entry?.date ?? today,
@@ -238,6 +248,7 @@ const save = async () => {
   saving.value = true
   const body: LogbookEntryInput = {
     ...form.value,
+    aircraftId: form.value.aircraftId || null,
     summary: form.value.summary.trim(),
     details: details.value.trim() || null,
     materials: materials.value.map(line => ({ id: line.id, itemId: line.id ? null : line.itemId, quantity: line.counting === 'COUNT' ? line.quantity : null })),

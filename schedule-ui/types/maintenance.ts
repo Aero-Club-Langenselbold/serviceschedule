@@ -340,7 +340,8 @@ type DefectClassification = {
  * WINCH_BOOK: a day of the winch book, written and kept up to date by the winch book. CHANGE: a record of the equipment
  * that was changed or deleted, written by the application (read only).
  */
-type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK' | 'CHANGE'
+/** INCIDENT is the only kind written by hand without equipment. */
+type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK' | 'CHANGE' | 'INCIDENT'
 
 /** What happened to the record of a CHANGE entry; its summary is the subject (title, for checklists the ChecklistKind). */
 type LogbookChangeAction = 'CHECKLIST_CHANGED' | 'CHECKLIST_DELETED' | 'CHECKLIST_DISCARDED' | 'DEFECT_DELETED' | 'TASK_DELETED'
@@ -372,12 +373,12 @@ type LogbookPhoto = {
     deletable: boolean
 }
 
-/** An entry of the logbook of an aircraft or equipment; date as YYYY-MM-DD. */
+/** An entry of the logbook, of an aircraft or equipment or without (aircraftId null); date as YYYY-MM-DD. */
 type LogbookEntry = {
     id: string
     version: number
-    aircraftId: string
-    aircraftLabel: string
+    aircraftId: string | null
+    aircraftLabel: string | null
     date: string
     kind: LogbookKind
     summary: string
@@ -404,7 +405,8 @@ type LogbookEntry = {
 type LogbookMaterialInput = { id: string | null, itemId: string | null, quantity: number | null }
 
 type LogbookEntryInput = {
-    aircraftId: string
+    /** null: without equipment, incidents only. */
+    aircraftId: string | null
     date: string
     kind: LogbookKind
     summary: string

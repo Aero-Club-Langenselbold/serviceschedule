@@ -31,7 +31,7 @@ The checklist for {{t:operations.kind.END}} does not colour the card. Equipment 
 2. Answer every item with {{t:operations.result.OK}} or {{t:operations.result.NOT_OK}}. Add a remark if needed.
 3. Once all items are checked, tap {{t:operations.checklist.submit}}.
 
-Several people can help at the same time. Every item shows who checked it. Depending on the checklist, an operations administrator then approves it.
+Several people can help at the same time. Every item shows who checked it. Depending on the checklist, an operations administrator or a flight instructor then approves it.
 
 Only the checklist of today can be filled in. Every day there is one for {{t:operations.kind.START}} and one for {{t:operations.kind.END}} per piece of equipment, if they were set up.
 
@@ -43,4 +43,4 @@ If something is wrong, tap {{t:operations.defect.report}}. The button is there o
 
 ## Made a mistake? {#reopen}
 
-An operations administrator can reopen a confirmed checklist of today.
+Operations administrators and flight instructors can reopen a confirmed checklist of today.

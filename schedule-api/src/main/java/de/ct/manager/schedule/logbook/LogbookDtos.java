@@ -29,11 +29,12 @@ public final class LogbookDtos {
     }
 
     /**
-     * Creates or replaces an entry. {@code markDefectsDone} reports the linked defects that are still open as done.
+     * Creates or replaces an entry. {@code aircraftId} may be left out for incidents only ({@link LogbookKind#allowsNoEquipment()}),
+     * entries without equipment have no defects and only material that fits everything. {@code markDefectsDone} reports the linked defects that are still open as done.
      * {@code version} is the version the caller loaded (updates only, {@code 409} if somebody else changed it).
      */
     public record LogbookEntryRequest(
-            @NotBlank String aircraftId,
+            String aircraftId,
             @NotNull LocalDate date,
             @NotNull LogbookKind kind,
             @NotBlank @Size(max = 200) String summary,
@@ -58,6 +59,7 @@ public final class LogbookDtos {
     public record LogbookEntryResponse(
             String id,
             Integer version,
+            /** null: an entry without equipment. */
             String aircraftId,
             String aircraftLabel,
             LocalDate date,

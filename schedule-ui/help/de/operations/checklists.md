@@ -31,7 +31,7 @@ Die Checkliste für {{t:operations.kind.END}} färbt die Karte nicht. Geräte oh
 2. Beantworte jeden Punkt mit {{t:operations.result.OK}} oder {{t:operations.result.NOT_OK}}. Wenn nötig, schreibe eine Bemerkung dazu.
 3. Sind alle Punkte geprüft, tippe auf {{t:operations.checklist.submit}}.
 
-Mehrere können gleichzeitig mithelfen. Bei jedem Punkt steht, wer ihn geprüft hat. Je nach Checkliste gibt danach noch ein Betriebsadmin frei.
+Mehrere können gleichzeitig mithelfen. Bei jedem Punkt steht, wer ihn geprüft hat. Je nach Checkliste gibt danach noch ein Betriebsadmin oder ein Fluglehrer frei.
 
 Nur die Checkliste von heute lässt sich ausfüllen. Für jeden Tag gibt es je Gerät eine für {{t:operations.kind.START}} und eine für {{t:operations.kind.END}}, sofern sie angelegt wurde.
 
@@ -43,4 +43,4 @@ Stimmt etwas nicht, tippe auf {{t:operations.defect.report}}. Der Button steht n
 
 ## Verklickt? {#reopen}
 
-Eine bestätigte Checkliste von heute kann ein Betriebsadmin wieder öffnen.
+Eine bestätigte Checkliste von heute können Betriebsadmins und Fluglehrer wieder öffnen.

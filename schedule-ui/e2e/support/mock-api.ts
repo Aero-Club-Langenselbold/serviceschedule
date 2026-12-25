@@ -31,7 +31,7 @@ const LOGBOOK_TEXTS = [
   { key: 'ROPE_RETIRED_COMMENT', template: 'Grund: {comment}', required: ['comment'], optional: [], numbers: [] },
 ]
 
-const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'LOGBOOK', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
+const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
 
 export type RecordedRequest = { method: string, path: string, query: URLSearchParams, body: any }
 

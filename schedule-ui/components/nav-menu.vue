@@ -45,7 +45,7 @@ const switchLocalePath = useSwitchLocalePath()
 const { setUserLocale } = localeStore
 const userStore = useUserStore()
 const { logout, hasRole, stopImpersonation } = userStore
-const { isLoggedIn, isImpersonating, isAsClub, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
+const { isLoggedIn, isImpersonating, isAsClub, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canApproveChecklists, canRunFlightOperations, canSeeSettings, canSeeStatistics, canManageWinchTraining, canUseWinch, isSuperAdmin, isPlatformOnly, user, session } = storeToRefs(userStore)
 const toast = useToast()
 // only what the club uses
 const { uses } = useClubsStore()
@@ -105,7 +105,7 @@ const menu = computed(() => {
   addMenu(t('nav.maintenance.menu'), 'i-lucide-wrench', [
     ...(equipmentPage.value ? [{ label: equipmentLabel.value, icon: 'i-lucide-plane', to: equipmentPage.value }] : []),
     ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
-    ...(uses('LOGBOOK') ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
+    ...(uses(...EQUIPMENT_MODULES) ? [{ label: t('nav.maintenance.logbook'), icon: 'i-lucide-notebook-pen', to: '/maintenance/logbook' }] : []),
     ...(uses('MAINTENANCE') ? [{ label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' }] : []),
     ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : []),
     ...(uses('MAINTENANCE') && canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
@@ -114,7 +114,7 @@ const menu = computed(() => {
   // write the winch book; operations administrators search the archive. The winch book is set up in a tab of the settings.
   addMenu(t('nav.operations.menu'), 'i-lucide-clipboard-check', [
     ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' }] : []),
-    ...(uses('CHECKLISTS') && canManageOperations.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
+    ...(canApproveChecklists.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
     ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
     // operations administrators do not necessarily see the members menu, so the training is listed here too
     ...(canManageWinchTraining.value && !canManageMembers.value

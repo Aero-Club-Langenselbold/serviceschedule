@@ -57,7 +57,7 @@ import de.ct.manager.schedule.util.PhotoUpload;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The logbook of every aircraft and other equipment.
+ * The logbook of every aircraft and other equipment, and of what happened without equipment (incidents).
  * <ul>
  * <li>Every signed in user (kiosk sessions too) reads the logbook and writes entries; past days may be filled in, future
  * ones not.</li>
@@ -108,6 +108,9 @@ public class LogbookService {
         this.modules = modules;
     }
 
+    /** The filter {@code aircraftId} for the entries without equipment. */
+    public static final String NO_AIRCRAFT = "none";
+
     public LocalDate today() {
         return clock.today();
     }
@@ -118,7 +121,9 @@ public class LogbookService {
     @Transactional(readOnly = true)
     public Page<LogbookEntryResponse> search(String aircraftId, LogbookKind kind, LocalDate from, LocalDate to, String defectId, Pageable pageable,
             UserDetailsImpl currentUser) {
-        Page<LogbookEntry> page = entryRepository.search(blankToNull(aircraftId), kind, from, to, blankToNull(defectId), pageable);
+        String aircraft = blankToNull(aircraftId);
+        boolean withoutAircraft = NO_AIRCRAFT.equals(aircraft);
+        Page<LogbookEntry> page = entryRepository.search(withoutAircraft ? null : aircraft, withoutAircraft, kind, from, to, blankToNull(defectId), pageable);
         Map<String, LogbookEntryResponse> responses = toResponses(page.getContent(), currentUser).stream()
                 .collect(Collectors.toMap(LogbookEntryResponse::id, response -> response));
         return page.map(entry -> responses.get(entry.getId()));
@@ -149,7 +154,7 @@ public class LogbookService {
         apply(entry, request, actor);
         LogbookEntry saved = entryRepository.saveAndFlush(entry);
         achievements.award(actor, Achievements.LOGBOOK_ENTRY_WRITTEN);
-        log.info("User {} wrote logbook entry '{}' for {}", currentUser.getUsername(), saved.getSummary(), saved.getAircraft().getRegistration());
+        log.info("User {} wrote logbook entry '{}' for {}", currentUser.getUsername(), saved.getSummary(), label(saved));
         return toResponse(saved, currentUser);
     }
 
@@ -165,7 +170,7 @@ public class LogbookService {
         entry.setUpdatedBy(actor);
         entry.setUpdatedAt(Instant.now());
         LogbookEntry saved = entryRepository.saveAndFlush(entry);
-        log.info("User {} updated logbook entry '{}' of {}", currentUser.getUsername(), saved.getSummary(), saved.getAircraft().getRegistration());
+        log.info("User {} updated logbook entry '{}' of {}", currentUser.getUsername(), saved.getSummary(), label(saved));
         return toResponse(saved, currentUser);
     }
 
@@ -178,7 +183,7 @@ public class LogbookService {
         entry.getMaterials().forEach(material -> book(material.getItem(), -booked(material), actor));
         entry.getDefects().forEach(defect -> defectService.logbookLinked(defect, actor, entry.getSummary(), false));
         entryRepository.delete(entry);
-        log.info("User {} deleted logbook entry '{}' of {}", currentUser.getUsername(), entry.getSummary(), entry.getAircraft().getRegistration());
+        log.info("User {} deleted logbook entry '{}' of {}", currentUser.getUsername(), entry.getSummary(), label(entry));
     }
 
     // --- photos
@@ -228,7 +233,8 @@ public class LogbookService {
     // --- applying a request
 
     private void apply(LogbookEntry entry, LogbookEntryRequest request, User actor) {
-        MaintenanceAircraft aircraft = aircraftRepository.findById(request.aircraftId())
+        String aircraftId = blankToNull(request.aircraftId());
+        MaintenanceAircraft aircraft = aircraftId == null ? null : aircraftRepository.findById(aircraftId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown aircraft"));
         if (request.date().isAfter(today())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Logbook entries cannot be dated in the future");
@@ -238,6 +244,9 @@ public class LogbookService {
         }
         if (request.kind() == LogbookKind.CHANGE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Records of changes are written by the application");
+        }
+        if (aircraft == null && !request.kind().allowsNoEquipment()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only incidents can be written without equipment");
         }
         entry.setAircraft(aircraft);
         entry.setDate(request.date());
@@ -267,7 +276,7 @@ public class LogbookService {
         if (wanted.size() != defectIds.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown defect");
         }
-        if (wanted.stream().anyMatch(defect -> !defect.getAircraft().getId().equals(aircraft.getId()))) {
+        if (wanted.stream().anyMatch(defect -> aircraft == null || !defect.getAircraft().getId().equals(aircraft.getId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Defects must belong to the aircraft of the entry");
         }
         Set<String> before = ids(entry.getDefects());
@@ -433,11 +442,17 @@ public class LogbookService {
                 .map(photo -> new PhotoResponse(photo.getId(), photo.getFilename(), photo.getContentType(), photo.getSize(), names.of(photo.getUploadedBy()),
                         photo.getUploadedAt(), editable))
                 .toList();
-        return new LogbookEntryResponse(entry.getId(), entry.getVersion(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(),
+        return new LogbookEntryResponse(entry.getId(), entry.getVersion(), aircraft == null ? null : aircraft.getId(),
+                aircraft == null ? null : aircraft.getRegistration() + " · " + aircraft.getType(),
                 entry.getDate(), entry.getKind(), entry.getSummary(), entry.getDetails(), performers, materials, defects, photoResponses,
                 names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable,
                 entry.isFromWinchBook(), entry.isIncompatibleMaterial(),
                 entry.isChangeRecord() ? new ChangeResponse(entry.getChangeAction(), LogbookChanges.lines(entry)) : null);
+    }
+
+    /** For the log: the registration of the equipment, or that there is none. */
+    private static String label(LogbookEntry entry) {
+        return entry.getAircraft() == null ? "no equipment" : entry.getAircraft().getRegistration();
     }
 
     private static Set<String> ids(Collection<? extends AbstractPersistentEntity> entities) {

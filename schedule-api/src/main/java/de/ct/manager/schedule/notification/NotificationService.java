@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.notification;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -81,12 +82,15 @@ public class NotificationService {
     }
 
     /**
-     * Tells the operations administrators that a checklist waits for their approval: the users granted the right and
-     * the administrators (who hold every right), each once; nobody is notified about their own action.
+     * Tells who approves checklists that one waits for approval: the users granted the operations right, the
+     * administrators (who hold every right) and the flight instructors ({@code approvers}), each once; nobody is notified
+     * about their own action.
      */
     @Transactional
-    public void checklistSubmitted(OperationsChecklist checklist, User actor) {
-        withAdministrators(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE)).stream()
+    public void checklistSubmitted(OperationsChecklist checklist, User actor, List<User> approvers) {
+        List<User> holders = new ArrayList<>(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE));
+        holders.addAll(approvers);
+        withAdministrators(holders).stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .forEach(user -> {
                     UserNotification notification = new UserNotification();

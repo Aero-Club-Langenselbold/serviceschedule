@@ -1,9 +1,11 @@
 package de.ct.manager.schedule.logbook;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -19,7 +21,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.JsonNode;
 
+import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.TestTenant;
+import de.ct.manager.schedule.tenant.Tenants;
 import de.ct.manager.schedule.user.UserRole;
 import de.ct.manager.schedule.util.AbstractIntegrationTest;
 
@@ -33,6 +37,8 @@ class LogbookChangesIntegrationTest extends AbstractIntegrationTest {
     private static final UserRole ADMIN = UserRole.ROLE_ADMIN;
     private static final UserRole USER = UserRole.ROLE_USER;
 
+    @Autowired
+    private Tenants tenants;
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
@@ -54,8 +60,6 @@ class LogbookChangesIntegrationTest extends AbstractIntegrationTest {
                 "maintenance_defect_assignee", "maintenance_defect", "maintenance_aircraft")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
-        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) SELECT ?, 'LOGBOOK' WHERE NOT EXISTS "
-                + "(SELECT 1 FROM tenant_module WHERE tenant_id = ? AND module = 'LOGBOOK')", TestTenant.ID, TestTenant.ID);
     }
 
     // --- helpers
@@ -211,12 +215,16 @@ class LogbookChangesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testWithoutTheLogbookNothingIsRecorded() throws Exception {
+    void testTheLogbookIsNoModule() throws Exception {
         saveTemplate(List.of("Haube prüfen"), null);
-        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ? AND module = 'LOGBOOK'", TestTenant.ID);
+        List<String> before = jdbcTemplate.queryForList("SELECT module FROM tenant_module WHERE tenant_id = ?", String.class, TestTenant.ID);
+        jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ? AND module <> 'CHECKLISTS'", TestTenant.ID);
+        try {
+            expectStatus(call(HttpMethod.DELETE, "operations/aircraft/" + aircraft + "/templates/START", ADMIN, null), HttpStatus.NO_CONTENT);
 
-        expectStatus(call(HttpMethod.DELETE, "operations/aircraft/" + aircraft + "/templates/START", ADMIN, null), HttpStatus.NO_CONTENT);
-
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM maintenance_logbook_entry", Integer.class)).isZero();
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM maintenance_logbook_entry", Integer.class)).isOne();
+        } finally {
+            tenants.setModules(TestTenant.ID, before.stream().map(ClubModule::valueOf).collect(Collectors.toCollection(() -> EnumSet.noneOf(ClubModule.class))));
+        }
     }
 }

@@ -17,15 +17,16 @@ public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, Stri
 
     // the casts tell PostgreSQL the type of a date that is only compared with NULL (else "could not determine data type")
     String FILTER = " FROM LogbookEntry e WHERE (:aircraftId IS NULL OR e.aircraft.id = :aircraftId) "
+            + "AND (:withoutAircraft = false OR e.aircraft IS NULL) "
             + "AND (:kind IS NULL OR e.kind = :kind) "
             + "AND (CAST(:dateFrom AS LocalDate) IS NULL OR e.date >= :dateFrom) "
             + "AND (CAST(:dateTo AS LocalDate) IS NULL OR e.date <= :dateTo) "
             + "AND (:defectId IS NULL OR EXISTS (SELECT d.id FROM LogbookEntry l JOIN l.defects d WHERE l = e AND d.id = :defectId))";
 
-    /** The logbook; every filter is optional. */
+    /** The logbook; every filter is optional, {@code withoutAircraft} keeps the entries without equipment only. */
     @EntityGraph(attributePaths = { "aircraft", "createdBy", "updatedBy" })
     @Query(value = "SELECT e" + FILTER, countQuery = "SELECT COUNT(e)" + FILTER)
-    Page<LogbookEntry> search(String aircraftId, LogbookKind kind, LocalDate dateFrom, LocalDate dateTo, String defectId, Pageable pageable);
+    Page<LogbookEntry> search(String aircraftId, boolean withoutAircraft, LogbookKind kind, LocalDate dateFrom, LocalDate dateTo, String defectId, Pageable pageable);
 
     /** Whether an entry documents the defect. */
     boolean existsByDefectsId(String defectId);

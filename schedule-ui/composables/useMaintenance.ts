@@ -76,9 +76,9 @@ const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROG
 const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info' }
 const DEFECT_STATUS_COLORS: Record<DefectStatus | 'SIGNED', BadgeColor> = { OPEN: 'error', IN_PROGRESS: 'warning', DONE: 'success', REJECTED: 'neutral', SIGNED: 'primary' }
 const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', LOW: 'warning', EMPTY: 'error' }
-const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral' }
+const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral', INCIDENT: 'error' }
 const LOGBOOK_KIND_ICONS: Record<LogbookKind, string> = {
-    REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck', CHANGE: 'i-lucide-history'
+    REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck', CHANGE: 'i-lucide-history', INCIDENT: 'i-lucide-siren'
 }
 
 /** Labels, colors and formatting shared by the maintenance pages. */

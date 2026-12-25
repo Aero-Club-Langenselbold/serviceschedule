@@ -5,7 +5,7 @@
   >
     <template v-if="day" #actions>
       <UButton
-        v-if="day.logbookEntryId && day.winch && uses('LOGBOOK')" :to="`/maintenance/logbook?aircraft=${day.winch.id}&entry=${day.logbookEntryId}`" color="neutral"
+        v-if="day.logbookEntryId && day.winch" :to="`/maintenance/logbook?aircraft=${day.winch.id}&entry=${day.logbookEntryId}`" color="neutral"
         variant="outline" icon="i-lucide-notebook-pen" :label="$t('winch.logbookEntry')" data-logbook-entry
       />
       <UButton v-if="day.today" to="/maintenance/winch" icon="i-lucide-pencil" :label="$t('winch.openToday')" />
@@ -18,7 +18,6 @@
 <script lang="ts" setup>
 import type { WinchDay } from '~/types/winch'
 
-const { uses } = useClubsStore()
 
 /**
  * A page of the winch book, read only; winch book administrators correct remarks and delete entries. Opened from the

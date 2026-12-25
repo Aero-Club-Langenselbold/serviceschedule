@@ -36,8 +36,8 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
 /**
- * An entry of the logbook of an aircraft or other equipment: a repair or maintenance work done on a day, a day of the
- * winch book (written and kept up to date by the winch book, see {@link #winchDay}) or a record of the equipment that
+ * An entry of the logbook: a repair or maintenance work done on an aircraft or other equipment on a day, an incident
+ * (with or without equipment, see {@link LogbookKind#allowsNoEquipment()}), a day of the winch book (written and kept up to date by the winch book, see {@link #winchDay}) or a record of the equipment that
  * was changed or deleted (written by {@link LogbookChanges}).
  */
 @Entity
@@ -46,8 +46,9 @@ import lombok.ToString;
 @EqualsAndHashCode(callSuper = true)
 public class LogbookEntry extends AbstractTenantEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "aircraft_id", nullable = false)
+    /** The equipment; null for entries without equipment (V4.42). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "aircraft_id")
     @OnDelete(action = OnDeleteAction.CASCADE)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

@@ -38,7 +38,7 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/maintenance/aircraft")
-@RequiresModule({ ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.LOGBOOK, ClubModule.CHECKLISTS, ClubModule.WINCH })
+@RequiresModule({ ClubModule.MAINTENANCE, ClubModule.DEFECTS, ClubModule.CHECKLISTS, ClubModule.WINCH })
 public class MaintenanceAircraftController {
 
     private static final String MANAGE = "hasAnyAuthority('PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')";

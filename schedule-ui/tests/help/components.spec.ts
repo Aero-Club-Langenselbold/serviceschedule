@@ -63,19 +63,19 @@ describe('help components', () => {
         useOnly('DEFECTS')
         const overview = await mountSuspended(HelpOverview)
         expect(topicIds(overview)).toEqual(expect.arrayContaining(['maintenance/defects', 'maintenance/overview', 'members/list']))
-        expect(topicIds(overview)).not.toContain('maintenance/logbook')
+        expect(topicIds(overview)).not.toContain('maintenance/board')
         expect(topicIds(overview).some(id => id.startsWith('schedules/'))).toBe(false)
-        await overview.find('input').setValue('logbook')
-        expect(topicIds(overview)).not.toContain('maintenance/logbook')
+        await overview.find('input').setValue('board')
+        expect(topicIds(overview)).not.toContain('maintenance/board')
 
         // links to it are plain text
         useHelpPanel().value = { open: true, topic: 'maintenance/defects', anchor: null }
         const defects = await mountSuspended(HelpPanelBody)
-        expect(defects.text()).toContain('logbook')
-        expect(defects.findAll('[data-help-content] button').map(button => button.text())).not.toContain('logbook')
+        expect(defects.text()).toContain('board')
+        expect(defects.findAll('[data-help-content] button').map(button => button.text())).not.toContain('board')
 
-        useHelpPanel().value = { open: true, topic: 'maintenance/logbook', anchor: null }
-        expect((await mountSuspended(HelpPanelBody)).emitted('title')!.at(-1)).toEqual(['Logbook'])
+        useHelpPanel().value = { open: true, topic: 'maintenance/board', anchor: null }
+        expect((await mountSuspended(HelpPanelBody)).emitted('title')!.at(-1)).toEqual(['Board and tasks'])
         forgetModules()
     })
 })

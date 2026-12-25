@@ -3,7 +3,7 @@
     <Messages :error-message="errorMessage" :success-message="null" />
     <div v-if="settings">
       <div v-show="shows('links')" class="space-y-6">
-        <section v-if="uses(...LINKED)" class="rounded-xl border border-default bg-default p-4" data-defect-aircraft>
+        <section class="rounded-xl border border-default bg-default p-4" data-defect-aircraft>
           <h2 class="text-lg font-semibold text-highlighted">{{ $t('winch.settings.defectAircraft') }}</h2>
           <p class="mt-1 text-sm text-muted">{{ $t('winch.settings.defectAircraftHint') }}</p>
           <UFormField :label="$t('winch.settings.defectAircraftLabel')" class="mt-4 sm:max-w-sm">
@@ -32,14 +32,13 @@
         v-show="shows('incidentTypes')" kind="incident-types" :options="settings.incidentTypes" :title="$t('winch.settings.incidentTypes')"
         :hint="$t('winch.settings.incidentTypesHint')" :placeholder="$t('winch.settings.newIncidentType')" @update="settings = $event"
       />
-      <SettingsWinchLogbookTexts v-if="uses('LOGBOOK')" v-show="shows('texts')" :texts="settings.logbookTexts" @update="settings = $event" />
+      <SettingsWinchLogbookTexts v-show="shows('texts')" :texts="settings.logbookTexts" @update="settings = $event" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { NO_SELECTION } from '~/composables/useMaintenance'
-import type { ClubModule } from '~/composables/useModules'
 import type { Aircraft } from '~/types/maintenance'
 import type { WinchSettings, WinchSettingsSection } from '~/types/winch'
 
@@ -54,9 +53,6 @@ const { t } = useI18n()
 const { groupedAircraftItems } = useMaintenance()
 
 const toast = useToast()
-const { uses } = useClubsStore()
-// what the link to the equipment is good for
-const LINKED: ClubModule[] = ['DEFECTS', 'LOGBOOK', 'CHECKLISTS', 'INVENTORY']
 
 const settings = ref<WinchSettings | null>(null)
 const errorMessage = ref<string | null>(null)

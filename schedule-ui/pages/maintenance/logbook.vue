@@ -4,7 +4,7 @@
     :back="equipmentPage" :back-label="equipmentLabel" :error-message="errorMessage" width="full"
   >
     <template #actions>
-      <UButton icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.add')" :disabled="!aircraft.length" data-add-entry @click="openForm(null)" />
+      <UButton icon="i-lucide-notebook-pen" :label="$t('maintenance.logbook.add')" data-add-entry @click="openForm(null)" />
     </template>
 
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -39,7 +39,7 @@
           </span>
           <span v-if="entry.details" class="line-clamp-2 text-sm text-muted">{{ entry.details }}</span>
           <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-            <span class="inline-flex items-center gap-1 font-medium text-default"><UIcon name="i-lucide-plane" class="size-3.5" />{{ entry.aircraftLabel }}</span>
+            <span class="inline-flex items-center gap-1 font-medium text-default"><UIcon name="i-lucide-plane" class="size-3.5" />{{ entry.aircraftLabel ?? $t('maintenance.logbook.noAircraft') }}</span>
             <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ entry.performers.map(person => person.name ?? $t('common.unknownUser')).join(', ') }}</span>
             <span v-if="entry.defects.length" class="inline-flex items-center gap-1"><UIcon name="i-lucide-triangle-alert" class="size-3.5" />{{ $t('maintenance.logbook.defectCount', entry.defects.length) }}</span>
             <span v-if="entry.materials.length" class="inline-flex items-center gap-1"><UIcon name="i-lucide-package" class="size-3.5" />{{ entry.materials.map(line => line.name).join(', ') }}</span>
@@ -65,13 +65,13 @@ import type { Page } from '~/types/page'
 
 definePageMeta({
   help: 'maintenance/logbook',
-  modules: ['LOGBOOK'],
+  modules: ['MAINTENANCE', 'DEFECTS', 'CHECKLISTS', 'WINCH'],
   middleware: ['authenticated']
 })
 
 const ALL = 'ALL'
 type KindFilter = LogbookKind | typeof ALL
-const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR', 'WINCH_BOOK', 'CHANGE']
+const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR', 'INCIDENT', 'WINCH_BOOK', 'CHANGE']
 const ALL_AIRCRAFT = 'all'
 const PAGE_SIZE = 20
 
@@ -107,7 +107,8 @@ const page = computed({
 const filtered = computed(() => aircraftFilter.value !== ALL_AIRCRAFT || kindFilter.value !== ALL)
 
 const aircraftItems = computed(() => [
-  [{ label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT }],
+  // NO_SELECTION: the entries without equipment (backend filter aircraftId=none)
+  [{ label: t('maintenance.defects.allAircraft'), value: ALL_AIRCRAFT }, { label: t('maintenance.logbook.noAircraft'), value: NO_SELECTION }],
   ...groupedAircraftItems(aircraft.value, item => ({ label: `${item.registration} · ${item.type}`, value: item.id }))
 ])
 
@@ -138,7 +139,7 @@ const fetchData = async () => {
   }
   aircraft.value = aircraftResult.data.value ?? []
   // the defect book opens the form for a defect with ?new=1&aircraft=<id>&defect=<id>
-  if (queryValue('new') === '1' && aircraft.value.length) {
+  if (queryValue('new') === '1') {
     formDefectId.value = queryValue('defect') ?? null
     openForm(null)
     setQuery({ new: undefined, defect: undefined })
@@ -162,7 +163,7 @@ const formOpen = ref(false)
 const editedEntry = ref<LogbookEntry | null>(null)
 const formDefectId = ref<string | null>(null)
 // a new entry is written for the aircraft the list is filtered to
-const formAircraftId = computed(() => aircraftFilter.value === ALL_AIRCRAFT ? null : aircraftFilter.value)
+const formAircraftId = computed(() => aircraftFilter.value === ALL_AIRCRAFT || aircraftFilter.value === NO_SELECTION ? null : aircraftFilter.value)
 const openForm = (entry: LogbookEntry | null) => {
   editedEntry.value = entry
   if (entry) {
