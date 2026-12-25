@@ -20,6 +20,9 @@ import org.springframework.util.StringUtils;
  */
 class ApplicationRole implements Callback {
 
+    /** Tables the application only reads and adds to. */
+    static final java.util.List<String> APPEND_ONLY = java.util.List.of("flight_ops_event");
+
     private final String name;
     private final String password;
 
@@ -62,6 +65,13 @@ class ApplicationRole implements Callback {
             execute(connection, "SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', current_schema(), ?)", name);
             execute(connection, "SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', current_schema(), ?)", name);
             execute(connection, "SELECT format('REVOKE ALL ON flyway_schema_history FROM %I', ?)", name);
+            // the events of the flight operations are only ever added: no row is changed or deleted by the application
+            // (deleting a club still takes them, the cascade runs as the owner)
+            for (String table : APPEND_ONLY) {
+                if (value(connection, "SELECT to_regclass(?)::text", table) != null) {
+                    execute(connection, "SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON %I FROM %I', ?, ?)", table, name);
+                }
+            }
         } catch (SQLException e) {
             // without the statement: it may contain the password
             throw new FlywayException("The database role " + name + " of the application could not be set up (SQL state " + e.getSQLState()

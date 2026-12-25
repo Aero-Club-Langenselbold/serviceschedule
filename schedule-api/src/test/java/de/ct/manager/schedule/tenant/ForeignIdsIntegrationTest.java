@@ -52,7 +52,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
     /** Endpoints whose variables are no ids of a club (or of the bug list and the platform, which have rules of their own). */
     private static final Set<String> NO_IDS = Set.of(
             "PUT /achievements/{key}/seen", "GET /participant/fetchByMail/{email:.+}", "GET /settings/states/{countryId}",
-            "GET /maintenance/winch/days/{date}", "PUT /maintenance/winch/days/{date}/remark", "POST /maintenance/winch/days/{date}/trainings",
+            "GET /maintenance/winch/days/{date}", "GET /operations/flight/days/{date}", "GET /operations/flight/days/{date}/protocol", "PUT /maintenance/winch/days/{date}/remark", "POST /maintenance/winch/days/{date}/trainings",
             "POST /maintenance/winch/settings/{kind}", "PUT /maintenance/winch/settings/{kind}/order",
             "PUT /platform/tenants/{id}", "PUT /platform/tenants/{id}/status", "POST /platform/tenants/{id}/deletion", "DELETE /platform/tenants/{id}/deletion", "POST /platform/tenants/{id}/administrator",
             "POST /platform/tenants/{id}/modules/preview", "PUT /platform/tenants/{id}/modules", "POST /platform/tenants/{id}/impersonate",
@@ -178,6 +178,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /operations/settings/documents/{id}", "{\"title\":\"x\"}", "document");
         path("DELETE /operations/settings/documents/{id}", null, "document");
         path("GET /operations/documents/{id}", null, "document");
+        path("POST /operations/flight/today/releases/{grantId}/withdraw", "{\"contact\":\"x\"}", "flightGrant");
+        path("POST /operations/flight/days/{date}/events/{eventId}/correct", "{\"comment\":\"x\"}", "=today", "flightGrant");
         path("PUT /maintenance/winch/settings/ropes/{id}/launch-total", "{\"launchTotal\":1}", "rope");
         path("PUT /maintenance/winch/settings/incident-types/{id}/questions", "{\"questions\":[]}", "incidentType");
         path("PUT /maintenance/winch/settings/incident-types/{id}/materials", "{\"itemIds\":[]}", "incidentType");
@@ -279,6 +281,10 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\">service<\"}" },
             new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[\">service<\"],\"flightInstructorServiceIds\":[]}" },
             new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[],\"flightInstructorServiceIds\":[\">service<\"]}" },
+            new String[] { "POST", "operations/flight/today/start", "{\"directionId\":\">direction<\"}" },
+            new String[] { "POST", "operations/flight/today/direction", "{\"directionId\":\">direction<\"}" },
+            new String[] { "POST", "operations/flight/today/releases", "{\"sectorId\":\">sector<\",\"upper\":{\"value\":70,\"unit\":\"FL\"},\"contact\":\"x\"}" },
+            new String[] { "POST", "operations/flight/days/today/events/<flightDirection>/correct", "{\"comment\":\"x\",\"directionId\":\">direction<\"}" },
             new String[] { "PUT", "operations/settings/directions", "{\"directions\":[{\"id\":\">direction<\",\"name\":\"x\"}]}" },
             new String[] { "PUT", "operations/settings/sectors", "{\"sectors\":[{\"id\":\">sector<\",\"name\":\"x\"}]}" },
             new String[] { "PUT", "operations/settings/contacts", "{\"contacts\":[{\"id\":\">contact<\",\"kind\":\"CONTACT\",\"name\":\"x\"}]}" },
@@ -533,7 +539,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         }
         String result = Pattern.compile("<(\\w+)>").matcher(text).replaceAll(match -> own.get(match.group(1)));
         result = Pattern.compile(">(\\w+)<").matcher(result).replaceAll(match -> others == null ? UUID.randomUUID().toString() : others.get(match.group(1)));
-        return result.replace("/today/", "/" + clock.today() + "/");
+        return result.replace("/days/today/", "/days/" + clock.today() + "/");
     }
 
     @Test

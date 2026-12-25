@@ -254,6 +254,10 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "PUT", "operations/settings/rope-assignment", "{\"followDirection\":true,\"fixed\":[],\"directions\":[{\"directionId\":\"" + ids.get("direction")
                 + "\",\"ropes\":[{\"ropeId\":\"" + ids.get("rope") + "\",\"positionId\":\"" + ids.get("ropePosition") + "\"}]}]}");
         create(admin, "POST", "operations/settings/documents", "document");
+        create(admin, "POST", "operations/flight/today/start", "{\"directionId\":\"" + ids.get("direction") + "\"}");
+        ids.put("flightDirection", id("flight_ops_event", tenantId, "type = 'DIRECTION_SET'"));
+        create(admin, "POST", "operations/flight/today/releases", "{\"sectorId\":\"" + ids.get("sector") + "\",\"upper\":{\"value\":70,\"unit\":\"FL\"},\"contact\":\"Langen\"}");
+        ids.put("flightGrant", id("flight_ops_event", tenantId, "type = 'SECTOR_GRANTED'"));
         ids.put("document", id("operations_document", tenantId));
         return ids;
     }

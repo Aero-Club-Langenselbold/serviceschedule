@@ -38,6 +38,7 @@ import de.ct.manager.schedule.operations.OperationsSettingsDtos.OperationsAccess
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.OperationsSettings;
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopeAssignment;
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopeAssignmentRequest;
+import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopePlace;
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopePositionItem;
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopePositionsRequest;
 import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopeView;
@@ -366,6 +367,23 @@ public class OperationsSettingsService {
     }
 
     // --- read by the flight operations
+
+    /**
+     * Where the ropes in use lie: in the operating direction {@code directionId} while the positions follow the direction
+     * (the fixed positions without direction), else the fixed positions.
+     */
+    @Transactional(readOnly = true)
+    public List<RopePlace> ropePlaces(String directionId) {
+        Map<String, String> positions = new HashMap<>();
+        List<WinchRope> ropes = ropeRepository.findInUse();
+        if (settingRepository.current().isRopePositionsFollowDirection() && directionId != null) {
+            directionRopeRepository.findAllBy().stream().filter(row -> row.getDirection().getId().equals(directionId))
+                    .forEach(row -> positions.put(row.getRope().getId(), row.getRopePosition().getName()));
+        } else {
+            ropes.stream().filter(rope -> rope.getRopePosition() != null).forEach(rope -> positions.put(rope.getId(), rope.getRopePosition().getName()));
+        }
+        return ropes.stream().map(rope -> new RopePlace(rope.getId(), rope.getName(), positions.get(rope.getId()))).toList();
+    }
 
     /** The contacts and emergency numbers in their order. */
     public List<ContactView> contacts() {

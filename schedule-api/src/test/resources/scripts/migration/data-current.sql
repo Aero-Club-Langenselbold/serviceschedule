@@ -154,3 +154,18 @@ INSERT INTO winch_rope (id, version, name, position, active, retirement_key) VAL
 INSERT INTO winch_rope_position (id, version, name, position) VALUES ('rpos-l', 0, 'links', 0), ('rpos-r', 0, 'rechts', 1);
 UPDATE winch_rope SET rope_position_id = 'rpos-l' WHERE id = 'rope-fabric';
 INSERT INTO operations_direction_rope (id, version, direction_id, rope_id, rope_position_id) VALUES ('odr-1', 0, 'dir-07', 'rope-fabric', 'rpos-r');
+
+-- V4.47: a day of the flight operations with a release, its correction and the logbook entry of the day
+INSERT INTO flight_ops_day (id, version, ops_date, running) VALUES ('fod-1', 0, '2026-05-02', false);
+INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at, recorded_by_id, recorded_by_name, director_id, director_name) VALUES
+    ('foe-0', 0, 'fod-1', 0, 'STARTED', '2026-05-02 08:00:00+00', '2026-05-02 08:00:00+00', 'u-admin', 'Ada Admin', NULL, NULL),
+    ('foe-1', 0, 'fod-1', 1, 'DIRECTOR_TAKEN_OVER', '2026-05-02 08:00:00+00', '2026-05-02 08:00:00+00', 'u-admin', 'Ada Admin', 'u-admin', 'Ada Admin');
+INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at, recorded_by_id, recorded_by_name, sector_id, sector_name,
+    upper_altitude, upper_unit, contact) VALUES
+    ('foe-2', 0, 'fod-1', 2, 'SECTOR_GRANTED', '2026-05-02 09:00:00+00', '2026-05-02 09:01:00+00', 'u-admin', 'Ada Admin', 'sec-n', 'Nord', 75, 'FL', 'Langen');
+INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at, recorded_by_id, recorded_by_name, refers_to_id, voided, comment) VALUES
+    ('foe-3', 0, 'fod-1', 3, 'CORRECTED', '2026-05-02 09:00:00+00', '2026-05-02 09:05:00+00', 'u-admin', 'Ada Admin', 'foe-2', true, 'Versehentlich');
+INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at) VALUES
+    ('foe-4', 0, 'fod-1', 4, 'ENDED', '2026-05-02 17:00:00+00', '2026-05-02 17:00:00+00');
+INSERT INTO maintenance_logbook_entry (id, version, entry_date, kind, summary, created_by_id, created_at, flight_ops_day_id) VALUES
+    ('log-flight', 0, '2026-05-02', 'FLIGHT_OPS', '–', 'u-admin', now(), 'fod-1');

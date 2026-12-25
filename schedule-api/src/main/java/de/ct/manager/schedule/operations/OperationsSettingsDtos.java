@@ -103,6 +103,10 @@ public final class OperationsSettingsDtos {
     public record DocumentTitle(@NotBlank @Size(max = 200) String title) {
     }
 
+    /** Where a rope in use lies, e.g. "links" for the "Stoffseil"; position null: nowhere. */
+    public record RopePlace(String ropeId, String rope, String position) {
+    }
+
     public record DocumentOrder(@NotNull List<@NotNull String> ids) {
     }
 }

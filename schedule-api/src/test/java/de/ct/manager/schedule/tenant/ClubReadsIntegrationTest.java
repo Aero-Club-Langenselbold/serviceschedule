@@ -41,7 +41,9 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
     /** Endpoints with variables that are no ids. */
     private static final Map<String, String> VARIABLES = Map.of(
             "/participant/fetchByMail/{email:.+}", "/participant/fetchByMail/student@test.com",
-            "/maintenance/winch/days/{date}", "/maintenance/winch/days/today");
+            "/maintenance/winch/days/{date}", "/maintenance/winch/days/today",
+            "/operations/flight/days/{date}", "/operations/flight/days/today",
+            "/operations/flight/days/{date}/protocol", "/operations/flight/days/today/protocol");
 
     /** Not about the data of the current club. */
     private static final Set<String> LEFT_OUT = Set.of(
@@ -50,7 +52,7 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             // the public holidays are the same for all
             "/settings/states/{countryId}",
             // only signals, and the answer takes minutes (EventAttendanceIntegrationTest)
-            "/events/{id}/stream",
+            "/events/{id}/stream", "/operations/flight/stream",
             // the bug list belongs to the platform; the authors only get their own entries (RequestIntegrationTest)
             "/request/fetch/{id}", "/request/{requestId}/comments");
 

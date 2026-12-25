@@ -11,7 +11,9 @@ public enum LogbookKind {
      */
     CHANGE,
     /** Something that happened, with or without equipment (the only kind written by hand without equipment). */
-    INCIDENT;
+    INCIDENT,
+    /** A day of the flight operations, without equipment, written by the flight operations only (see {@link LogbookEntry#getFlightOpsDay()}). */
+    FLIGHT_OPS;
 
     /** Whether an entry of this kind may be written without equipment. */
     public boolean allowsNoEquipment() {

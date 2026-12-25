@@ -154,8 +154,9 @@ public final class WinchDtos {
     public record MaterialResponse(String id, String itemId, String name, String unit, Integer quantity, boolean incompatible) {
     }
 
+    /** ropePosition: where the rope lay when it was recorded ("links"), null without positions. */
     public record IncidentResponse(String id, OptionRef type, Person driver, Instant createdAt, String comment, List<AnswerResponse> answers,
-            List<MaterialResponse> materials, boolean deletable) {
+            List<MaterialResponse> materials, boolean deletable, String ropePosition) {
     }
 
     /** A kind of incident that can be recorded today, with its questions and the items that may be used (empty = every item). */
@@ -168,10 +169,11 @@ public final class WinchDtos {
     /**
      * launches: of the rope on that day; launchTotal: of the rope in total (as in the settings), as of now;
      * launchesUpdatedBy/At: who changed the count of that day last; retiredOn: the day the rope was retired ("ausgebucht",
-     * its launches and incidents are closed), null while in use.
+     * its launches and incidents are closed), null while in use; position: where the rope lies now ("links", see the
+     * operations settings), only today, null without.
      */
     public record RopeEntries(OptionRef rope, RemarkResponse remark, List<IncidentResponse> incidents, List<PhotoResponse> photos,
-            int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt, LocalDate retiredOn) {
+            int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt, LocalDate retiredOn, String position) {
     }
 
     /**

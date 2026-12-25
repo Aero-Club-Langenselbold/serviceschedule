@@ -150,6 +150,30 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
         }
     }
 
+    /** The events of the flight operations are only added: the application can neither change nor delete them, deleting the club still takes them. */
+    @Test
+    void testTheEventsOfTheFlightOperationsAreOnlyAdded() throws Exception {
+        asOwner("INSERT INTO flight_ops_day (id, version, tenant_id, ops_date, running) VALUES ('fd-foreign', 0, '" + OTHER + "', '2026-05-01', false)",
+                "INSERT INTO flight_ops_event (id, version, tenant_id, day_id, seq, type, occurred_at, recorded_at) VALUES ('fe-foreign', 0, '" + OTHER
+                        + "', 'fd-foreign', 0, 'STARTED', now(), now())",
+                "INSERT INTO flight_ops_event (id, version, tenant_id, day_id, seq, type, occurred_at, recorded_at, refers_to_id, voided, comment) VALUES "
+                        + "('fe-foreign-c', 0, '" + OTHER + "', 'fd-foreign', 1, 'CORRECTED', now(), now(), 'fe-foreign', true, 'x')");
+        try (var club = TenantContext.enter(OTHER)) {
+            Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM flight_ops_event", Integer.class)).isEqualTo(2);
+            jdbcTemplate.update("INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at) VALUES ('fe-added', 0, 'fd-foreign', 2, 'ENDED', now(), now())");
+            for (String sql : List.of("UPDATE flight_ops_event SET comment = 'changed'", "DELETE FROM flight_ops_event", "TRUNCATE flight_ops_event")) {
+                Assertions.assertThatThrownBy(() -> jdbcTemplate.execute(sql)).as(sql).hasStackTraceContaining("permission denied");
+            }
+        }
+        // the cascade of deleting the club runs as the owner of the table
+        jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement statement = connection.createStatement(); java.sql.ResultSet rows = statement.executeQuery("SELECT count(*) FROM flight_ops_event")) {
+            rows.next();
+            Assertions.assertThat(rows.getInt(1)).isZero();
+        }
+    }
+
     /** With the rights of the application and the row level security in the way. */
     @Test
     void testTheJobDeletesAClubAndNothingOfTheOthers() throws Exception {

@@ -81,7 +81,9 @@ public final class LogbookDtos {
             /** Written by the winch book: an incident of the day used material that does not work together. */
             boolean incompatibleMaterial,
             /** Entries of the kind CHANGE: what happened to the record (the summary is its subject); null otherwise. */
-            ChangeResponse change) {
+            ChangeResponse change,
+            /** Entries of the kind FLIGHT_OPS: the day of the flight operations (its events are read there); null otherwise. */
+            LocalDate flightOpsDate) {
     }
 
     /** A record of a change: the action and its lines, both translated by the UI. */

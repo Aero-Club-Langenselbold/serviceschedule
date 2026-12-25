@@ -12,6 +12,7 @@ import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.flightops.FlightOpsDay;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
@@ -64,6 +65,17 @@ public class LogbookEntry extends AbstractTenantEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private WinchDay winchDay;
+
+    /**
+     * The day of the flight operations this entry shows; null for every other entry. Written by the flight operations
+     * only, the UI shows the events of the day.
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "flight_ops_day_id", unique = true)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private FlightOpsDay flightOpsDay;
 
     @Column(name = "entry_date", nullable = false)
     private LocalDate date;
@@ -151,6 +163,11 @@ public class LogbookEntry extends AbstractTenantEntity {
     /** Written by the winch book, not in the logbook. */
     public boolean isFromWinchBook() {
         return winchDay != null;
+    }
+
+    /** Written by the flight operations, not in the logbook. */
+    public boolean isFromFlightOps() {
+        return flightOpsDay != null;
     }
 
     /** Written by the application when a record of the equipment was changed or deleted; nobody changes it. */

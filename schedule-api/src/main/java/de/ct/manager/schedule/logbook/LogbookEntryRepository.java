@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import de.ct.manager.schedule.flightops.FlightOpsDay;
 import de.ct.manager.schedule.winch.WinchDay;
 
 public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, String> {
@@ -33,6 +34,8 @@ public interface LogbookEntryRepository extends JpaRepository<LogbookEntry, Stri
 
     /** The entry of a day of the winch book. */
     Optional<LogbookEntry> findByWinchDay(WinchDay winchDay);
+
+    Optional<LogbookEntry> findByFlightOpsDay(FlightOpsDay day);
 
     /** Every entry written by the winch book. */
     List<LogbookEntry> findAllByWinchDayIsNotNull();

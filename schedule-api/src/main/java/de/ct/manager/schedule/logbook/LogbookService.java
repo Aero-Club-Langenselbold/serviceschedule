@@ -245,6 +245,9 @@ public class LogbookService {
         if (request.kind() == LogbookKind.CHANGE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Records of changes are written by the application");
         }
+        if (request.kind() == LogbookKind.FLIGHT_OPS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The days of the flight operations are written by the flight operations");
+        }
         if (aircraft == null && !request.kind().allowsNoEquipment()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only incidents can be written without equipment");
         }
@@ -387,13 +390,16 @@ public class LogbookService {
      * here, nor a record of a change.
      */
     private boolean isEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
-        return !entry.isFromWinchBook() && !entry.isChangeRecord() && (access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
+        return !entry.isFromWinchBook() && !entry.isFromFlightOps() && !entry.isChangeRecord() && (access.canManage(currentUser) || MaintenanceAccess.isSameUser(entry.getCreatedBy(), currentUser)
                 || entry.getPerformers().stream().anyMatch(user -> MaintenanceAccess.isSameUser(user, currentUser)));
     }
 
     private void requireEditable(LogbookEntry entry, UserDetailsImpl currentUser) {
         if (entry.isFromWinchBook()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The entry follows the winch book, change the day there");
+        }
+        if (entry.isFromFlightOps()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The entry follows the flight operations, which are recorded there");
         }
         if (entry.isChangeRecord()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A record of a change is kept as it was written");
@@ -447,7 +453,8 @@ public class LogbookService {
                 entry.getDate(), entry.getKind(), entry.getSummary(), entry.getDetails(), performers, materials, defects, photoResponses,
                 names.of(entry.getCreatedBy()), entry.getCreatedAt(), names.of(entry.getUpdatedBy()), entry.getUpdatedAt(), editable, editable,
                 entry.isFromWinchBook(), entry.isIncompatibleMaterial(),
-                entry.isChangeRecord() ? new ChangeResponse(entry.getChangeAction(), LogbookChanges.lines(entry)) : null);
+                entry.isChangeRecord() ? new ChangeResponse(entry.getChangeAction(), LogbookChanges.lines(entry)) : null,
+                entry.isFromFlightOps() ? entry.getFlightOpsDay().getDate() : null);
     }
 
     /** For the log: the registration of the equipment, or that there is none. */

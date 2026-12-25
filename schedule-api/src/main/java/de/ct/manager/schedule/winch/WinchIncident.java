@@ -62,6 +62,10 @@ public class WinchIncident extends AbstractTenantEntity {
     @Column(length = 1000)
     private String comment;
 
+    /** Where the rope lay when the incident was recorded ("links"), kept as it was; null without positions. */
+    @Column(name = "rope_position_name", length = 50)
+    private String ropePositionName;
+
     /** The answers to the questions of the type, as asked when the incident was recorded. */
     @OneToMany(mappedBy = "incident", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
