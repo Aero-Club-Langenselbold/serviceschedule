@@ -39,4 +39,16 @@ Once the equipment is saved, editing it shows {{t:maintenance.media.photo}} and 
 
 PDF and link exclude each other: what you add last replaces the other. All members can view the photo and the manual.
 
+## Schema for defects {#schema}
+
+For aircraft the edit dialog also has the {{t:maintenance.schema.title}}. A few details produce a uniform drawing from above, below and both sides, on which members mark the place of a defect (see [defect book](help:maintenance/defects#location)).
+
+1. Under {{t:maintenance.schema.preset}} choose the design that fits best, or take over the schema of an identical aircraft with {{t:maintenance.schema.copyFrom}}.
+2. Adjust the details to your aircraft: engine, tail, wing position, span, seats, landing gear, winglets, flaps and struts. The preview shows at once what it looks like.
+3. Tap {{t:maintenance.schema.save}}.
+
+The schema belongs to this very aircraft, not to its type: two aircraft of the same type can differ, for example by winglets. Marked places are kept when you change it or remove it with {{t:maintenance.schema.delete}}. Vehicles and other equipment have no schema.
+
+![The schema of an aircraft](aircraft-schema.png)
+
 > Deleting also removes all tasks, defects, workshop periods, logbook entries and checklists of the equipment.

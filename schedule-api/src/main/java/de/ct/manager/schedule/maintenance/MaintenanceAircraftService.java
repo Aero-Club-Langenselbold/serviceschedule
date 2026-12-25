@@ -17,6 +17,7 @@ import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftSchema;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftTypeResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateImportRequest;
@@ -41,12 +42,13 @@ public class MaintenanceAircraftService {
     private final AchievementService achievements;
     private final ClubClock clock;
     private final AircraftFileService fileService;
+    private final AircraftSchemaService schemaService;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
             LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements, ClubClock clock,
-            AircraftFileService fileService) {
+            AircraftFileService fileService, AircraftSchemaService schemaService) {
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
@@ -58,6 +60,7 @@ public class MaintenanceAircraftService {
         this.achievements = achievements;
         this.clock = clock;
         this.fileService = fileService;
+        this.schemaService = schemaService;
     }
 
     @Transactional(readOnly = true)
@@ -68,10 +71,12 @@ public class MaintenanceAircraftService {
                 .collect(Collectors.toMap(MaintenanceDefectRepository.OpenDefectCounts::getAircraftId, MaintenanceDefectRepository.OpenDefectCounts::getTotal));
         Map<String, WorkshopSlotResponse> workshops = currentOrNextWorkshops();
         Map<String, AircraftFileService.Media> media = fileService.media();
+        Map<String, AircraftSchema> schemas = schemaService.all();
 
         return aircraftRepository.findAllByOrderByCategoryAscTypeAscRegistrationAsc().stream()
                 .map(aircraft -> toResponse(aircraft, workshops.get(aircraft.getId()), unscheduled.getOrDefault(aircraft.getId(), 0L),
-                        openDefects.getOrDefault(aircraft.getId(), 0L), AircraftFileService.of(media, aircraft.getId())))
+                        openDefects.getOrDefault(aircraft.getId(), 0L), AircraftFileService.of(media, aircraft.getId()),
+                        schemas.get(aircraft.getId())))
                 .toList();
     }
 
@@ -109,7 +114,7 @@ public class MaintenanceAircraftService {
         apply(aircraft, request);
         MaintenanceAircraft saved = aircraftRepository.save(aircraft);
         log.info("User {} created aircraft {}", currentUser.getUsername(), saved.getRegistration());
-        return toResponse(saved, null, 0, 0, AircraftFileService.Media.NONE);
+        return toResponse(saved, null, 0, 0, AircraftFileService.Media.NONE, null);
     }
 
     @Transactional
@@ -119,6 +124,10 @@ public class MaintenanceAircraftService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration already exists");
         }
         apply(aircraft, request);
+        if (aircraft.getCategory() != EquipmentCategory.AIRCRAFT) {
+            // only aircraft are drawn: the locations of its defects stay, only the drawing goes
+            schemaService.deleteOf(aircraft);
+        }
         aircraftRepository.save(aircraft);
         log.info("User {} updated aircraft {}", currentUser.getUsername(), aircraft.getRegistration());
         return getAircraft(id);
@@ -176,8 +185,8 @@ public class MaintenanceAircraftService {
     }
 
     private static AircraftResponse toResponse(MaintenanceAircraft aircraft, WorkshopSlotResponse workshop, long unscheduledTasks, long openDefects,
-            AircraftFileService.Media media) {
+            AircraftFileService.Media media, AircraftSchema schema) {
         return new AircraftResponse(aircraft.getId(), aircraft.getCategory(), aircraft.getType(), aircraft.getRegistration(), workshop, unscheduledTasks, openDefects,
-                media.photoId(), media.manual());
+                media.photoId(), media.manual(), schema);
     }
 }

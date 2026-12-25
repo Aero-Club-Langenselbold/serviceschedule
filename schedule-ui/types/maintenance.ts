@@ -6,6 +6,7 @@ type DefectPriority = 'LOW' | 'NORMAL' | 'HIGH'
 type DefectStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REJECTED'
 type DefectEventAction = 'REPORTED' | 'UPDATED' | 'COMMENTED' | 'STARTED' | 'DONE' | 'REJECTED' | 'REOPENED' | 'ASSIGNED' | 'UNASSIGNED' | 'SIGNED' | 'UNSIGNED'
     | 'LOGBOOK_LINKED' | 'LOGBOOK_UNLINKED' | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED' | 'PHOTO_ADDED' | 'PHOTO_REMOVED'
+    | 'LOCATION_SET' | 'LOCATION_CHANGED' | 'LOCATION_REMOVED'
 type TaskHistoryAction = 'CREATED' | 'UPDATED' | 'STARTED' | 'RESET' | 'FINISHED' | 'REOPENED' | 'SIGNED' | 'UNSIGNED' | 'NOTE_ADDED' | 'NOTE_DELETED'
     | 'MATERIAL_ADDED' | 'MATERIAL_CHANGED' | 'MATERIAL_REMOVED'
 
@@ -32,6 +33,50 @@ type Aircraft = {
     /** Id of the photo, changes with every upload (GET /maintenance/aircraft/{id}/photo); null without. */
     photoId: string | null
     manual: AircraftManual | null
+    /** The schema defects are marked on (only aircraft of the category AIRCRAFT), null without. */
+    schema?: AircraftSchema | null
+}
+
+type SchemaEngine = 'NONE' | 'RETRACTABLE' | 'FES' | 'NOSE'
+type SchemaTail = 'T' | 'CROSS' | 'CONVENTIONAL' | 'V'
+type SchemaWingPosition = 'HIGH' | 'MID' | 'LOW'
+type SchemaWingSpan = 'LONG' | 'MEDIUM' | 'SHORT'
+type SchemaSeats = 'SINGLE' | 'TANDEM' | 'SIDE_BY_SIDE'
+type SchemaLandingGear = 'CENTRAL' | 'CENTRAL_NOSE' | 'TRICYCLE' | 'TAILDRAGGER'
+
+/** What the uniform schematic drawing of an aircraft is drawn from (composables/useAircraftSchema.ts). */
+type AircraftSchema = {
+    engine: SchemaEngine
+    tail: SchemaTail
+    wingPosition: SchemaWingPosition
+    wingSpan: SchemaWingSpan
+    seats: SchemaSeats
+    landingGear: SchemaLandingGear
+    winglets: boolean
+    flaps: boolean
+    airbrakes: boolean
+    wingStruts: boolean
+}
+
+type SchemaView = 'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT'
+
+/** A part of the drawing; the same names as DefectZone of the backend. */
+type DefectZone = 'WING_LEFT' | 'WING_RIGHT' | 'AILERON_LEFT' | 'AILERON_RIGHT' | 'FLAP_LEFT' | 'FLAP_RIGHT' | 'AIRBRAKE_LEFT' | 'AIRBRAKE_RIGHT'
+    | 'WINGLET_LEFT' | 'WINGLET_RIGHT' | 'STRUT_LEFT' | 'STRUT_RIGHT'
+    | 'STABILIZER_LEFT' | 'STABILIZER_RIGHT' | 'ELEVATOR_LEFT' | 'ELEVATOR_RIGHT' | 'FIN' | 'RUDDER'
+    | 'VTAIL_LEFT' | 'VTAIL_RIGHT' | 'RUDDERVATOR_LEFT' | 'RUDDERVATOR_RIGHT'
+    | 'NOSE' | 'COCKPIT' | 'CANOPY' | 'FUSELAGE' | 'TAIL_BOOM' | 'COWLING' | 'PROPELLER' | 'ENGINE_BAY'
+    | 'MAIN_WHEEL' | 'NOSE_WHEEL' | 'TAIL_WHEEL' | 'MAIN_GEAR_LEFT' | 'MAIN_GEAR_RIGHT'
+
+/** A pin on the drawing: a location with its colour (priority, or primary for the one being marked) and what it stands for. */
+type SchemaPin = { id: string, location: DefectLocation, color: 'primary' | 'error' | 'warning' | 'info' | 'neutral', label: string }
+
+/** Where a defect is: view, part and the point within the part (u, v from 0 to 1 in the frame of the part). */
+type DefectLocation = {
+    view: SchemaView
+    zone: DefectZone
+    u: number
+    v: number
 }
 
 /** The manual of an aircraft/equipment: an uploaded PDF (fileName, sizeBytes) or a link (url). */
@@ -286,6 +331,10 @@ type Defect = {
     task: { id: string, title: string, status: TaskStatus } | null
     editable: boolean
     deletable: boolean
+    /** Where it is on the schema of the aircraft, null without. */
+    location?: DefectLocation | null
+    /** The caller may set, change or remove the location (every member until it is signed off). */
+    locatable?: boolean
 }
 
 type DefectEvent = {
@@ -304,6 +353,8 @@ type DefectDetail = {
     events: DefectEvent[]
     materials: MaterialUsage[]
     photos: DefectPhoto[]
+    /** The schema of the aircraft, null without. */
+    schema?: AircraftSchema | null
 }
 
 /** A photo of a defect; deletable: the uploader and maintenance administrators until it is signed off. */
@@ -325,6 +376,8 @@ type DefectInput = {
     assigneeIds: string[] | null
     /** null = none; replaced like the other fields when editing. */
     classificationId?: string | null
+    /** Only when reporting; changed afterwards with PUT/DELETE /maintenance/defects/{id}/location. */
+    location?: DefectLocation | null
 }
 
 /** A classification of defects kept by maintenance administrators; choosing it presets the priority. */
@@ -423,6 +476,7 @@ type LogbookEntryInput = {
 
 export type {
     AircraftManual, DefectPhoto,
+    SchemaEngine, SchemaTail, SchemaWingPosition, SchemaWingSpan, SchemaSeats, SchemaLandingGear, AircraftSchema, SchemaView, DefectZone, DefectLocation, SchemaPin,
     LogbookKind, LogbookChangeAction, LogbookChangeLine, LogbookMaterial, LogbookPhoto, LogbookEntry, LogbookMaterialInput, LogbookEntryInput,
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,

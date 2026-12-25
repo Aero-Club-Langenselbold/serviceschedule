@@ -93,7 +93,7 @@ Set the [password of the alarm system](help:settings/administration#common) and 
 
 ### Ready to use {#nothing-to-do}
 
-Defect book, logbook, statistics and trophies need no further settings. The defect book comes with three [classifications](help:maintenance/defects#classification) for paint damage, unclear defects and pilot information; adapt them if needed.
+Defect book, logbook, statistics and trophies need no further settings. The defect book comes with three [classifications](help:maintenance/defects#classification) for paint damage, unclear defects and pilot information; adapt them if needed. So that defects can be marked on a drawing, create a [schema](help:maintenance/overview#schema) for every aircraft.
 
 ## The essentials of everyday use {#essentials}
 

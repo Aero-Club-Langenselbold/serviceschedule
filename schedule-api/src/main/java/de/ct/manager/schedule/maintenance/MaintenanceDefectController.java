@@ -79,6 +79,17 @@ public class MaintenanceDefectController {
         return ResponseEntity.ok(defectService.update(id, request, currentUser));
     }
 
+    /** Where the defect is on the schema of its aircraft: every member sets or changes it until the defect is signed off. */
+    @PutMapping("/defects/{id}/location")
+    public ResponseEntity<DefectDetail> setLocation(@PathVariable String id, @Valid @RequestBody DefectLocation location, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(defectService.setLocation(id, location, currentUser));
+    }
+
+    @DeleteMapping("/defects/{id}/location")
+    public ResponseEntity<DefectDetail> removeLocation(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(defectService.removeLocation(id, currentUser));
+    }
+
     @PutMapping("/defects/{id}/status")
     public ResponseEntity<DefectDetail> setStatus(@PathVariable String id, @Valid @RequestBody DefectStatusRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(defectService.setStatus(id, request.status(), request.comment(), currentUser));

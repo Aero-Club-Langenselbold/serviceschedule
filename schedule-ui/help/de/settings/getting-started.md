@@ -93,7 +93,7 @@ Lege das [Passwort der Alarmanlage](help:settings/administration#common) fest un
 
 ### Läuft von selbst {#nothing-to-do}
 
-Mängelbuch, Logbuch, Statistik und Trophäen brauchen keine weiteren Einstellungen. Das Mängelbuch bringt die [Klassifizierungen](help:maintenance/defects#classification) Lackschäden, Unklar und Piloteninfos mit; passt sie bei Bedarf an.
+Mängelbuch, Logbuch, Statistik und Trophäen brauchen keine weiteren Einstellungen. Das Mängelbuch bringt die [Klassifizierungen](help:maintenance/defects#classification) Lackschäden, Unklar und Piloteninfos mit; passt sie bei Bedarf an. Damit Mängel auf einer Zeichnung markiert werden können, legt bei jedem Flugzeug ein [Schema](help:maintenance/overview#schema) an.
 
 ## Das Wichtigste im Alltag {#essentials}
 

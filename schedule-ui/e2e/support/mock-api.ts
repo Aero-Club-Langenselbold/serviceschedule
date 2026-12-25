@@ -213,12 +213,13 @@ function createState() {
     ] as any[],
     // maintenance: an aircraft and the winch, with the defect book and the notification about an assignment
     aircraft: [
-      { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null },
-      { id: 'w1', category: 'OTHER', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null },
+      { id: 'a1', category: 'AIRCRAFT', type: 'ASK 21', registration: 'D-1234', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null,
+        schema: { engine: 'NONE', tail: 'T', wingPosition: 'MID', wingSpan: 'LONG', seats: 'TANDEM', landingGear: 'CENTRAL_NOSE', winglets: false, flaps: false, airbrakes: true, wingStruts: false } },
+      { id: 'w1', category: 'OTHER', type: 'Winde', registration: 'Winde 1', workshop: null, unscheduledTaskCount: 0, openDefectCount: 1, photoId: null, manual: null, schema: null },
     ] as any[],
     defects: [
-      defect({ id: 'd1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', assignees: [{ id: 'u-user', name: 'User, Uta' }], assignedToMe: true }),
-      defect({ id: 'd2', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', title: 'Seil ausgefranst', status: 'IN_PROGRESS' }),
+      defect({ id: 'd1', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Riss in der Haube', priority: 'HIGH', location: { view: 'TOP', zone: 'CANOPY', u: 0.6, v: 0.5 }, assignees: [{ id: 'u-user', name: 'User, Uta' }], assignedToMe: true }),
+      defect({ id: 'd2', aircraftId: 'w1', aircraftLabel: 'Winde 1 · Winde', title: 'Seil ausgefranst', status: 'IN_PROGRESS', aircraftCategory: 'OTHER' }),
       defect({ id: 'd3', aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', title: 'Reifen platt', status: 'DONE', doneBy: { id: 'u-ben', name: 'Becker, Ben' }, doneAt: time('2026-11-12', '10:00') }),
     ] as any[],
     defectEvents: {} as Record<string, any[]>,
@@ -298,7 +299,7 @@ function createState() {
 const defect = (values: Record<string, any>) => ({
   description: null, priority: 'NORMAL', status: 'OPEN', reportedBy: { id: 'u-ben', name: 'Becker, Ben' }, reportedAt: time('2026-11-10', '10:00'),
   doneBy: null, doneAt: null, signedBy: null, signedAt: null, assignees: [], assignedToMe: false, commentCount: 0, task: null,
-  editable: true, deletable: false, ...values,
+  editable: true, deletable: false, aircraftCategory: 'AIRCRAFT', classification: null, location: null, locatable: true, ...values,
 })
 
 
@@ -1093,7 +1094,7 @@ export class MockApi {
       if ((n = action.match(/^POST \/items\/([^/]+)\/defect$/))) {
         const aircraft = findAircraft(checklist.aircraftId)
         const created = defect({ id: `d${s.defects.length + 1}`, aircraftId: aircraft.id, aircraftLabel: `${aircraft.registration} · ${aircraft.type}`,
-          title: body.title, description: body.description || null, priority: body.priority, reportedBy: person(this.caller), deletable: true })
+          title: body.title, description: body.description || null, priority: body.priority, location: body.location ?? null, aircraftCategory: aircraft.category, reportedBy: person(this.caller), deletable: true })
         s.defects.unshift(created)
         Object.assign(item(n[1]!), { result: 'NOT_OK', checkedBy: person(this.caller), checkedAt: time(today(), '08:30'), defect: { id: created.id, title: created.title, status: 'OPEN' } })
         return checklistDetail(checklist, this.caller)
@@ -1190,7 +1191,14 @@ export class MockApi {
     if (key === 'GET /maintenance/defects') return s.defects
     if (key === 'GET /maintenance/defects/assignable-users') return s.users.map(u => ({ id: u.id, name: u.fullname ?? u.username }))
     if (key === 'GET /maintenance/inventory') return s.inventory
-    const detail = (d: any) => ({ defect: d, photos: [], materials: s.defectMaterials[d.id] ??= [], events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
+    if ((m = path.match(/^\/maintenance\/aircraft\/([^/]+)(\/schema)?$/)) && m[1] !== 'types' && (m[2] ? method === 'PUT' || method === 'DELETE' : method === 'GET')) {
+      const aircraft = s.aircraft.find(a => a.id === m![1])
+      if (!aircraft) return new HttpError(404)
+      if (m[2] && aircraft.category !== 'AIRCRAFT') return new HttpError(400)
+      if (m[2]) aircraft.schema = method === 'PUT' ? { ...body } : null
+      return aircraft
+    }
+    const detail = (d: any) => ({ defect: { ...d, locatable: !d.signedAt }, schema: s.aircraft.find(a => a.id === d.aircraftId)?.schema ?? null, photos: [], materials: s.defectMaterials[d.id] ??= [], events: s.defectEvents[d.id] ??= [{ id: `${d.id}-reported`, action: 'REPORTED', content: null, actor: d.reportedBy, subject: null, createdAt: d.reportedAt, deletable: false }] })
     const log = (d: any, action: string, content: string | null = null) =>
       detail(d).events.push({ id: `${d.id}-${detail(d).events.length}`, action, content, actor: { id: 'u-user', name: 'User, Uta' }, subject: null, createdAt: time('2026-11-20', '10:00'), deletable: action === 'COMMENTED' })
     if ((m = path.match(/^\/maintenance\/aircraft\/([^/]+)\/defects$/)) && method === 'POST') {
@@ -1198,7 +1206,7 @@ export class MockApi {
       if (!aircraft) return new HttpError(404)
       const users = s.users.filter(u => (body.assigneeIds ?? []).includes(u.id))
       const created = defect({ id: `d${s.defects.length + 1}`, aircraftId: aircraft.id, aircraftLabel: `${aircraft.registration} · ${aircraft.type}`,
-        title: body.title, description: body.description || null, priority: body.priority, reportedBy: { id: 'u-admin', name: 'admin@example.org' },
+        title: body.title, description: body.description || null, priority: body.priority, location: body.location ?? null, aircraftCategory: aircraft.category, reportedBy: { id: 'u-admin', name: 'admin@example.org' },
         assignees: users.map(u => ({ id: u.id, name: u.fullname ?? u.username })), deletable: true })
       s.defects.unshift(created)
       return detail(created)
@@ -1233,6 +1241,14 @@ export class MockApi {
         if (item && line.quantity) item.quantity += line.quantity
         lines.splice(lines.indexOf(line), 1)
         log(target, 'MATERIAL_REMOVED', line.name)
+        return detail(target)
+      }
+      if (action === 'PUT /location' || action === 'DELETE /location') {
+        if (target.signedAt) return new HttpError(409)
+        const next = method === 'PUT' ? body : null
+        const label = (place: any) => `${place.zone}/${place.view}`
+        if (JSON.stringify(next) !== JSON.stringify(target.location)) log(target, next ? (target.location ? 'LOCATION_CHANGED' : 'LOCATION_SET') : 'LOCATION_REMOVED', label(next ?? target.location))
+        target.location = next
         return detail(target)
       }
       if (action === 'POST /comments') {

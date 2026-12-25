@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftResponse;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftSchema;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.AircraftTypeResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ImportResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.ManualLinkRequest;
@@ -45,10 +46,12 @@ public class MaintenanceAircraftController {
 
     private final MaintenanceAircraftService aircraftService;
     private final AircraftFileService fileService;
+    private final AircraftSchemaService schemaService;
 
-    public MaintenanceAircraftController(MaintenanceAircraftService aircraftService, AircraftFileService fileService) {
+    public MaintenanceAircraftController(MaintenanceAircraftService aircraftService, AircraftFileService fileService, AircraftSchemaService schemaService) {
         this.aircraftService = aircraftService;
         this.fileService = fileService;
+        this.schemaService = schemaService;
     }
 
     @GetMapping
@@ -94,6 +97,24 @@ public class MaintenanceAircraftController {
     public ResponseEntity<ImportResponse> importTemplates(@PathVariable String id, @Valid @RequestBody TemplateImportRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(aircraftService.importTemplates(id, request, currentUser));
+    }
+
+    // --- schema (defects are marked on it, so it belongs to the defect book)
+
+    @PutMapping("/{id}/schema")
+    @RequiresModule(ClubModule.DEFECTS)
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<AircraftResponse> saveSchema(@PathVariable String id, @Valid @RequestBody AircraftSchema request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        schemaService.save(id, request, currentUser);
+        return ResponseEntity.ok(aircraftService.getAircraft(id));
+    }
+
+    @DeleteMapping("/{id}/schema")
+    @RequiresModule(ClubModule.DEFECTS)
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<AircraftResponse> deleteSchema(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        schemaService.delete(id, currentUser);
+        return ResponseEntity.ok(aircraftService.getAircraft(id));
     }
 
     // --- photo and manual

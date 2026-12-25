@@ -49,7 +49,28 @@ public final class MaintenanceDtos {
             /** Id of the photo (changes with every upload, GET /maintenance/aircraft/{id}/photo), null without. */
             String photoId,
             /** The manual, null without. */
-            AircraftManual manual) {
+            AircraftManual manual,
+            /** The schema defects are marked on, null without (only aircraft of the category AIRCRAFT have one). */
+            AircraftSchema schema) {
+    }
+
+    /** The schema of an aircraft ({@link MaintenanceAircraftSchema}): what the UI draws its schematic drawing from. */
+    public record AircraftSchema(
+            @NotNull MaintenanceAircraftSchema.Engine engine,
+            @NotNull MaintenanceAircraftSchema.Tail tail,
+            @NotNull MaintenanceAircraftSchema.WingPosition wingPosition,
+            @NotNull MaintenanceAircraftSchema.WingSpan wingSpan,
+            @NotNull MaintenanceAircraftSchema.Seats seats,
+            @NotNull MaintenanceAircraftSchema.LandingGear landingGear,
+            boolean winglets,
+            boolean flaps,
+            boolean airbrakes,
+            boolean wingStruts) {
+
+        public static AircraftSchema of(MaintenanceAircraftSchema schema) {
+            return schema == null ? null : new AircraftSchema(schema.getEngine(), schema.getTail(), schema.getWingPosition(), schema.getWingSpan(),
+                    schema.getSeats(), schema.getLandingGear(), schema.isWinglets(), schema.isFlaps(), schema.isAirbrakes(), schema.isWingStruts());
+        }
     }
 
     /** The manual of an aircraft: an uploaded PDF (fileName, sizeBytes; GET /maintenance/aircraft/{id}/manual) or a link (url). */
@@ -253,10 +274,19 @@ public final class MaintenanceDtos {
             @NotNull DefectPriority priority,
             Set<@NotBlank @Size(max = 36) String> assigneeIds,
             /** Optional, null = none (also when editing: the request replaces it like the other fields). */
-            @Size(max = 36) String classificationId) {
+            @Size(max = 36) String classificationId,
+            /**
+             * Where the defect is on the schema of the aircraft, null = nowhere; only when reporting it. Editing a defect leaves the
+             * location as it is: every member changes it with PUT/DELETE /maintenance/defects/{id}/location.
+             */
+            @Valid DefectLocation location) {
 
         public DefectRequest(String title, String description, DefectPriority priority, Set<String> assigneeIds) {
-            this(title, description, priority, assigneeIds, null);
+            this(title, description, priority, assigneeIds, null, null);
+        }
+
+        public DefectRequest(String title, String description, DefectPriority priority, Set<String> assigneeIds, String classificationId) {
+            this(title, description, priority, assigneeIds, classificationId, null);
         }
     }
 
@@ -297,6 +327,8 @@ public final class MaintenanceDtos {
             DefectPriority priority,
             /** null without classification */
             ClassificationRef classification,
+            /** Where it is on the schema of the aircraft, null without. */
+            DefectLocation location,
             DefectStatus status,
             Person reportedBy,
             Instant reportedAt,
@@ -311,14 +343,18 @@ public final class MaintenanceDtos {
             TaskRef task,
             /** Title, description and priority may be changed by the caller. */
             boolean editable,
-            boolean deletable) {
+            boolean deletable,
+            /** The caller may set, change or remove the location (every member until the defect is signed off). */
+            boolean locatable) {
     }
 
     public record DefectEventResponse(String id, DefectEventAction action, String content, Person actor, Person subject, Instant createdAt,
             boolean deletable) {
     }
 
-    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events, List<MaterialUsageResponse> materials, List<DefectPhotoResponse> photos) {
+    /** schema: the one of the aircraft the location is marked on, null without. */
+    public record DefectDetail(DefectResponse defect, List<DefectEventResponse> events, List<MaterialUsageResponse> materials, List<DefectPhotoResponse> photos,
+            AircraftSchema schema) {
     }
 
     /** A photo of a defect (GET /maintenance/defects/photos/{id}); deletable: the uploader and maintenance administrators until sign-off. */

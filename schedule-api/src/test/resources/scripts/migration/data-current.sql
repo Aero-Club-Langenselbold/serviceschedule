@@ -135,6 +135,13 @@ INSERT INTO maintenance_inventory_photo_content (id, version, photo_id, data, th
 -- V4.40: a defect with one of the classifications every club got
 UPDATE maintenance_defect SET classification_id = (SELECT id FROM maintenance_defect_classification WHERE name = 'Unklar') WHERE id = 'd-1';
 
+-- V4.50: the schema of an aircraft and a defect marked on it, with its entry in the activity log
+INSERT INTO maintenance_aircraft_schema (id, version, aircraft_id, engine, tail, wing_position, wing_span, seats, landing_gear,
+    winglets, flaps, airbrakes, wing_struts) VALUES ('acs-1', 0, 'a-1', 'NONE', 'T', 'MID', 'LONG', 'TANDEM', 'CENTRAL_NOSE', false, false, true, false);
+UPDATE maintenance_defect SET location_view = 'BOTTOM', location_zone = 'WING_LEFT', location_u = 0.6, location_v = 0.1 WHERE id = 'd-1';
+INSERT INTO maintenance_defect_event (id, version, defect_id, action, actor_id, content, created_at) VALUES
+    ('dev-location', 0, 'd-1', 'LOCATION_SET', 'u-member', 'WING_LEFT/BOTTOM', now());
+
 -- V4.42: an incident without equipment
 INSERT INTO maintenance_logbook_entry (id, version, entry_date, kind, summary, created_by_id, created_at) VALUES
     ('log-incident', 0, '2026-05-01', 'INCIDENT', 'Fast-Zusammenstoß am Rollweg', 'u-member', now());

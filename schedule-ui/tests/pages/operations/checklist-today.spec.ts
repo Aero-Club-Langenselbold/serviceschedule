@@ -70,7 +70,10 @@ it ('Shows the known open defects of the aircraft above the checklist', async ()
   // open and in progress only: the done one of the same aircraft is left out
   expect(page.findAll('[data-open-defects] [data-defect]').map(row => row.attributes('data-defect'))).toEqual(['d1'])
   expect(page.find('[data-open-defects]').text()).toContain('Riss in der Haube')
-  expect(page.find('[data-open-defects] a').attributes('href')).toBe('/maintenance/defects?aircraft=a1&defect=d1')
+  expect(page.find('[data-open-defects] [data-defect="d1"] a').attributes('href')).toBe('/maintenance/defects?aircraft=a1&defect=d1')
+  // d1 is marked on the drawing: the damage map is offered and the place named
+  expect(page.find('[data-open-map]').attributes('href')).toBe('/maintenance/defects?aircraft=a1&show=map')
+  expect(page.find('[data-open-defects] [data-defect="d1"]').text()).toContain('Left wing · Top')
 })
 
 it ('Shows the open defects also before the checklist is started', async () => {

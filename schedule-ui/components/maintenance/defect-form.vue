@@ -27,6 +27,11 @@
             :placeholder="$t('maintenance.defect.assigneesPlaceholder')" data-assignee-select
           />
         </UFormField>
+        <!-- new defects only: afterwards every member changes the place in the detail -->
+        <fieldset v-if="!defect && locations.schema.value" class="space-y-2" data-defect-location>
+          <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
+          <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
+        </fieldset>
         <!-- new defects: photos are uploaded once it is saved; afterwards they are managed in the detail -->
         <MaintenancePhotoQueue v-if="!defect" v-model="photos" />
       </form>
@@ -41,7 +46,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { Aircraft, Defect, DefectDetail, DefectInput, Person } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectDetail, DefectInput, DefectLocation, Person } from '~/types/maintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /** Reports a defect (for aircraftId, or for one chosen from aircraft) or edits one; maintenance administrators also assign it. */
@@ -75,6 +80,8 @@ const users = ref<Person[]>([])
 const saving = ref(false)
 const photos = ref<File[]>([])
 const { uploadPhotos } = useDefectPhotos()
+const location = ref<DefectLocation | null>(null)
+const locations = useDefectLocations()
 
 const aircraftItems = computed(() => groupedAircraftItems(props.aircraft ?? [], item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 const userItems = computed(() => users.value.map(user => ({ label: user.name ?? '', value: user.id })))
@@ -100,7 +107,18 @@ watch(open, (isOpen) => {
     chosenAircraft.value = props.aircraft?.length === 1 ? props.aircraft[0]!.id : undefined
     assigneeIds.value = props.defect?.assignees.map(person => person.id) ?? []
     photos.value = []
+    location.value = null
     loadUsers()
+  }
+}, { immediate: true })
+
+// the drawing of the aircraft the defect is reported for (a place on another one makes no sense)
+watch([open, targetAircraft], ([isOpen, aircraftId], previous) => {
+  if (isOpen && !props.defect) {
+    if (aircraftId !== previous?.[1]) {
+      location.value = null
+    }
+    locations.load(aircraftId, props.aircraft ?? [])
   }
 }, { immediate: true })
 
@@ -112,7 +130,8 @@ const save = async () => {
   // only maintenance administrators send assignees, for everybody else null keeps them
   const body: DefectInput = {
     ...form.value, description: description.value, assigneeIds: canManageMaintenance.value ? assigneeIds.value : null,
-    classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value
+    classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value,
+    ...(props.defect ? {} : { location: location.value })
   }
   const { data, error } = props.defect
     ? await useAPI<DefectDetail>(`/maintenance/defects/${props.defect.id}`, { method: 'PUT', body })

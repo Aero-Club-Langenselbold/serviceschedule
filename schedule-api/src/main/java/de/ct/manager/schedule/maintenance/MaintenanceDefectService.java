@@ -74,13 +74,14 @@ public class MaintenanceDefectService {
     private final MaintenanceDefectPhotoRepository photoRepository;
     private final MaintenanceDefectPhotoContentRepository photoContentRepository;
     private final DefectClassificationService classifications;
+    private final AircraftSchemaService schemas;
 
     public MaintenanceDefectService(MaintenanceDefectRepository defectRepository, MaintenanceDefectEventRepository eventRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceAircraftService aircraftService, UserRepository userRepository, MembershipService memberships,
             NotificationService notificationService, LogbookEntryRepository logbookEntryRepository, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements, ClubClock clock, LogbookChanges logbookChanges,
             MaintenanceDefectPhotoRepository photoRepository, MaintenanceDefectPhotoContentRepository photoContentRepository,
-            DefectClassificationService classifications) {
+            DefectClassificationService classifications, AircraftSchemaService schemas) {
         this.defectRepository = defectRepository;
         this.eventRepository = eventRepository;
         this.taskRepository = taskRepository;
@@ -97,6 +98,7 @@ public class MaintenanceDefectService {
         this.photoRepository = photoRepository;
         this.photoContentRepository = photoContentRepository;
         this.classifications = classifications;
+        this.schemas = schemas;
     }
 
     /** The defect book, of one aircraft or (aircraftId null) of all, latest first. */
@@ -146,6 +148,10 @@ public class MaintenanceDefectService {
         defect.setAircraft(aircraft);
         defect.setReportedBy(actor);
         apply(defect, request);
+        if (request.location() != null) {
+            schemas.requireLocation(aircraft, request.location());
+            defect.setLocation(request.location());
+        }
         MaintenanceDefect saved = defectRepository.save(defect);
         log(saved, DefectEventAction.REPORTED, actor, null, null);
         achievements.award(actor, Achievements.DEFECT_REPORTED);
@@ -285,6 +291,37 @@ public class MaintenanceDefectService {
         logbookEntryRepository.deleteDefectLinks(defect.getId());
         defectRepository.delete(defect);
         log.info("User {} deleted defect {}", currentUser.getUsername(), defect.getTitle());
+    }
+
+    // --- location on the schema of the aircraft
+
+    /**
+     * Every member sets or changes where the defect is, until it is signed off (everybody works on every defect, e.g. the workshop
+     * finds the place later). The location has to be a part of the current schema of the aircraft.
+     */
+    @Transactional
+    public DefectDetail setLocation(String id, DefectLocation location, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        if (!location.equals(defect.getLocation())) {
+            schemas.requireLocation(defect.getAircraft(), location);
+            DefectEventAction action = defect.getLocation() == null ? DefectEventAction.LOCATION_SET : DefectEventAction.LOCATION_CHANGED;
+            defect.setLocation(location);
+            log(defect, action, access.currentUser(currentUser), null, location.label());
+            defectRepository.save(defect);
+        }
+        return toDetail(defect, currentUser);
+    }
+
+    @Transactional
+    public DefectDetail removeLocation(String id, UserDetailsImpl currentUser) {
+        MaintenanceDefect defect = findUnlocked(id);
+        if (defect.getLocation() != null) {
+            String label = defect.getLocation().label();
+            defect.setLocation(null);
+            log(defect, DefectEventAction.LOCATION_REMOVED, access.currentUser(currentUser), null, label);
+            defectRepository.save(defect);
+        }
+        return toDetail(defect, currentUser);
     }
 
     // --- material
@@ -538,7 +575,8 @@ public class MaintenanceDefectService {
                 .toList(),
                 materialService.responses(materials, names, currentUser, defect.getSignedAt() != null),
                 photos.stream().map(photo -> new DefectPhotoResponse(photo.getId(), photo.getFilename(), photo.getContentType(), photo.getSize(),
-                        names.of(photo.getUploadedBy()), photo.getUploadedAt(), isPhotoDeletable(photo, currentUser))).toList());
+                        names.of(photo.getUploadedBy()), photo.getUploadedAt(), isPhotoDeletable(photo, currentUser))).toList(),
+                schemas.of(defect.getAircraft()));
     }
 
     private DefectResponse toResponse(MaintenanceDefect defect, MaintenanceTask task, long commentCount, Names names, UserDetailsImpl currentUser) {
@@ -548,10 +586,10 @@ public class MaintenanceDefectService {
         return new DefectResponse(defect.getId(), aircraft.getId(), aircraft.getRegistration() + " · " + aircraft.getType(), aircraft.getType(), aircraft.getCategory(),
                 defect.getTitle(), defect.getDescription(), defect.getPriority(),
                 defect.getClassification() == null ? null : new ClassificationRef(defect.getClassification().getId(), defect.getClassification().getName()),
-                defect.getStatus(),
+                defect.getLocation(), defect.getStatus(),
                 names.of(defect.getReportedBy()), defect.getReportedAt(), names.of(defect.getDoneBy()), defect.getDoneAt(),
                 names.of(defect.getSignedBy()), defect.getSignedAt(), assignees, isAssigned(defect, currentUser), commentCount,
                 task == null ? null : new TaskRef(task.getId(), task.getTitle(), task.getStatus()),
-                isEditable(defect, currentUser), isDeletable(defect, currentUser));
+                isEditable(defect, currentUser), isDeletable(defect, currentUser), defect.getSignedAt() == null);
     }
 }

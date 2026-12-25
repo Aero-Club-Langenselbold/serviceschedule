@@ -20,6 +20,10 @@
         <UFormField :label="$t('maintenance.defect.description')">
           <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
         </UFormField>
+        <fieldset v-if="locations.schema.value" class="space-y-2" data-defect-location>
+          <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
+          <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
+        </fieldset>
         <MaintenancePhotoQueue v-model="photos" />
         <p class="text-sm text-muted">{{ $t('operations.defect.hint') }}</p>
       </form>
@@ -34,7 +38,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { DefectDetail, DefectPriority } from '~/types/maintenance'
+import type { DefectDetail, DefectLocation, DefectPriority } from '~/types/maintenance'
 import type { ChecklistDetail } from '~/types/operations'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
@@ -50,6 +54,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { priorityItems } = useMaintenance()
+const { uses } = useClubsStore()
 const { classifications, load: loadClassifications, classificationItems, presetPriority } = useDefectClassifications()
 // choosing a classification presets the priority, which can still be changed afterwards
 const classificationId = ref<string>(NO_SELECTION)
@@ -71,6 +76,8 @@ const point = computed(() => props.detail.items.find(candidate => candidate.id =
 const saving = ref(false)
 const photos = ref<File[]>([])
 const { uploadPhotos } = useDefectPhotos()
+const location = ref<DefectLocation | null>(null)
+const locations = useDefectLocations()
 
 watch(open, (isOpen) => {
   if (isOpen) {
@@ -80,6 +87,10 @@ watch(open, (isOpen) => {
     classificationId.value = NO_SELECTION
     loadClassifications()
     photos.value = []
+    location.value = null
+    if (uses('DEFECTS')) {
+      locations.load(props.detail.checklist.aircraftId)
+    }
   }
 }, { immediate: true })
 
@@ -95,7 +106,7 @@ const save = async () => {
     return
   }
   saving.value = true
-  const body = { ...form.value, assigneeIds: null, classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value }
+  const body = { ...form.value, assigneeIds: null, classificationId: classificationId.value === NO_SELECTION ? null : classificationId.value, location: location.value }
   const chosen = point.value
   let detail = props.detail
   let defectId: string | undefined

@@ -57,6 +57,8 @@
           />
         </template>
 
+        <MaintenanceDefectLocation :defect="defect" :schema="detail?.schema ?? null" :busy="busy" :send="send" />
+
         <!-- work on the defect documented in the logbook (n:m) -->
         <section class="space-y-2" data-defect-logbook>
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -125,7 +127,7 @@
                     <template v-if="event.action !== 'COMMENTED'"> {{ describe(event) }}</template>
                     · {{ formatWhen(event.createdAt) }}
                   </p>
-                  <p class="whitespace-pre-line text-default [overflow-wrap:anywhere]">{{ event.content }}</p>
+                  <p class="whitespace-pre-line text-default [overflow-wrap:anywhere]">{{ LOCATION_EVENTS.includes(event.action) ? eventLocationLabel(event.content) : event.content }}</p>
                 </div>
                 <UButton v-if="event.deletable" color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="$t('maintenance.defect.deleteComment')" @click="send(`/comments/${event.id}`, 'DELETE')" />
               </div>
@@ -194,8 +196,13 @@ const EVENT_ICONS: Record<DefectEventAction, string> = {
   MATERIAL_CHANGED: 'i-lucide-package',
   MATERIAL_REMOVED: 'i-lucide-package-minus',
   PHOTO_ADDED: 'i-lucide-image-plus',
-  PHOTO_REMOVED: 'i-lucide-image-minus'
+  PHOTO_REMOVED: 'i-lucide-image-minus',
+  LOCATION_SET: 'i-lucide-map-pin',
+  LOCATION_CHANGED: 'i-lucide-map-pin',
+  LOCATION_REMOVED: 'i-lucide-map-pin-off'
 }
+// their content names the place without language (e.g. WING_LEFT/BOTTOM)
+const LOCATION_EVENTS: DefectEventAction[] = ['LOCATION_SET', 'LOCATION_CHANGED', 'LOCATION_REMOVED']
 
 /** A defect of the defect book with its activity; everything the user may do with it (the server decides). */
 const props = defineProps<{ defectId: string | null }>()
@@ -207,6 +214,7 @@ const toast = useToast()
 const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
 const { uses } = useClubsStore()
 const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, statusLabel, statusColor, formatDay, formatWhen } = useMaintenance()
+const { eventLocationLabel } = useAircraftSchema()
 
 const detail = ref<DefectDetail | null>(null)
 const logbook = ref<LogbookEntry[]>([])

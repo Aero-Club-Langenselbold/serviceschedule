@@ -19,7 +19,7 @@
       />
       <UButton v-if="canManageMaintenance" color="neutral" variant="outline" icon="i-lucide-copy-plus" :label="$t('maintenance.board.importTemplates')" @click="importOpen = true" />
       <template v-if="canManageAircraft">
-        <UButton color="neutral" variant="outline" icon="i-lucide-pencil" :aria-label="$t('maintenance.aircraft.edit')" @click="aircraftFormOpen = true" />
+        <UButton color="neutral" variant="outline" icon="i-lucide-pencil" :aria-label="$t('maintenance.aircraft.edit')" data-edit-aircraft @click="aircraftFormOpen = true" />
         <ConfirmationDialog
           variant="outline" color="error" icon="i-lucide-trash-2" :loading="false" :button-label="undefined" button-class=""
           :tooltip="$t('maintenance.aircraft.delete')" :modal-title="$t('maintenance.aircraft.deleteConfirm')"

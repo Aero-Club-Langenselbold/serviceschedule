@@ -1534,7 +1534,7 @@ export default defineI18nLocale(async locale => {
           namePlaceholder: { VEHICLE: 'e.g. tow car 1', OTHER: 'e.g. winch 1' },
           exists: 'This registration or name already exists',
           scheduleHint: 'When it is in the workshop is planned in the workshop schedule.',
-          mediaAfterSave: 'You can add a photo and the manual after saving.'
+          mediaAfterSave: 'You can add a photo, the manual and the schema for defects after saving.'
         },
         media: {
           photo: 'Photo',
@@ -1562,6 +1562,173 @@ export default defineI18nLocale(async locale => {
           manualError: 'The manual could not be saved',
           manualOpenError: 'The manual could not be loaded',
           saved: 'Saved'
+        },
+        schema: {
+          title: 'Schema for defects',
+          hint: 'A few properties make a uniform drawing of the aircraft (top, bottom, both sides) on which defects are marked.',
+          none: 'No schema yet.',
+          preset: 'Starting point',
+          presetPlaceholder: 'Use a starting point …',
+          copyFrom: 'From another aircraft',
+          copyFromPlaceholder: 'Copy its schema …',
+          copied: 'Copied – keep it with “Save schema”.',
+          preview: 'Preview',
+          save: 'Save schema',
+          delete: 'Remove schema',
+          saved: 'Schema saved',
+          deleted: 'Schema removed',
+          saveError: 'The schema could not be saved',
+          keptLocations: 'Places already marked stay, also when you change or remove the schema.',
+          zoomIn: 'Zoom in',
+          zoomOut: 'Zoom out',
+          drawing: 'Schema of {name}, view {view}',
+          fields: {
+            engine: 'Engine',
+            tail: 'Tail',
+            wingPosition: 'Wing position',
+            wingSpan: 'Span',
+            seats: 'Seats',
+            landingGear: 'Landing gear',
+            winglets: 'Winglets',
+            flaps: 'Camber or landing flaps',
+            airbrakes: 'Airbrakes',
+            wingStruts: 'Wing struts'
+          },
+          options: {
+            engine: {
+              NONE: 'No engine',
+              RETRACTABLE: 'Retractable engine',
+              FES: 'Front electric sustainer (FES)',
+              NOSE: 'Engine in the nose'
+            },
+            tail: {
+              T: 'T-tail',
+              CROSS: 'Cruciform tail',
+              CONVENTIONAL: 'Conventional tail',
+              V: 'V-tail'
+            },
+            wingPosition: {
+              HIGH: 'High wing',
+              MID: 'Mid wing',
+              LOW: 'Low wing'
+            },
+            wingSpan: {
+              LONG: 'Long (glider)',
+              MEDIUM: 'Medium (motor glider)',
+              SHORT: 'Short (powered aircraft)'
+            },
+            seats: {
+              SINGLE: 'Single seater',
+              TANDEM: 'Two seats in tandem',
+              SIDE_BY_SIDE: 'Two seats side by side'
+            },
+            landingGear: {
+              CENTRAL: 'Main wheel and tail wheel',
+              CENTRAL_NOSE: 'Main, nose and tail wheel',
+              TRICYCLE: 'Tricycle gear',
+              TAILDRAGGER: 'Tail wheel gear'
+            }
+          },
+          presets: {
+            gliderSingle: 'Single seater, T-tail',
+            gliderSingleCross: 'Single seater, cruciform tail',
+            gliderFlaps: 'Single seater with flaps and winglets',
+            gliderVTail: 'Single seater, V-tail',
+            gliderTandem: 'Two seater, T-tail',
+            motorGliderRetractable: 'Two seater with retractable engine',
+            motorGliderFes: 'Single seater with FES',
+            touringMotorGlider: 'Touring motor glider',
+            lowWing: 'Low wing with nose wheel',
+            lowWingTaildragger: 'Low wing with tail wheel',
+            highWingStruts: 'High wing with struts'
+          },
+          views: {
+            TOP: 'Top',
+            BOTTOM: 'Bottom',
+            LEFT: 'Left side',
+            RIGHT: 'Right side'
+          },
+          zones: {
+            WING_LEFT: 'Left wing',
+            WING_RIGHT: 'Right wing',
+            AILERON_LEFT: 'Left aileron',
+            AILERON_RIGHT: 'Right aileron',
+            FLAP_LEFT: 'Left flap',
+            FLAP_RIGHT: 'Right flap',
+            AIRBRAKE_LEFT: 'Left airbrake',
+            AIRBRAKE_RIGHT: 'Right airbrake',
+            WINGLET_LEFT: 'Left winglet',
+            WINGLET_RIGHT: 'Right winglet',
+            STRUT_LEFT: 'Left wing strut',
+            STRUT_RIGHT: 'Right wing strut',
+            STABILIZER_LEFT: 'Left horizontal stabilizer',
+            STABILIZER_RIGHT: 'Right horizontal stabilizer',
+            ELEVATOR_LEFT: 'Left elevator',
+            ELEVATOR_RIGHT: 'Right elevator',
+            FIN: 'Fin',
+            RUDDER: 'Rudder',
+            VTAIL_LEFT: 'Left V-tail surface',
+            VTAIL_RIGHT: 'Right V-tail surface',
+            RUDDERVATOR_LEFT: 'Left ruddervator',
+            RUDDERVATOR_RIGHT: 'Right ruddervator',
+            NOSE: 'Nose',
+            COCKPIT: 'Cockpit area',
+            CANOPY: 'Canopy',
+            FUSELAGE: 'Centre fuselage',
+            TAIL_BOOM: 'Tail boom',
+            COWLING: 'Engine cowling',
+            PROPELLER: 'Propeller and spinner',
+            ENGINE_BAY: 'Engine bay',
+            MAIN_WHEEL: 'Main wheel',
+            NOSE_WHEEL: 'Nose wheel',
+            TAIL_WHEEL: 'Tail wheel',
+            MAIN_GEAR_LEFT: 'Left main gear',
+            MAIN_GEAR_RIGHT: 'Right main gear'
+          },
+          position: {
+            root: 'near the root',
+            middleSpan: 'mid span',
+            tip: 'near the tip',
+            leadingEdge: 'leading edge',
+            trailingEdge: 'trailing edge',
+            low: 'low',
+            middleHeight: 'mid height',
+            high: 'high',
+            front: 'front',
+            middleLength: 'middle',
+            rear: 'rear',
+            left: 'left',
+            right: 'right',
+            upper: 'upper part',
+            lower: 'lower part'
+          },
+          location: {
+            title: 'Place on the aircraft',
+            optional: 'Optional: where is the defect?',
+            mark: 'Mark the place',
+            change: 'Change the place',
+            remove: 'Remove the place',
+            pickHint: 'Tap the place of the defect in the drawing; switch the view for the bottom and the sides.',
+            none: 'No place marked.',
+            noSchema: 'This aircraft has no schema yet.',
+            noSchemaAdmin: 'Add a schema to the aircraft so defects can be marked on it.',
+            approximate: 'This part is no longer in the schema of the aircraft; the place is shown roughly.',
+            notDrawn: 'This place cannot be seen in the current schema.',
+            others: 'Grey dots: other open defects',
+            saved: 'Place saved'
+          },
+          map: {
+            title: 'Damage map',
+            list: 'List',
+            show: 'Map',
+            description: 'Every open defect of this aircraft with a marked place, coloured by priority.',
+            allClassifications: 'All classifications',
+            withoutClassification: 'Without classification',
+            empty: 'No open defects with a marked place.',
+            withoutLocation: 'No open defect without a place | 1 open defect without a place | {count} open defects without a place',
+            noSchema: 'This aircraft has no schema yet.',
+            open: 'Damage map'
+          }
         },
         visits: {
           running: 'Running',
@@ -1781,7 +1948,10 @@ export default defineI18nLocale(async locale => {
             MATERIAL_CHANGED: 'changed a material quantity',
             MATERIAL_REMOVED: 'removed material',
             PHOTO_ADDED: 'added a photo',
-            PHOTO_REMOVED: 'removed a photo'
+            PHOTO_REMOVED: 'removed a photo',
+            LOCATION_SET: 'marked the place',
+            LOCATION_CHANGED: 'changed the place',
+            LOCATION_REMOVED: 'removed the place'
           }
         },
         defects: {

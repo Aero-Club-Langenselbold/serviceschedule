@@ -39,4 +39,16 @@ Ist das Gerät gespeichert, findest du beim Bearbeiten darunter {{t:maintenance.
 
 PDF und Link schließen sich aus: Was du zuletzt hinterlegst, ersetzt das andere. Alle Mitglieder können Bild und Handbuch ansehen.
 
+## Schema für Mängel {#schema}
+
+Bei Flugzeugen steht beim Bearbeiten außerdem das {{t:maintenance.schema.title}}. Aus wenigen Angaben entsteht eine einheitliche Zeichnung von oben, unten und beiden Seiten, auf der Mitglieder die Stelle eines Mangels markieren (siehe [Mängelbuch](help:maintenance/defects#location)).
+
+1. Wähle unter {{t:maintenance.schema.preset}} die Bauart, die am besten passt, oder übernimm mit {{t:maintenance.schema.copyFrom}} das Schema eines gleichen Flugzeugs.
+2. Passe die Angaben an dein Flugzeug an: Antrieb, Leitwerk, Flügellage, Spannweite, Sitze, Fahrwerk, Winglets, Klappen und Streben. Die Vorschau zeigt sofort, wie es aussieht.
+3. Tippe auf {{t:maintenance.schema.save}}.
+
+Das Schema gehört zu genau diesem Flugzeug, nicht zum Muster: Zwei gleiche Flugzeuge können sich unterscheiden, etwa durch Winglets. Markierte Stellen bleiben erhalten, wenn du es änderst oder mit {{t:maintenance.schema.delete}} entfernst. Für Fahrzeuge und sonstige Geräte gibt es kein Schema.
+
+![Das Schema eines Flugzeugs](aircraft-schema.png)
+
 > Beim Löschen verschwinden auch alle Aufgaben, Mängel, Werkstattzeiträume, Logbucheinträge und Checklisten des Geräts.

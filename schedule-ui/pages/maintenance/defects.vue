@@ -16,8 +16,19 @@
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <USelect v-model="aircraftFilter" :items="aircraftItems" :aria-label="$t('maintenance.defect.aircraft')" class="w-full sm:w-72" data-aircraft-filter />
         <USwitch v-model="onlyMine" :label="$t('maintenance.defects.onlyMine')" data-only-mine />
+        <!-- the damage map of an aircraft that has a schema -->
+        <div v-if="mapAircraft" class="flex gap-1" role="group" :aria-label="$t('maintenance.schema.map.title')">
+          <UButton
+            size="sm" color="neutral" icon="i-lucide-list" :variant="showMap ? 'outline' : 'solid'" :aria-pressed="!showMap"
+            :label="$t('maintenance.schema.map.list')" data-show-list @click="showMap = false"
+          />
+          <UButton
+            size="sm" color="neutral" icon="i-lucide-map" :variant="showMap ? 'solid' : 'outline'" :aria-pressed="showMap"
+            :label="$t('maintenance.schema.map.show')" data-show-map @click="showMap = true"
+          />
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('maintenance.status.name')">
+      <div v-if="!showMap" class="flex flex-wrap items-center gap-2" role="group" :aria-label="$t('maintenance.status.name')">
         <UButton
           v-for="option in STATUS_FILTERS" :key="option" size="sm" color="neutral"
           :variant="statusFilter === option ? 'solid' : 'outline'" :aria-pressed="statusFilter === option" :data-status-filter="option"
@@ -29,7 +40,8 @@
       </div>
     </div>
 
-    <p v-if="loaded && !shown.length" class="rounded-xl border border-dashed border-default bg-default p-6 text-center text-muted">
+    <MaintenanceDefectMap v-if="showMap && mapAircraft" :aircraft="mapAircraft" :defects="narrowed" @open="openDefect" />
+    <p v-else-if="loaded && !shown.length" class="rounded-xl border border-dashed border-default bg-default p-6 text-center text-muted">
       {{ defects.length ? $t('maintenance.defects.emptyFilter') : $t('maintenance.defect.empty') }}
     </p>
     <ul v-else class="space-y-3">
@@ -49,6 +61,7 @@
           <span v-if="defect.description" class="line-clamp-2 text-sm text-muted">{{ defect.description }}</span>
           <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             <span class="inline-flex items-center gap-1 font-medium text-default"><UIcon name="i-lucide-plane" class="size-3.5" />{{ defect.aircraftLabel }}</span>
+            <span v-if="defect.location" class="inline-flex items-center gap-1" data-defect-location><UIcon name="i-lucide-map-pin" class="size-3.5" />{{ locationLabel(defect.location) }}</span>
             <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ defect.assignees.length ? defect.assignees.map(person => person.name ?? $t('common.unknownUser')).join(', ') : $t('maintenance.defect.unassigned') }}</span>
             <span v-if="defect.commentCount" class="inline-flex items-center gap-1"><UIcon name="i-lucide-message-square" class="size-3.5" />{{ $t('maintenance.defect.comments', defect.commentCount) }}</span>
             <span v-if="defect.task" class="inline-flex items-center gap-1"><UIcon name="i-lucide-square-kanban" class="size-3.5" />{{ defect.task.title }}</span>
@@ -85,6 +98,7 @@ const { t } = useI18n()
 const { to: equipmentPage, label: equipmentLabel } = useEquipmentPage()
 const toast = useToast()
 const { defectStatusLabel, defectStatusColor, isDefectOpen, priorityLabel, priorityColor, formatWhen, groupedAircraftItems } = useMaintenance()
+const { locationLabel } = useAircraftSchema()
 
 const defects = ref<Defect[]>([])
 const aircraft = ref<Aircraft[]>([])
@@ -111,6 +125,12 @@ const statusFilter = computed({
 const onlyMine = computed({
   get: () => queryValue('mine') === '1',
   set: (value: boolean) => setQuery({ mine: value ? '1' : undefined })
+})
+// only aircraft with a schema have a damage map; it shows their open defects
+const mapAircraft = computed(() => aircraft.value.find(item => item.id === aircraftFilter.value && item.category === 'AIRCRAFT' && item.schema) ?? null)
+const showMap = computed({
+  get: () => !!mapAircraft.value && queryValue('show') === 'map',
+  set: (value: boolean) => setQuery({ show: value ? 'map' : undefined })
 })
 
 const aircraftItems = computed(() => [

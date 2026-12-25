@@ -38,9 +38,9 @@ Only the checklist of today can be filled in. Every day there is one for {{t:ope
 
 ## A defect during the check {#defect}
 
-Above the checklist you see the {{t:operations.openDefects.title}} of the equipment, the most important first. So you already know while checking what has been reported and do not report it twice. Tap one to open it in the defect book.
+Above the checklist you see the {{t:operations.openDefects.title}} of the equipment, the most important first. So you already know while checking what has been reported and do not report it twice. Tap one to open it in the defect book. Where defects have a marked place it is shown with them, and {{t:maintenance.schema.map.open}} shows them on the [damage map](help:maintenance/defects#map).
 
-If something is wrong, tap {{t:operations.defect.report}}. The button is there only once, at the bottom of the screen, and stays there while you scroll. In the dialog choose the {{t:operations.defect.point}} where you noticed it; the item you just marked {{t:operations.result.NOT_OK}} is suggested. With {{t:photos.take}} you record right away what you see. The defect goes into the [defect book](help:maintenance/defects), and the chosen item counts as not OK. With {{t:operations.defect.noPoint}} you report something that belongs to no item; the checklist then stays as it is.
+If something is wrong, tap {{t:operations.defect.report}}. The button is there only once, at the bottom of the screen, and stays there while you scroll. In the dialog choose the {{t:operations.defect.point}} where you noticed it; the item you just marked {{t:operations.result.NOT_OK}} is suggested. With {{t:photos.take}} you record right away what you see; if the aircraft has a schema, you mark the place as well. The defect goes into the [defect book](help:maintenance/defects), and the chosen item counts as not OK. With {{t:operations.defect.noPoint}} you report something that belongs to no item; the checklist then stays as it is.
 
 ## Made a mistake? {#reopen}
 

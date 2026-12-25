@@ -23,6 +23,11 @@
       <template v-if="aircraft">
         <USeparator class="my-5" />
         <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
+        <!-- defects are marked on it, so only with the defect book; only aircraft are drawn -->
+        <template v-if="uses('DEFECTS') && aircraft.category === 'AIRCRAFT' && form.category === 'AIRCRAFT'">
+          <USeparator class="my-5" />
+          <MaintenanceAircraftSchemaForm :aircraft="aircraft" @changed="emit('changed', $event)" />
+        </template>
       </template>
     </template>
     <template #footer>
@@ -44,6 +49,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { categoryItems } = useMaintenance()
+const { uses } = useClubsStore()
 
 const empty = (): AircraftInput => ({ category: 'AIRCRAFT', type: '', registration: '' })
 const form = ref<AircraftInput>(empty())

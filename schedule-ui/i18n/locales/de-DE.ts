@@ -1534,7 +1534,7 @@ export default defineI18nLocale(async locale => {
           namePlaceholder: { VEHICLE: 'z. B. Lepo 1', OTHER: 'z. B. Winde 1' },
           exists: 'Dieses Kennzeichen bzw. diese Bezeichnung gibt es bereits',
           scheduleHint: 'Wann es in der Werkstatt ist, wird im Werkstattplan festgelegt.',
-          mediaAfterSave: 'Bild und Handbuch kannst du nach dem Speichern hinterlegen.'
+          mediaAfterSave: 'Bild, Handbuch und das Schema für Mängel kannst du nach dem Speichern hinterlegen.'
         },
         media: {
           photo: 'Bild',
@@ -1562,6 +1562,173 @@ export default defineI18nLocale(async locale => {
           manualError: 'Das Handbuch konnte nicht gespeichert werden',
           manualOpenError: 'Das Handbuch konnte nicht geladen werden',
           saved: 'Gespeichert'
+        },
+        schema: {
+          title: 'Schema für Mängel',
+          hint: 'Aus wenigen Angaben entsteht eine einheitliche Zeichnung des Flugzeugs (oben, unten, beide Seiten), auf der Mängel markiert werden.',
+          none: 'Noch kein Schema angelegt.',
+          preset: 'Vorlage',
+          presetPlaceholder: 'Vorlage übernehmen …',
+          copyFrom: 'Von anderem Flugzeug',
+          copyFromPlaceholder: 'Schema übernehmen …',
+          copied: 'Übernommen – mit „Schema speichern“ sichern.',
+          preview: 'Vorschau',
+          save: 'Schema speichern',
+          delete: 'Schema entfernen',
+          saved: 'Schema gespeichert',
+          deleted: 'Schema entfernt',
+          saveError: 'Das Schema konnte nicht gespeichert werden',
+          keptLocations: 'Bereits markierte Stellen bleiben erhalten, auch wenn du das Schema änderst oder entfernst.',
+          zoomIn: 'Vergrößern',
+          zoomOut: 'Verkleinern',
+          drawing: 'Schema von {name}, Ansicht {view}',
+          fields: {
+            engine: 'Antrieb',
+            tail: 'Leitwerk',
+            wingPosition: 'Flügellage',
+            wingSpan: 'Spannweite',
+            seats: 'Sitze',
+            landingGear: 'Fahrwerk',
+            winglets: 'Winglets',
+            flaps: 'Wölb- bzw. Landeklappen',
+            airbrakes: 'Bremsklappen',
+            wingStruts: 'Flügelstreben'
+          },
+          options: {
+            engine: {
+              NONE: 'Kein Antrieb',
+              RETRACTABLE: 'Klapptriebwerk',
+              FES: 'Elektro-Bugantrieb (FES)',
+              NOSE: 'Motor im Bug'
+            },
+            tail: {
+              T: 'T-Leitwerk',
+              CROSS: 'Kreuzleitwerk',
+              CONVENTIONAL: 'Normalleitwerk',
+              V: 'V-Leitwerk'
+            },
+            wingPosition: {
+              HIGH: 'Hochdecker',
+              MID: 'Mitteldecker',
+              LOW: 'Tiefdecker'
+            },
+            wingSpan: {
+              LONG: 'Lang (Segelflugzeug)',
+              MEDIUM: 'Mittel (Motorsegler)',
+              SHORT: 'Kurz (Motorflugzeug)'
+            },
+            seats: {
+              SINGLE: 'Einsitzer',
+              TANDEM: 'Doppelsitzer hintereinander',
+              SIDE_BY_SIDE: 'Doppelsitzer nebeneinander'
+            },
+            landingGear: {
+              CENTRAL: 'Hauptrad und Spornrad',
+              CENTRAL_NOSE: 'Hauptrad, Bug- und Spornrad',
+              TRICYCLE: 'Bugradfahrwerk',
+              TAILDRAGGER: 'Spornradfahrwerk'
+            }
+          },
+          presets: {
+            gliderSingle: 'Einsitzer, T-Leitwerk',
+            gliderSingleCross: 'Einsitzer, Kreuzleitwerk',
+            gliderFlaps: 'Einsitzer mit Wölbklappen und Winglets',
+            gliderVTail: 'Einsitzer, V-Leitwerk',
+            gliderTandem: 'Doppelsitzer, T-Leitwerk',
+            motorGliderRetractable: 'Doppelsitzer mit Klapptriebwerk',
+            motorGliderFes: 'Einsitzer mit FES',
+            touringMotorGlider: 'Reisemotorsegler',
+            lowWing: 'Tiefdecker mit Bugrad',
+            lowWingTaildragger: 'Tiefdecker mit Spornrad',
+            highWingStruts: 'Hochdecker mit Streben'
+          },
+          views: {
+            TOP: 'Oben',
+            BOTTOM: 'Unten',
+            LEFT: 'Linke Seite',
+            RIGHT: 'Rechte Seite'
+          },
+          zones: {
+            WING_LEFT: 'Linke Tragfläche',
+            WING_RIGHT: 'Rechte Tragfläche',
+            AILERON_LEFT: 'Linkes Querruder',
+            AILERON_RIGHT: 'Rechtes Querruder',
+            FLAP_LEFT: 'Linke Wölb-/Landeklappe',
+            FLAP_RIGHT: 'Rechte Wölb-/Landeklappe',
+            AIRBRAKE_LEFT: 'Linke Bremsklappe',
+            AIRBRAKE_RIGHT: 'Rechte Bremsklappe',
+            WINGLET_LEFT: 'Linkes Winglet',
+            WINGLET_RIGHT: 'Rechtes Winglet',
+            STRUT_LEFT: 'Linke Flügelstrebe',
+            STRUT_RIGHT: 'Rechte Flügelstrebe',
+            STABILIZER_LEFT: 'Linke Höhenflosse',
+            STABILIZER_RIGHT: 'Rechte Höhenflosse',
+            ELEVATOR_LEFT: 'Linkes Höhenruder',
+            ELEVATOR_RIGHT: 'Rechtes Höhenruder',
+            FIN: 'Seitenflosse',
+            RUDDER: 'Seitenruder',
+            VTAIL_LEFT: 'Linke V-Leitwerksflosse',
+            VTAIL_RIGHT: 'Rechte V-Leitwerksflosse',
+            RUDDERVATOR_LEFT: 'Linkes V-Leitwerksruder',
+            RUDDERVATOR_RIGHT: 'Rechtes V-Leitwerksruder',
+            NOSE: 'Rumpfbug',
+            COCKPIT: 'Cockpit',
+            CANOPY: 'Haube',
+            FUSELAGE: 'Rumpfmittelteil',
+            TAIL_BOOM: 'Leitwerksträger',
+            COWLING: 'Motorhaube',
+            PROPELLER: 'Propeller',
+            ENGINE_BAY: 'Triebwerksschacht',
+            MAIN_WHEEL: 'Hauptrad',
+            NOSE_WHEEL: 'Bugrad',
+            TAIL_WHEEL: 'Spornrad',
+            MAIN_GEAR_LEFT: 'Linkes Hauptfahrwerk',
+            MAIN_GEAR_RIGHT: 'Rechtes Hauptfahrwerk'
+          },
+          position: {
+            root: 'wurzelnah',
+            middleSpan: 'Mitte der Spannweite',
+            tip: 'außen',
+            leadingEdge: 'Nasenkante',
+            trailingEdge: 'Endkante',
+            low: 'unten',
+            middleHeight: 'mittlere Höhe',
+            high: 'oben',
+            front: 'vorne',
+            middleLength: 'Mitte',
+            rear: 'hinten',
+            left: 'links',
+            right: 'rechts',
+            upper: 'oben',
+            lower: 'unten'
+          },
+          location: {
+            title: 'Stelle am Flugzeug',
+            optional: 'Optional: Wo ist der Mangel?',
+            mark: 'Stelle markieren',
+            change: 'Stelle ändern',
+            remove: 'Stelle entfernen',
+            pickHint: 'Tippe in der Zeichnung auf die Stelle des Mangels; wechsle die Ansicht für Unterseite und Seiten.',
+            none: 'Keine Stelle markiert.',
+            noSchema: 'Für dieses Flugzeug ist noch kein Schema angelegt.',
+            noSchemaAdmin: 'Lege beim Flugzeug ein Schema an, damit Mängel markiert werden können.',
+            approximate: 'Dieses Bauteil ist nicht mehr im Schema des Flugzeugs; die Stelle wird ungefähr gezeigt.',
+            notDrawn: 'Diese Stelle ist im aktuellen Schema nicht zu sehen.',
+            others: 'Graue Punkte: andere offene Mängel',
+            saved: 'Stelle gespeichert'
+          },
+          map: {
+            title: 'Schadenskarte',
+            list: 'Liste',
+            show: 'Karte',
+            description: 'Alle offenen Mängel dieses Flugzeugs mit markierter Stelle, gefärbt nach Priorität.',
+            allClassifications: 'Alle Klassifizierungen',
+            withoutClassification: 'Ohne Klassifizierung',
+            empty: 'Keine offenen Mängel mit markierter Stelle.',
+            withoutLocation: 'Kein offener Mangel ohne Stelle | 1 offener Mangel ohne Stelle | {count} offene Mängel ohne Stelle',
+            noSchema: 'Für dieses Flugzeug ist noch kein Schema angelegt.',
+            open: 'Schadenskarte'
+          }
         },
         visits: {
           running: 'Läuft',
@@ -1781,7 +1948,10 @@ export default defineI18nLocale(async locale => {
             MATERIAL_CHANGED: 'hat die Materialmenge geändert',
             MATERIAL_REMOVED: 'hat Material entfernt',
             PHOTO_ADDED: 'hat ein Foto hinzugefügt',
-            PHOTO_REMOVED: 'hat ein Foto entfernt'
+            PHOTO_REMOVED: 'hat ein Foto entfernt',
+            LOCATION_SET: 'hat die Stelle markiert',
+            LOCATION_CHANGED: 'hat die Stelle geändert',
+            LOCATION_REMOVED: 'hat die Stelle entfernt'
           }
         },
         defects: {

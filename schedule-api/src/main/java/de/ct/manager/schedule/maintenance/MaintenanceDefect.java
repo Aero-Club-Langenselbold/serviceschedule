@@ -10,6 +10,7 @@ import org.hibernate.annotations.OnDeleteAction;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -57,6 +58,10 @@ public class MaintenanceDefect extends AbstractTenantEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private MaintenanceDefectClassification classification;
+
+    /** Where it is on the schema of the aircraft, null without; kept when the schema changes. */
+    @Embedded
+    private DefectLocation location;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)

@@ -132,6 +132,16 @@ A defect may get one classification when it is reported or edited, e.g. **Lacksc
 
 The priority **Sehr niedrig** is gone: there are three priorities (Hoch, Normal, Niedrig), defects that had it became **Niedrig** (`V4.40`).
 
+## Damage map: where a defect is on the aircraft
+
+Every aircraft (kind **Flugzeug**, not vehicles or other equipment) can get a **Schema für Mängel** in its edit dialog (once saved, needs the defect book): a few properties – engine (none, retractable, FES, nose engine), tail (T, cross, conventional, V), wing position, span, seats, landing gear, winglets, flaps, airbrakes, struts – make a uniform drawing from above, below and both sides. Presets (single-seat glider, flapped, V-tail, two-seater, motor gliders, touring motor glider, low and high wing powered aircraft) and **Von anderem Flugzeug** fill the form, the preview shows the result at once. The schema belongs to the aircraft, not to its type, because e.g. winglets differ between aircraft of the same type. Maintenance and operations administrators set it (`PUT`/`DELETE /maintenance/aircraft/{id}/schema`, migration `V4.50`); changing the kind of the aircraft away from **Flugzeug** removes it.
+
+When a defect of such an aircraft is reported (defect book or checklist), its place can be marked on the drawing (optional; other open defects show as grey dots, the views can be zoomed). A defect has at most one place, shown in the detail as a drawing and in words (e.g. „Linker Flügel · Unten · nahe der Spitze“) and in the lists. Every member can mark, change or remove it later until sign-off (`PUT`/`DELETE /maintenance/defects/{id}/location`), every change is in the activity log. Places are stored relative to the part, so they stay on it when the schema changes; a part that no longer exists shows the place approximately and says so.
+
+Filtered to an aircraft with a schema, the defect book switches between **Liste** and **Karte**: the **Schadenskarte** shows every open defect with a place, coloured by priority, filterable by classification, with the number per view and of the open defects without place; a dot opens the defect. The checklist page links to it when an open defect has a place.
+
+Marking is optional for now. Making it mandatory later per classification is prepared but not built.
+
 ## Defects on the checklist page
 
 The checklist of a day shows the known open defects of its aircraft or equipment above the items (open or in progress, the highest priority first, each linked to the defect book), already before the checklist is started. **Mangel melden** is one button at the bottom of the page that stays in view while the list scrolls (together with **Abgeschlossen** and the approval). The dialog asks for the item the defect was noticed at, the item just checked as not OK is suggested; that item is then marked not OK. **Kein bestimmter Prüfpunkt** reports a defect of the aircraft that belongs to no item and leaves the checklist as it is.

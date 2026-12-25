@@ -39,6 +39,9 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String LOGBOOK = "{\"aircraftId\":\"%s\",\"date\":\"2026-01-01\",\"kind\":\"REPAIR\",\"summary\":\"x\",\"performerIds\":[\"%s\"]%s}";
     protected static final String TEMPLATE = "{\"title\":\"x\",\"level\":\"BEGINNER\",\"category\":\"AIRCRAFT\",\"documents\":[{\"url\":\"https://example.com/x\"}]}";
     protected static final String AIRCRAFT = "{\"category\":\"AIRCRAFT\",\"type\":\"LS 4\",\"registration\":\"D-9999\"}";
+    protected static final String SCHEMA = "{\"engine\":\"NONE\",\"tail\":\"T\",\"wingPosition\":\"MID\",\"wingSpan\":\"LONG\",\"seats\":\"SINGLE\","
+            + "\"landingGear\":\"CENTRAL\",\"winglets\":false,\"flaps\":false,\"airbrakes\":true,\"wingStruts\":false}";
+    protected static final String LOCATION = "{\"view\":\"TOP\",\"zone\":\"WING_LEFT\",\"u\":0.5,\"v\":0.2}";
     protected static final String SLOT = "{\"aircraftId\":\"%s\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-01-02\"}";
     protected static final String POLL = "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"version\":0}";
     protected static final String MOTION = "{\"title\":\"x\",\"version\":0,\"movers\":[]}";
@@ -187,6 +190,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("aircraft", id("maintenance_aircraft", tenantId));
         create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/photo", "photo");
         create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/manual", "pdf");
+        create(admin, "PUT", "maintenance/aircraft/" + ids.get("aircraft") + "/schema", SCHEMA);
         create(admin, "POST", "maintenance/inventory", ITEM.formatted("").replace("\"quantity\":1", "\"quantity\":50"));
         ids.put("item", id("maintenance_inventory_item", tenantId));
         create(admin, "PUT", "maintenance/inventory/" + ids.get("item") + "/photo", "photo");
@@ -203,6 +207,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/defects", DEFECT.formatted(""));
         String defect = id("maintenance_defect", tenantId);
         ids.put("defect", defect);
+        create(admin, "PUT", "maintenance/defects/" + defect + "/location", LOCATION);
         create(admin, "POST", "maintenance/defects/" + defect + "/comments", "{\"content\":\"x\"}");
         ids.put("defectComment", id("maintenance_defect_event", tenantId, "action = 'COMMENTED'"));
         create(admin, "POST", "maintenance/defects/" + defect + "/materials", MATERIAL.formatted(ids.get("item")));

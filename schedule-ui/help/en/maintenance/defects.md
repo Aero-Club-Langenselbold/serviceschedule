@@ -14,11 +14,24 @@ modules: DEFECTS
 2. Choose the aircraft or equipment. The winch and vehicles are included.
 3. Describe briefly what is wrong and where exactly. If it fits, choose a {{t:maintenance.classification.name}}, for example paint damage, unclear or pilot information. It presets the {{t:maintenance.priority.name}}; change it if needed.
 4. Take a photo: on phones and tablets {{t:photos.take}} opens the camera directly, {{t:photos.choose}} takes a picture that is already on the device.
-5. Save. The photos are uploaded afterwards.
+5. If the aircraft has a schema, mark the place under {{t:maintenance.schema.location.title}}: tap it in the drawing, switch the view for the underside and the sides, and use {{t:maintenance.schema.zoomIn}} to hit small parts more precisely. Grey dots are other open defects, so you see whether the place has already been reported. Marking is optional.
+6. Save. The photos are uploaded afterwards.
 
 > The entry does not replace talking to each other: if an aircraft is no longer airworthy, tell the person in charge at once.
 
 You can also report defects from a [checklist](help:operations/checklists#defect) and in the winch book.
+
+## Place on the aircraft {#location}
+
+On aircraft with a schema the defect shows its place in the drawing and in words, for example "Left wing · Bottom · near the tip". Every member can add or correct it until sign-off: {{t:maintenance.schema.location.mark}} or {{t:maintenance.schema.location.change}} opens the drawing, {{t:maintenance.schema.location.remove}} takes the mark away. Every change is listed in the activity.
+
+Maintenance and operations administrators create the schema with the [aircraft](help:maintenance/overview#schema). If it changes later, marked places are kept; if a part no longer exists, the place is shown approximately and says so.
+
+## Damage map {#map}
+
+When you filter by an aircraft with a schema, {{t:maintenance.schema.map.show}} switches from the list to the {{t:maintenance.schema.map.title}}: every open defect with a place at a glance, coloured by priority. The number on each view tells how many dots it holds; the map opens the view with the most. Filter by {{t:maintenance.classification.name}} if needed, for example paint damage only. Tapping a dot opens the defect. Below, the map tells how many open defects have no place yet.
+
+![The damage map](defect-map.png)
 
 ## Classifications {#classification}
 

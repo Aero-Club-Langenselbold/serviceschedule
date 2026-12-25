@@ -12,6 +12,9 @@ const ENGLISH: [string, string][] = [
   ['Vereinsfest – Flugbetrieb erst ab 14 Uhr', 'Club event – flying only from 2 p.m.'],
   ['Wie heißt dein Haustier?', 'What is the name of your pet?'],
   ['Riss in der Haube', 'Crack in the canopy'], ['Seil ausgefranst', 'Rope frayed'], ['Reifen platt', 'Flat tyre'],
+  ['Lackabplatzer Nasenkante', 'Paint chip on the leading edge'], ['Kratzer am Rumpf', 'Scratch on the fuselage'], ['Bremsklappe klemmt', 'Airbrake sticks'],
+  ['Riss im Höhenleitwerk', 'Crack in the stabilizer'], ['Gelcoat-Risse Unterseite', 'Gelcoat cracks underneath'], ['Hecksporn abgenutzt', 'Tail skid worn'],
+  ['Lackschäden', 'Paint damage'], ['Unklar', 'Unclear'],
   ['Motoröl', 'Engine oil'], ['Mehrzweckfett', 'All-purpose grease'], ['Seilfett', 'Rope grease'], ['Haubenpolitur', 'Canopy polish'],
   ['"Dosen"', '"cans"'], ['Regal', 'Shelf'], ['Keller', 'Basement'],
   ['Haube reinigen', 'Clean the canopy'], ['Reifendruck prüfen', 'Check the tyre pressure'], ['Ruder auf freien Lauf prüfen', 'Check the controls for free movement'],
@@ -67,6 +70,17 @@ function fill(state: MockApi['state']) {
   state.defects.forEach((defect: any) => {
     defect.assignees = defect.assignees.map(() => MARIA)
   })
+  // the damage map of the ASK 21: open defects marked on its drawing, only in its own picture (translated with the rest, see SHOTS)
+  const ask = { aircraftId: 'a1', aircraftLabel: 'D-1234 · ASK 21', description: null, status: 'OPEN', reportedBy: BEN, reportedAt: `${isoDay(-3)}T10:00:00Z`, doneBy: null, doneAt: null,
+    signedBy: null, signedAt: null, assignees: [], assignedToMe: false, commentCount: 0, task: null, editable: true, deletable: false, aircraftCategory: 'AIRCRAFT', locatable: true }
+  ;(state as any).damageMap = [
+    { ...ask, id: 'd5', title: 'Lackabplatzer Nasenkante', priority: 'LOW', classification: { id: 'dc1', name: 'Lackschäden' }, location: { view: 'TOP', zone: 'WING_RIGHT', u: 0.7, v: 0.05 } },
+    { ...ask, id: 'd6', title: 'Kratzer am Rumpf', priority: 'LOW', classification: { id: 'dc1', name: 'Lackschäden' }, location: { view: 'TOP', zone: 'FUSELAGE', u: 0.55, v: 0.5 } },
+    { ...ask, id: 'd7', title: 'Bremsklappe klemmt', priority: 'NORMAL', classification: null, location: { view: 'TOP', zone: 'AIRBRAKE_LEFT', u: 0.5, v: 0.5 } },
+    { ...ask, id: 'd8', title: 'Riss im Höhenleitwerk', priority: 'HIGH', classification: { id: 'dc2', name: 'Unklar' }, location: { view: 'TOP', zone: 'STABILIZER_LEFT', u: 0.6, v: 0.4 } },
+    { ...ask, id: 'd9', title: 'Gelcoat-Risse Unterseite', priority: 'LOW', classification: { id: 'dc1', name: 'Lackschäden' }, location: { view: 'BOTTOM', zone: 'WING_LEFT', u: 0.3, v: 0.6 } },
+    { ...ask, id: 'd10', title: 'Hecksporn abgenutzt', priority: 'NORMAL', classification: null, location: null }
+  ]
   Object.assign(state.inventory[0], { stocks: [{ location: 'Regal A', quantity: 6 }, { location: 'Keller', quantity: 4 }], minQuantity: 5 })
   Object.assign(state.inventory[3], { stocks: [{ location: 'Regal B', quantity: 3 }], minQuantity: 4, status: 'LOW' })
   state.checklistTemplates[0].items = ['Haube reinigen', 'Reifendruck prüfen', 'Ruder auf freien Lauf prüfen']

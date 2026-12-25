@@ -122,6 +122,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /maintenance/aircraft/{id}/manual", "pdf", "aircraft");
         path("PUT /maintenance/aircraft/{id}/manual/link", "{\"url\":\"https://example.com/x.pdf\"}", "aircraft");
         path("DELETE /maintenance/aircraft/{id}/manual", null, "aircraft");
+        path("PUT /maintenance/aircraft/{id}/schema", SCHEMA, "aircraft");
+        path("DELETE /maintenance/aircraft/{id}/schema", null, "aircraft");
         path("GET /maintenance/aircraft/{aircraftId}/tasks", null, "aircraft");
         path("POST /maintenance/aircraft/{aircraftId}/tasks", TASK.formatted(""), "aircraft");
         path("GET /maintenance/aircraft/{aircraftId}/defects", null, "aircraft");
@@ -145,6 +147,8 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /maintenance/defects/{id}", DEFECT.formatted(""), "defect");
         path("DELETE /maintenance/defects/{id}", null, "defect");
         path("PUT /maintenance/defects/{id}/status", "{\"status\":\"DONE\"}", "defect");
+        path("PUT /maintenance/defects/{id}/location", LOCATION, "defect");
+        path("DELETE /maintenance/defects/{id}/location", null, "defect");
         path("POST /maintenance/defects/{id}/comments", "{\"content\":\"x\"}", "defect");
         path("DELETE /maintenance/defects/{id}/comments/{commentId}", null, "defect", "defectComment");
         path("POST /maintenance/defects/{id}/sign", null, "defect");

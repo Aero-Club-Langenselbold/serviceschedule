@@ -14,11 +14,24 @@ modules: DEFECTS
 2. Wähle das Flugzeug oder Gerät. Auch die Winde und Fahrzeuge gehören dazu.
 3. Beschreibe kurz, was ist und wo genau. Wenn es passt, wähle eine {{t:maintenance.classification.name}}, zum Beispiel Lackschäden, Unklar oder Piloteninfos. Sie setzt die {{t:maintenance.priority.name}} vor; passe sie an, wenn es nötig ist.
 4. Mach ein Foto: Auf Handy und Tablet öffnet {{t:photos.take}} direkt die Kamera, {{t:photos.choose}} nimmt ein Bild, das schon auf dem Gerät ist.
-5. Speichere. Die Fotos werden danach hochgeladen.
+5. Hat das Flugzeug ein Schema, markiere unter {{t:maintenance.schema.location.title}} die Stelle: Tippe in der Zeichnung darauf, für Unterseite und Seiten wechselst du die Ansicht, mit {{t:maintenance.schema.zoomIn}} triffst du kleine Teile genauer. Graue Punkte sind andere offene Mängel, so siehst du, ob die Stelle schon gemeldet ist. Die Markierung ist freiwillig.
+6. Speichere. Die Fotos werden danach hochgeladen.
 
 > Der Eintrag ersetzt nicht das Gespräch: Ist ein Flugzeug nicht mehr flugklar, sag sofort der zuständigen Person Bescheid.
 
 Melden kannst du auch aus einer [Checkliste](help:operations/checklists#defect) heraus und im Windenbuch.
+
+## Stelle am Flugzeug {#location}
+
+Bei Flugzeugen mit Schema zeigt der Mangel seine Stelle in der Zeichnung und in Worten, zum Beispiel „Linker Flügel · Unten · nahe der Spitze“. Jedes Mitglied kann sie bis zur Abnahme nachtragen oder korrigieren: {{t:maintenance.schema.location.mark}} bzw. {{t:maintenance.schema.location.change}} öffnet die Zeichnung, {{t:maintenance.schema.location.remove}} nimmt die Markierung weg. Jede Änderung steht im Verlauf.
+
+Das Schema legen Wartungs- und Betriebsadmins beim [Flugzeug](help:maintenance/overview#schema) an. Ändert es sich später, bleiben markierte Stellen erhalten; gibt es ein Bauteil nicht mehr, wird die Stelle ungefähr gezeigt und so vermerkt.
+
+## Schadenskarte {#map}
+
+Filterst du nach einem Flugzeug mit Schema, schaltet {{t:maintenance.schema.map.show}} von der Liste auf die {{t:maintenance.schema.map.title}} um: alle offenen Mängel mit Stelle auf einen Blick, gefärbt nach Priorität. Die Zahl an jeder Ansicht sagt, wie viele Punkte dort stehen; die Karte öffnet die Ansicht mit den meisten. Filtere bei Bedarf nach {{t:maintenance.classification.name}}, etwa nur Lackschäden. Ein Tipp auf einen Punkt öffnet den Mangel. Darunter steht, wie viele offene Mängel noch keine Stelle haben.
+
+![Die Schadenskarte](defect-map.png)
 
 ## Klassifizierungen {#classification}
 
