@@ -93,6 +93,10 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
   incidentTypes: 'i-lucide-triangle-alert',
   texts: 'i-lucide-notebook-pen',
   roles: 'i-lucide-id-card',
+  directions: 'i-lucide-compass',
+  contacts: 'i-lucide-phone',
+  documents: 'i-lucide-file-text',
+  ropePositions: 'i-lucide-cable',
   voting: 'i-lucide-vote',
   eventData: 'i-lucide-shield'
 }
@@ -105,7 +109,7 @@ const sections = computed<SettingsSection[]>(() => {
     case 'winch':
       return ['links', 'ropes', 'incidentTypes', 'texts']
     case 'operations':
-      return ['roles']
+      return ['roles', 'directions', 'contacts', 'documents', 'ropePositions']
     case 'events':
       return ['voting', 'eventData']
     default:

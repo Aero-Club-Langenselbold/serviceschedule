@@ -3,13 +3,19 @@ package de.ct.manager.schedule.winch;
 import java.time.LocalDate;
 
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 /**
  * A rope of the winch. A retired rope ("ausgebucht") stays with its entries, but is no longer in use: it is not listed
@@ -37,6 +43,14 @@ public class WinchRope extends WinchOption {
 
     /** The day the rope was put into service, null for ropes created before this was recorded. */
     private LocalDate inServiceSince;
+
+    /** Where the rope lies while the positions do not follow the operating direction (V4.45); null: no position. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rope_position_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private WinchRopePosition ropePosition;
 
     public boolean isRetired() {
         return !IN_USE.equals(retirementKey);

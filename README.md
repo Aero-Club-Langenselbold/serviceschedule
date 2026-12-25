@@ -140,11 +140,11 @@ Maintenance administrators add a photo to an item of the inventory in its form (
 
 ## Defects in the logbook
 
-When a defect is set to done or rejected in the defect book, the logbook of its aircraft or equipment gets an entry linked to it (today, kind **Reparatur**, the title of the defect as summary, the comment of the closing, e.g. the reason of a rejection, as details, the member who closed it as performer), unless an entry already documents the defect (e.g. the one that reported it as done). Closing it again after reopening writes no second entry. It is an ordinary entry, editable and deletable like any other; without the module Logbuch nothing is written. New entries written by hand start without performer.
+When a defect is set to done or rejected in the defect book, the logbook of its aircraft or equipment gets an entry linked to it (today, kind **Reparatur**, the title of the defect as summary, the comment of the closing, e.g. the reason of a rejection, as details, the member who closed it as performer), unless an entry already documents the defect (e.g. the one that reported it as done). Closing it again after reopening writes no second entry. It is an ordinary entry, editable and deletable like any other. New entries written by hand start without performer.
 
 ## Changes and deletions in the logbook
 
-Some records of an aircraft or equipment leave an entry of the kind **Änderung** in its logbook when they change or go, so nothing disappears without a trace (written by the application, today, the member who did it as performer; read only for everybody, also administrators; without the module Logbuch nothing is written):
+Some records of an aircraft or equipment leave an entry of the kind **Änderung** in its logbook when they change or go, so nothing disappears without a trace (written by the application, today, the member who did it as performer; read only for everybody, also administrators):
 
 - a checklist of the operations (Betriebsbeginn/Betriebsende) changed (items removed or added, approval required) or deleted (its items),
 - the started checklist of today discarded because its checklist was deleted and created anew (its items with what was ticked),
@@ -152,6 +152,24 @@ Some records of an aircraft or equipment leave an entry of the kind **Änderung*
 - a maintenance task deleted (description, status, its checklist with what was done).
 
 Creating a checklist, a defect or a task writes nothing, nor do changes of defects and tasks (they have their own history). The filter **Änderung** of the logbook shows only these entries; the statistics do not count them. Deleting the aircraft still deletes its whole logbook.
+
+## The logbook
+
+The logbook is no module of its own: every club that uses the maintenance, the defect book, the checklists or the winch book has it, and the winch book, the defect book and the records of changes always write into it. Clubs without any of these see no logbook.
+
+Entries no longer need an aircraft or equipment. Members write incidents without equipment by hand (kind **Vorfall**, e.g. a near collision on the taxiway); repairs and maintenance still name their equipment, and defects and material can only be linked to an entry with equipment. The filter **Ohne Gerät** shows the entries without equipment.
+
+## Flight directors, flight instructors and the operations settings
+
+Operations administrators set up the operations under **Einstellungen › Betrieb**:
+
+- **Rollen**: the services that make a member a flight director ("Betriebsleiter", e.g. the services Betriebsleiter and Flugleiter) or a flight instructor ("Fluglehrer"), like the service of the winch drivers. The import from Vereinsflieger gives the services named like the functions, so add the services before importing. Flight instructors approve and reopen checklists, read the checklist archive and get the notification of a submitted checklist; flight directors run the flight operations. Operations administrators may do both.
+- **Richtungen und Sektoren**: the operating directions (e.g. 25 and 07) and the sectors the flight director chooses from.
+- **Kontakte**: phone numbers and emergency numbers, shown to flight directors and operations administrators only.
+- **Dokumente**: manuals and how-tos (PDF, Word, ODT, text, PNG, JPEG, up to 50 MB) the flight directors download; they are part of the data export (`files/operations/`).
+- **Seilpositionen**: where the ropes lie at the winch (e.g. links, rechts) and which rope lies where, for every direction when the positions change with it. A rope keeps its name ("Stoffseil") and is shown as "Seil links (Stoffseil)"; a retired rope hands its positions to the rope that takes its place.
+
+Renaming or removing a direction, sector or position changes nothing that was already recorded.
 
 ## Using the bug list
 

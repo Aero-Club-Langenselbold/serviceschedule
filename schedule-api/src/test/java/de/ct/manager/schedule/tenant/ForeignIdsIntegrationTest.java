@@ -175,6 +175,9 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("DELETE /maintenance/logbook/photos/{id}", null, "logbookPhoto");
 
         path("POST /maintenance/winch/settings/ropes/{id}/retire", "{}", "rope");
+        path("PUT /operations/settings/documents/{id}", "{\"title\":\"x\"}", "document");
+        path("DELETE /operations/settings/documents/{id}", null, "document");
+        path("GET /operations/documents/{id}", null, "document");
         path("PUT /maintenance/winch/settings/ropes/{id}/launch-total", "{\"launchTotal\":1}", "rope");
         path("PUT /maintenance/winch/settings/incident-types/{id}/questions", "{\"questions\":[]}", "incidentType");
         path("PUT /maintenance/winch/settings/incident-types/{id}/materials", "{\"itemIds\":[]}", "incidentType");
@@ -276,6 +279,16 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "maintenance/winch/settings/winch-driver-service", "{\"serviceId\":\">service<\"}" },
             new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[\">service<\"],\"flightInstructorServiceIds\":[]}" },
             new String[] { "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[],\"flightInstructorServiceIds\":[\">service<\"]}" },
+            new String[] { "PUT", "operations/settings/directions", "{\"directions\":[{\"id\":\">direction<\",\"name\":\"x\"}]}" },
+            new String[] { "PUT", "operations/settings/sectors", "{\"sectors\":[{\"id\":\">sector<\",\"name\":\"x\"}]}" },
+            new String[] { "PUT", "operations/settings/contacts", "{\"contacts\":[{\"id\":\">contact<\",\"kind\":\"CONTACT\",\"name\":\"x\"}]}" },
+            new String[] { "PUT", "operations/settings/rope-positions", "{\"positions\":[{\"id\":\">ropePosition<\",\"name\":\"x\"}]}" },
+            new String[] { "PUT", "operations/settings/documents/order", "{\"ids\":[\">document<\"]}" },
+            new String[] { "PUT", "operations/settings/rope-assignment", "{\"followDirection\":false,\"fixed\":[{\"ropeId\":\">rope<\"}],\"directions\":[]}" },
+            new String[] { "PUT", "operations/settings/rope-assignment", "{\"followDirection\":false,\"fixed\":[{\"ropeId\":\"<rope>\",\"positionId\":\">ropePosition<\"}],\"directions\":[]}" },
+            new String[] { "PUT", "operations/settings/rope-assignment", "{\"followDirection\":false,\"fixed\":[],\"directions\":[{\"directionId\":\">direction<\",\"ropes\":[]}]}" },
+            new String[] { "PUT", "operations/settings/rope-assignment", "{\"followDirection\":false,\"fixed\":[],\"directions\":[{\"directionId\":\"<direction>\",\"ropes\":[{\"ropeId\":\">rope<\"}]}]}" },
+            new String[] { "PUT", "operations/settings/rope-assignment", "{\"followDirection\":false,\"fixed\":[],\"directions\":[{\"directionId\":\"<direction>\",\"ropes\":[{\"ropeId\":\"<rope>\",\"positionId\":\">ropePosition<\"}]}]}" },
             new String[] { "PUT", "maintenance/winch/settings/ropes/order", "{\"ids\":[\">rope<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/materials", "{\"itemIds\":[\">item<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/questions",

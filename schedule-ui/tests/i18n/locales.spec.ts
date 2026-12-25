@@ -23,7 +23,7 @@ const load = async (locale: unknown) => flatten(await (locale as (code: string) 
  * forgotten (e.g. 'Antwort auf Sicherheitsfrage').
  */
 const SAME_IN_BOTH = new Set([
-  'events.polls.duration.minutes', 'events.polls.result.percent', 'maintenance.media.manualLinkPlaceholder', 'maintenance.media.uploaded', 'events.motions.form.name', 'events.motions.form.url', 'app.name', 'app.shortName',
+  'settings.operations.contactName', 'settings.operations.position', 'events.polls.duration.minutes', 'events.polls.result.percent', 'maintenance.media.manualLinkPlaceholder', 'maintenance.media.uploaded', 'events.motions.form.name', 'events.motions.form.url', 'app.name', 'app.shortName',
   'general.april', 'general.august', 'general.september', 'general.november',
   'login.modes.kiosk', 'kiosk.title', 'kiosk.badge', 'nav.about', 'settings.club.name', 'settings.club.logo', 'settings.club.colors.orange', 'settings.club.colors.cyan', 'settings.club.colors.indigo', 'settings.club.colors.fuchsia', 'settings.club.colors.pink', 'maintenance.taskCategories.colors.ORANGE', 'maintenance.taskCategories.colors.CYAN', 'maintenance.taskCategories.colors.INDIGO', 'maintenance.taskCategories.colors.FUCHSIA', 'maintenance.taskCategories.colors.PINK', 'winch.settings.logbookTexts.optional', 'winch.retire.optional', 'maintenance.inventory.supplierWebsite', 'maintenance.logbook.changes.fields.status',
   // only placeholders: the stock found and the difference

@@ -41,6 +41,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.operations.OperationsDirectionRopeRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
@@ -102,6 +103,7 @@ public class WinchBookService {
     public static final int MAX_PHOTO_BYTES = PhotoUpload.MAX_BYTES;
 
     private final WinchRopeRepository ropeRepository;
+    private final OperationsDirectionRopeRepository directionRopeRepository;
     private final WinchIncidentTypeRepository typeRepository;
     private final WinchDayRepository dayRepository;
     private final WinchRopeDayRepository ropeDayRepository;
@@ -133,7 +135,8 @@ public class WinchBookService {
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository,
-            ModuleAccess modules) {
+            ModuleAccess modules, OperationsDirectionRopeRepository directionRopeRepository) {
+        this.directionRopeRepository = directionRopeRepository;
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -401,7 +404,10 @@ public class WinchBookService {
         WinchRope successor = newRope();
         successor.setName(rope.getName());
         successor.setPosition(rope.getPosition());
+        // it lies where the retired rope lay
+        successor.setRopePosition(rope.getRopePosition());
         ropeRepository.saveAndFlush(successor);
+        directionRopeRepository.handOver(rope, successor);
         retirement.setSuccessor(successor);
         retirementRepository.saveAndFlush(retirement);
         logbook.retired(retirement, retirement.getRetiredBy());

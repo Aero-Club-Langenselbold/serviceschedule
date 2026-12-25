@@ -36,6 +36,21 @@ const defectEvents = (defect: { id: string, reportedBy: unknown, reportedAt: str
 ]
 
 // Operations checklists: D-1234 has both checklists, the start of today is in progress; D-5678 has none.
+/** The operations settings: two directions, a sector, an emergency number, a document and two ropes in two positions. */
+const operationsSettings = () => ({
+    ropePositionsFollowDirection: true,
+    directions: [
+        { id: 'dir-25', name: '25', ropes: [{ ropeId: 'r1', positionId: 'pos-l' }, { ropeId: 'r2', positionId: 'pos-r' }] },
+        { id: 'dir-07', name: '07', ropes: [{ ropeId: 'r2', positionId: 'pos-l' }, { ropeId: 'r1', positionId: 'pos-r' }] }
+    ],
+    sectors: [{ id: 'sec-n', name: 'Sektor Nord', description: 'bis FL 75' }],
+    contacts: [{ id: 'con-1', kind: 'EMERGENCY', name: 'Rettungsdienst', phone: '112', note: null }],
+    documents: [{ id: 'doc-1', title: 'Betriebshandbuch', fileName: 'handbuch.pdf', contentType: 'application/pdf', sizeBytes: 2048,
+        uploadedBy: { id: 'u1', name: 'Albers, Anna' }, uploadedAt: '2026-11-20T09:00:00Z' }],
+    ropePositions: [{ id: 'pos-l', name: 'links' }, { id: 'pos-r', name: 'rechts' }],
+    ropes: [{ id: 'r1', name: 'Stoffseil', positionId: 'pos-l' }, { id: 'r2', name: 'Stahlseil', positionId: 'pos-r' }]
+})
+
 const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknown[]) => {
     const baseItems = [
         { id: 'ci1', position: 0, text: 'Haube reinigen', result: 'OK', comment: null, checkedBy: { id: 'u1', name: 'Albers, Anna' }, checkedAt: '2026-11-27T08:00:00Z', defect: null },
@@ -1157,6 +1172,8 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/operations/settings/roles') {
             const services = [{ id: 's-bl', name: 'Betriebsleiter' }, { id: 's-fl', name: 'Fluglehrer' }]
             return { data: { value: { flightDirectorServices: [services[0]], flightInstructorServices: [services[1]], services } }, error: {} }
+        } else if (url === '/operations/settings' || url.startsWith('/operations/settings/')) {
+            return { data: { value: operationsSettings() }, error: {} }
         } else if (url === '/operations/access') {
             // no role from services unless a test sets globalThis.__operationsAccess (rights count in the store anyway)
             return { data: { value: (globalThis as any).__operationsAccess ?? { flightOperations: false, checklistApproval: false, settings: false } }, error: {} }

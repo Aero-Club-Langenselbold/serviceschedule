@@ -74,11 +74,12 @@ public class ClubExport {
             new FileTable("club_event_motion_file", "club_event_motion", "motion_id", "files/events/"),
             new FileTable("maintenance_aircraft_file_content", "maintenance_aircraft_file", "file_id", "files/aircraft/"),
             new FileTable("maintenance_defect_photo_content", "maintenance_defect_photo", "photo_id", "files/defects/"),
-            new FileTable("maintenance_inventory_photo_content", "maintenance_inventory_photo", "photo_id", "files/inventory/"));
+            new FileTable("maintenance_inventory_photo_content", "maintenance_inventory_photo", "photo_id", "files/inventory/"),
+            new FileTable("operations_document_content", "operations_document", "document_id", "files/operations/"));
 
     /** Columns with files: they never get into the JSON. */
     static final Set<String> FILE_COLUMNS = Set.of("winch_photo_content.data", "maintenance_logbook_photo_content.data", "club_event_motion_file.data",
-            "maintenance_aircraft_file_content.data", "maintenance_defect_photo_content.data",
+            "maintenance_aircraft_file_content.data", "maintenance_defect_photo_content.data", "operations_document_content.data",
             // the small version of an inventory photo is made from the photo, only the photo is exported
             "maintenance_inventory_photo_content.data", "maintenance_inventory_photo_content.thumbnail",
             "tenant_branding.logo", "tenant_branding.favicon");

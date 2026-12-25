@@ -134,3 +134,23 @@ INSERT INTO maintenance_inventory_photo_content (id, version, photo_id, data, th
 
 -- V4.40: a defect with one of the classifications every club got
 UPDATE maintenance_defect SET classification_id = (SELECT id FROM maintenance_defect_classification WHERE name = 'Unklar') WHERE id = 'd-1';
+
+-- V4.42: an incident without equipment
+INSERT INTO maintenance_logbook_entry (id, version, entry_date, kind, summary, created_by_id, created_at) VALUES
+    ('log-incident', 0, '2026-05-01', 'INCIDENT', 'Fast-Zusammenstoß am Rollweg', 'u-member', now());
+
+-- V4.43: the service that makes flight directors
+INSERT INTO service (id, version, servicename, add_at_import) VALUES ('srv-director', 0, 'Betriebsleiter', false);
+INSERT INTO operations_role_service (id, version, role, service_id) VALUES ('ors-1', 0, 'FLIGHT_DIRECTOR', 'srv-director');
+
+-- V4.45: directions, sectors, contacts, a document and where the ropes lie
+INSERT INTO operations_direction (id, version, name, position) VALUES ('dir-25', 0, '25', 0), ('dir-07', 0, '07', 1);
+INSERT INTO operations_sector (id, version, name, description, position) VALUES ('sec-n', 0, 'Nord', 'bis FL 75', 0);
+INSERT INTO operations_contact (id, version, kind, name, phone, note, position) VALUES ('con-1', 0, 'EMERGENCY', 'Rettungsdienst', '112', NULL, 0);
+INSERT INTO operations_document (id, version, title, file_name, content_type, size_bytes, position, uploaded_by_id, uploaded_at) VALUES
+    ('odoc-1', 0, 'Betriebshandbuch', 'handbuch.pdf', 'application/pdf', 4, 0, 'u-admin', now());
+INSERT INTO operations_document_content (id, version, document_id, data) VALUES ('odoc-1-c', 0, 'odoc-1', '\x25504446');
+INSERT INTO winch_rope (id, version, name, position, active, retirement_key) VALUES ('rope-fabric', 0, 'Stoffseil', 1, true, '');
+INSERT INTO winch_rope_position (id, version, name, position) VALUES ('rpos-l', 0, 'links', 0), ('rpos-r', 0, 'rechts', 1);
+UPDATE winch_rope SET rope_position_id = 'rpos-l' WHERE id = 'rope-fabric';
+INSERT INTO operations_direction_rope (id, version, direction_id, rope_id, rope_position_id) VALUES ('odr-1', 0, 'dir-07', 'rope-fabric', 'rpos-r');

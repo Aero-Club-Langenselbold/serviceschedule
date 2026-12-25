@@ -1,6 +1,6 @@
 ---
 title: Setting up the operations
-summary: Who is a flight director and who is a flight instructor.
+summary: Flight directors and instructors, operating directions, sectors, contacts, documents and rope positions.
 section: operations
 order: 6
 audience: operations
@@ -18,3 +18,29 @@ Like the winch drivers, flight directors and flight instructors are members with
 The [import from Vereinsflieger](help:members/import) gives every member the services named like their functions. So add the services before the import. Whoever loses the service loses the role too.
 
 > Operations administrators may always do everything flight directors and flight instructors may do.
+
+## Operating directions {#directions}
+
+Under {{t:settings.sections.directions}} you add the {{t:settings.operations.directions}}, e.g. "25" and "07". The flight director chooses the direction of the day from them. The arrows change the order, {{t:common.save}} saves the whole list.
+
+## Sectors {#sectors}
+
+Below are the {{t:settings.operations.sectors}}. Only these sectors can be entered as released in the flight operations. A description helps to choose the right one.
+
+> What the flight operations recorded keeps its names. Renaming or removing a direction or a sector changes no record.
+
+## Contacts and emergency numbers {#contacts}
+
+Under {{t:settings.sections.contacts}} you enter phone numbers, e.g. the ambulance or air traffic control. For every row choose whether it is an {{t:settings.operations.contactKinds.EMERGENCY}} or a {{t:settings.operations.contactKinds.CONTACT}}. Only flight directors and operations administrators see them in the flight operations, emergency numbers first.
+
+## Documents {#documents}
+
+Under {{t:settings.sections.documents}} you upload manuals and how-tos: PDF, Word, ODT, text, PNG or JPEG up to 50 MB. Give every document a title. Flight directors download them in the flight operations. You can change title and order later.
+
+## Rope positions {#ropes}
+
+A rope always keeps its name, e.g. "fabric rope". Under {{t:settings.sections.ropePositions}} you add where the ropes can lie at the winch, e.g. "left" and "right". Below you assign every rope its position. It is then shown as e.g. "Rope left (fabric rope)".
+
+If the ropes lie differently depending on the operating direction, switch on {{t:settings.operations.followDirection}} and assign the ropes for every direction. Only one rope lies in a position.
+
+> When you retire a rope, the new rope takes over its positions.

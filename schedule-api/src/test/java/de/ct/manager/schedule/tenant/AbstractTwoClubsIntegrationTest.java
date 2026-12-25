@@ -243,6 +243,18 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "POST", "operations/aircraft/" + ids.get("aircraft") + "/checklists/START/today", null);
         ids.put("checklist", id("operations_checklist", tenantId));
         ids.put("checklistItem", id("operations_checklist_item", tenantId));
+        create(admin, "PUT", "operations/settings/directions", "{\"directions\":[{\"name\":\"25\"}]}");
+        ids.put("direction", id("operations_direction", tenantId));
+        create(admin, "PUT", "operations/settings/sectors", "{\"sectors\":[{\"name\":\"Sektor " + p + "\"}]}");
+        ids.put("sector", id("operations_sector", tenantId));
+        create(admin, "PUT", "operations/settings/contacts", "{\"contacts\":[{\"kind\":\"EMERGENCY\",\"name\":\"Notruf\",\"phone\":\"112\"}]}");
+        ids.put("contact", id("operations_contact", tenantId));
+        create(admin, "PUT", "operations/settings/rope-positions", "{\"positions\":[{\"name\":\"links\"}]}");
+        ids.put("ropePosition", id("winch_rope_position", tenantId));
+        create(admin, "PUT", "operations/settings/rope-assignment", "{\"followDirection\":true,\"fixed\":[],\"directions\":[{\"directionId\":\"" + ids.get("direction")
+                + "\",\"ropes\":[{\"ropeId\":\"" + ids.get("rope") + "\",\"positionId\":\"" + ids.get("ropePosition") + "\"}]}]}");
+        create(admin, "POST", "operations/settings/documents", "document");
+        ids.put("document", id("operations_document", tenantId));
         return ids;
     }
 
@@ -261,8 +273,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
 
     protected ResponseEntity<String> send(HttpHeaders admin, String method, String path, String body) {
         HttpEntity<?> entity = new HttpEntity<>(body, admin);
-        if ("photo".equals(body) || "pdf".equals(body)) {
-            boolean pdf = "pdf".equals(body);
+        if ("photo".equals(body) || "pdf".equals(body) || "document".equals(body)) {
+            boolean pdf = !"photo".equals(body);
             HttpHeaders headers = new HttpHeaders();
             headers.addAll(admin);
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
@@ -275,6 +287,9 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
                     return pdf ? "manual.pdf" : "photo.jpg";
                 }
             }, part));
+            if ("document".equals(body)) {
+                form.add("title", "Handbuch");
+            }
             entity = new HttpEntity<>(form, headers);
         }
         return restTemplate.exchange(createURLWithPort(path), HttpMethod.valueOf(method), entity, String.class);
