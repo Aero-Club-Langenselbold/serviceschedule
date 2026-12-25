@@ -111,11 +111,14 @@ const menu = computed(() => {
     ...(uses('MAINTENANCE') && canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])
   ])
   // Every signed in user fills in the start/end of operations checklists; winch drivers and winch book administrators
-  // write the winch book; operations administrators search the archive. The winch book is set up in a tab of the settings.
+  // write the winch book; flight directors run the flight operations; flight instructors and operations administrators
+  // search the archive. The winch book is set up in a tab of the settings.
   addMenu(t('nav.operations.menu'), 'i-lucide-clipboard-check', [
     ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' }] : []),
     ...(canApproveChecklists.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
     ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
+    // flight directors and operations administrators run the flight operations; the minutes are linked from the logbook
+    ...(canRunFlightOperations.value ? [{ label: t('nav.operations.flight'), icon: 'i-lucide-plane', to: '/operations/flight' }] : []),
     // operations administrators do not necessarily see the members menu, so the training is listed here too
     ...(canManageWinchTraining.value && !canManageMembers.value
       ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]

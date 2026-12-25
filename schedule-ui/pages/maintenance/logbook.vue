@@ -62,6 +62,7 @@
 <script lang="ts" setup>
 import type { Aircraft, LogbookEntry, LogbookKind } from '~/types/maintenance'
 import type { Page } from '~/types/page'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
 definePageMeta({
   help: 'maintenance/logbook',
@@ -71,7 +72,7 @@ definePageMeta({
 
 const ALL = 'ALL'
 type KindFilter = LogbookKind | typeof ALL
-const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR', 'INCIDENT', 'WINCH_BOOK', 'CHANGE']
+const KIND_FILTERS: KindFilter[] = [ALL, 'MAINTENANCE', 'REPAIR', 'INCIDENT', 'WINCH_BOOK', 'FLIGHT_OPS', 'CHANGE']
 const ALL_AIRCRAFT = 'all'
 const PAGE_SIZE = 20
 

@@ -289,6 +289,7 @@ export default defineI18nLocale(async locale => {
         },
         hints: {
           checklists: 'Tick off the start and end of operations',
+          flight: 'Direction and sector releases',
           maintenance: 'Aircraft, equipment and maintenance tasks',
           defects: 'Report and work on defects',
           schedule: 'See the workshop periods',
@@ -372,7 +373,8 @@ export default defineI18nLocale(async locale => {
           checklists: 'Checklists',
           archive: 'Checklist archive',
           winch: 'Winch book',
-          training: 'Winch training'
+          training: 'Winch training',
+          flight: 'Flight operations'
         },
         events: 'Events',
         alarms: {
@@ -1810,7 +1812,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Aircraft/equipment',
           allKinds: 'All',
           kind: 'Kind',
-          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance', WINCH_BOOK: 'Winch book', CHANGE: 'Change', INCIDENT: 'Incident' },
+          kinds: { REPAIR: 'Repair', MAINTENANCE: 'Maintenance', WINCH_BOOK: 'Winch book', CHANGE: 'Change', INCIDENT: 'Incident', FLIGHT_OPS: 'Flight operations' },
           date: 'Date',
           futureDate: 'Entries cannot be dated in the future.',
           summary: 'What was done?',
@@ -1850,6 +1852,9 @@ export default defineI18nLocale(async locale => {
           incompatibleMaterial: 'Mismatched material',
           incompatibleMaterialHint: 'An incident used material that does not work together (different compound materials). Please check.',
           openWinchDay: 'Open in the winch book',
+          flightOpsTitle: 'Flight operations · {directions}',
+          flightOpsHint: 'This entry comes from the flight operations and grows with every event there; nothing in it is changed or deleted.',
+          openFlightOps: 'Open in the flight operations',
           document: 'Document in logbook',
           changes: {
             hint: 'The application wrote this entry when something of this equipment was changed or deleted. It cannot be changed.',
@@ -2099,6 +2104,99 @@ export default defineI18nLocale(async locale => {
           saveError: 'The totals could not be saved.'
         }
       },
+      flightOps: {
+        title: 'Flight operations',
+        loadError: 'The flight operations could not be loaded.',
+        saveError: 'Saving failed.',
+        conflict: 'The flight operations were changed meanwhile. The page now shows the current state.',
+        noDay: 'There were no flight operations on this day.',
+        notRunning: 'There are no flight operations today.',
+        toToday: 'Today',
+        none: '–',
+        protocol: 'Minutes (PDF)',
+        protocolError: 'The minutes could not be loaded.',
+        fileName: 'flight-operations',
+        contacts: 'Contacts and emergency numbers',
+        documents: 'Documents',
+        rope: 'Rope {position} ({name})',
+        time: 'Time',
+        timeHint: 'Leave empty for now. Only today and not in the future.',
+        recordedBy: 'Entered by {name} at {time}',
+        recordedAutomatically: 'Entered automatically at {time}',
+        status: { running: 'Running', ended: 'Ended', notStarted: 'Not started' },
+        start: {
+          title: 'Start flight operations',
+          hint: 'You take over as flight director. You can also set the direction later.',
+          again: 'Today\'s flight operations were ended. You can start them again, the entries so far stay.',
+          button: 'Start flight operations'
+        },
+        director: {
+          label: 'Flight director',
+          you: 'You are the flight director.',
+          takeOver: 'Take over as flight director'
+        },
+        direction: {
+          label: 'Direction',
+          set: 'Change to {direction}',
+          later: 'Set later'
+        },
+        release: {
+          open: 'Sector releases',
+          none: 'No sectors released.',
+          add: 'Enter a release',
+          title: 'Enter a sector release',
+          sector: 'Sector',
+          lower: 'Lower limit',
+          upper: 'Upper limit',
+          unit: 'Unit',
+          contact: 'Granted by',
+          contactHint: 'Name of the contact person, e.g. the air traffic controller',
+          save: 'Enter release',
+          since: 'Since {time}, granted by {contact}',
+          noSectors: 'No sectors are set up. Operations administrators add them in the operations settings.',
+          incomplete: 'Please give the sector, the upper limit and the contact person.',
+          tooHigh: 'The altitude is out of range (up to 60000 ft or FL 600).',
+          upsideDown: 'The lower limit has to be below the upper limit.'
+        },
+        withdraw: {
+          button: 'Withdraw',
+          title: 'Withdraw the release of {sector}',
+          contact: 'Withdrawn by',
+          save: 'Enter withdrawal'
+        },
+        end: {
+          button: 'End operations',
+          confirm: 'End today\'s flight operations?',
+          confirmWithReleases: 'End flight operations? The open release is entered as withdrawn. | End flight operations? The {n} open releases are entered as withdrawn.'
+        },
+        correction: {
+          button: 'Correct',
+          title: 'Correct entry {number}',
+          void: 'Take the entry back',
+          voidHint: 'The entry then counts as not having happened; it stays visible in the minutes.',
+          reason: 'Reason',
+          reasonHint: 'Why is it corrected? It is printed in the minutes.',
+          reasonShown: 'Reason: {reason}',
+          save: 'Enter correction',
+          correctedBy: 'Corrected by entry {number}',
+          voidedBy: 'Taken back by entry {number}'
+        },
+        altitude: { ground: 'GND', FL: 'FL {value}', FT_MSL: '{value} ft MSL' },
+        units: { FL: 'FL', FT_MSL: 'ft MSL' },
+        events: {
+          title: 'Course of the day',
+          STARTED: 'Flight operations started',
+          DIRECTOR_TAKEN_OVER: 'Took over as flight director: {name}',
+          DIRECTION_SET: 'Direction {direction}',
+          SECTOR_GRANTED: 'Sector {sector} released, {lower} – {upper}, granted by {contact}',
+          SECTOR_WITHDRAWN: 'Release of sector {sector} withdrawn by {contact}',
+          SECTOR_WITHDRAWN_AUTOMATIC: 'Release of sector {sector} withdrawn with the end of operations',
+          CORRECTED: 'Correction of entry {number}:',
+          VOIDED: 'Entry {number} taken back',
+          ENDED: 'Flight operations ended',
+          AUTO_ENDED: 'Flight operations ended automatically at the end of the day'
+        }
+      },
       winch: {
         title: 'Winch book',
         description: '',
@@ -2156,6 +2254,8 @@ export default defineI18nLocale(async locale => {
         noRopeEntries: 'Nothing was recorded for any rope on this day.',
         addIncident: 'Record an incident',
         incidentTitle: 'Record {type} on {rope}',
+        ropeAt: 'Rope {position} ({name})',
+        incidentPosition: 'Rope was {position}',
         incidentHint: 'Recorded with today\'s date, the current time and you as winch driver.',
         comment: 'Comment (optional)',
         commentPlaceholder: 'e.g. location, cause',

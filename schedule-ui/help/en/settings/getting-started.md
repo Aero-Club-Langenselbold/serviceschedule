@@ -68,6 +68,8 @@ Describe recurring work as [templates](help:maintenance/templates#create), sort 
 
 Enter the [items to check](help:operations/checklist-admin#template) at the start and end of operations for each aircraft or device and put up the [QR code](help:operations/checklist-admin#qr). Somebody needs the right {{t:users.permissionNames.PERMISSION_OPERATIONS_MANAGE}} to approve checklists.
 
+For the [flight operations](help:operations/flight-operations) choose the services of the [flight directors and flight instructors](help:operations/operations-settings#roles) under [{{t:nav.settings}}](/settings), tab {{t:settings.tabs.operations}} (flight instructors also approve checklists), and add directions and sectors. Create the services before the import.
+
 ### {{t:settings.club.moduleNames.WINCH}} {#winch}
 
 Under [{{t:nav.settings}}](/settings), tab {{t:settings.tabs.winch}}:

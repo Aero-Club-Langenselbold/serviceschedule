@@ -51,6 +51,32 @@ const operationsSettings = () => ({
     ropes: [{ id: 'r1', name: 'Stoffseil', positionId: 'pos-l' }, { id: 'r2', name: 'Stahlseil', positionId: 'pos-r' }]
 })
 
+// The flight operations of today: running with a release; globalThis.__flightOps replaces the day (operable/isDirector
+// e.g.), globalThis.__flightOpsStatus is the status of a refused change.
+const flightOpsDay = (overrides: Record<string, unknown> = {}) => ({
+    date: dayFromToday(0), today: true, exists: true, running: true,
+    director: { id: 'u1', name: 'Albers, Anna' }, direction: '25', directionId: 'dir-25',
+    openReleases: [{ grantId: 'fe3', sectorId: 'sec-n', sector: 'Sektor Nord', lower: null, upper: { value: 75, unit: 'FL' }, contact: 'Langen Radar', since: '2026-11-27T09:10:00Z' }],
+    events: [
+        { id: 'fe0', seq: 0, type: 'STARTED', occurredAt: '2026-11-27T09:00:00Z', recordedAt: '2026-11-27T09:00:00Z', recordedBy: 'Albers, Anna', director: null, direction: null, sector: null,
+          lower: null, upper: null, contact: null, refersToId: null, voided: false, automatic: false, comment: null, correctedById: null },
+        { id: 'fe1', seq: 1, type: 'DIRECTOR_TAKEN_OVER', occurredAt: '2026-11-27T09:00:00Z', recordedAt: '2026-11-27T09:00:00Z', recordedBy: 'Albers, Anna', director: 'Albers, Anna', direction: null, sector: null,
+          lower: null, upper: null, contact: null, refersToId: null, voided: false, automatic: false, comment: null, correctedById: null },
+        { id: 'fe2', seq: 2, type: 'DIRECTION_SET', occurredAt: '2026-11-27T09:00:00Z', recordedAt: '2026-11-27T09:00:00Z', recordedBy: 'Albers, Anna', director: null, direction: '25', sector: null,
+          lower: null, upper: null, contact: null, refersToId: null, voided: false, automatic: false, comment: null, correctedById: null },
+        { id: 'fe3', seq: 3, type: 'SECTOR_GRANTED', occurredAt: '2026-11-27T09:10:00Z', recordedAt: '2026-11-27T09:11:00Z', recordedBy: 'Albers, Anna', director: null, direction: null, sector: 'Sektor Nord',
+          lower: null, upper: { value: 75, unit: 'FL' }, contact: 'Langen Radar', refersToId: null, voided: false, automatic: false, comment: null, correctedById: null }
+    ],
+    ropes: [{ ropeId: 'r1', name: 'Stoffseil', position: 'links' }, { ropeId: 'r2', name: 'Stahlseil', position: 'rechts' }],
+    operable: true, isDirector: true, correctable: true,
+    directions: [{ id: 'dir-25', name: '25' }, { id: 'dir-07', name: '07' }],
+    sectors: [{ id: 'sec-n', name: 'Sektor Nord' }, { id: 'sec-s', name: 'Sektor Süd' }],
+    contacts: operationsSettings().contacts,
+    documents: operationsSettings().documents,
+    ...overrides,
+    ...((globalThis as any).__flightOps ?? {})
+})
+
 const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknown[]) => {
     const baseItems = [
         { id: 'ci1', position: 0, text: 'Haube reinigen', result: 'OK', comment: null, checkedBy: { id: 'u1', name: 'Albers, Anna' }, checkedAt: '2026-11-27T08:00:00Z', defect: null },
@@ -1169,6 +1195,17 @@ mockNuxtImport('useAPI', () => {
         } else if (url.startsWith('/operations/checklists?')) {
             const past = { ...checklistDetail().checklist, id: 'c0', date: '2026-11-20', status: 'APPROVED', checkedCount: 2, notOkCount: 1 }
             return { data: { value: { content: [checklistDetail().checklist, past], totalElements: 2 } }, error: {} }
+        } else if (url.startsWith('/operations/flight/') && url.includes('/protocol')) {
+            return { data: { value: new Blob(['%PDF-'], { type: 'application/pdf' }) }, error: {} }
+        } else if (url.startsWith('/operations/flight/')) {
+            const status = (globalThis as any).__flightOpsStatus
+            if (status && options.method === 'POST') {
+                return { data: {}, error: { value: Object.assign(new Error('refused'), { statusCode: status }) } }
+            }
+            if (url.startsWith('/operations/flight/days/') && !url.startsWith(`/operations/flight/days/${dayFromToday(0)}`)) {
+                return { data: { value: flightOpsDay({ date: url.split('/')[4], today: false, running: false, operable: false, isDirector: false, correctable: false, openReleases: [], contacts: null, documents: null }) }, error: {} }
+            }
+            return { data: { value: flightOpsDay() }, error: {} }
         } else if (url === '/operations/settings/roles') {
             const services = [{ id: 's-bl', name: 'Betriebsleiter' }, { id: 's-fl', name: 'Fluglehrer' }]
             return { data: { value: { flightDirectorServices: [services[0]], flightInstructorServices: [services[1]], services } }, error: {} }

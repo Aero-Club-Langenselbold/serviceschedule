@@ -76,9 +76,9 @@ const STATUS_COLORS: Record<TaskStatus, BadgeColor> = { OPEN: 'neutral', IN_PROG
 const PRIORITY_COLORS: Record<DefectPriority, BadgeColor> = { HIGH: 'error', NORMAL: 'warning', LOW: 'info' }
 const DEFECT_STATUS_COLORS: Record<DefectStatus | 'SIGNED', BadgeColor> = { OPEN: 'error', IN_PROGRESS: 'warning', DONE: 'success', REJECTED: 'neutral', SIGNED: 'primary' }
 const STOCK_COLORS: Record<InventoryStockStatus, BadgeColor> = { OK: 'success', LOW: 'warning', EMPTY: 'error' }
-const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral', INCIDENT: 'error' }
+const LOGBOOK_KIND_COLORS: Record<LogbookKind, BadgeColor> = { REPAIR: 'warning', MAINTENANCE: 'info', WINCH_BOOK: 'primary', CHANGE: 'neutral', INCIDENT: 'error', FLIGHT_OPS: 'success' }
 const LOGBOOK_KIND_ICONS: Record<LogbookKind, string> = {
-    REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck', CHANGE: 'i-lucide-history', INCIDENT: 'i-lucide-siren'
+    REPAIR: 'i-lucide-wrench', MAINTENANCE: 'i-lucide-settings-2', WINCH_BOOK: 'i-lucide-truck', CHANGE: 'i-lucide-history', INCIDENT: 'i-lucide-siren', FLIGHT_OPS: 'i-lucide-plane-takeoff'
 }
 
 /** Labels, colors and formatting shared by the maintenance pages. */
@@ -152,7 +152,10 @@ export function useMaintenance() {
     const logbookKindIcon = (kind: LogbookKind) => LOGBOOK_KIND_ICONS[kind]
 
     /** The title of an entry: its summary, for a record of a change what happened to which record. */
-    const logbookTitle = (entry: Pick<LogbookEntry, 'summary' | 'change'>) => {
+    const logbookTitle = (entry: Pick<LogbookEntry, 'summary' | 'change'> & { kind?: LogbookKind }) => {
+        if (entry.kind === 'FLIGHT_OPS') {
+            return t('maintenance.logbook.flightOpsTitle', { directions: entry.summary })
+        }
         if (!entry.change) {
             return entry.summary
         }

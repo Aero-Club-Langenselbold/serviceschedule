@@ -68,6 +68,8 @@ Beschreibe wiederkehrende Arbeiten als [Vorlagen](help:maintenance/templates#cre
 
 Hinterlege je Gerät die [Prüfpunkte](help:operations/checklist-admin#template) für Beginn und Ende des Betriebs und hänge den [QR-Code](help:operations/checklist-admin#qr) aus. Jemand braucht das Recht {{t:users.permissionNames.PERMISSION_OPERATIONS_MANAGE}}, um Checklisten freizugeben.
 
+Für den [Flugbetrieb](help:operations/flight-operations) wählst du unter [{{t:nav.settings}}](/settings), Reiter {{t:settings.tabs.operations}}, die Dienste der [Betriebsleiter und Fluglehrer](help:operations/operations-settings#roles) (Fluglehrer geben auch Checklisten frei) und legst Betriebsrichtungen und Sektoren an. Lege die Dienste vor dem Import an.
+
 ### {{t:settings.club.moduleNames.WINCH}} {#winch}
 
 Unter [{{t:nav.settings}}](/settings), Reiter {{t:settings.tabs.winch}}:

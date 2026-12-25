@@ -125,7 +125,7 @@ const loadingItems = ref(false)
 const saving = ref(false)
 const showErrors = ref(false)
 
-const title = computed(() => props.rope && props.type ? t('winch.incidentTitle', { type: props.type.name, rope: props.rope.rope.name }) : '')
+const title = computed(() => props.rope && props.type ? t('winch.incidentTitle', { type: props.type.name, rope: props.rope.position ? t('winch.ropeAt', { position: props.rope.position, name: props.rope.rope.name }) : props.rope.rope.name }) : '')
 
 const answerOf = (question: WinchQuestion) => (answers[question.id] ?? '').trim()
 const missing = (question: WinchQuestion) => question.required && !answerOf(question)

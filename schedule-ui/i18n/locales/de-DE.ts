@@ -289,6 +289,7 @@ export default defineI18nLocale(async locale => {
         },
         hints: {
           checklists: 'Betriebsbeginn und Betriebsende abhaken',
+          flight: 'Betriebsrichtung und Sektorenfreigaben',
           maintenance: 'Flugzeuge, Geräte und Wartungsaufgaben',
           defects: 'Mängel melden und bearbeiten',
           schedule: 'Werkstattzeiträume ansehen',
@@ -372,7 +373,8 @@ export default defineI18nLocale(async locale => {
           checklists: 'Checklisten',
           archive: 'Checklisten-Archiv',
           winch: 'Windenbuch',
-          training: 'Windenausbildung'
+          training: 'Windenausbildung',
+          flight: 'Flugbetrieb'
         },
         events: 'Veranstaltungen',
         alarms: {
@@ -1810,7 +1812,7 @@ export default defineI18nLocale(async locale => {
           aircraft: 'Flugzeug/Gerät',
           allKinds: 'Alle',
           kind: 'Art',
-          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung', WINCH_BOOK: 'Windenbuch', CHANGE: 'Änderung', INCIDENT: 'Vorfall' },
+          kinds: { REPAIR: 'Reparatur', MAINTENANCE: 'Wartung', WINCH_BOOK: 'Windenbuch', CHANGE: 'Änderung', INCIDENT: 'Vorfall', FLIGHT_OPS: 'Flugbetrieb' },
           date: 'Datum',
           futureDate: 'Einträge können nicht in der Zukunft liegen.',
           summary: 'Was wurde gemacht?',
@@ -1850,6 +1852,9 @@ export default defineI18nLocale(async locale => {
           incompatibleMaterial: 'Unpassendes Material',
           incompatibleMaterialHint: 'Bei einem Vorfall wurde Material verbraucht, das nicht zueinander passt (verschiedene Verbundmaterialien). Bitte prüfen.',
           openWinchDay: 'Im Windenbuch öffnen',
+          flightOpsTitle: 'Flugbetrieb · {directions}',
+          flightOpsHint: 'Dieser Eintrag kommt aus dem Flugbetrieb und wächst mit jedem Ereignis dort; nichts darin wird geändert oder gelöscht.',
+          openFlightOps: 'Im Flugbetrieb öffnen',
           document: 'Im Logbuch dokumentieren',
           changes: {
             hint: 'Diesen Eintrag hat die Anwendung geschrieben, als etwas an diesem Gerät geändert oder gelöscht wurde. Er kann nicht geändert werden.',
@@ -2099,6 +2104,99 @@ export default defineI18nLocale(async locale => {
           saveError: 'Der Stand konnte nicht gespeichert werden.'
         }
       },
+      flightOps: {
+        title: 'Flugbetrieb',
+        loadError: 'Der Flugbetrieb konnte nicht geladen werden.',
+        saveError: 'Speichern fehlgeschlagen.',
+        conflict: 'Der Flugbetrieb wurde inzwischen geändert. Die Seite zeigt jetzt den aktuellen Stand.',
+        noDay: 'An diesem Tag gab es keinen Flugbetrieb.',
+        notRunning: 'Heute läuft kein Flugbetrieb.',
+        toToday: 'Heute',
+        none: '–',
+        protocol: 'Protokoll (PDF)',
+        protocolError: 'Das Protokoll konnte nicht geladen werden.',
+        fileName: 'Flugbetrieb',
+        contacts: 'Kontakte und Notrufnummern',
+        documents: 'Dokumente',
+        rope: 'Seil {position} ({name})',
+        time: 'Uhrzeit',
+        timeHint: 'Leer lassen für jetzt. Nur heute und nicht in der Zukunft.',
+        recordedBy: 'Eingetragen von {name} um {time}',
+        recordedAutomatically: 'Automatisch eingetragen um {time}',
+        status: { running: 'Läuft', ended: 'Beendet', notStarted: 'Nicht begonnen' },
+        start: {
+          title: 'Flugbetrieb beginnen',
+          hint: 'Du übernimmst damit die Betriebsleitung. Die Betriebsrichtung kannst du auch später festlegen.',
+          again: 'Der Flugbetrieb von heute wurde beendet. Du kannst ihn erneut beginnen, die bisherigen Einträge bleiben.',
+          button: 'Flugbetrieb beginnen'
+        },
+        director: {
+          label: 'Betriebsleitung',
+          you: 'Du hast die Betriebsleitung.',
+          takeOver: 'Betriebsleitung übernehmen'
+        },
+        direction: {
+          label: 'Betriebsrichtung',
+          set: 'Auf {direction} wechseln',
+          later: 'Später festlegen'
+        },
+        release: {
+          open: 'Sektorenfreigaben',
+          none: 'Keine Sektoren freigegeben.',
+          add: 'Freigabe eintragen',
+          title: 'Sektorenfreigabe eintragen',
+          sector: 'Sektor',
+          lower: 'Untergrenze',
+          upper: 'Obergrenze',
+          unit: 'Einheit',
+          contact: 'Erteilt von',
+          contactHint: 'Name der Kontaktperson, z. B. des Fluglotsen',
+          save: 'Freigabe eintragen',
+          since: 'Seit {time}, erteilt von {contact}',
+          noSectors: 'Es sind keine Sektoren eingerichtet. Betriebsadmins legen sie in den Betriebseinstellungen an.',
+          incomplete: 'Bitte Sektor, Obergrenze und Kontaktperson angeben.',
+          tooHigh: 'Die Höhe liegt außerhalb des zulässigen Bereichs (bis 60000 ft bzw. FL 600).',
+          upsideDown: 'Die Untergrenze muss unter der Obergrenze liegen.'
+        },
+        withdraw: {
+          button: 'Zurückziehen',
+          title: 'Freigabe {sector} zurückziehen',
+          contact: 'Zurückgezogen von',
+          save: 'Zurückziehen eintragen'
+        },
+        end: {
+          button: 'Betrieb beenden',
+          confirm: 'Flugbetrieb für heute beenden?',
+          confirmWithReleases: 'Flugbetrieb beenden? Die offene Freigabe wird als zurückgezogen eingetragen. | Flugbetrieb beenden? Die {n} offenen Freigaben werden als zurückgezogen eingetragen.'
+        },
+        correction: {
+          button: 'Korrigieren',
+          title: 'Eintrag {number} korrigieren',
+          void: 'Eintrag zurücknehmen',
+          voidHint: 'Der Eintrag gilt dann als nicht geschehen; er bleibt im Protokoll sichtbar.',
+          reason: 'Begründung',
+          reasonHint: 'Warum wird korrigiert? Steht mit im Protokoll.',
+          reasonShown: 'Begründung: {reason}',
+          save: 'Korrektur eintragen',
+          correctedBy: 'Korrigiert durch Eintrag {number}',
+          voidedBy: 'Zurückgenommen durch Eintrag {number}'
+        },
+        altitude: { ground: 'GND', FL: 'FL {value}', FT_MSL: '{value} ft MSL' },
+        units: { FL: 'FL', FT_MSL: 'ft MSL' },
+        events: {
+          title: 'Verlauf',
+          STARTED: 'Flugbetrieb begonnen',
+          DIRECTOR_TAKEN_OVER: 'Betriebsleitung übernommen: {name}',
+          DIRECTION_SET: 'Betriebsrichtung {direction}',
+          SECTOR_GRANTED: 'Sektor {sector} freigegeben, {lower} – {upper}, erteilt von {contact}',
+          SECTOR_WITHDRAWN: 'Freigabe Sektor {sector} zurückgezogen von {contact}',
+          SECTOR_WITHDRAWN_AUTOMATIC: 'Freigabe Sektor {sector} mit dem Betriebsende zurückgezogen',
+          CORRECTED: 'Korrektur von Eintrag {number}:',
+          VOIDED: 'Eintrag {number} zurückgenommen',
+          ENDED: 'Flugbetrieb beendet',
+          AUTO_ENDED: 'Flugbetrieb am Tagesende automatisch beendet'
+        }
+      },
       winch: {
         title: 'Windenbuch',
         description: '',
@@ -2156,6 +2254,8 @@ export default defineI18nLocale(async locale => {
         noRopeEntries: 'An diesem Tag wurde zu keinem Seil etwas eingetragen.',
         addIncident: 'Vorfall erfassen',
         incidentTitle: '{type} an {rope} erfassen',
+        ropeAt: 'Seil {position} ({name})',
+        incidentPosition: 'Seil lag {position}',
         incidentHint: 'Erfasst mit heutigem Datum, der aktuellen Uhrzeit und dir als Windenfahrer.',
         comment: 'Kommentar (optional)',
         commentPlaceholder: 'z. B. Ort, Ursache',

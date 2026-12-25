@@ -27,7 +27,7 @@ Ein Passwort oder ein Vereinsflieger-Code ist nicht nötig. Nach fünf Fehlversu
 Zur Wahl steht nur, was dein Verein nutzt:
 
 - {{t:kiosk.operations.winch}}: startet im Windenbuch. Windenfahrer erreichen von dort Checklisten, Mängel, Logbuch und Inventar.
-- {{t:kiosk.operations.flight}}: startet bei den Checklisten, dazu Mängelbuch und Logbuch.
+- {{t:kiosk.operations.flight}}: startet bei den Checklisten, dazu Mängelbuch und Logbuch; Betriebsleiter erreichen außerdem den [Flugbetrieb](help:operations/flight-operations).
 - {{t:kiosk.operations.workshop}}: startet im Werkstattplan, dazu Flugzeuge, Mängelbuch, Logbuch und Inventar.
 
 Über den Knopf mit dem Betrieb in der Kopfzeile wechselst du ihn. Ein Tippen auf das Vereinslogo führt zurück zum Anfang.

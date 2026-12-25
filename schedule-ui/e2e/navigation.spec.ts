@@ -177,7 +177,7 @@ test.describe('Hauptmenü', () => {
   test('Administratoren sehen alle Tabs, die allgemeinen Einstellungen ohne die der Dienstpläne', async ({ page, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings')
-    await expect(page.getByRole('tab')).toHaveText(['Verein', 'Dienstplan-Administration', 'Windenbuch', 'Veranstaltungen'])
+    await expect(page.getByRole('tab')).toHaveText(['Verein', 'Dienstplan-Administration', 'Windenbuch', 'Betrieb', 'Veranstaltungen'])
     await expect(page.locator('[data-setting="alarm_password"]')).toHaveValue('geheim')
     await expect(page.locator('[data-setting="min_participation_count"]')).toHaveCount(0)
     await page.getByRole('tab', { name: 'Dienstplan-Administration' }).click()

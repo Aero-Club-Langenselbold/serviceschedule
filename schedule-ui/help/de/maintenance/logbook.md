@@ -32,6 +32,10 @@ Jeder Tag aus dem [Windenbuch](help:operations/winch) steht als eigener Eintrag 
 
 Der Hinweis {{t:maintenance.logbook.incompatibleMaterial}} bedeutet, dass bei einem Vorfall Teile verwendet wurden, die nicht zusammengehören. Bitte prüft das.
 
+## Einträge des Flugbetriebs {#flight}
+
+Jeder Tag mit [Flugbetrieb](help:operations/flight-operations) steht als Eintrag {{t:maintenance.logbook.kinds.FLIGHT_OPS}} ohne Gerät im Logbuch, mit den Betriebsrichtungen als Titel und den Betriebsleitern als Beteiligten. Er zeigt den Verlauf des Tages und wächst mit jedem Ereignis; ändern lässt er sich nicht. {{t:flightOps.protocol}} lädt das Protokoll, {{t:maintenance.logbook.openFlightOps}} öffnet den Tag.
+
 ## Änderungen und Löschungen {#changes}
 
 Die Anwendung schreibt von selbst einen Eintrag der Art {{t:maintenance.logbook.kinds.CHANGE}} ins Logbuch des Geräts, wenn

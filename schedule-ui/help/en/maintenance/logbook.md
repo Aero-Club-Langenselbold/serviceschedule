@@ -32,6 +32,10 @@ Every day of the [winch book](help:operations/winch) has its own entry in the lo
 
 The note {{t:maintenance.logbook.incompatibleMaterial}} means that parts which do not belong together were used for an incident. Please check this.
 
+## Entries of the flight operations {#flight}
+
+Every day with [flight operations](help:operations/flight-operations) has an entry {{t:maintenance.logbook.kinds.FLIGHT_OPS}} without equipment in the logbook, with the directions as its title and the flight directors as the people involved. It shows the course of the day and grows with every event; it cannot be changed. {{t:flightOps.protocol}} downloads the minutes, {{t:maintenance.logbook.openFlightOps}} opens the day.
+
 ## Changes and deletions {#changes}
 
 The application writes an entry of the kind {{t:maintenance.logbook.kinds.CHANGE}} into the logbook of the equipment by itself when

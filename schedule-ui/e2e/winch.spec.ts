@@ -39,8 +39,8 @@ test.describe('Windenbuch', () => {
     await openNavigation(page)
     await page.getByRole('navigation').getByRole('link', { name: 'Einstellungen', exact: true }).locator('visible=true').first().click()
     await expectPath(page, '/settings')
-    // only the winch book, the administration is for administrators
-    await expect(page.getByRole('tab')).toHaveText(['Windenbuch'])
+    // the winch book and the operations, the administration is for administrators
+    await expect(page.getByRole('tab')).toHaveText(['Windenbuch', 'Betrieb'])
     await page.locator('[data-settings-section="ropes"]').click()
     await expect(page.locator('[data-option-list="ropes"]')).toBeVisible()
 

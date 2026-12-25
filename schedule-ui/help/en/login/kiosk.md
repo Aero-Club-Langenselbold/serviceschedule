@@ -27,7 +27,7 @@ You need neither a password nor a Vereinsflieger code. After five failed attempt
 You can only choose what your club uses:
 
 - {{t:kiosk.operations.winch}}: starts in the winch book. From there winch drivers reach checklists, defects, logbook and inventory.
-- {{t:kiosk.operations.flight}}: starts with the checklists, plus defect book and logbook.
+- {{t:kiosk.operations.flight}}: starts with the checklists, plus defect book and logbook; flight directors also reach the [flight operations](help:operations/flight-operations).
 - {{t:kiosk.operations.workshop}}: starts in the workshop schedule, plus aircraft, defect book, logbook and inventory.
 
 The button with the operation in the header changes it. Tapping the club logo takes you back to the start.

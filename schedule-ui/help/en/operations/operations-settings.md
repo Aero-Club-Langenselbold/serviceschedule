@@ -35,7 +35,7 @@ Under {{t:settings.sections.contacts}} you enter phone numbers, e.g. the ambulan
 
 ## Documents {#documents}
 
-Under {{t:settings.sections.documents}} you upload manuals and how-tos: PDF, Word, ODT, text, PNG or JPEG up to 50 MB. Give every document a title. Flight directors download them in the flight operations. You can change title and order later.
+Under {{t:settings.sections.documents}} you upload manuals and how-tos: PDF, Word, ODT, text, PNG or JPEG up to 50 MB. Give every document a title. Flight directors download them in the [flight operations](help:operations/flight-operations#contacts). You can change title and order later.
 
 ## Rope positions {#ropes}
 

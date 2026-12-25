@@ -23,7 +23,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
             <UIcon name="i-lucide-cable" class="size-5 text-primary" />
-            {{ entry.rope.name }}
+            <span data-rope-label>{{ entry.position ? $t('winch.ropeAt', { position: entry.position, name: entry.rope.name }) : entry.rope.name }}</span>
             <UBadge
               v-if="entry.retiredOn" color="neutral" variant="subtle" size="sm" icon="i-lucide-archive"
               :label="$t('winch.retire.retiredOn', { date: formatDay(entry.retiredOn) })" data-retired
@@ -91,6 +91,7 @@
             <span class="w-12 shrink-0 pt-0.5 text-sm tabular-nums text-muted">{{ formatTime(incident.createdAt) }}</span>
             <div class="min-w-0 flex-1">
               <p class="font-medium text-highlighted">{{ incident.type.name }}</p>
+              <p v-if="incident.ropePosition" class="text-xs text-muted" data-incident-position>{{ $t('winch.incidentPosition', { position: incident.ropePosition }) }}</p>
               <p class="text-xs text-muted">{{ $t('winch.driver', { name: incident.driver?.name ?? $t('winch.unknownUser') }) }}</p>
               <p v-if="incident.comment" class="mt-1 text-sm text-default">{{ incident.comment }}</p>
               <dl v-if="incident.answers.length" class="mt-1 space-y-0.5 text-sm" data-incident-answers>

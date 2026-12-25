@@ -20,6 +20,7 @@ const KIOSK_PATHS: RegExp[] = [
   /^\/maintenance\/(defects|logbook|schedule|inventory)$/,
   /^\/maintenance\/winch(\/history|\/days\/[^/]+)?$/,
   /^\/operations$/,
+  /^\/operations\/flight$/,
   /^\/operations\/checklist\/[^/]+\/[^/]+$/,
   /^\/operations\/checklists\/[^/]+$/
 ]
@@ -74,6 +75,7 @@ export function storeLoginMode(mode: LoginMode) {
 /** The areas of the kiosk mode (start page tiles and header navigation); `label`/`hint` are i18n keys. */
 export const KIOSK_DESTINATIONS = [
   { to: '/maintenance/winch', icon: 'i-lucide-truck', label: 'nav.operations.winch', hint: 'kiosk.hints.winch', modules: ['WINCH'] },
+  { to: '/operations/flight', icon: 'i-lucide-plane-takeoff', label: 'nav.operations.flight', hint: 'kiosk.hints.flight', modules: ['CHECKLISTS', 'WINCH'] },
   { to: '/operations', icon: 'i-lucide-clipboard-check', label: 'nav.operations.checklists', hint: 'kiosk.hints.checklists', modules: ['CHECKLISTS'] },
   { to: '/maintenance', icon: 'i-lucide-plane', label: 'nav.maintenance.overview', hint: 'kiosk.hints.maintenance', modules: ['MAINTENANCE'] },
   { to: '/maintenance/defects', icon: 'i-lucide-triangle-alert', label: 'nav.maintenance.defects', hint: 'kiosk.hints.defects', modules: ['DEFECTS'] },
@@ -100,7 +102,7 @@ export const KIOSK_OPERATIONS: readonly {
   { value: 'winch', icon: 'i-lucide-truck', label: 'kiosk.operations.winch', hint: 'kiosk.operations.winchHint', start: '/maintenance/winch',
     destinations: ['/maintenance/winch', '/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: false, module: 'WINCH' },
   { value: 'flight', icon: 'i-lucide-plane-takeoff', label: 'kiosk.operations.flight', hint: 'kiosk.operations.flightHint', start: '/operations',
-    destinations: ['/operations', '/maintenance/defects', '/maintenance/logbook'], areaMenu: true, module: 'CHECKLISTS' },
+    destinations: ['/operations', '/operations/flight', '/maintenance/defects', '/maintenance/logbook'], areaMenu: true, module: 'CHECKLISTS' },
   { value: 'workshop', icon: 'i-lucide-wrench', label: 'kiosk.operations.workshop', hint: 'kiosk.operations.workshopHint', start: '/maintenance/schedule',
     destinations: ['/maintenance/schedule', '/maintenance', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'], areaMenu: true, module: 'MAINTENANCE' }
 ]
@@ -147,12 +149,14 @@ export function useKioskOperation() {
 
 /**
  * The areas of the kiosk for the operation (all without one); the winch book only for those who may use it (winch
- * drivers, winch book administrators), the others only if the club uses their module.
+ * drivers, winch book administrators), the flight operations only for flight directors, the others only if the club
+ * uses their module.
  */
-export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean, modules: string[] | null = null) {
+export function kioskDestinations(operation: KioskOperation | null, canUseWinch: boolean, modules: string[] | null = null, canRunFlightOperations = false) {
   const allowed = operation ? kioskOperation(operation).destinations : KIOSK_DESTINATIONS.map(item => item.to)
   return allowed.map(to => KIOSK_DESTINATIONS.find(item => item.to === to)!)
-    .filter(item => (canUseWinch || item.to !== '/maintenance/winch') && usesOneOf(modules, item.modules))
+    .filter(item => (canUseWinch || item.to !== '/maintenance/winch') && (canRunFlightOperations || item.to !== '/operations/flight')
+      && usesOneOf(modules, item.modules))
 }
 
 /**

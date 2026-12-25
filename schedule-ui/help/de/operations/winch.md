@@ -25,6 +25,8 @@ Tippe nach jedem Start beim benutzten Seil auf {{t:winch.launches.count}}. Das g
 
 Die Warnung {{t:winch.materials.incompatible}} erscheint, wenn du Teile mischst, die nicht zusammengehören. Prüfe dann, ob du die richtigen genommen hast.
 
+Liegen die Seile an festen Positionen (siehe [Seilpositionen](help:operations/operations-settings#ropes)), heißt ein Seil z. B. „Seil links (Stoffseil)“; folgen die Positionen der Betriebsrichtung, gilt die Richtung des [Flugbetriebs](help:operations/flight-operations) von heute. Jeder Vorfall merkt sich, wo das Seil gerade lag.
+
 Deine eigenen Vorfälle und Fotos von heute kannst du wieder löschen.
 
 ## Bemerkungen und Fotos {#remarks}

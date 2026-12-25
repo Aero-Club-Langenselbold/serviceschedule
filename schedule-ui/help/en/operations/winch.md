@@ -25,6 +25,8 @@ After every launch, tap {{t:winch.launches.count}} at the rope that was used. Th
 
 The warning {{t:winch.materials.incompatible}} appears if you mix parts that do not belong together. Check then whether you took the right ones.
 
+If the ropes lie at fixed positions (see [rope positions](help:operations/operations-settings#ropes)), a rope is called e.g. "Rope links (Stoffseil)"; if the positions follow the direction, the direction of today's [flight operations](help:operations/flight-operations) counts. Every incident keeps where the rope lay at the time.
+
 You can delete your own incidents and photos of today.
 
 ## Remarks and photos {#remarks}

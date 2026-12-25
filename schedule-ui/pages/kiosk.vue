@@ -36,12 +36,12 @@ definePageMeta({
   middleware: ['authenticated']
 })
 
-const { user, canUseWinch } = storeToRefs(useUserStore())
+const { user, canUseWinch, canRunFlightOperations } = storeToRefs(useUserStore())
 const { modules } = storeToRefs(useClubsStore())
 const operation = useKioskOperation()
 // chosen on this device and (still) used by the club
 const available = computed(() => availableKioskOperations(modules.value).some(item => item.value === operation.value))
-const tiles = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value))
+const tiles = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value, canRunFlightOperations.value))
 
 const choose = async (value: KioskOperation | null) => {
   if (value) {

@@ -4,7 +4,7 @@ import { activeKioskDestination, isKioskPath, kioskDestinations, kioskStartPath,
 describe('isKioskPath', () => {
   it.each([
     '/kiosk', '/login', '/maintenance', '/maintenance/', '/maintenance/defects', '/maintenance/logbook', '/maintenance/schedule', '/maintenance/inventory',
-    '/maintenance/a1', '/operations', '/operations/checklist/a1/start', '/operations/checklists/c1',
+    '/maintenance/a1', '/operations', '/operations/flight', '/operations/checklist/a1/start', '/operations/checklists/c1',
     '/maintenance/winch', '/maintenance/stocktaking', '/maintenance/winch/days/2026-11-20', '/achievements'
   ])('opens %s', path => expect(isKioskPath(path)).toBe(true))
 
@@ -22,6 +22,7 @@ describe('activeKioskDestination', () => {
     expect(activeKioskDestination('/maintenance/logbook')).toBe('/maintenance/logbook')
     expect(activeKioskDestination('/maintenance/winch/days/2026-11-20')).toBe('/maintenance/winch')
     expect(activeKioskDestination('/operations/checklist/a1/start')).toBe('/operations')
+    expect(activeKioskDestination('/operations/flight')).toBe('/operations/flight')
     expect(activeKioskDestination('/kiosk')).toBeNull()
   })
 })
@@ -88,12 +89,13 @@ describe('operations', () => {
     expect(kioskStartPath('flight', false)).toBe('/operations')
   })
 
-  it('offer their areas, the winch book only to winch drivers', () => {
-    const paths = (operation: Parameters<typeof kioskDestinations>[0], canUseWinch = true) =>
-      kioskDestinations(operation, canUseWinch).map(item => item.to)
+  it('offer their areas, the winch book only to winch drivers, the flight operations only to flight directors', () => {
+    const paths = (operation: Parameters<typeof kioskDestinations>[0], canUseWinch = true, canRunFlight = true) =>
+      kioskDestinations(operation, canUseWinch, null, canRunFlight).map(item => item.to)
     expect(paths('winch')).toEqual(['/maintenance/winch', '/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'])
     expect(paths('winch', false)).toEqual(['/operations', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'])
-    expect(paths('flight')).toEqual(['/operations', '/maintenance/defects', '/maintenance/logbook'])
+    expect(paths('flight')).toEqual(['/operations', '/operations/flight', '/maintenance/defects', '/maintenance/logbook'])
+    expect(paths('flight', true, false)).toEqual(['/operations', '/maintenance/defects', '/maintenance/logbook'])
     expect(paths('workshop')).toEqual(['/maintenance/schedule', '/maintenance', '/maintenance/defects', '/maintenance/logbook', '/maintenance/inventory'])
     expect(paths(null)).toEqual(KIOSK_DESTINATIONS.map(item => item.to))
     expect(paths(null, false)).not.toContain('/maintenance/winch')

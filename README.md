@@ -171,6 +171,19 @@ Operations administrators set up the operations under **Einstellungen › Betrie
 
 Renaming or removing a direction, sector or position changes nothing that was already recorded.
 
+## Flight operations
+
+**Betrieb › Flugbetrieb** (flight directors and operations administrators; every member reads it, also older days through the logbook) records the operations of a day:
+
+- **Flugbetrieb beginnen** (optionally with the direction) makes the user the responsible flight director. Only that flight director enters the direction and the releases; another one takes over with their own account (**Betriebsleitung übernehmen**). "Entered by" is always the signed in user.
+- **Betriebsrichtung**: the direction of the moment, changeable during the day. The page shows where the ropes lie in it ("Seil links (Stoffseil)"), the winch book uses the same names.
+- **Sektorenfreigaben**: a sector of the settings with lower limit (GND or an altitude) and upper limit in FL or ft MSL, who granted it (free text) and the time (now when left empty; only today, not in the future). Withdrawing records who withdrew it.
+- **Betrieb beenden** withdraws every open release and ends the day. Nobody did? The job `schedule.flight-ops-day-end.cron` (default 00:05, `-` disables) ends every earlier day still running: the releases are withdrawn at the end of that day, marked as automatic. The operations can be started again the same day.
+- Contacts, emergency numbers and documents of the operations settings are shown to flight directors and operations administrators.
+- **Protokoll (PDF)** downloads the minutes of a day for every member.
+
+Every event is only ever added, never changed or deleted (the database role of the application may not update or delete them; only deleting the whole club removes them). A mistake is put right with **Korrigieren**: a new event that names the corrected one, says what it should have been (time, direction, limits, contact) or takes it back, with a required reason. Flight directors correct on the same day, afterwards only operations administrators. Every day has one logbook entry of the kind **Flugbetrieb** without equipment (directions as title, flight directors as performers), read only, rewritten with every event; it opens the day and its minutes. On a kiosk tablet in the operation **Flugbetrieb** the page is an area for flight directors. Several devices follow each other live.
+
 ## Using the bug list
 
 Under **Bugs & Wünsche** every member reports bugs and feature requests:

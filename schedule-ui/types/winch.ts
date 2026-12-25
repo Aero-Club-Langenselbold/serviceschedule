@@ -115,6 +115,8 @@ export type WinchIncident = {
     answers: WinchAnswer[]
     materials: WinchMaterial[]
     deletable: boolean
+    /** Where the rope lay when the incident was recorded ("links"), kept as it was; null without position. */
+    ropePosition: string | null
 }
 
 export type WinchPhoto = {
@@ -140,6 +142,8 @@ export type WinchRopeEntries = {
     launchesUpdatedAt: string | null
     /** The day the rope was retired ("ausgebucht": launches and incidents closed), null while in use. */
     retiredOn: string | null
+    /** Where the rope lies now ("links", by the operations settings and the direction of today); only today, else null. */
+    position: string | null
 }
 
 /**

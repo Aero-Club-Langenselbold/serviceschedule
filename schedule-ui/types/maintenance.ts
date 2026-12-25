@@ -338,10 +338,10 @@ type DefectClassification = {
 
 /**
  * WINCH_BOOK: a day of the winch book, written and kept up to date by the winch book. CHANGE: a record of the equipment
- * that was changed or deleted, written by the application (read only).
+ * that was changed or deleted, written by the application (read only). FLIGHT_OPS: a day of the flight operations,
+ * written by them without equipment (read only). INCIDENT is the only kind written by hand without equipment.
  */
-/** INCIDENT is the only kind written by hand without equipment. */
-type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK' | 'CHANGE' | 'INCIDENT'
+type LogbookKind = 'REPAIR' | 'MAINTENANCE' | 'WINCH_BOOK' | 'CHANGE' | 'INCIDENT' | 'FLIGHT_OPS'
 
 /** What happened to the record of a CHANGE entry; its summary is the subject (title, for checklists the ChecklistKind). */
 type LogbookChangeAction = 'CHECKLIST_CHANGED' | 'CHECKLIST_DELETED' | 'CHECKLIST_DISCARDED' | 'DEFECT_DELETED' | 'TASK_DELETED'
@@ -399,6 +399,8 @@ type LogbookEntry = {
     incompatibleMaterial: boolean
     /** Entries of the kind CHANGE: what happened to the record and its lines; null otherwise. */
     change: { action: LogbookChangeAction, lines: LogbookChangeLine[] } | null
+    /** Written by the flight operations: their day (yyyy-MM-dd); null otherwise. */
+    flightOpsDate: string | null
 }
 
 /** A material line: id keeps a line of the entry, itemId adds one; quantity for items counted as COUNT. */

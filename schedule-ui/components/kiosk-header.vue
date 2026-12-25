@@ -64,14 +64,14 @@ const { setLocale, locale, t } = useI18n()
 const { setUserLocale } = useLocaleStore()
 const userStore = useUserStore()
 const { logout } = userStore
-const { user, canUseWinch } = storeToRefs(userStore)
+const { user, canUseWinch, canRunFlightOperations } = storeToRefs(userStore)
 
 // the operations of the modules the club uses
 const { modules } = storeToRefs(useClubsStore())
 
 const operation = useKioskOperation()
 const current = computed(() => operation.value ? kioskOperation(operation.value) : null)
-const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value))
+const destinations = computed(() => kioskDestinations(operation.value, canUseWinch.value, modules.value, canRunFlightOperations.value))
 // no bar of areas in the winch operation: the logo leads back to its start page (the winch book) instead of the tiles
 const areaMenu = computed(() => !current.value || current.value.areaMenu)
 const homePath = computed(() => areaMenu.value ? KIOSK_HOME : kioskStartPath(operation.value, canUseWinch.value, modules.value))

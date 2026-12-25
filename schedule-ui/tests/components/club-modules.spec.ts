@@ -48,7 +48,7 @@ describe('a club with few modules', () => {
   it('keeps the member statuses in the tab of the club without service plans', async () => {
     await login('testadmin', 'WINCH')
     const page = await mountSuspended(Settings, { route: '/settings', global: { stubs } })
-    expect(page.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['Club', 'Winch book'])
+    expect(page.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['Club', 'Winch book', 'Operations'])
     expect(page.find('[data-member-statuses]').exists()).toBe(true)
   })
 

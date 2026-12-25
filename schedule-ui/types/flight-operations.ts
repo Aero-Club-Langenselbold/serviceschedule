@@ -52,10 +52,72 @@ type OperationsSettings = {
     ropes: OperationsRope[]
 }
 
+type AltitudeUnit = 'FT_MSL' | 'FL'
+/** An altitude; a lower limit of null is the ground (GND). */
+type Altitude = { value: number, unit: AltitudeUnit }
+
+type FlightOpsEventType = 'STARTED' | 'DIRECTOR_TAKEN_OVER' | 'DIRECTION_SET' | 'SECTOR_GRANTED' | 'SECTOR_WITHDRAWN' | 'CORRECTED' | 'ENDED' | 'AUTO_ENDED'
+
+/** An event as it was entered; the names are those of the moment it happened. */
+type FlightOpsEvent = {
+    id: string
+    seq: number
+    type: FlightOpsEventType
+    occurredAt: string
+    recordedAt: string
+    /** null: the application (the end of the day) */
+    recordedBy: string | null
+    director: string | null
+    direction: string | null
+    sector: string | null
+    lower: Altitude | null
+    upper: Altitude | null
+    contact: string | null
+    /** the release a withdrawal ends, the event a correction corrects */
+    refersToId: string | null
+    voided: boolean
+    automatic: boolean
+    comment: string | null
+    /** the latest correction of this event */
+    correctedById: string | null
+}
+
+type OpenRelease = { grantId: string, sectorId: string, sector: string, lower: Altitude | null, upper: Altitude | null, contact: string | null, since: string }
+
+/** Where a rope lies now ("links"); position null: nowhere. */
+type RopeNow = { ropeId: string, name: string, position: string | null }
+
+/** GET /operations/flight/today and /days/{date}, also the answer of every change. */
+type FlightOpsDay = {
+    date: string
+    today: boolean
+    /** whether there are operations that day */
+    exists: boolean
+    running: boolean
+    director: { id: string | null, name: string | null } | null
+    direction: string | null
+    directionId: string | null
+    openReleases: OpenRelease[]
+    events: FlightOpsEvent[]
+    ropes: RopeNow[]
+    /** the user runs flight operations (flight director or operations administrator), only today */
+    operable: boolean
+    /** the user is the responsible flight director */
+    isDirector: boolean
+    /** the user may correct the events of the day */
+    correctable: boolean
+    directions: RopePosition[]
+    sectors: RopePosition[]
+    /** only for flight directors and operations administrators */
+    contacts: OperationsContact[] | null
+    documents: OperationsDocument[] | null
+}
+
 /** The sections of the tab "Betrieb" of the settings. */
 type OperationsSettingsSection = 'roles' | 'directions' | 'contacts' | 'documents' | 'ropePositions'
 
 export type {
+  Altitude, AltitudeUnit, FlightOpsDay, FlightOpsEvent, FlightOpsEventType, OpenRelease, RopeNow,
   ContactKind, OperationsAccess, OperationsContact, OperationsDirection, OperationsDocument, OperationsRope, OperationsRoleSettings, OperationsSector,
   OperationsSettings, OperationsSettingsSection, RopeAssignment, RopePosition, ServiceRef
 }

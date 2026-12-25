@@ -35,7 +35,7 @@ Unter {{t:settings.sections.contacts}} trägst du Telefonnummern ein, z. B. den 
 
 ## Dokumente {#documents}
 
-Unter {{t:settings.sections.documents}} lädst du Handbücher und Anleitungen hoch: PDF, Word, ODT, Text, PNG oder JPEG bis 50 MB. Gib jedem Dokument einen Titel. Betriebsleiter laden sie im Flugbetrieb herunter. Titel und Reihenfolge kannst du später ändern.
+Unter {{t:settings.sections.documents}} lädst du Handbücher und Anleitungen hoch: PDF, Word, ODT, Text, PNG oder JPEG bis 50 MB. Gib jedem Dokument einen Titel. Betriebsleiter laden sie im [Flugbetrieb](help:operations/flight-operations#contacts) herunter. Titel und Reihenfolge kannst du später ändern.
 
 ## Seilpositionen {#ropes}
 
