@@ -10,7 +10,7 @@ const backendIcons = [...catalog.matchAll(/AchievementCategory\.[A-Z]+, "([a-z0-
 
 describe('trophy icons', () => {
   it('finds the icons of the backend catalog', () => {
-    expect(backendIcons).toHaveLength(23)
+    expect(backendIcons).toHaveLength(24)
   })
 
   it('ships every icon of the backend catalog with the client', () => {

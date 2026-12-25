@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import de.ct.manager.schedule.achievement.AchievementService;
+import de.ct.manager.schedule.achievement.Achievements;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.Altitude;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.CorrectionRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.DayView;
@@ -66,10 +68,12 @@ public class FlightOpsService {
     private final FlightOpsLogbook logbook;
     private final FlightOpsChannels channels;
     private final ClubClock clock;
+    private final AchievementService achievements;
 
     public FlightOpsService(FlightOpsDayRepository dayRepository, FlightOpsEventRepository eventRepository, OperationsDirectionRepository directionRepository,
             OperationsSectorRepository sectorRepository, OperationsSettingsService settings, OperationsRoles roles, MaintenanceAccess access,
-            FlightOpsLogbook logbook, FlightOpsChannels channels, ClubClock clock) {
+            FlightOpsLogbook logbook, FlightOpsChannels channels, ClubClock clock,
+            AchievementService achievements) {
         this.dayRepository = dayRepository;
         this.eventRepository = eventRepository;
         this.directionRepository = directionRepository;
@@ -80,6 +84,7 @@ public class FlightOpsService {
         this.logbook = logbook;
         this.channels = channels;
         this.clock = clock;
+        this.achievements = achievements;
     }
 
     // --- reading
@@ -154,7 +159,9 @@ public class FlightOpsService {
         }
         day.setRunning(true);
         log.info("User {} started the flight operations of {}", currentUser.getUsername(), today);
-        return save(day, events, added, currentUser);
+        DayView view = save(day, events, added, currentUser);
+        achievements.award(user, Achievements.FLIGHT_OPS_STARTED);
+        return view;
     }
 
     /** The caller becomes the responsible flight director (a handover with the own sign in). */

@@ -19,6 +19,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 
+import de.ct.manager.schedule.flightops.FlightOpsDtos.MomentRequest;
+import de.ct.manager.schedule.flightops.FlightOpsDtos.StartRequest;
+import de.ct.manager.schedule.flightops.FlightOpsService;
 import de.ct.manager.schedule.logbook.LogbookDtos.LogbookEntryRequest;
 import de.ct.manager.schedule.logbook.LogbookDtos.MaterialRequest;
 import de.ct.manager.schedule.logbook.LogbookKind;
@@ -91,6 +94,8 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     private OperationsChecklistService checklistService;
     @Autowired
     private WinchBookService winchService;
+    @Autowired
+    private FlightOpsService flightOpsService;
 
     private UserDetailsImpl member;
     private UserDetailsImpl admin;
@@ -110,9 +115,10 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbcTemplate.update("UPDATE maintenance_logbook_entry SET flight_ops_day_id = NULL");
         for (String table : List.of("user_achievement", "user_notification",
                 "maintenance_logbook_photo_content", "maintenance_logbook_photo", "maintenance_logbook_material", "maintenance_logbook_defect",
-                "maintenance_logbook_performer", "maintenance_logbook_entry", "maintenance_inventory_history",
+                "maintenance_logbook_performer", "maintenance_logbook_entry", "flight_ops_event", "flight_ops_day", "maintenance_inventory_history",
                 "maintenance_inventory_item_aircraft_type", "maintenance_inventory_item",
                 "operations_checklist_item", "operations_checklist", "operations_checklist_template_item", "operations_checklist_template",
                 "winch_book_setting", "winch_photo_content", "winch_photo", "winch_incident_answer", "winch_incident_material", "winch_incident",
@@ -158,7 +164,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
-        Assertions.assertThat(Achievements.ALL).hasSize(23);
+        Assertions.assertThat(Achievements.ALL).hasSize(24);
         Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
                 Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
     }
@@ -304,6 +310,18 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
         checklistService.approve(id, admin);
         Assertions.assertThat(achievementsOf(ADMIN_ID)).containsExactly(Achievements.CHECKLIST_APPROVED);
+    }
+
+    // --- flight operations
+
+    @Test
+    void testStartingTheFlightOperationsButNotTakingThemOver() {
+        flightOpsService.start(new StartRequest(null, null), admin);
+        Assertions.assertThat(achievementsOf(ADMIN_ID)).containsExactly(Achievements.FLIGHT_OPS_STARTED);
+
+        jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_ADMIN')", OTHER_ID);
+        flightOpsService.takeOver(new MomentRequest(null), details("other@test.com"));
+        Assertions.assertThat(achievementsOf(OTHER_ID)).isEmpty();
     }
 
     // --- winch book

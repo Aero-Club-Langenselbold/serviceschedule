@@ -41,6 +41,7 @@ public final class Achievements {
     public static final String CHECKLIST_APPROVED = "CHECKLIST_APPROVED";
     public static final String EVENT_JOINED = "EVENT_JOINED";
     public static final String PRIVACY_POLICY_OPENED = "PRIVACY_POLICY_OPENED";
+    public static final String FLIGHT_OPS_STARTED = "FLIGHT_OPS_STARTED";
 
     /** Incidents one driver reports on one day for {@link #WINCH_TEN_INCIDENTS_A_DAY}. */
     public static final int INCIDENTS_A_DAY = 10;
@@ -74,5 +75,6 @@ public final class Achievements {
             of(TASK_CREATED, AchievementCategory.MAINTENANCE, "delivery-truck", ClubModule.MAINTENANCE),
             of(CHECKLIST_APPROVED, AchievementCategory.OPERATIONS, "clipboard", ClubModule.CHECKLISTS),
             of(EVENT_JOINED, AchievementCategory.GENERAL, "ewe", ClubModule.EVENTS),
-            of(PRIVACY_POLICY_OPENED, AchievementCategory.GENERAL, "magnifying-glass-tilted-left"));
+            of(PRIVACY_POLICY_OPENED, AchievementCategory.GENERAL, "magnifying-glass-tilted-left"),
+            of(FLIGHT_OPS_STARTED, AchievementCategory.OPERATIONS, "pilot", ClubModule.CHECKLISTS, ClubModule.WINCH));
 }
