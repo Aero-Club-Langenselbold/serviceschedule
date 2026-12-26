@@ -47,7 +47,7 @@ const SHOTS: Shot[] = [
     area: page => page.locator('[data-overview="a1"]') },
   { name: 'aircraft-schema', path: '/maintenance/a1', role: 'admin',
     prepare: async page => { await page.locator('main [data-edit-aircraft]').click(); await page.locator('[data-aircraft-schema]').scrollIntoViewIfNeeded() },
-    area: page => page.locator('[data-aircraft-schema]'), marks: page => [page.locator('[data-schema-preset]')] },
+    area: page => page.getByRole('dialog'), width: 1440, marks: page => [page.locator('[data-schema-preset]')] },
   { name: 'logbook', path: '/maintenance/logbook', role: 'user', height: 520 },
   { name: 'workshop', path: '/maintenance/schedule', role: 'admin', height: 520 },
   { name: 'inventory', path: '/maintenance/inventory', role: 'user', height: 560 },

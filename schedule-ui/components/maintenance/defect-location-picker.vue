@@ -2,7 +2,7 @@
   <div class="space-y-2" data-location-picker>
     <p class="text-xs text-muted">{{ $t('maintenance.schema.location.pickHint') }}</p>
     <MaintenanceAircraftSchemaViews
-      v-model:view="view" :schema="schema" :pins="pins" selectable :active-zone="location?.zone ?? null" :name="name"
+      v-model:view="view" :schema="schema" :pins="pins" selectable fit :active-zone="location?.zone ?? null" :name="name"
       @pick="location = $event"
     />
     <div class="flex flex-wrap items-center gap-2 text-sm">

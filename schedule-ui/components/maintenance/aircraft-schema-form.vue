@@ -4,7 +4,7 @@
     <p class="text-xs text-muted">{{ $t('maintenance.schema.hint') }}</p>
     <p v-if="!current.schema" class="text-sm text-muted" data-no-schema>{{ $t('maintenance.schema.none') }}</p>
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
       <UFormField :label="$t('maintenance.schema.preset')">
         <USelect
           :model-value="undefined" :items="presetItems" :placeholder="$t('maintenance.schema.presetPlaceholder')" class="w-full"
@@ -19,16 +19,18 @@
       </UFormField>
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-3 sm:grid-cols-2 lg:max-xl:grid-cols-3 xl:grid-cols-1">
       <UFormField v-for="field in SELECT_FIELDS" :key="field" :label="$t(`maintenance.schema.fields.${field}`)">
         <USelect v-model="draft[field]" :items="itemsOf(field)" class="w-full" :data-schema-field="field" />
       </UFormField>
     </div>
-    <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-2 sm:grid-cols-2 lg:max-xl:grid-cols-4 xl:grid-cols-1">
       <USwitch v-for="field in SWITCH_FIELDS" :key="field" v-model="draft[field]" :label="$t(`maintenance.schema.fields.${field}`)" :data-schema-switch="field" />
     </div>
 
-    <MaintenanceAircraftSchemaViews v-model:view="view" :schema="draft" :name="current.registration" />
+    <Teleport :to="preview" :disabled="!preview">
+      <MaintenanceAircraftSchemaViews v-model:view="view" :schema="draft" :name="current.registration" fit />
+    </Teleport>
     <p class="text-xs text-muted">{{ $t('maintenance.schema.keptLocations') }}</p>
 
     <div class="flex flex-wrap justify-end gap-2">
@@ -57,9 +59,9 @@ const OPTIONS: Record<SelectField, readonly string[]> = {
 
 /**
  * The schema of a saved aircraft, on which defects are marked: a few properties (or a starting point, or the schema of another
- * aircraft), with a preview. Stored at once with its own button, apart from the form around it, and reported with the aircraft.
+ * aircraft), with a preview (in the element preview if there is one). Stored at once with its own button, apart from the form around it, and reported with the aircraft.
  */
-const props = defineProps<{ aircraft: Aircraft }>()
+const props = defineProps<{ aircraft: Aircraft, preview?: HTMLElement | null }>()
 const emit = defineEmits<{ changed: [aircraft: Aircraft] }>()
 
 const { t } = useI18n()

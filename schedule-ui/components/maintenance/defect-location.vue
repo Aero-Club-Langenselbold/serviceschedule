@@ -23,7 +23,7 @@
     </form>
 
     <template v-else-if="defect.location">
-      <MaintenanceAircraftSchemaViews v-if="schema && placed" v-model:view="view" :schema="schema" :pins="pins" :name="name" />
+      <MaintenanceAircraftSchemaViews v-if="schema && placed" v-model:view="view" :schema="schema" :pins="pins" :name="name" fit />
       <p class="flex items-center gap-2 text-sm">
         <UIcon name="i-lucide-map-pin" class="size-4 shrink-0 text-primary" />
         <span class="font-medium text-highlighted" data-location-label>{{ locationLabel(defect.location, drawing) }}</span>

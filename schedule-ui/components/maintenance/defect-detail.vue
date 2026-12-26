@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="open" :title="defect?.title ?? ''" :description="defect?.aircraftLabel" :ui="{ content: detail?.schema ? 'sm:max-w-5xl' : 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="defect?.title ?? ''" :description="defect?.aircraftLabel" :ui="{ content: detail?.schema ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/defects#work" dialog />
     </template>

@@ -20,7 +20,7 @@
       <div :style="{ width: `${zoom * 100}%` }" class="mx-auto">
         <MaintenanceAircraftSchema
           :schema="schema" :view="view" :pins="pins" :selectable="selectable" :pins-interactive="pinsInteractive"
-          :active-zone="activeZone" :name="name" @pick="emit('pick', $event)" @pin="emit('pin', $event)"
+          :active-zone="activeZone" :name="name" :style="fit ? { maxHeight: `calc(max(28rem, 100dvh - 20rem) * ${zoom})` } : undefined" @pick="emit('pick', $event)" @pin="emit('pin', $event)"
         />
       </div>
     </div>
@@ -42,7 +42,9 @@ withDefaults(defineProps<{
   counts?: Partial<Record<SchemaView, number>> | null
   name?: string
   frameClass?: string
-}>(), { pins: () => [], selectable: false, pinsInteractive: false, activeZone: null, counts: null, name: '', frameClass: '' })
+  /** In a dialog: not higher than the window, so the whole drawing shows without scrolling. */
+  fit?: boolean
+}>(), { pins: () => [], selectable: false, pinsInteractive: false, activeZone: null, counts: null, name: '', frameClass: '', fit: false })
 const emit = defineEmits<{ pick: [location: DefectLocation], pin: [id: string] }>()
 const view = defineModel<SchemaView>('view', { default: 'TOP' })
 

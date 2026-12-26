@@ -142,7 +142,7 @@ Filtered to an aircraft with a schema, the defect book switches between **Liste*
 
 Maintenance administrators also get the **Mängelübersicht** (menu **Wartung**, `/maintenance/defect-overview`): every aircraft with all four views of its drawing and all open defects on them. A dot opens the defect; open defects without a place are listed below the drawing, an aircraft without schema can get one right there.
 
-The cards of **Flugzeuge & Aufgaben** lead straight to the defects of an aircraft (**… offene Mängel**, also with none open) and to its **Schadenskarte**; maintenance and operations administrators edit an aircraft with the pencil on its card, without opening the board. The dialogs for reporting a defect and for editing an aircraft use the width of the window and show the drawing beside the fields when the aircraft has a schema.
+The cards of **Flugzeuge & Aufgaben** lead straight to the defects of an aircraft (**… offene Mängel**, also with none open) and to its **Schadenskarte**; maintenance and operations administrators edit an aircraft with the pencil on its card, without opening the board. The dialogs for reporting a defect and for editing an aircraft use the whole window when the aircraft has a schema, so the drawing is as large as possible: beside the fields on wide screens, below them on tablets and phones.
 
 Marking is optional for now. Making it mandatory later per classification is prepared but not built.
 

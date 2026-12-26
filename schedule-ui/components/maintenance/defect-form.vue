@@ -1,12 +1,12 @@
 <template>
-  <UModal v-model:open="open" :title="defect ? $t('maintenance.defect.edit') : $t('maintenance.defect.add')" :ui="{ content: marking ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="defect ? $t('maintenance.defect.edit') : $t('maintenance.defect.add')" :ui="{ content: marking ? 'sm:max-w-[120rem]' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/defects#report" dialog />
     </template>
     <template #body>
-      <!-- with a drawing to mark the place on: the fields beside it, below lg above it -->
-      <form id="defect-form" class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': marking }" @submit.prevent="save">
-        <div class="min-w-0 space-y-5">
+      <!-- with a drawing to mark the place on: as large as the window allows; the fields beside it, below xl above it -->
+      <form id="defect-form" class="grid gap-5" :class="{ 'xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:gap-8': marking }" @submit.prevent="save">
+        <div class="grid min-w-0 content-start gap-5" :class="{ 'md:max-xl:grid-cols-2': marking }">
           <!-- the defect book reports for any aircraft or equipment, the board page for its own -->
           <UFormField v-if="!defect && !aircraftId" :label="$t('maintenance.defect.aircraft')" required>
             <USelect v-model="chosenAircraft" :items="aircraftItems" :placeholder="$t('maintenance.defect.aircraftPlaceholder')" class="w-full" data-aircraft-select />
@@ -33,7 +33,7 @@
           <MaintenancePhotoQueue v-if="!defect" v-model="photos" />
         </div>
         <!-- new defects only: afterwards every member changes the place in the detail -->
-        <fieldset v-if="marking && locations.schema.value" class="min-w-0 space-y-2 lg:sticky lg:top-0 lg:self-start" data-defect-location>
+        <fieldset v-if="marking && locations.schema.value" class="min-w-0 space-y-2 xl:sticky xl:top-0 xl:self-start" data-defect-location>
           <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
           <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
         </fieldset>

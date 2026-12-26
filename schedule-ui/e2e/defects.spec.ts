@@ -152,21 +152,26 @@ test.describe('Mängelbuch', () => {
 
 test.describe('Schema der Flugzeuge', () => {
   const drawing = (page: Page) => dialog(page).locator('svg[data-schema-view]')
-  const width = async (page: Page) => (await drawing(page).boundingBox())!.width
+  const width = async (page: Page) => (await drawing(page).boundingBox())?.width ?? 0
 
-  test('ist beim Melden und Bearbeiten groß neben den Feldern zu sehen', async ({ page, loginAs }) => {
-    test.skip(isMobile(page), 'auf kleinen Bildschirmen steht es unter den Feldern')
-    await loginAs('admin')
-    await page.goto('/maintenance/defects?aircraft=a1')
-    await page.getByRole('button', { name: 'Mangel melden' }).click()
-    await expect(drawing(page)).toBeVisible()
-    await expect.poll(() => width(page)).toBeGreaterThan(700)
+  // the window and how wide the drawing has to be in it at least
+  for (const [size, least] of [[{ width: 1024, height: 768 }, 850], [{ width: 1920, height: 1080 }, 1200]] as const) {
+    test(`ist in den Dialogen bei ${size.width} px Breite groß zu sehen`, async ({ page, loginAs }) => {
+      test.skip(isMobile(page), 'auf kleinen Bildschirmen nimmt es die ganze Breite ein')
+      await page.setViewportSize(size)
+      await loginAs('admin')
+      await page.goto('/maintenance/defects?aircraft=a1')
+      await page.getByRole('button', { name: 'Mangel melden' }).click()
+      await expect.poll(() => width(page)).toBeGreaterThan(least)
 
-    await page.goto('/maintenance')
-    await page.locator('[data-aircraft="a1"] [data-edit-aircraft]').click()
-    await expect(drawing(page)).toBeVisible()
-    await expect.poll(() => width(page)).toBeGreaterThan(700)
-  })
+      await page.goto('/maintenance')
+      await page.locator('[data-aircraft="a1"] [data-edit-aircraft]').click()
+      await expect.poll(() => width(page)).toBeGreaterThan(least)
+
+      await page.goto('/maintenance/defects?defect=d1')
+      await expect.poll(() => width(page)).toBeGreaterThan(850)
+    })
+  }
 
   test('zeigt Wartungs-Admins die offenen Mängel aller Flugzeuge', async ({ page, loginAs }) => {
     await loginAs('admin')

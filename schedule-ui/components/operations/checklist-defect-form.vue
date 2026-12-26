@@ -1,12 +1,12 @@
 <template>
-  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="detail.checklist.registration" :ui="{ content: locations.schema.value ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="detail.checklist.registration" :ui="{ content: locations.schema.value ? 'sm:max-w-[120rem]' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="operations/checklists#defect" dialog />
     </template>
     <template #body>
-      <!-- with a drawing to mark the place on: the fields beside it, below lg above it -->
-      <form id="checklist-defect-form" class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': locations.schema.value }" @submit.prevent="save">
-        <div class="min-w-0 space-y-5">
+      <!-- with a drawing to mark the place on: as large as the window allows; the fields beside it, below xl above it -->
+      <form id="checklist-defect-form" class="grid gap-5" :class="{ 'xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:gap-8': locations.schema.value }" @submit.prevent="save">
+        <div class="grid min-w-0 content-start gap-5" :class="{ 'md:max-xl:grid-cols-2': locations.schema.value }">
           <UFormField :label="$t('operations.defect.point')" :help="$t('operations.defect.pointHint')">
             <USelect v-model="pointId" :items="pointItems" class="w-full" data-defect-point />
           </UFormField>
@@ -25,7 +25,7 @@
           <MaintenancePhotoQueue v-model="photos" />
           <p class="text-sm text-muted">{{ $t('operations.defect.hint') }}</p>
         </div>
-        <fieldset v-if="locations.schema.value" class="min-w-0 space-y-2 lg:sticky lg:top-0 lg:self-start" data-defect-location>
+        <fieldset v-if="locations.schema.value" class="min-w-0 space-y-2 xl:sticky xl:top-0 xl:self-start" data-defect-location>
           <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
           <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
         </fieldset>

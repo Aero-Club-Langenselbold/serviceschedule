@@ -13,7 +13,7 @@
     </div>
 
     <!-- every view at once, so no defect hides behind a view that is not shown -->
-    <div v-if="aircraft.schema" class="grid gap-3 md:grid-cols-2">
+    <div v-if="aircraft.schema" class="grid gap-3 xl:grid-cols-2">
       <figure v-for="view in SCHEMA_VIEWS" :key="view" class="flex flex-col gap-2 rounded-lg border border-default bg-muted p-2">
         <figcaption class="flex items-center gap-1.5 text-xs font-medium text-muted">
           {{ viewLabel(view) }}

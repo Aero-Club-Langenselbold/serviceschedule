@@ -1,11 +1,11 @@
 <template>
-  <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')" :ui="{ content: hasSchema ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')" :ui="{ content: hasSchema ? 'sm:max-w-[120rem]' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/overview#create" dialog />
     </template>
     <template #body>
-      <!-- with the schema: its drawing beside everything else, below lg underneath -->
-      <div class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': hasSchema }">
+      <!-- with the schema: its drawing as large as the window allows beside all fields, below xl underneath -->
+      <div class="grid gap-5" :class="{ 'xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:gap-8': hasSchema }">
         <div class="min-w-0">
           <form id="aircraft-form" class="space-y-5" @submit.prevent="save">
             <UFormField :label="$t('maintenance.aircraft.category')" required>
@@ -26,9 +26,13 @@
           <template v-if="aircraft">
             <USeparator class="my-5" />
             <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
+            <template v-if="hasSchema">
+              <USeparator class="my-5" />
+              <MaintenanceAircraftSchemaForm :aircraft="aircraft" :preview="preview" @changed="emit('changed', $event)" />
+            </template>
           </template>
         </div>
-        <MaintenanceAircraftSchemaForm v-if="aircraft && hasSchema" :aircraft="aircraft" class="min-w-0" @changed="emit('changed', $event)" />
+        <div v-if="hasSchema" ref="preview" class="min-w-0 xl:sticky xl:top-0 xl:self-start" data-schema-preview />
       </div>
     </template>
     <template #footer>
@@ -55,6 +59,8 @@ const { uses } = useClubsStore()
 const empty = (): AircraftInput => ({ category: 'AIRCRAFT', type: '', registration: '' })
 const form = ref<AircraftInput>(empty())
 const saving = ref(false)
+// the drawing stays in view beside the fields that change it
+const preview = useTemplateRef<HTMLElement>('preview')
 const registrationError = ref<string | null>(null)
 
 watch(open, (isOpen) => {
