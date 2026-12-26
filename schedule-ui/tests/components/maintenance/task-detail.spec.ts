@@ -48,3 +48,27 @@ it ('Opens the documents of the template and the own ones in a new tab', async (
   expect(document.body.querySelector('[data-task-document]')).toBeNull()
   without.unmount()
 })
+
+it ('Locks starting, ticking and finishing while a prerequisite is not done', async () => {
+  const steps = () => [...document.body.querySelectorAll<HTMLButtonElement>('[aria-label="Checklist"] button[role="checkbox"]')].map(box => box.disabled)
+  const finish = () => [...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Report as done')) as HTMLButtonElement
+  const prerequisites = (status: string) => { (globalThis as any).__prerequisites = [{ id: 'k9', title: 'Rad ausbauen', status }] }
+
+  prerequisites('IN_PROGRESS')
+  const blocked = await mountDetail('k1')
+  expect(document.body.querySelector('[data-prerequisites]')?.textContent).toContain('Rad ausbauen')
+  expect(document.body.querySelector('[data-blocked]')).not.toBeNull()
+  // the ticked step can still be taken back
+  expect(steps()).toEqual([false, true])
+  expect(finish().disabled).toBe(true)
+  blocked.unmount()
+
+  prerequisites('DONE')
+  const free = await mountDetail('k1')
+  expect(document.body.querySelector('[data-prerequisites]')?.textContent).toContain('Rad ausbauen')
+  expect(document.body.querySelector('[data-blocked]')).toBeNull()
+  expect(steps()).toEqual([false, false])
+  expect(finish().disabled).toBe(false)
+  free.unmount()
+  delete (globalThis as any).__prerequisites
+})

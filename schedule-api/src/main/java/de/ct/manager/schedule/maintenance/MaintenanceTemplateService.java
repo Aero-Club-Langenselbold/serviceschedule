@@ -3,12 +3,14 @@ package de.ct.manager.schedule.maintenance;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TemplateResponse;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -21,9 +23,11 @@ public class MaintenanceTemplateService {
     private final MaintenanceTemplateRepository templateRepository;
     private final MaintenanceTaskRepository taskRepository;
     private final MaintenanceTaskCategoryService categoryService;
+    private final TemplatePrerequisites prerequisites;
 
     public MaintenanceTemplateService(MaintenanceTemplateRepository templateRepository, MaintenanceTaskRepository taskRepository,
-            MaintenanceTaskCategoryService categoryService) {
+            MaintenanceTaskCategoryService categoryService, TemplatePrerequisites prerequisites) {
+        this.prerequisites = prerequisites;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
         this.categoryService = categoryService;
@@ -31,7 +35,8 @@ public class MaintenanceTemplateService {
 
     @Transactional(readOnly = true)
     public List<TemplateResponse> getTemplates() {
-        return templateRepository.findAllByOrderByLevelAscTitleAsc().stream().map(MaintenanceTemplateService::toResponse).toList();
+        Map<String, List<TemplateRef>> before = prerequisites.all();
+        return templateRepository.findAllByOrderByLevelAscTitleAsc().stream().map(template -> toResponse(template, before)).toList();
     }
 
     @Transactional
@@ -39,8 +44,9 @@ public class MaintenanceTemplateService {
         MaintenanceTemplate template = new MaintenanceTemplate();
         apply(template, request);
         MaintenanceTemplate saved = templateRepository.save(template);
+        prerequisites.replace(saved, request.prerequisiteIds());
         log.info("User {} created template {}", currentUser.getUsername(), saved.getTitle());
-        return toResponse(saved);
+        return toResponse(saved, prerequisites.all());
     }
 
     /** Existing tasks stay as they are, except for the documents: they always show the current ones of their template. */
@@ -48,8 +54,9 @@ public class MaintenanceTemplateService {
     public TemplateResponse update(String id, TemplateRequest request, UserDetailsImpl currentUser) {
         MaintenanceTemplate template = find(id);
         apply(template, request);
+        prerequisites.replace(template, request.prerequisiteIds());
         log.info("User {} updated template {}", currentUser.getUsername(), template.getTitle());
-        return toResponse(templateRepository.save(template));
+        return toResponse(templateRepository.save(template), prerequisites.all());
     }
 
     /** Tasks created from the template are kept with its documents, they only lose the link. */
@@ -62,6 +69,7 @@ public class MaintenanceTemplateService {
             task.getDocuments().addAll(documents);
             task.setTemplate(null);
         }
+        prerequisites.removeAll(template);
         templateRepository.delete(template);
         log.info("User {} deleted template {}", currentUser.getUsername(), template.getTitle());
     }
@@ -88,9 +96,9 @@ public class MaintenanceTemplateService {
         template.getChecklist().addAll(MaintenanceTaskService.cleanChecklist(request.checklist()));
     }
 
-    private static TemplateResponse toResponse(MaintenanceTemplate template) {
+    private static TemplateResponse toResponse(MaintenanceTemplate template, Map<String, List<TemplateRef>> before) {
         return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), MaintenanceTaskService.documents(template.getDocuments()), template.getLevel(),
                 template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()),
-                MaintenanceTaskCategoryService.ref(template.getTaskCategory()));
+                MaintenanceTaskCategoryService.ref(template.getTaskCategory()), before.getOrDefault(template.getId(), List.of()));
     }
 }

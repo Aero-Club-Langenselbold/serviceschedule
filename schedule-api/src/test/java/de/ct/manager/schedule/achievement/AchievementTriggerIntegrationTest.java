@@ -157,7 +157,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String task(SkillLevel level, List<String> checklist) {
-        return taskService.create(aircraftId, new TaskRequest("Reifen prüfen", null, null, level, null, null, null, null, checklist, null), admin).id();
+        return taskService.create(aircraftId, new TaskRequest("Reifen prüfen", null, null, level, null, null, null, null, checklist, null, null), admin).id();
     }
 
     // --- catalog
@@ -257,7 +257,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTasksFromTemplatesCountAsCreated() {
-        String templateId = templateService.create(new TemplateRequest("Jahresnachprüfung", null, null, SkillLevel.BEGINNER, null, EquipmentCategory.AIRCRAFT, Set.of(), List.of(), null), admin).id();
+        String templateId = templateService.create(new TemplateRequest("Jahresnachprüfung", null, null, SkillLevel.BEGINNER, null, EquipmentCategory.AIRCRAFT, Set.of(), List.of(), null, null), admin).id();
         jdbcTemplate.update("DELETE FROM user_achievement");
 
         aircraftService.importTemplates(aircraftId, new TemplateImportRequest(null, List.of(templateId)), admin);

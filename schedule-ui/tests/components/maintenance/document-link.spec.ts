@@ -5,12 +5,12 @@ import TemplateForm from '~/components/maintenance/template-form.vue'
 
 const manual = { title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }
 const template = { id: 't1', title: 'Rumpf reinigen', description: null, documents: [manual], level: 'BEGINNER' as const,
-  durationMinutes: null, category: 'AIRCRAFT' as const, aircraftTypes: [], checklist: [] }
+  durationMinutes: null, category: 'AIRCRAFT' as const, aircraftTypes: [], checklist: [], taskCategory: null, prerequisites: [] }
 const task = { id: 'k1', title: 'Reifen prüfen', description: null, documents: [manual], templateDocuments: [{ title: 'Aus Vorlage', url: 'https://www.example.com/v.pdf' }],
-  level: 'BEGINNER', durationMinutes: null, deadline: null, defect: null, workshopId: null, checklist: [] }
+  level: 'BEGINNER', durationMinutes: null, deadline: null, defect: null, workshopId: null, checklist: [], prerequisites: [] }
 
 const forms = [
-  { name: 'template', url: '/maintenance/templates/t1', mount: () => mountSuspended(TemplateForm, { props: { open: true, template, aircraftTypes: [] } }) },
+  { name: 'template', url: '/maintenance/templates/t1', mount: () => mountSuspended(TemplateForm, { props: { open: true, template, aircraftTypes: [], templates: [] } }) },
   { name: 'task', url: '/maintenance/tasks/k1', mount: () => mountSuspended(TaskForm, { props: { open: true, task: task as any, aircraftId: 'a1', defects: [], workshops: [], workshopId: null } }) }
 ]
 const inputs = (kind: 'title' | 'url') => [...document.body.querySelectorAll<HTMLInputElement>(`input[data-document-${kind}], [data-document-${kind}] input`)]

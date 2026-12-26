@@ -43,12 +43,14 @@ public class MaintenanceAircraftService {
     private final ClubClock clock;
     private final AircraftFileService fileService;
     private final AircraftSchemaService schemaService;
+    private final TemplatePrerequisites templatePrerequisites;
 
     public MaintenanceAircraftService(MaintenanceAircraftRepository aircraftRepository, MaintenanceTemplateRepository templateRepository,
             MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceWorkshopSlotRepository slotRepository, MaintenanceWorkshopService workshopService,
             LogbookEntryRepository logbookEntryRepository, MaintenanceAccess access, AchievementService achievements, ClubClock clock,
-            AircraftFileService fileService, AircraftSchemaService schemaService) {
+            AircraftFileService fileService, AircraftSchemaService schemaService, TemplatePrerequisites templatePrerequisites) {
+        this.templatePrerequisites = templatePrerequisites;
         this.aircraftRepository = aircraftRepository;
         this.templateRepository = templateRepository;
         this.taskRepository = taskRepository;
@@ -145,7 +147,7 @@ public class MaintenanceAircraftService {
 
     /**
      * Creates a task from each chosen template on the board of the workshop visit. Templates must apply to the aircraft;
-     * templates that already have a task on that board are skipped.
+     * templates that already have a task on that board are skipped. The tasks take over the order of the templates.
      */
     @Transactional
     public ImportResponse importTemplates(String id, TemplateImportRequest request, UserDetailsImpl currentUser) {
@@ -168,6 +170,7 @@ public class MaintenanceAircraftService {
                 .toList();
         taskRepository.saveAll(tasks);
         if (!tasks.isEmpty()) {
+            templatePrerequisites.order(aircraft, slot, tasks.stream().map(MaintenanceTask::getId).collect(Collectors.toSet()));
             achievements.award(actor, Achievements.TASK_CREATED);
         }
         log.info("User {} created {} tasks from templates for {}", currentUser.getUsername(), tasks.size(), aircraft.getRegistration());

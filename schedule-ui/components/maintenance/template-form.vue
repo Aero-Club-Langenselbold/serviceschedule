@@ -35,6 +35,13 @@
         <UFormField :label="$t('maintenance.task.checklist')" :help="$t('maintenance.task.checklistHint')">
           <UTextarea v-model="checklist" :rows="3" autoresize class="w-full" />
         </UFormField>
+        <UFormField v-if="prerequisiteItems.length" :label="$t('maintenance.task.prerequisites')" :help="$t('maintenance.templates.prerequisitesHint')">
+          <USelectMenu
+            v-model="form.prerequisiteIds" :items="prerequisiteItems" value-key="value" multiple class="w-full"
+            :placeholder="$t('maintenance.task.noPrerequisites')" :search-input="{ placeholder: $t('maintenance.templates.search') }"
+            icon="i-lucide-list-ordered" data-testid="template-prerequisites"
+          />
+        </UFormField>
       </form>
     </template>
     <template #footer>
@@ -51,7 +58,13 @@ import type { AircraftTypeOption, EquipmentCategory, TaskTemplate, TaskTemplateI
 import type { DocumentDraft } from '~/composables/useMaintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
-const props = defineProps<{ template?: TaskTemplate | null, taskCategoryId?: string | null, aircraftTypes: AircraftTypeOption[] }>()
+const props = defineProps<{
+  template?: TaskTemplate | null
+  taskCategoryId?: string | null
+  aircraftTypes: AircraftTypeOption[]
+  /** Every template: the ones that may come first are chosen from them. */
+  templates: TaskTemplate[]
+}>()
 const emit = defineEmits<{ saved: [template: TaskTemplate] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -60,7 +73,7 @@ const toast = useToast()
 const { durationItems, levelItems, categoryItems } = useMaintenance()
 const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories()
 
-const empty = (): TaskTemplateInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [], taskCategoryId: null })
+const empty = (): TaskTemplateInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: [], checklist: [], taskCategoryId: null, prerequisiteIds: [] })
 const form = ref<TaskTemplateInput>(empty())
 const description = ref('')
 const documents = ref<DocumentDraft[]>([])
@@ -77,16 +90,26 @@ const duration = computed({
   set: (minutes: number) => { form.value.durationMinutes = fromDuration(minutes) }
 })
 
-// the types belong to the category, so choosing another one starts without types
+// types and prerequisites belong to the category, so choosing another one starts without them
 const category = computed({
   get: () => form.value.category,
   set: (value: EquipmentCategory) => {
     if (value !== form.value.category) {
       form.value.category = value
       form.value.aircraftTypes = []
+      form.value.prerequisiteIds = []
       createdTypes.value = []
     }
   }
+})
+
+// templates of the same kind of equipment (only those meet on a board), not the ones that wait for this one themselves
+const prerequisiteItems = computed(() => {
+  const waiting = props.template ? tasksWaitingFor(props.template.id, props.templates) : new Set<string>()
+  return props.templates
+    .filter(other => form.value.prerequisiteIds.includes(other.id) || (other.category === form.value.category && !waiting.has(other.id)))
+    .map(other => ({ label: other.title, value: other.id }))
+    .sort((one, other) => one.label.localeCompare(other.label))
 })
 
 const typeItems = computed(() => [...new Set([
@@ -97,8 +120,8 @@ const typeItems = computed(() => [...new Set([
 watch(open, (isOpen) => {
   if (isOpen) {
     if (props.template) {
-      const { id: _id, taskCategory, ...template } = props.template
-      form.value = { ...template, aircraftTypes: [...template.aircraftTypes], taskCategoryId: taskCategory?.id ?? null }
+      const { id: _id, taskCategory, prerequisites, ...template } = props.template
+      form.value = { ...template, aircraftTypes: [...template.aircraftTypes], taskCategoryId: taskCategory?.id ?? null, prerequisiteIds: prerequisites.map(other => other.id) }
     } else {
       form.value = { ...empty(), taskCategoryId: props.taskCategoryId ?? null }
     }

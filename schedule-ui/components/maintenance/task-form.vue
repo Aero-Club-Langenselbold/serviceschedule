@@ -37,6 +37,13 @@
         <UFormField :label="$t('maintenance.task.checklist')" :help="$t('maintenance.task.checklistHint')">
           <UTextarea v-model="checklist" :rows="3" autoresize class="w-full" />
         </UFormField>
+        <UFormField v-if="prerequisiteItems.length" :label="$t('maintenance.task.prerequisites')" :help="$t('maintenance.task.prerequisitesHint')">
+          <USelectMenu
+            v-model="form.prerequisiteIds" :items="prerequisiteItems" value-key="value" multiple class="w-full"
+            :placeholder="$t('maintenance.task.noPrerequisites')" :search-input="{ placeholder: $t('maintenance.task.searchTasks') }"
+            icon="i-lucide-list-ordered" data-testid="task-prerequisites"
+          />
+        </UFormField>
         <UFormField v-if="defectItems.length > 1" :label="$t('maintenance.task.defect')">
           <USelect v-model="defectId" :items="defectItems" class="w-full" />
         </UFormField>
@@ -52,7 +59,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { Defect, TaskDetail, TaskInput, WorkshopSlot } from '~/types/maintenance'
+import type { Defect, TaskDetail, TaskInput, TaskSummary, WorkshopSlot } from '~/types/maintenance'
 import type { DocumentDraft } from '~/composables/useMaintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
@@ -76,7 +83,7 @@ const toast = useToast()
 const { durationItems, levelItems, formatPeriod } = useMaintenance()
 const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories()
 
-const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [], taskCategoryId: null })
+const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [], taskCategoryId: null, prerequisiteIds: [] })
 const form = ref<TaskInput>(empty())
 const description = ref('')
 const documents = ref<DocumentDraft[]>([])
@@ -111,7 +118,7 @@ watch(open, (isOpen) => {
   }
   const task = props.task
   if (task) {
-    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [], taskCategoryId: task.taskCategory?.id ?? null }
+    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [], taskCategoryId: task.taskCategory?.id ?? null, prerequisiteIds: task.prerequisites.map(other => other.id) }
   } else if (props.defect) {
     form.value = { ...empty(), title: props.defect.title, level: 'EXPERIENCED', defectId: props.defect.id }
   } else {
@@ -122,6 +129,36 @@ watch(open, (isOpen) => {
   checklist.value = (task?.checklist ?? []).map(item => item.text).join('\n')
   deadline.value = task?.deadline ?? ''
 }, { immediate: true })
+
+// --- order: the tasks of the chosen board that may come first, not the ones that wait for this task themselves
+
+const boardTasks = ref<TaskSummary[]>([])
+let boardRequest = 0
+watch([open, () => form.value.workshopId], async ([isOpen, workshopId]) => {
+  // the latest request wins, so switching the visit quickly never offers the tasks of the previous one
+  const request = ++boardRequest
+  if (!isOpen) {
+    return
+  }
+  const { data, error } = await useAPI<TaskSummary[]>(`/maintenance/aircraft/${props.aircraftId}/tasks`, { method: 'GET', query: workshopId ? { workshopId } : {} })
+  if (request !== boardRequest) {
+    return
+  }
+  if (error.value) {
+    toast.add({ title: t('maintenance.loadError'), icon: 'i-lucide-bomb', color: 'error' })
+  }
+  // chosen ones stay in the list when the board changes, else they could not be deselected
+  const chosen = boardTasks.value.filter(task => form.value.prerequisiteIds.includes(task.id))
+  const loaded = data.value ?? []
+  boardTasks.value = [...loaded, ...chosen.filter(task => !loaded.some(other => other.id === task.id))]
+}, { immediate: true })
+
+const prerequisiteItems = computed(() => {
+  const waiting = props.task ? tasksWaitingFor(props.task.id, boardTasks.value) : new Set<string>()
+  const titles = new Map((props.task?.prerequisites ?? []).map(other => [other.id, other.title]))
+  boardTasks.value.filter(task => !waiting.has(task.id)).forEach(task => titles.set(task.id, task.title))
+  return [...titles].map(([value, label]) => ({ label, value })).sort((one, other) => one.label.localeCompare(other.label))
+})
 
 // Open defects without a task, plus the one this task already resolves.
 const defectItems = computed(() => [

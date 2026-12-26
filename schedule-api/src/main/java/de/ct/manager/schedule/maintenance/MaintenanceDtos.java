@@ -140,7 +140,12 @@ public final class MaintenanceDtos {
             Set<@NotBlank @Size(max = 100) String> aircraftTypes,
             List<@NotBlank @Size(max = 500) String> checklist,
             /** Optional category of the tasks created from it, null = none. */
-            @Size(max = 36) String taskCategoryId) {
+            @Size(max = 36) String taskCategoryId,
+            /** Templates whose tasks have to be done first; null keeps them (a new template has none). */
+            @Size(max = 100) Set<@NotBlank @Size(max = 36) String> prerequisiteIds) {
+    }
+
+    public record TemplateRef(String id, String title) {
     }
 
     public record TemplateResponse(
@@ -153,7 +158,8 @@ public final class MaintenanceDtos {
             EquipmentCategory category,
             List<String> aircraftTypes,
             List<String> checklist,
-            TaskCategoryRef taskCategory) {
+            TaskCategoryRef taskCategory,
+            List<TemplateRef> prerequisites) {
     }
 
     // --- task categories
@@ -186,7 +192,9 @@ public final class MaintenanceDtos {
             @Size(max = 36) String workshopId,
             List<@NotBlank @Size(max = 500) String> checklist,
             /** Optional category, null = none. */
-            @Size(max = 36) String taskCategoryId) {
+            @Size(max = 36) String taskCategoryId,
+            /** Tasks of the same aircraft that have to be done first; null keeps them (a new task has none). */
+            @Size(max = 100) Set<@NotBlank @Size(max = 36) String> prerequisiteIds) {
     }
 
     public record DefectRef(String id, String title, DefectStatus status) {
@@ -213,7 +221,9 @@ public final class MaintenanceDtos {
             Instant doneAt,
             Person signedBy,
             Instant signedAt,
-            TaskCategoryRef taskCategory) {
+            TaskCategoryRef taskCategory,
+            /** What has to be done first; the task is blocked while one of them is not DONE. */
+            List<TaskRef> prerequisites) {
     }
 
     public record ChecklistItemResponse(String id, String text, boolean done, Person doneBy, Instant doneAt) {
@@ -253,7 +263,8 @@ public final class MaintenanceDtos {
             List<NoteResponse> notes,
             List<MaterialUsageResponse> materials,
             List<HistoryResponse> history,
-            TaskCategoryRef taskCategory) {
+            TaskCategoryRef taskCategory,
+            List<TaskRef> prerequisites) {
     }
 
     public record ChecklistToggleRequest(boolean done) {

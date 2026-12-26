@@ -22,6 +22,14 @@ Auf dem Board eines Aufenthalts legst du mit {{t:maintenance.board.importTemplat
 
 Änderst oder löschst du eine Vorlage, bleiben schon angelegte Aufgaben, wie sie sind. Nur die verlinkten Dokumente gelten immer aktuell: Änderst du sie in der Vorlage, siehst du das sofort in allen Aufgaben daraus.
 
+## Reihenfolge {#order}
+
+Bauen Arbeiten aufeinander auf, wähle in der späteren Vorlage unter {{t:maintenance.task.prerequisites}} die Vorlagen, die vorher dran sind. Zur Wahl stehen die Vorlagen derselben Geräteart, ohne die, die selbst auf diese warten. Legst du daraus Aufgaben an, [warten sie aufeinander](help:maintenance/board#order).
+
+- Fehlt eine Arbeit dazwischen auf dem Board, gilt die Reihenfolge der übrigen trotzdem.
+- Kommt eine frühere Arbeit erst später auf das Board, warten nur Aufgaben auf sie, die noch offen sind.
+- Änderst du die Reihenfolge in der Vorlage, behalten schon angelegte Aufgaben ihre.
+
 ## Aufgabenbereiche {#categories}
 
 Aufgabenbereiche ordnen Aufgaben und Vorlagen nach dem Teil, an dem gearbeitet wird, zum Beispiel Rumpf, Tragflächen oder Anhänger. Sie sind etwas anderes als die Geräteart, für die eine Vorlage gilt. Sie sind freiwillig: Eine Aufgabe oder Vorlage kann einen Aufgabenbereich haben, muss aber nicht.

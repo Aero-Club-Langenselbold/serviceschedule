@@ -22,6 +22,14 @@ On the board of a visit you create tasks from them with {{t:maintenance.board.im
 
 If you change or delete a template, tasks already created stay as they are. Only the linked documents are always up to date: if you change them in the template, all tasks created from it show that at once.
 
+## Order {#order}
+
+If work builds on other work, choose in the later template under {{t:maintenance.task.prerequisites}} the templates that come first. You can choose from the templates of the same kind of equipment, without the ones that wait for this one themselves. When you create tasks from them, they [wait for each other](help:maintenance/board#order).
+
+- If work in between is missing on the board, the order of the rest still applies.
+- If earlier work is added to the board later, only tasks that are still open wait for it.
+- If you change the order in the template, tasks already created keep theirs.
+
 ## Task areas {#categories}
 
 Task areas sort tasks and templates by the part that is worked on, for example fuselage, wings or trailer. They are something else than the kind of equipment a template applies to. They are optional: a task or template can have a task area, but does not need one.

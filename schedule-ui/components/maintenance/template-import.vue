@@ -55,6 +55,9 @@
                     <span v-if="template.checklist.length" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-checks" class="size-3.5" />{{ $t('maintenance.import.steps', template.checklist.length) }}</span>
                     <span v-if="isExisting(template)" class="inline-flex items-center gap-1 font-medium text-success"><UIcon name="i-lucide-check" class="size-3.5" />{{ $t('maintenance.import.existing') }}</span>
                   </span>
+                  <span v-if="template.prerequisites.length" class="flex items-start gap-1 text-xs text-muted" data-template-prerequisites>
+                    <UIcon name="i-lucide-list-ordered" class="size-3.5 shrink-0" />{{ $t('maintenance.templates.after', { templates: template.prerequisites.map(other => other.title).join(', ') }) }}
+                  </span>
                 </span>
               </label>
             </li>

@@ -94,6 +94,10 @@
                 <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
                 <span class="truncate">{{ task.defect.title }}</span>
               </span>
+              <span v-if="isTaskBlocked(task) && !task.signedAt" class="flex min-w-0 items-start gap-1.5 text-xs font-medium text-warning" data-card-blocked>
+                <UIcon name="i-lucide-lock" class="size-3.5 shrink-0" />
+                <span class="line-clamp-2 [overflow-wrap:anywhere]">{{ $t('maintenance.board.waitsFor', { tasks: openTitles(task) }) }}</span>
+              </span>
               <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                 <span v-if="task.status === 'OPEN' && task.durationMinutes" class="inline-flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-3.5" />{{ formatDuration(task.durationMinutes) }}</span>
                 <span v-if="task.status === 'IN_PROGRESS' && task.checklistTotal" class="inline-flex items-center gap-1"><UIcon name="i-lucide-list-checks" class="size-3.5" />{{ task.checklistDone }}/{{ task.checklistTotal }}</span>
@@ -306,13 +310,24 @@ const onDrop = async (status: TaskStatus) => {
   }
 }
 
+const openTitles = (task: TaskSummary) => openPrerequisites(task).map(other => other.title).join(', ')
+
 const moveTask = async (task: TaskSummary, status: TaskStatus) => {
+  // a task that waits for others only goes back
+  if (isTaskBlocked(task) && TASK_STATUSES.indexOf(status) > TASK_STATUSES.indexOf(task.status)) {
+    toast.add({ title: t('maintenance.board.blocked', { tasks: openTitles(task) }), icon: 'i-lucide-lock', color: 'warning' })
+    return
+  }
   const previous = task.status
   task.status = status // move the card right away, the answer fills in done/checklist details
   const { data, error } = await useAPI<TaskDetail>(`/maintenance/tasks/${task.id}/status`, { method: 'PUT', body: { status } })
   if (error.value || !data.value) {
     task.status = previous
     toast.add({ title: t('maintenance.board.moveError'), icon: 'i-lucide-bomb', color: 'error' })
+    // changed by somebody else meanwhile, e.g. a task that has to be done first was reopened
+    if (error.value?.statusCode === 409) {
+      await refresh()
+    }
     return
   }
   await refresh()

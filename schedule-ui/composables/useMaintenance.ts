@@ -1,4 +1,4 @@
-import type { Aircraft, Defect, DefectPriority, DefectStatus, DocumentLink, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookChangeAction, LogbookEntry, LogbookKind, SkillLevel, TaskStatus, TaskTemplate } from '~/types/maintenance'
+import type { Aircraft, Defect, DefectPriority, DefectStatus, DocumentLink, EquipmentCategory, InventoryItem, InventoryStockStatus, LogbookChangeAction, LogbookEntry, LogbookKind, SkillLevel, TaskStatus, TaskSummary, TaskTemplate } from '~/types/maintenance'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -58,6 +58,20 @@ export const fromDuration = (minutes: number) => minutes || null
 
 /** One checklist step per line, blank lines dropped. */
 export const splitLines = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
+
+/** What a task still waits for; until it is done the task only goes back (the server refuses everything else with 409). */
+export const openPrerequisites = (task: Pick<TaskSummary, 'prerequisites'>) => task.prerequisites.filter(other => other.status !== 'DONE')
+export const isTaskBlocked = (task: Pick<TaskSummary, 'prerequisites'>) => openPrerequisites(task).length > 0
+
+/** The task (or template) itself and every one that waits for it, also over several ones: none of them can be its prerequisite. */
+export const tasksWaitingFor = (taskId: string, tasks: { id: string, prerequisites: { id: string }[] }[]) => {
+    const waiting = new Set([taskId])
+    // the set grows while it is walked through
+    for (const id of waiting) {
+        tasks.filter(task => task.prerequisites.some(other => other.id === id)).forEach(task => waiting.add(task.id))
+    }
+    return waiting
+}
 
 /** The same rule as the server: an http(s) address with a host name, https:// is added when missing. */
 const WEBSITE = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/i

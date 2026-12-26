@@ -121,7 +121,8 @@ const taskDetail = (id: string) => ({
         { id: `${id}-c1`, text: 'Vorne', done: true, doneBy: { id: '1', name: 'testuser' }, doneAt: '2026-11-09T09:00:00Z' },
         { id: `${id}-c2`, text: 'Hinten', done: id === 'k2', doneBy: null, doneAt: null }
     ],
-    notes: [], materials: [],
+    // globalThis.__prerequisites: what the tasks wait for
+    notes: [], materials: [], prerequisites: (globalThis as any).__prerequisites ?? [],
     history: [{ id: 'th1', action: 'CREATED', actor: { id: 'u2', name: 'testadmin' }, createdAt: '2026-11-01T10:00:00Z' }]
 })
 // A checklist copied in a test (globalThis.__operationsCopy, set by the duplicate endpoint) shows up in the overview.
@@ -973,8 +974,8 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/templates') {
             return {
                 data: { value: [
-                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', documents: [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'], taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } },
-                    { id: 't2', title: 'Haube polieren', description: null, documents: [], level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [], taskCategory: null }
+                    { id: 't1', title: 'Rumpf reinigen', description: 'Innen und außen', documents: [{ title: 'Handbuch', url: 'https://www.example.com/handbuch.pdf' }], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen', 'Außen'], taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' }, prerequisites: [] },
+                    { id: 't2', title: 'Haube polieren', description: null, documents: [], level: 'EXPERIENCED', durationMinutes: null, category: 'AIRCRAFT', aircraftTypes: ['ASK 21'], checklist: [], taskCategory: null, prerequisites: [{ id: 't1', title: 'Rumpf reinigen' }] }
                 ] },
                 error: {}
             }
@@ -988,17 +989,18 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/maintenance/aircraft/a1/tasks') {
             // the board of the visit s1 (the default), the past visit s0 has one done task
             if (options.query?.workshopId === 's0') {
-                return { data: { value: [{ id: 'k0', aircraftId: 'a1', workshopId: 's0', templateId: null, title: 'Reifen wechseln', status: 'DONE', description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null }] }, error: {} }
+                return { data: { value: [{ id: 'k0', aircraftId: 'a1', workshopId: 's0', templateId: null, title: 'Reifen wechseln', status: 'DONE', description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, prerequisites: [] }] }, error: {} }
             }
-            const task = { aircraftId: 'a1', workshopId: 's1', templateId: null, description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, taskCategory: null }
+            const task = { aircraftId: 'a1', workshopId: 's1', templateId: null, description: null, level: 'BEGINNER', durationMinutes: null, deadline: null, fromTemplate: false, defect: null, checklistTotal: 0, checklistDone: 0, noteCount: 0, doneBy: null, doneAt: null, signedBy: null, signedAt: null, taskCategory: null, prerequisites: [] }
             return { data: { value: [
                 { ...task, id: 'k1', title: 'Reifen prüfen', status: 'OPEN', taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } },
-                { ...task, id: 'k2', title: 'Haube polieren', templateId: 't2', fromTemplate: true, status: 'DONE', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-10T10:00:00Z' }
+                { ...task, id: 'k2', title: 'Haube polieren', templateId: 't2', fromTemplate: true, status: 'DONE', signedBy: { id: 'u2', name: 'testadmin' }, signedAt: '2026-11-10T10:00:00Z' },
+                ...((globalThis as any).__boardTasks ?? []).map((extra: object) => ({ ...task, ...extra }))
             ] }, error: {} }
         } else if (/^\/maintenance\/tasks\/[^/]+$/.test(url) && options?.method === 'PUT') {
             // a saved task answers with its detail, like the backend
             return { data: { value: { id: url.split('/')[3], aircraftId: 'a1', templateId: null, fromTemplate: false, defect: null, status: 'OPEN',
-                checklist: [], notes: [], materials: [], history: [], doneBy: null, doneAt: null, signedBy: null, signedAt: null, ...options.body,
+                checklist: [], notes: [], materials: [], history: [], doneBy: null, doneAt: null, signedBy: null, signedAt: null, prerequisites: [], ...options.body,
                 workshopId: options.body?.workshopId ?? null } }, error: {} }
         } else if (/^\/maintenance\/aircraft\/[^/]+\/defects$/.test(url) && options.method === 'POST') {
             const defect = { ...defects()[0]!, id: 'd-new', aircraftId: url.split('/')[3], title: options.body.title, assignees: [], commentCount: 0, location: options.body.location ?? null }

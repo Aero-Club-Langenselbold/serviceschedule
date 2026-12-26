@@ -42,6 +42,22 @@
           </div>
         </dl>
 
+        <section v-if="task.prerequisites.length" class="space-y-2" data-prerequisites>
+          <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.task.prerequisites') }}</h3>
+          <UAlert v-if="blocked && !locked" color="warning" variant="subtle" icon="i-lucide-lock" :title="$t('maintenance.task.blocked')" data-blocked />
+          <ul class="divide-y divide-default rounded-lg border border-default">
+            <li v-for="other in task.prerequisites" :key="other.id">
+              <NuxtLink
+                :to="{ query: { ...route.query, task: other.id } }"
+                class="flex items-center gap-3 px-3 py-2.5 hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span class="min-w-0 flex-1 font-medium text-highlighted [overflow-wrap:anywhere]">{{ other.title }}</span>
+                <UBadge :color="statusColor(other.status)" variant="subtle">{{ statusLabel(other.status) }}</UBadge>
+              </NuxtLink>
+            </li>
+          </ul>
+        </section>
+
         <p v-if="task.description" class="whitespace-pre-line text-default">{{ task.description }}</p>
 
         <section v-if="documents.length" class="space-y-2">
@@ -84,7 +100,7 @@
         <ul v-if="task.checklist.length" class="divide-y divide-default rounded-lg border border-default" :aria-label="$t('maintenance.task.checklist')">
           <li v-for="item in task.checklist" :key="item.id" class="px-3 py-2.5">
             <UCheckbox
-              :model-value="item.done" :disabled="locked || busy" :label="item.text"
+              :model-value="item.done" :disabled="locked || busy || (blocked && !item.done)" :label="item.text"
               :description="item.done && item.doneBy ? `${item.doneBy.name ?? $t('common.unknownUser')} · ${formatWhen(item.doneAt)}` : undefined"
               :ui="{ label: item.done ? 'text-muted line-through' : '' }"
               @update:model-value="(value: boolean | 'indeterminate') => toggle(item.id, value === true)"
@@ -141,15 +157,15 @@
             <UButton color="neutral" :label="$t('maintenance.task.close')" @click="open = false" />
           </template>
           <template v-else-if="task.status === 'OPEN'">
-            <UButton icon="i-lucide-play" :label="$t('maintenance.task.start')" :loading="busy" @click="act('start')" />
+            <UButton icon="i-lucide-play" :label="$t('maintenance.task.start')" :loading="busy" :disabled="blocked" @click="act('start')" />
           </template>
           <template v-else-if="task.status === 'IN_PROGRESS'">
             <UButton color="neutral" variant="outline" :label="$t('maintenance.task.reset')" :loading="busy" @click="act('reset')" />
-            <UButton icon="i-lucide-check" :label="$t('maintenance.task.finish')" :loading="busy" @click="act('finish')" />
+            <UButton icon="i-lucide-check" :label="$t('maintenance.task.finish')" :loading="busy" :disabled="blocked" @click="act('finish')" />
           </template>
           <template v-else>
             <UButton color="neutral" variant="outline" :label="$t('maintenance.task.reopen')" :loading="busy" @click="act('reopen')" />
-            <UButton v-if="canManage" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.task.sign')" :loading="busy" @click="act('sign')" />
+            <UButton v-if="canManage" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.task.sign')" :loading="busy" :disabled="blocked" @click="act('sign')" />
           </template>
         </div>
       </div>
@@ -165,6 +181,7 @@ const emit = defineEmits<{ changed: [], deleted: [], edit: [task: TaskDetail], d
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
+const route = useRoute()
 const toast = useToast()
 const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
 const { uses } = useClubsStore()
@@ -175,6 +192,7 @@ const busy = ref(false)
 const noteDraft = ref('')
 
 const locked = computed(() => !!task.value?.signedAt)
+const blocked = computed(() => !!task.value && isTaskBlocked(task.value))
 const documents = computed(() => [...(task.value?.templateDocuments ?? []), ...(task.value?.documents ?? [])])
 const checkedCount = computed(() => task.value?.checklist.filter(item => item.done).length ?? 0)
 const personName = (person: Person | null) => person?.name ?? t('maintenance.task.unknownUser')

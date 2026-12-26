@@ -202,6 +202,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("defectClassification", id("maintenance_defect_classification", tenantId));
         create(admin, "POST", "maintenance/templates", TEMPLATE.replace("}]}", "}],\"taskCategoryId\":\"" + ids.get("taskCategory") + "\"}"));
         ids.put("template", id("maintenance_template", tenantId));
+        create(admin, "POST", "maintenance/templates", TEMPLATE.replace("}]}", "}],\"prerequisiteIds\":[\"" + ids.get("template") + "\"]}"));
+        ids.put("laterTemplate", id("maintenance_template", tenantId, "id <> '" + ids.get("template") + "'"));
         create(admin, "POST", "maintenance/workshop", SLOT.formatted(ids.get("aircraft")).replace("2027", "2028"));
         ids.put("slot", id("maintenance_workshop_slot", tenantId));
         create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/defects", DEFECT.formatted(""));
@@ -222,6 +224,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("taskNote", id("maintenance_task_note", tenantId));
         create(admin, "POST", "maintenance/tasks/" + task + "/materials", MATERIAL.formatted(ids.get("item")));
         ids.put("taskMaterial", id("maintenance_material_usage", tenantId, "task_id IS NOT NULL"));
+        create(admin, "POST", "maintenance/aircraft/" + ids.get("aircraft") + "/tasks", TASK.formatted(",\"prerequisiteIds\":[\"" + task + "\"]"));
+        ids.put("laterTask", id("maintenance_task", tenantId, "id <> '" + task + "'"));
         create(admin, "POST", "maintenance/logbook", LOGBOOK.formatted(ids.get("aircraft"), "5678", ",\"materials\":[" + MATERIAL.formatted(ids.get("item")) + "]"));
         ids.put("logbookEntry", id("maintenance_logbook_entry", tenantId));
         ids.put("logbookMaterial", id("maintenance_logbook_material", tenantId));

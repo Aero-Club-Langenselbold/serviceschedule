@@ -36,6 +36,9 @@
                   class="inline-flex items-center gap-1 text-primary hover:underline"
                 ><UIcon name="i-lucide-file-text" class="size-3.5" />{{ link.title ?? $t('maintenance.documents.open') }}</a>
               </p>
+              <p v-if="template.prerequisites.length" class="flex items-start gap-1 text-xs text-muted" data-template-prerequisites>
+                <UIcon name="i-lucide-list-ordered" class="size-3.5 shrink-0" />{{ $t('maintenance.templates.after', { templates: template.prerequisites.map(other => other.title).join(', ') }) }}
+              </p>
             </div>
             <div class="flex shrink-0 gap-1">
               <UButton color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.templates.edit')" @click="openForm(template)" />
@@ -50,7 +53,7 @@
       </section>
     </div>
 
-    <MaintenanceTemplateForm v-model:open="formOpen" :template="edited" :task-category-id="presetCategory" :aircraft-types="aircraftTypes" @saved="onSaved" />
+    <MaintenanceTemplateForm v-model:open="formOpen" :template="edited" :task-category-id="presetCategory" :aircraft-types="aircraftTypes" :templates="templates" @saved="onSaved" />
   </AppPage>
 </template>
 

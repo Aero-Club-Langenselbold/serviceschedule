@@ -26,6 +26,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.DocumentResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.HistoryResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.NoteResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskDetail;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRequest;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskSummary;
 import de.ct.manager.schedule.maintenance.MaintenanceMaterialService.Target;
@@ -41,7 +42,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Kanban cards. Every signed in user works on tasks (start, finish, checklist, notes),
- * maintenance administrators create, edit and delete them and sign them off. Material of the inventory used for a task
+ * maintenance administrators create, edit and delete them, set their order ({@link TaskPrerequisites}) and sign them off. Material of the inventory used for a task
  * is recorded on it ({@link MaintenanceMaterialService}).
  */
 @Service
@@ -58,11 +59,14 @@ public class MaintenanceTaskService {
     private final ModuleAccess modules;
     private final MaintenanceTaskCategoryService categoryService;
     private final LogbookChanges logbookChanges;
+    private final TaskPrerequisites prerequisites;
 
     public MaintenanceTaskService(MaintenanceTaskRepository taskRepository, MaintenanceDefectRepository defectRepository,
             MaintenanceAircraftService aircraftService, MaintenanceWorkshopService workshopService, MaintenanceMaterialService materialService,
             MaintenanceAccess access, AchievementService achievements,
-            ModuleAccess modules, MaintenanceTaskCategoryService categoryService, LogbookChanges logbookChanges) {
+            ModuleAccess modules, MaintenanceTaskCategoryService categoryService, LogbookChanges logbookChanges,
+            TaskPrerequisites prerequisites) {
+        this.prerequisites = prerequisites;
         this.categoryService = categoryService;
         this.logbookChanges = logbookChanges;
         this.taskRepository = taskRepository;
@@ -89,6 +93,7 @@ public class MaintenanceTaskService {
                 .collect(Collectors.toMap(ChecklistCounts::getTaskId, Function.identity()));
         Map<String, Long> notes = taskRepository.countNotesByAircraft(aircraft).stream()
                 .collect(Collectors.toMap(NoteCounts::getTaskId, NoteCounts::getTotal));
+        Map<String, List<TaskRef>> before = prerequisites.of(aircraft);
         Names names = access.names(tasks.stream().flatMap(task -> Stream.of(task.getDoneBy(), task.getSignedBy())).toList());
 
         return tasks.stream().map(task -> {
@@ -98,7 +103,7 @@ public class MaintenanceTaskService {
                     checklist == null ? 0 : checklist.getTotal(), checklist == null ? 0 : checklist.getDone(),
                     notes.getOrDefault(task.getId(), 0L),
                     names.of(task.getDoneBy()), task.getDoneAt(), names.of(task.getSignedBy()), task.getSignedAt(),
-                    MaintenanceTaskCategoryService.ref(task.getTaskCategory()));
+                    MaintenanceTaskCategoryService.ref(task.getTaskCategory()), before.getOrDefault(task.getId(), List.of()));
         }).toList();
     }
 
@@ -119,14 +124,15 @@ public class MaintenanceTaskService {
         apply(task, request);
         task.log(TaskHistoryAction.CREATED, actor);
         MaintenanceTask saved = taskRepository.save(task);
+        prerequisites.replace(saved, request.prerequisiteIds());
         achievements.award(actor, Achievements.TASK_CREATED);
         log.info("User {} created task {} on {}", currentUser.getUsername(), saved.getTitle(), aircraft.getRegistration());
         return toDetail(saved, currentUser);
     }
 
     /**
-     * A new task on the same board (aircraft and workshop visit) with title, description, documents, level, duration, deadline and
-     * the steps of the checklist of the original. It starts open with no step ticked, without notes, material, sign-off
+     * A new task on the same board (aircraft and workshop visit) with title, description, documents, level, duration, deadline,
+     * prerequisites and the steps of the checklist of the original. It starts open with no step ticked, without notes, material, sign-off
      * and defect (a defect is resolved by one task only) and is not counted as created from a template.
      * Signed off tasks may be duplicated too: the original is only read.
      */
@@ -149,6 +155,7 @@ public class MaintenanceTaskService {
         replaceChecklist(copy, original.getChecklist().stream().map(MaintenanceTaskChecklistItem::getText).toList());
         copy.log(TaskHistoryAction.CREATED, actor);
         MaintenanceTask saved = taskRepository.save(copy);
+        prerequisites.replace(saved, prerequisites.of(original).stream().map(TaskRef::id).collect(Collectors.toSet()));
         achievements.award(actor, Achievements.TASK_CREATED);
         log.info("User {} duplicated task {} on {}", currentUser.getUsername(), original.getTitle(), original.getAircraft().getRegistration());
         return toDetail(saved, currentUser);
@@ -159,6 +166,7 @@ public class MaintenanceTaskService {
         MaintenanceTask task = findUnlocked(id);
         User actor = access.currentUser(currentUser);
         apply(task, request);
+        prerequisites.replace(task, request.prerequisiteIds());
         task.log(TaskHistoryAction.UPDATED, actor);
         // A new, unticked step means a finished task has work left again.
         if (task.getStatus() == TaskStatus.DONE && task.getChecklist().stream().anyMatch(item -> !item.isDone())) {
@@ -167,7 +175,7 @@ public class MaintenanceTaskService {
         return toDetail(taskRepository.save(task), currentUser);
     }
 
-    /** The material of the task goes back into the stock. */
+    /** The material of the task goes back into the stock, the tasks after it no longer wait for it. */
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceTask task = find(id);
@@ -181,6 +189,7 @@ public class MaintenanceTaskService {
         task.getChecklist().forEach(item -> lines.add(new LogbookChanges.Line(LogbookChanges.ITEM, item.getText(), item.isDone() ? "DONE" : null)));
         logbookChanges.record(task.getAircraft(), LogbookChangeAction.TASK_DELETED, task.getTitle(), lines, actor);
         materialService.removeAll(Target.of(task), actor);
+        prerequisites.removeAll(task);
         taskRepository.delete(task);
         log.info("User {} deleted task {}", currentUser.getUsername(), task.getTitle());
     }
@@ -251,6 +260,7 @@ public class MaintenanceTaskService {
     public TaskDetail sign(String id, UserDetailsImpl currentUser) {
         MaintenanceTask task = findUnlocked(id);
         requireStatus(task, TaskStatus.DONE);
+        prerequisites.requireDone(task);
         User actor = access.currentUser(currentUser);
         // signing off confirms the whole task, so no step can stay open (e.g. of a task finished before this rule)
         completeChecklist(task, actor);
@@ -281,6 +291,9 @@ public class MaintenanceTaskService {
         User actor = access.currentUser(currentUser);
 
         if (item.isDone() != done) {
+            if (done) {
+                prerequisites.requireDone(task);
+            }
             item.setDone(done);
             item.setDoneBy(done ? actor : null);
             item.setDoneAt(done ? Instant.now() : null);
@@ -465,6 +478,7 @@ public class MaintenanceTaskService {
 
     /** Starting work (button, drag and drop or the first tick of the checklist). */
     private void markStarted(MaintenanceTask task, User actor) {
+        prerequisites.requireDone(task);
         task.setStatus(TaskStatus.IN_PROGRESS);
         task.log(TaskHistoryAction.STARTED, actor);
         achievements.award(actor, Achievements.TASK_STARTED);
@@ -472,6 +486,7 @@ public class MaintenanceTaskService {
 
     /** A finished task has no open steps: finishing it (button or drag and drop) ticks the remaining ones. */
     private void markDone(MaintenanceTask task, User actor) {
+        prerequisites.requireDone(task);
         completeChecklist(task, actor);
         task.setStatus(TaskStatus.DONE);
         task.setDoneBy(actor);
@@ -557,6 +572,6 @@ public class MaintenanceTaskService {
                 task.getHistory().stream()
                         .map(entry -> new HistoryResponse(entry.getId(), entry.getAction(), names.of(entry.getActor()), entry.getCreatedAt()))
                         .toList(),
-                MaintenanceTaskCategoryService.ref(task.getTaskCategory()));
+                MaintenanceTaskCategoryService.ref(task.getTaskCategory()), prerequisites.of(task));
     }
 }

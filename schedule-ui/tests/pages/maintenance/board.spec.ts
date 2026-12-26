@@ -89,7 +89,7 @@ it ('Opens the copy of a duplicated task for editing right away', async () => {
     title: 'Reifen prüfen (copy)', description: 'Luftdruck laut Handbuch', templateDocuments: [], documents: [], level: 'EXPERIENCED', status: 'OPEN', durationMinutes: 30, deadline: null,
     fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null,
     checklist: [{ id: 'c1', text: 'Vorne', done: false, doneBy: null, doneAt: null }, { id: 'c2', text: 'Hinten', done: false, doneBy: null, doneAt: null }],
-    notes: [], materials: [], history: [] }
+    notes: [], materials: [], history: [], prerequisites: [] }
 
   page.findComponent({ name: 'MaintenanceTaskDetail' }).vm.$emit('duplicated', copy)
 
@@ -166,7 +166,7 @@ it ('Keeps the category of a task when it is edited', async () => {
   const page = await mountBoard('testmaintenanceadmin', '/maintenance/a1?task=k1')
   const task = { id: 'k1', aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: 's1',
     title: 'Reifen prüfen', description: null, templateDocuments: [], documents: [], level: 'BEGINNER', status: 'OPEN', durationMinutes: null, deadline: null,
-    fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null, checklist: [], notes: [], materials: [], history: [],
+    fromTemplate: false, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null, checklist: [], notes: [], materials: [], history: [], prerequisites: [],
     taskCategory: { id: 'c1', name: 'Rumpf', color: 'BLUE' } }
 
   page.findComponent({ name: 'MaintenanceTaskDetail' }).vm.$emit('edit', task)
@@ -178,4 +178,28 @@ it ('Keeps the category of a task when it is edited', async () => {
   const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
   await vi.waitFor(() => expect(calls.some(call => call.url === '/maintenance/tasks/k1' && call.options?.method === 'PUT')).toBe(true))
   expect(calls.filter(call => call.url === '/maintenance/tasks/k1' && call.options?.method === 'PUT').at(-1)!.options.body.taskCategoryId).toBe('c1')
+})
+
+it ('Shows what a task waits for and does not move it forward until then', async () => {
+  const waiting = [{ id: 'k1', title: 'Reifen prüfen', status: 'OPEN' }, { id: 'k2', title: 'Haube polieren', status: 'DONE' }]
+  ;(globalThis as any).__boardTasks = [{ id: 'k3', title: 'Reifen montieren', status: 'IN_PROGRESS', prerequisites: waiting }]
+  const page = await mountBoard()
+  delete (globalThis as any).__boardTasks
+  // only what is not done yet
+  expect(page.find('li[data-task="k3"] [data-card-blocked]').text()).toBe('Waits for: Reifen prüfen')
+  expect(page.find('li[data-task="k1"] [data-card-blocked]').exists()).toBe(false)
+
+  const moves = () => ((globalThis as any).__apiCalls as { url: string }[]).filter(call => call.url === '/maintenance/tasks/k3/status').length
+  const drop = async (column: number) => {
+    await page.find('li[data-task="k3"]').trigger('dragstart')
+    await page.findAll('section')[column]!.trigger('drop')
+    await flushPromises()
+  }
+  const before = moves()
+  await drop(2)
+  expect(moves()).toBe(before)
+  // back is always possible
+  await drop(0)
+  expect(moves()).toBe(before + 1)
+  page.unmount()
 })

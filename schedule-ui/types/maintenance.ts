@@ -226,9 +226,14 @@ type TaskTemplate = {
     checklist: string[]
     /** Optional category, the tasks created from the template take it over. */
     taskCategory: TaskCategoryRef | null
+    /** Templates whose tasks have to be done first; tasks created from the template take over the order. */
+    prerequisites: { id: string, title: string }[]
 }
 
-type TaskTemplateInput = Omit<TaskTemplate, 'id' | 'taskCategory'> & { taskCategoryId: string | null }
+type TaskTemplateInput = Omit<TaskTemplate, 'id' | 'taskCategory' | 'prerequisites'> & { taskCategoryId: string | null, prerequisiteIds: string[] }
+
+/** Another task a task waits for. */
+type TaskRef = { id: string, title: string, status: TaskStatus }
 
 type TaskSummary = {
     id: string
@@ -252,6 +257,8 @@ type TaskSummary = {
     signedBy: Person | null
     signedAt: string | null
     taskCategory: TaskCategoryRef | null
+    /** What has to be done first; the task is blocked while one of them is not DONE (isTaskBlocked). */
+    prerequisites: TaskRef[]
 }
 
 type ChecklistItem = {
@@ -302,6 +309,8 @@ type TaskInput = {
     workshopId: string | null
     checklist: string[]
     taskCategoryId: string | null
+    /** Tasks of the same aircraft that have to be done first. */
+    prerequisiteIds: string[]
 }
 
 /** Entry of the defect book; belongs to an aircraft or other equipment, not to a workshop visit. */
@@ -481,5 +490,5 @@ export type {
     SkillLevel, TaskStatus, DefectPriority, DefectStatus, TaskHistoryAction, Person,
     EquipmentCategory, Aircraft, AircraftInput, AircraftTypeOption, WorkshopSlot, WorkshopSlotInput,
     InventoryKind, InventoryCounting, InventoryStockStatus, InventoryHistoryAction, InventoryStock, InventoryItem, MaterialUsage, InventoryItemInput, InventoryHistoryEntry,
-    DocumentLink, TaskCategory, TaskCategoryColor, TaskCategoryRef, TaskTemplate, TaskTemplateInput, TaskSummary, ChecklistItem, TaskNote, TaskHistoryEntry,
+    DocumentLink, TaskCategory, TaskCategoryColor, TaskCategoryRef, TaskTemplate, TaskTemplateInput, TaskSummary, TaskRef, ChecklistItem, TaskNote, TaskHistoryEntry,
     TaskDetail, TaskInput, Defect, DefectInput, DefectEventAction, DefectEvent, DefectDetail, DefectClassification }

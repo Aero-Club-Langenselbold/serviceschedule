@@ -65,3 +65,27 @@ it ('Starts a new template in the category of the heading it was added from', as
   expect(form.props('taskCategoryId')).toBe('c1')
   expect(form.props('template')).toBeNull()
 })
+
+it ('Shows the order of the templates and offers only the ones that may come first', async () => {
+  await useUserStore().login({ username: 'testmaintenanceadmin', password: 'howwouldiknow' })
+  const page = await mountSuspended(Templates, { global: { stubs: { ConfirmationDialog: true } } })
+  await vi.waitFor(() => expect(page.findAll('[data-template-prerequisites]').map(line => line.text())).toEqual(['Only after: Rumpf reinigen']))
+
+  const select = () => page.findAllComponents({ name: 'USelectMenu' }).find(menu => menu.props('icon') === 'i-lucide-list-ordered')
+  const edit = page.findAll('button[aria-label="Edit template"]')
+  // t2 waits for t1, so it cannot come before it: nothing to choose, no field
+  await edit[0]!.trigger('click')
+  await vi.waitFor(() => expect(document.body.querySelector('form#template-form')).not.toBeNull())
+  expect(select()).toBeUndefined()
+  page.findComponent({ name: 'MaintenanceTemplateForm' }).vm.$emit('update:open', false)
+  await nextTick()
+
+  await edit[1]!.trigger('click')
+  await vi.waitFor(() => expect(select()?.props('items')).toEqual([{ label: 'Rumpf reinigen', value: 't1' }]))
+  expect(select()!.props('modelValue')).toEqual(['t1'])
+  document.body.querySelector<HTMLFormElement>('form#template-form')!.requestSubmit()
+  const calls = (globalThis as any).__apiCalls as { url: string, options: any }[]
+  await vi.waitFor(() => expect(calls.filter(call => call.url === '/maintenance/templates/t2').at(-1)?.options.body.prerequisiteIds).toEqual(['t1']))
+  expect(calls.filter(call => call.url === '/maintenance/templates/t2').at(-1)!.options.body).not.toHaveProperty('prerequisites')
+  page.unmount()
+})

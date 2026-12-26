@@ -176,3 +176,12 @@ INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recor
     ('foe-4', 0, 'fod-1', 4, 'ENDED', '2026-05-02 17:00:00+00', '2026-05-02 17:00:00+00');
 INSERT INTO maintenance_logbook_entry (id, version, entry_date, kind, summary, created_by_id, created_at, flight_ops_day_id) VALUES
     ('log-flight', 0, '2026-05-02', 'FLIGHT_OPS', '–', 'u-admin', now(), 'fod-1');
+
+-- V4.52: a task that waits for another one
+INSERT INTO maintenance_task (id, version, aircraft_id, title, skill_level, status, created_at) VALUES
+    ('task-after', 0, 'ac-doc', 'Rumpf polieren', 'BEGINNER', 'OPEN', now());
+INSERT INTO maintenance_task_prerequisite (id, task_id, prerequisite_id) VALUES ('tpre-1', 'task-after', 'task-doc');
+
+-- V4.54: a template whose tasks wait for the ones of another template
+INSERT INTO maintenance_template (id, version, title, skill_level, category) VALUES ('tpl-after', 0, 'Rumpf polieren', 'BEGINNER', 'AIRCRAFT');
+INSERT INTO maintenance_template_prerequisite (id, template_id, prerequisite_id) VALUES ('tplpre-1', 'tpl-after', 'tpl-doc');

@@ -1756,6 +1756,8 @@ export default defineI18nLocale(async locale => {
           notes: 'Keine Notizen | 1 Notiz | {count} Notizen',
           dragHint: 'In eine andere Spalte ziehen, um den Status zu ändern',
           locked: 'Abgezeichnet – zum Verschieben erst die Abzeichnung zurücknehmen',
+          waitsFor: 'Wartet auf: {tasks}',
+          blocked: 'Zuerst muss erledigt sein: {tasks}',
           moveError: 'Die Aufgabe konnte nicht verschoben werden'
         },
         import: {
@@ -1833,6 +1835,11 @@ export default defineI18nLocale(async locale => {
           deadline: 'Frist',
           checklist: 'Checkliste',
           checklistHint: 'Ein Schritt pro Zeile. Abgehakte Schritte bleiben abgehakt, solange ihr Text gleich bleibt.',
+          prerequisites: 'Vorher zu erledigen',
+          prerequisitesHint: 'Die Arbeit kann erst beginnen, wenn alle gewählten Aufgaben erledigt sind.',
+          noPrerequisites: 'Keine Reihenfolge',
+          searchTasks: 'Aufgabe suchen …',
+          blocked: 'Diese Aufgabe ist gesperrt, bis alle Aufgaben hier erledigt sind.',
           defect: 'Behebt Mangel/Befund',
           noDefect: 'Keine Verknüpfung',
           fromDefect: 'Entstanden aus Mangel/Befund',
@@ -2224,6 +2231,9 @@ export default defineI18nLocale(async locale => {
           aircraftTypesHint: 'Leer lassen, damit die Vorlage für alle Muster/Typen der Geräteart gilt.',
           documentHint: 'Alle Aufgaben aus der Vorlage zeigen diese Links. Änderungen gelten sofort, auch für schon angelegte Aufgaben.',
           allTypes: 'alle Muster',
+          prerequisitesHint: 'Die Aufgaben aus dieser Vorlage warten auf die Aufgaben aus den gewählten Vorlagen, wenn sie auf demselben Board liegen.',
+          search: 'Vorlage suchen …',
+          after: 'Erst nach: {templates}',
           steps: 'Keine Schritte | 1 Schritt | {count} Schritte'
         }
       },

@@ -1756,6 +1756,8 @@ export default defineI18nLocale(async locale => {
           notes: 'No notes | 1 note | {count} notes',
           dragHint: 'Drag to another column to change the status',
           locked: 'Signed off – withdraw the sign-off to move it',
+          waitsFor: 'Waits for: {tasks}',
+          blocked: 'Has to be done first: {tasks}',
           moveError: 'The task could not be moved'
         },
         import: {
@@ -1833,6 +1835,11 @@ export default defineI18nLocale(async locale => {
           deadline: 'Due date',
           checklist: 'Checklist',
           checklistHint: 'One step per line. Ticked steps stay ticked as long as their text stays the same.',
+          prerequisites: 'To be done first',
+          prerequisitesHint: 'Work can only begin once all chosen tasks are done.',
+          noPrerequisites: 'No order',
+          searchTasks: 'Search task …',
+          blocked: 'This task is locked until all tasks listed here are done.',
           defect: 'Resolves defect/finding',
           noDefect: 'No link',
           fromDefect: 'Created from defect/finding',
@@ -2224,6 +2231,9 @@ export default defineI18nLocale(async locale => {
           aircraftTypesHint: 'Leave empty so the template applies to every type of the kind of equipment.',
           documentHint: 'All tasks from the template show these links. Changes apply at once, also to tasks already created.',
           allTypes: 'all types',
+          prerequisitesHint: 'Tasks created from this template wait for the tasks of the chosen templates if they are on the same board.',
+          search: 'Search template …',
+          after: 'Only after: {templates}',
           steps: 'No steps | 1 step | {count} steps'
         }
       },

@@ -1,12 +1,12 @@
 import { expect, test } from './support/test'
 
 const manual = { title: 'Wartungshandbuch', url: 'https://docs.example.com/handbuch.pdf' }
-const template = { id: 't1', title: 'Rumpf reinigen', description: null, documents: [manual], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen'] }
+const template = { id: 't1', title: 'Rumpf reinigen', description: null, documents: [manual], level: 'BEGINNER', durationMinutes: 60, category: 'AIRCRAFT', aircraftTypes: [], checklist: ['Innen'], prerequisites: [] }
 const task = {
   id: 'k1', aircraftId: 'a1', aircraftLabel: 'ASK 21 · D-1234', aircraftType: 'ASK 21', aircraftCategory: 'AIRCRAFT', workshopId: null, templateId: 't1', title: 'Rumpf reinigen',
   description: 'Mit viel Wasser.', templateDocuments: [manual], documents: [{ title: null, url: 'https://docs.example.com/eigenes.pdf' }], level: 'BEGINNER', status: 'OPEN',
   durationMinutes: 60, deadline: null, fromTemplate: true, defect: null, doneBy: null, doneAt: null, signedBy: null, signedAt: null,
-  checklistTotal: 0, checklistDone: 0, noteCount: 0, checklist: [], notes: [], materials: [], history: []
+  checklistTotal: 0, checklistDone: 0, noteCount: 0, checklist: [], notes: [], materials: [], history: [], prerequisites: []
 }
 
 test.describe('Dokumente an Aufgaben', () => {
