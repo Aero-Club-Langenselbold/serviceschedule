@@ -105,6 +105,7 @@ const menu = computed(() => {
   addMenu(t('nav.maintenance.menu'), 'i-lucide-wrench', [
     ...(equipmentPage.value ? [{ label: equipmentLabel.value, icon: 'i-lucide-plane', to: equipmentPage.value }] : []),
     ...(uses('DEFECTS') ? [{ label: t('nav.maintenance.defects'), icon: 'i-lucide-triangle-alert', to: '/maintenance/defects' }] : []),
+    ...(uses('DEFECTS') && canManageMaintenance.value ? [{ label: t('nav.maintenance.defectOverview'), icon: 'i-lucide-map', to: '/maintenance/defect-overview' }] : []),
     ...(uses('MAINTENANCE') ? [{ label: t('nav.maintenance.schedule'), icon: 'i-lucide-chart-gantt', to: '/maintenance/schedule' }] : []),
     ...(uses('INVENTORY') ? [{ label: t('nav.maintenance.inventory'), icon: 'i-lucide-package', to: '/maintenance/inventory' }] : []),
     ...(uses('MAINTENANCE') && canManageMaintenance.value ? [{ label: t('nav.maintenance.templates'), icon: 'i-lucide-copy', to: '/maintenance/templates' }] : [])

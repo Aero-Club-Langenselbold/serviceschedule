@@ -33,6 +33,14 @@ When you filter by an aircraft with a schema, {{t:maintenance.schema.map.show}} 
 
 ![The damage map](defect-map.png)
 
+## Overview of all aircraft {#overview}
+
+In the {{t:nav.maintenance.defectOverview}} (menu {{t:nav.maintenance.menu}}) maintenance administrators see every aircraft with all four views side by side and all its open defects on them. Tapping a dot opens the defect, where you work on it as in the defect book.
+
+Defects without a marked place are listed below the drawing: open them and add the place with {{t:maintenance.schema.location.mark}}. If an aircraft has no schema yet, create it right there with {{t:maintenance.schema.overview.createSchema}}. Vehicles and other equipment are only in the defect book.
+
+![The defect overview](defect-overview.png)
+
 ## Classifications {#classification}
 
 A {{t:maintenance.classification.name}} tells what kind of defect it is. It is optional, a defect has at most one. Each presets a {{t:maintenance.priority.name}} when reporting: paint damage {{t:maintenance.priority.LOW}}, for example, something unclear {{t:maintenance.priority.HIGH}}. The priority stays the defect's own and can be changed at any time.

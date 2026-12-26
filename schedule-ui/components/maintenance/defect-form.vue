@@ -1,39 +1,42 @@
 <template>
-  <UModal v-model:open="open" :title="defect ? $t('maintenance.defect.edit') : $t('maintenance.defect.add')">
+  <UModal v-model:open="open" :title="defect ? $t('maintenance.defect.edit') : $t('maintenance.defect.add')" :ui="{ content: marking ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/defects#report" dialog />
     </template>
     <template #body>
-      <form id="defect-form" class="space-y-5" @submit.prevent="save">
-        <!-- the defect book reports for any aircraft or equipment, the board page for its own -->
-        <UFormField v-if="!defect && !aircraftId" :label="$t('maintenance.defect.aircraft')" required>
-          <USelect v-model="chosenAircraft" :items="aircraftItems" :placeholder="$t('maintenance.defect.aircraftPlaceholder')" class="w-full" data-aircraft-select />
-        </UFormField>
-        <UFormField :label="$t('maintenance.defect.title')" required>
-          <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus />
-        </UFormField>
-        <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
-          <USelect v-model="classificationId" :items="classificationItems(defect?.classification)" class="w-full" data-defect-classification />
-        </UFormField>
-        <UFormField :label="$t('maintenance.priority.name')">
-          <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
-        </UFormField>
-        <UFormField :label="$t('maintenance.defect.description')">
-          <UTextarea v-model="description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
-        </UFormField>
-        <UFormField v-if="canManageMaintenance" :label="$t('maintenance.defect.assignees')" :help="$t('maintenance.defect.assigneesHint')">
-          <USelectMenu
-            v-model="assigneeIds" :items="userItems" value-key="value" multiple class="w-full"
-            :placeholder="$t('maintenance.defect.assigneesPlaceholder')" data-assignee-select
-          />
-        </UFormField>
+      <!-- with a drawing to mark the place on: the fields beside it, below lg above it -->
+      <form id="defect-form" class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': marking }" @submit.prevent="save">
+        <div class="min-w-0 space-y-5">
+          <!-- the defect book reports for any aircraft or equipment, the board page for its own -->
+          <UFormField v-if="!defect && !aircraftId" :label="$t('maintenance.defect.aircraft')" required>
+            <USelect v-model="chosenAircraft" :items="aircraftItems" :placeholder="$t('maintenance.defect.aircraftPlaceholder')" class="w-full" data-aircraft-select />
+          </UFormField>
+          <UFormField :label="$t('maintenance.defect.title')" required>
+            <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus />
+          </UFormField>
+          <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
+            <USelect v-model="classificationId" :items="classificationItems(defect?.classification)" class="w-full" data-defect-classification />
+          </UFormField>
+          <UFormField :label="$t('maintenance.priority.name')">
+            <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
+          </UFormField>
+          <UFormField :label="$t('maintenance.defect.description')">
+            <UTextarea v-model="description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
+          </UFormField>
+          <UFormField v-if="canManageMaintenance" :label="$t('maintenance.defect.assignees')" :help="$t('maintenance.defect.assigneesHint')">
+            <USelectMenu
+              v-model="assigneeIds" :items="userItems" value-key="value" multiple class="w-full"
+              :placeholder="$t('maintenance.defect.assigneesPlaceholder')" data-assignee-select
+            />
+          </UFormField>
+          <!-- new defects: photos are uploaded once it is saved; afterwards they are managed in the detail -->
+          <MaintenancePhotoQueue v-if="!defect" v-model="photos" />
+        </div>
         <!-- new defects only: afterwards every member changes the place in the detail -->
-        <fieldset v-if="!defect && locations.schema.value" class="space-y-2" data-defect-location>
+        <fieldset v-if="marking && locations.schema.value" class="min-w-0 space-y-2 lg:sticky lg:top-0 lg:self-start" data-defect-location>
           <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
           <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
         </fieldset>
-        <!-- new defects: photos are uploaded once it is saved; afterwards they are managed in the detail -->
-        <MaintenancePhotoQueue v-if="!defect" v-model="photos" />
       </form>
     </template>
     <template #footer>
@@ -82,6 +85,7 @@ const photos = ref<File[]>([])
 const { uploadPhotos } = useDefectPhotos()
 const location = ref<DefectLocation | null>(null)
 const locations = useDefectLocations()
+const marking = computed(() => !props.defect && !!locations.schema.value)
 
 const aircraftItems = computed(() => groupedAircraftItems(props.aircraft ?? [], item => ({ label: `${item.registration} · ${item.type}`, value: item.id })))
 const userItems = computed(() => users.value.map(user => ({ label: user.name ?? '', value: user.id })))

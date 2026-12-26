@@ -1,34 +1,35 @@
 <template>
-  <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')">
+  <UModal v-model:open="open" :title="aircraft ? $t('maintenance.aircraft.edit') : $t('maintenance.aircraft.add')" :ui="{ content: hasSchema ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="maintenance/overview#create" dialog />
     </template>
     <template #body>
-      <form id="aircraft-form" class="space-y-5" @submit.prevent="save">
-        <UFormField :label="$t('maintenance.aircraft.category')" required>
-          <USelect v-model="form.category" :items="categoryItems" class="w-full" data-testid="aircraft-category" />
-        </UFormField>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="isAircraft ? $t('maintenance.aircraft.type') : $t('maintenance.aircraft.equipmentType')" required>
-            <UInput v-model="form.type" :placeholder="typePlaceholder" class="w-full" autofocus />
-          </UFormField>
-          <UFormField :label="isAircraft ? $t('maintenance.aircraft.registration') : $t('maintenance.aircraft.name')" required :error="registrationError ?? undefined">
-            <UInput v-model="form.registration" :placeholder="registrationPlaceholder" class="w-full" />
-          </UFormField>
+      <!-- with the schema: its drawing beside everything else, below lg underneath -->
+      <div class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': hasSchema }">
+        <div class="min-w-0">
+          <form id="aircraft-form" class="space-y-5" @submit.prevent="save">
+            <UFormField :label="$t('maintenance.aircraft.category')" required>
+              <USelect v-model="form.category" :items="categoryItems" class="w-full" data-testid="aircraft-category" />
+            </UFormField>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UFormField :label="isAircraft ? $t('maintenance.aircraft.type') : $t('maintenance.aircraft.equipmentType')" required>
+                <UInput v-model="form.type" :placeholder="typePlaceholder" class="w-full" autofocus />
+              </UFormField>
+              <UFormField :label="isAircraft ? $t('maintenance.aircraft.registration') : $t('maintenance.aircraft.name')" required :error="registrationError ?? undefined">
+                <UInput v-model="form.registration" :placeholder="registrationPlaceholder" class="w-full" />
+              </UFormField>
+            </div>
+            <p class="text-xs text-muted">{{ $t('maintenance.aircraft.scheduleHint') }}</p>
+            <p v-if="!aircraft" class="text-xs text-muted" data-media-after-save>{{ $t('maintenance.aircraft.mediaAfterSave') }}</p>
+          </form>
+          <!-- stored at once, apart from the form: it may hold a form of its own -->
+          <template v-if="aircraft">
+            <USeparator class="my-5" />
+            <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
+          </template>
         </div>
-        <p class="text-xs text-muted">{{ $t('maintenance.aircraft.scheduleHint') }}</p>
-        <p v-if="!aircraft" class="text-xs text-muted" data-media-after-save>{{ $t('maintenance.aircraft.mediaAfterSave') }}</p>
-      </form>
-      <!-- stored at once, apart from the form: it may hold a form of its own -->
-      <template v-if="aircraft">
-        <USeparator class="my-5" />
-        <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
-        <!-- defects are marked on it, so only with the defect book; only aircraft are drawn -->
-        <template v-if="uses('DEFECTS') && aircraft.category === 'AIRCRAFT' && form.category === 'AIRCRAFT'">
-          <USeparator class="my-5" />
-          <MaintenanceAircraftSchemaForm :aircraft="aircraft" @changed="emit('changed', $event)" />
-        </template>
-      </template>
+        <MaintenanceAircraftSchemaForm v-if="aircraft && hasSchema" :aircraft="aircraft" class="min-w-0" @changed="emit('changed', $event)" />
+      </div>
     </template>
     <template #footer>
       <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -67,6 +68,8 @@ watch(open, (isOpen) => {
 
 // vehicles and other equipment have a model and a name instead of an aircraft type and a registration
 const isAircraft = computed(() => form.value.category === 'AIRCRAFT')
+// defects are marked on it, so only with the defect book; only saved aircraft are drawn
+const hasSchema = computed(() => uses('DEFECTS') && props.aircraft?.category === 'AIRCRAFT' && isAircraft.value)
 const typePlaceholder = computed(() => isAircraft.value
   ? t('maintenance.aircraft.typePlaceholder')
   : t(`maintenance.aircraft.equipmentTypePlaceholder.${form.value.category}`))

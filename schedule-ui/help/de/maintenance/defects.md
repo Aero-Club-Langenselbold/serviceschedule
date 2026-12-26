@@ -33,6 +33,14 @@ Filterst du nach einem Flugzeug mit Schema, schaltet {{t:maintenance.schema.map.
 
 ![Die Schadenskarte](defect-map.png)
 
+## Übersicht aller Flugzeuge {#overview}
+
+Wartungs-Admins sehen in der {{t:nav.maintenance.defectOverview}} (Menü {{t:nav.maintenance.menu}}) jedes Flugzeug mit allen vier Ansichten nebeneinander und allen offenen Mängeln darauf. Ein Tipp auf einen Punkt öffnet den Mangel, dort bearbeitest du ihn wie im Mängelbuch.
+
+Mängel ohne markierte Stelle stehen unter der Zeichnung: Öffne sie und trage die Stelle mit {{t:maintenance.schema.location.mark}} nach. Hat ein Flugzeug noch kein Schema, legst du es mit {{t:maintenance.schema.overview.createSchema}} gleich an. Fahrzeuge und sonstige Geräte findest du nur im Mängelbuch.
+
+![Die Mängelübersicht](defect-overview.png)
+
 ## Klassifizierungen {#classification}
 
 Eine {{t:maintenance.classification.name}} sagt, um was für eine Art Mangel es geht. Sie ist freiwillig, ein Mangel hat höchstens eine. Jede setzt beim Melden eine {{t:maintenance.priority.name}} vor: Lackschäden zum Beispiel {{t:maintenance.priority.LOW}}, Unklares {{t:maintenance.priority.HIGH}}. Die Priorität bleibt die des Mangels und lässt sich jederzeit ändern.

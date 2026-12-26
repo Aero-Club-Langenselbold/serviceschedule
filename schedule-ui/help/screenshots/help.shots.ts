@@ -43,6 +43,8 @@ const SHOTS: Shot[] = [
   { name: 'defects', path: '/maintenance/defects', role: 'user', height: 560 },
   { name: 'defect-map', path: '/maintenance/defects?aircraft=a1&show=map', role: 'user', height: 760, data: api => { api.state.defects.push(...(api.state as any).damageMap) },
     area: page => page.locator('[data-defect-map]') },
+  { name: 'defect-overview', path: '/maintenance/defect-overview', role: 'admin', height: 900, data: api => { api.state.defects.push(...(api.state as any).damageMap) },
+    area: page => page.locator('[data-overview="a1"]') },
   { name: 'aircraft-schema', path: '/maintenance/a1', role: 'admin',
     prepare: async page => { await page.locator('main [data-edit-aircraft]').click(); await page.locator('[data-aircraft-schema]').scrollIntoViewIfNeeded() },
     area: page => page.locator('[data-aircraft-schema]'), marks: page => [page.locator('[data-schema-preset]')] },

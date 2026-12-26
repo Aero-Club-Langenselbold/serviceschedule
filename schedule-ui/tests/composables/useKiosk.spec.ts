@@ -10,7 +10,7 @@ describe('isKioskPath', () => {
 
   it.each([
     '/', '/profile', '/request/list', '/settings', '/users/list', '/plan/mine', '/plan/list', '/members/list', '/alarm/list',
-    '/maintenance/templates', '/operations/archive', '/operations/print/a1/START', '/maintenance/winch/settings'
+    '/maintenance/templates', '/maintenance/defect-overview', '/operations/archive', '/operations/print/a1/START', '/maintenance/winch/settings'
   ])('closes %s', path => expect(isKioskPath(path)).toBe(false))
 })
 

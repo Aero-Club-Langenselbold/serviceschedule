@@ -366,7 +366,8 @@ export default defineI18nLocale(async locale => {
           templates: 'Task templates',
           schedule: 'Workshop schedule',
           inventory: 'Inventory',
-          defects: 'Defect book'
+          defects: 'Defect book',
+          defectOverview: 'Defect overview'
         },
         operations: {
           menu: 'Operations',
@@ -1716,6 +1717,13 @@ export default defineI18nLocale(async locale => {
             notDrawn: 'This place cannot be seen in the current schema.',
             others: 'Grey dots: other open defects',
             saved: 'Place saved'
+          },
+          overview: {
+            description: 'Every aircraft as a drawing with all its open defects, coloured by priority. A dot opens the defect.',
+            empty: 'No aircraft yet.',
+            unplaced: 'Without a place on the drawing',
+            createSchema: 'Create schema',
+            defectBook: 'In the defect book'
           },
           map: {
             title: 'Damage map',

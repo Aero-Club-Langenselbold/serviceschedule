@@ -51,6 +51,33 @@ it ('Offers the administration only to maintenance administrators', async () => 
   expect(adminPage.html()).toContain('/maintenance/templates')
 })
 
+it ('Leads from the cards to the defects and the damage map of an aircraft', async () => {
+  await login('testuser')
+  const page = await mountSuspended(MaintenanceIndex, { route: '/maintenance' })
+  await vi.waitFor(() => expect(page.find('[data-aircraft="a1"] [data-card-defects]').exists()).toBe(true))
+  expect(page.find('[data-aircraft="a1"] [data-card-defects]').attributes('href')).toBe('/maintenance/defects?aircraft=a1')
+  expect(page.find('[data-aircraft="a1"] [data-card-map]').attributes('href')).toBe('/maintenance/defects?aircraft=a1&show=map')
+  // also without open defects; a map only with a schema
+  expect(page.find('[data-aircraft="a2"] [data-card-defects]').text()).toBe('No open defects')
+  expect(page.find('[data-aircraft="a2"] [data-card-map]').exists()).toBe(false)
+  expect(page.find('[data-edit-aircraft]').exists()).toBe(false)
+  expect(page.html()).not.toContain('/maintenance/defect-overview')
+})
+
+it ('Edits an aircraft from its card and stays on the page', async () => {
+  await login('testmaintenanceadmin')
+  const page = await mountSuspended(MaintenanceIndex, { route: '/maintenance' })
+  await vi.waitFor(() => expect(page.find('[data-aircraft="a1"] [data-edit-aircraft]').exists()).toBe(true))
+  expect(page.html()).toContain('/maintenance/defect-overview')
+  await page.find('[data-aircraft="a1"] [data-edit-aircraft]').trigger('click')
+  const form = page.findComponent({ name: 'MaintenanceAircraftForm' })
+  expect(form.props()).toMatchObject({ open: true, aircraft: { id: 'a1' } })
+  form.vm.$emit('saved', form.props('aircraft'))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  expect(useRoute().path).toBe('/maintenance')
+  page.unmount()
+})
+
 it ('Shows the photo and the manual on the cards', async () => {
   await useUserStore().login({ username: 'testuser', password: 'howwouldiknow' })
   const page = await mountSuspended(MaintenanceIndex, { route: '/maintenance' })

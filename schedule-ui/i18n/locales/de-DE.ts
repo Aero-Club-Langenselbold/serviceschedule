@@ -366,7 +366,8 @@ export default defineI18nLocale(async locale => {
           templates: 'Aufgaben-Vorlagen',
           schedule: 'Werkstattplan',
           inventory: 'Inventar',
-          defects: 'Mängelbuch'
+          defects: 'Mängelbuch',
+          defectOverview: 'Mängelübersicht'
         },
         operations: {
           menu: 'Betrieb',
@@ -1716,6 +1717,13 @@ export default defineI18nLocale(async locale => {
             notDrawn: 'Diese Stelle ist im aktuellen Schema nicht zu sehen.',
             others: 'Graue Punkte: andere offene Mängel',
             saved: 'Stelle gespeichert'
+          },
+          overview: {
+            description: 'Jedes Flugzeug als Schema, darauf alle offenen Mängel, gefärbt nach Priorität. Ein Punkt öffnet den Mangel.',
+            empty: 'Noch keine Flugzeuge angelegt.',
+            unplaced: 'Ohne Stelle im Schema',
+            createSchema: 'Schema anlegen',
+            defectBook: 'Im Mängelbuch'
           },
           map: {
             title: 'Schadenskarte',

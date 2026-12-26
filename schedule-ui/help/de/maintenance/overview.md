@@ -14,10 +14,11 @@ modules: MAINTENANCE, DEFECTS, CHECKLISTS, WINCH
 
 - laufende und geplante Werkstattaufenthalte mit ihrem Fortschritt. Ein Tippen öffnet das [Board](help:maintenance/board) des Aufenthalts.
 - Aufgaben außerhalb eines Aufenthalts
-- offene Mängel. Ein Tippen führt ins [Mängelbuch](help:maintenance/defects).
+- die Zahl der offenen Mängel. Ein Tippen zeigt alle Mängel des Geräts im [Mängelbuch](help:maintenance/defects).
+- {{t:maintenance.schema.map.open}} bei Flugzeugen mit Schema: die offenen Mängel [in der Zeichnung](help:maintenance/defects#map)
 - das Flughandbuch (bei Fahrzeugen und Geräten die Betriebsanleitung), falls hinterlegt
 
-Abgeschlossene Aufenthalte lassen sich einblenden.
+Abgeschlossene Aufenthalte lassen sich einblenden. Wartungs- und Betriebsadmins ändern ein Flugzeug oder Gerät mit dem Stift direkt auf der Karte. Wartungs-Admins öffnen oben die [{{t:nav.maintenance.defectOverview}}](help:maintenance/defects#overview) aller Flugzeuge.
 
 > Nutzt dein Verein das Modul Wartung nicht, heißt die Seite {{t:nav.maintenance.equipment}}. Sie zeigt dann nur die Geräte, ohne Aufgaben und Aufenthalte, und ist für Wartungs- und Betriebsadmins da.
 

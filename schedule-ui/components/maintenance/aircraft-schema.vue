@@ -41,7 +41,9 @@ const props = withDefaults(defineProps<{
   pinsInteractive?: boolean
   activeZone?: DefectZone | null
   name?: string
-}>(), { pins: () => [], selectable: false, pinsInteractive: false, activeZone: null, name: '' })
+  /** Larger pins for a small drawing. */
+  pinScale?: number
+}>(), { pins: () => [], selectable: false, pinsInteractive: false, activeZone: null, name: '', pinScale: 1 })
 const emit = defineEmits<{ pick: [location: DefectLocation], pin: [id: string] }>()
 
 const { t } = useI18n()
@@ -53,7 +55,7 @@ const drawing = computed(() => drawings.value[props.view])
 const label = computed(() => t('maintenance.schema.drawing', { name: props.name, view: viewLabel(props.view) }))
 
 // the same size on every view: a share of the width of the picture
-const pinRadius = computed(() => Number(drawing.value.viewBox.split(' ')[2]) * 0.009)
+const pinRadius = computed(() => Number(drawing.value.viewBox.split(' ')[2]) * 0.009 * props.pinScale)
 const placedPins = computed(() => props.pins
   .filter(pin => pin.location.view === props.view)
   .map((pin) => {

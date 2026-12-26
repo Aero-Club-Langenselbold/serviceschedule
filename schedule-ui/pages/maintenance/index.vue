@@ -2,6 +2,7 @@
   <AppPage :title="$t(boards ? 'maintenance.title' : 'nav.maintenance.equipment')" :description="boards ? $t('maintenance.description') : $t('maintenance.equipmentDescription')" :error-message="errorMessage">
     <template #actions>
       <UButton v-if="uses('DEFECTS')" color="neutral" variant="outline" icon="i-lucide-triangle-alert" to="/maintenance/defects" :label="$t('nav.maintenance.defects')" />
+      <UButton v-if="uses('DEFECTS') && canManageMaintenance" color="neutral" variant="outline" icon="i-lucide-map" to="/maintenance/defect-overview" :label="$t('nav.maintenance.defectOverview')" />
       <template v-if="boards && canManageMaintenance">
         <UButton color="neutral" variant="outline" icon="i-lucide-chart-gantt" to="/maintenance/schedule" :label="$t('nav.maintenance.schedule')" />
         <UButton color="neutral" variant="outline" icon="i-lucide-copy" to="/maintenance/templates" :label="$t('nav.maintenance.templates')" />
@@ -23,17 +24,20 @@
       <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="item in group.aircraft" :key="item.id" :data-aircraft="item.id" class="flex h-full flex-col gap-4 rounded-xl border border-default bg-default p-4">
           <MaintenanceAircraftPhoto v-if="item.photoId" :aircraft-id="item.id" :photo-id="item.photoId" :alt="$t('maintenance.media.photoAlt', { name: item.registration })" />
-          <NuxtLink v-if="boards" :to="`/maintenance/${item.id}`" class="-m-1 flex items-start gap-3 rounded-lg p-1 hover:bg-elevated/60 focus-visible:outline-2 focus-visible:outline-primary">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <UIcon :name="categoryIcon(item.category)" class="size-5" />
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate font-semibold text-highlighted">{{ item.registration }}</span>
-              <span class="block truncate text-sm text-muted">{{ item.type }}</span>
-            </span>
-            <UIcon name="i-lucide-chevron-right" class="mt-1 size-4 shrink-0 text-dimmed" />
-          </NuxtLink>
-          <!-- without boards the equipment is changed here -->
+          <div v-if="boards" class="flex items-start gap-1">
+            <NuxtLink :to="`/maintenance/${item.id}`" class="-m-1 flex min-w-0 flex-1 items-start gap-3 rounded-lg p-1 hover:bg-elevated/60 focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <UIcon :name="categoryIcon(item.category)" class="size-5" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-semibold text-highlighted">{{ item.registration }}</span>
+                <span class="block truncate text-sm text-muted">{{ item.type }}</span>
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="mt-1 size-4 shrink-0 text-dimmed" />
+            </NuxtLink>
+            <UButton v-if="canManageAircraft" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="$t('maintenance.aircraft.edit')" data-edit-aircraft @click="openForm(item)" />
+          </div>
+          <!-- without boards the equipment is also deleted here -->
           <div v-else class="flex items-start gap-3">
             <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <UIcon :name="categoryIcon(item.category)" class="size-5" />
@@ -94,10 +98,16 @@
               v-if="boards && item.unscheduledTaskCount" :to="`/maintenance/${item.id}?visit=${NO_SELECTION}`" color="neutral" variant="outline" size="sm"
               icon="i-lucide-square-kanban" :label="$t('maintenance.unscheduledTasks', item.unscheduledTaskCount)"
             />
-            <UButton
-              v-if="uses('DEFECTS') && item.openDefectCount" :to="`/maintenance/defects?aircraft=${item.id}`" color="warning" variant="subtle" size="sm"
-              icon="i-lucide-triangle-alert" :label="$t('maintenance.openDefects', item.openDefectCount)"
-            />
+            <template v-if="uses('DEFECTS')">
+              <UButton
+                :to="`/maintenance/defects?aircraft=${item.id}`" :color="item.openDefectCount ? 'warning' : 'neutral'" :variant="item.openDefectCount ? 'subtle' : 'outline'" size="sm"
+                icon="i-lucide-triangle-alert" :label="$t('maintenance.openDefects', item.openDefectCount)" data-card-defects
+              />
+              <UButton
+                v-if="item.category === 'AIRCRAFT' && item.schema" :to="`/maintenance/defects?aircraft=${item.id}&show=map`" color="neutral" variant="outline" size="sm"
+                icon="i-lucide-map" :label="$t('maintenance.schema.map.open')" data-card-map
+              />
+            </template>
           </div>
         </li>
       </ul>
@@ -178,7 +188,8 @@ const fetchData = async () => {
   loaded.value = !failed
 }
 
-const onSaved = (saved: Aircraft) => boards.value ? navigateTo(`/maintenance/${saved.id}`) : fetchData()
+// a new aircraft leads to its board, a changed one stays on this page
+const onSaved = (saved: Aircraft) => boards.value && !edited.value ? navigateTo(`/maintenance/${saved.id}`) : fetchData()
 
 const remove = async (item: Aircraft) => {
   const { error } = await useAPI(`/maintenance/aircraft/${item.id}`, { method: 'DELETE' })

@@ -14,10 +14,11 @@ modules: MAINTENANCE, DEFECTS, CHECKLISTS, WINCH
 
 - current and planned workshop visits with their progress. Tapping one opens the [board](help:maintenance/board) of the visit.
 - tasks outside a visit
-- open defects. Tapping them leads to the [defect book](help:maintenance/defects).
+- the number of open defects. Tapping it shows all defects of the equipment in the [defect book](help:maintenance/defects).
+- {{t:maintenance.schema.map.open}} for aircraft with a schema: the open defects [on the drawing](help:maintenance/defects#map)
 - the flight manual (the operating instructions for vehicles and equipment), if added
 
-Completed visits can be shown as well.
+Completed visits can be shown as well. Maintenance and operations administrators change an aircraft or piece of equipment with the pencil right on its card. Maintenance administrators open the [{{t:nav.maintenance.defectOverview}}](help:maintenance/defects#overview) of all aircraft at the top.
 
 > If your club does not use the module Maintenance, the page is called {{t:nav.maintenance.equipment}}. It then only shows the equipment, without tasks and visits, and is there for maintenance and operations administrators.
 

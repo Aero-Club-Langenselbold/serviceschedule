@@ -1,31 +1,34 @@
 <template>
-  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="detail.checklist.registration">
+  <UModal v-model:open="open" :title="$t('operations.defect.title')" :description="detail.checklist.registration" :ui="{ content: locations.schema.value ? 'sm:max-w-7xl' : 'sm:max-w-2xl' }">
     <template #actions>
       <HelpButton topic="operations/checklists#defect" dialog />
     </template>
     <template #body>
-      <form id="checklist-defect-form" class="space-y-5" @submit.prevent="save">
-        <UFormField :label="$t('operations.defect.point')" :help="$t('operations.defect.pointHint')">
-          <USelect v-model="pointId" :items="pointItems" class="w-full" data-defect-point />
-        </UFormField>
-        <UFormField :label="$t('maintenance.defect.title')" required>
-          <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus data-defect-title />
-        </UFormField>
-        <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
-          <USelect v-model="classificationId" :items="classificationItems(null)" class="w-full" data-defect-classification />
-        </UFormField>
-        <UFormField :label="$t('maintenance.priority.name')">
-          <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
-        </UFormField>
-        <UFormField :label="$t('maintenance.defect.description')">
-          <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
-        </UFormField>
-        <fieldset v-if="locations.schema.value" class="space-y-2" data-defect-location>
+      <!-- with a drawing to mark the place on: the fields beside it, below lg above it -->
+      <form id="checklist-defect-form" class="grid gap-5" :class="{ 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-8': locations.schema.value }" @submit.prevent="save">
+        <div class="min-w-0 space-y-5">
+          <UFormField :label="$t('operations.defect.point')" :help="$t('operations.defect.pointHint')">
+            <USelect v-model="pointId" :items="pointItems" class="w-full" data-defect-point />
+          </UFormField>
+          <UFormField :label="$t('maintenance.defect.title')" required>
+            <UInput v-model="form.title" :placeholder="$t('maintenance.defect.titlePlaceholder')" class="w-full" autofocus data-defect-title />
+          </UFormField>
+          <UFormField v-if="classifications.length || classificationId !== NO_SELECTION" :label="$t('maintenance.classification.name')" :help="$t('maintenance.classification.hint')">
+            <USelect v-model="classificationId" :items="classificationItems(null)" class="w-full" data-defect-classification />
+          </UFormField>
+          <UFormField :label="$t('maintenance.priority.name')">
+            <USelect v-model="form.priority" :items="priorityItems" class="w-full" data-defect-priority />
+          </UFormField>
+          <UFormField :label="$t('maintenance.defect.description')">
+            <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" :placeholder="$t('maintenance.defect.descriptionPlaceholder')" />
+          </UFormField>
+          <MaintenancePhotoQueue v-model="photos" />
+          <p class="text-sm text-muted">{{ $t('operations.defect.hint') }}</p>
+        </div>
+        <fieldset v-if="locations.schema.value" class="min-w-0 space-y-2 lg:sticky lg:top-0 lg:self-start" data-defect-location>
           <legend class="text-sm font-medium text-highlighted">{{ $t('maintenance.schema.location.optional') }}</legend>
           <MaintenanceDefectLocationPicker v-model="location" :schema="locations.schema.value" :others="locations.others.value" :name="locations.name.value" />
         </fieldset>
-        <MaintenancePhotoQueue v-model="photos" />
-        <p class="text-sm text-muted">{{ $t('operations.defect.hint') }}</p>
       </form>
     </template>
     <template #footer>

@@ -8,6 +8,8 @@ const pages: [Role, string][] = [
   ['user', '/plan/generated/plan-published'],
   ['user', '/request/list'],
   ['user', '/maintenance/defects'],
+  ['admin', '/maintenance'],
+  ['admin', '/maintenance/defect-overview'],
   ['admin', '/plan/list'],
   ['admin', '/plan/add'],
   ['admin', '/plan/details/plan-open'],

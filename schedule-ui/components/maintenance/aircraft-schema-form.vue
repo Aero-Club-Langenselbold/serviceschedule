@@ -19,12 +19,12 @@
       </UFormField>
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <UFormField v-for="field in SELECT_FIELDS" :key="field" :label="$t(`maintenance.schema.fields.${field}`)">
         <USelect v-model="draft[field]" :items="itemsOf(field)" class="w-full" :data-schema-field="field" />
       </UFormField>
     </div>
-    <div class="grid gap-2 sm:grid-cols-2">
+    <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <USwitch v-for="field in SWITCH_FIELDS" :key="field" v-model="draft[field]" :label="$t(`maintenance.schema.fields.${field}`)" :data-schema-switch="field" />
     </div>
 
