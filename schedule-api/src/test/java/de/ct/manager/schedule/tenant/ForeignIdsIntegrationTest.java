@@ -309,6 +309,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/materials", "{\"itemIds\":[\">item<\"]}" },
             new String[] { "PUT", "maintenance/winch/settings/incident-types/<incidentType>/questions",
                     "{\"questions\":[{\"id\":\">question<\",\"question\":\"x\",\"answerType\":\"TEXT\"}]}" },
+            new String[] { "PUT", "maintenance/winch/direction", "{\"directionId\":\">direction<\"}" },
             new String[] { "POST", "maintenance/winch/incidents", "{\"ropeId\":\">rope<\",\"typeId\":\"<incidentType>\"}" },
             new String[] { "POST", "maintenance/winch/incidents", "{\"ropeId\":\"<rope>\",\"typeId\":\">incidentType<\"}" },
             new String[] { "POST", "maintenance/winch/incidents", "{\"ropeId\":\"<rope>\",\"typeId\":\"<incidentType>\",\"materials\":[" + MATERIAL.formatted(">item<") + "]}" },

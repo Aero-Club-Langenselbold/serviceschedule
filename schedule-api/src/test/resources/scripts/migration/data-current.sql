@@ -152,6 +152,8 @@ INSERT INTO operations_role_service (id, version, role, service_id) VALUES ('ors
 
 -- V4.45: directions, sectors, contacts, a document and where the ropes lie
 INSERT INTO operations_direction (id, version, name, position) VALUES ('dir-25', 0, '25', 0), ('dir-07', 0, '07', 1);
+INSERT INTO winch_day (id, version, day_date, direction_id, direction_name, direction_set_by_id, direction_set_at) VALUES
+    ('wd-direction', 0, '2026-05-02', 'dir-25', '25', 'u-admin', now());
 INSERT INTO operations_sector (id, version, name, description, position) VALUES ('sec-n', 0, 'Nord', 'bis FL 75', 0);
 INSERT INTO operations_contact (id, version, kind, name, phone, note, position) VALUES ('con-1', 0, 'EMERGENCY', 'Rettungsdienst', '112', NULL, 0);
 INSERT INTO operations_document (id, version, title, file_name, content_type, size_bytes, position, uploaded_by_id, uploaded_at) VALUES

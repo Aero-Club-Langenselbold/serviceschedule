@@ -14,6 +14,6 @@ modules: SCHEDULE
 
 ## Into your own calendar {#calendar}
 
-{{t:myServices.download}} downloads a file with your services. Open it, and your phone or computer offers to add the dates.
+{{t:myServices.download}} downloads a file with your services. Open it, and your phone or computer offers to add the dates. They have the times of your services. If you prefer all-day events, switch on {{t:myServices.allDay}} first.
 
 > The file only holds the current state. If the plan changes, download it again.

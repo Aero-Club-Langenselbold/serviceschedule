@@ -272,6 +272,9 @@ function createState() {
       logbookTexts: LOGBOOK_TEXTS.map(text => ({ ...text })),
       // the totals of retired ropes as kept at the retirement (statistics)
       retiredRopes: [] as any[],
+      // the operating directions of the settings (none: no direction to set) and the one the flight director set today
+      directions: [] as { id: string, name: string }[],
+      flightDirection: null as string | null,
       ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, launchOffset: 0 },
         { id: 'r2', name: 'Seil 2', position: 1, active: true, launchOffset: 0 },
@@ -1437,11 +1440,19 @@ export class MockApi {
         editable: isToday,
         remarksEditable: isToday || (manage && !!day),
         training: trainingSection(date, isToday, !!day),
+        direction: { id: day?.direction?.id ?? null, name: day?.direction?.name ?? null, setBy: day?.direction?.setBy ?? null, setAt: day?.direction?.setAt ?? null,
+          flightDirector: isToday ? w.flightDirection : null, options: isToday ? w.directions : [] },
       }
     }
     let m: RegExpMatchArray | null
 
     if (key === 'GET /settings') return settings()
+    if (key === 'PUT /direction') {
+      const direction = w.directions.find((option: any) => option.id === body.directionId)
+      if (body.directionId && !direction) return new HttpError(400)
+      touch(today()).direction = direction ? { ...direction, setBy: me, setAt: new Date().toISOString() } : null
+      return detail(today())
+    }
     if (key === 'PUT /settings/winch-driver-service') {
       if (!manage) return new HttpError(403)
       w.driverService = body.serviceId ? serviceOptions().find(service => service.id === body.serviceId) ?? null : null

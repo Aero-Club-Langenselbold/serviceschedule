@@ -21,7 +21,7 @@ Der [Import aus Vereinsflieger](help:members/import) gibt jedem Mitglied die Die
 
 ## Betriebsrichtungen {#directions}
 
-Unter {{t:settings.sections.directions}} legst du die {{t:settings.operations.directions}} an, z. B. „25“ und „07“. Aus ihnen wählt der Betriebsleiter die Betriebsrichtung des Tages. Mit den Pfeilen änderst du die Reihenfolge, {{t:common.save}} speichert die ganze Liste.
+Unter {{t:settings.sections.directions}} legst du die {{t:settings.operations.directions}} an, z. B. „25“ und „07“. Aus ihnen wählen der Betriebsleiter und der Windenfahrer die Betriebsrichtung des Tages. Mit den Pfeilen änderst du die Reihenfolge, {{t:common.save}} speichert die ganze Liste.
 
 ## Sektoren {#sectors}
 
@@ -41,6 +41,6 @@ Unter {{t:settings.sections.documents}} lädst du Handbücher und Anleitungen ho
 
 Ein Seil behält immer seinen Namen, z. B. „Stoffseil“. Unter {{t:settings.sections.ropePositions}} legst du an, wo die Seile an der Winde liegen können, z. B. „links“ und „rechts“. Darunter ordnest du jedem Seil seine Position zu. Angezeigt wird es dann z. B. als „Seil links (Stoffseil)“.
 
-Liegen die Seile je nach Betriebsrichtung anders, schalte {{t:settings.operations.followDirection}} ein und ordne die Seile für jede Richtung zu. Auf einer Position liegt immer nur ein Seil.
+Liegen die Seile je nach Betriebsrichtung anders, schalte {{t:settings.operations.followDirection}} ein und ordne die Seile für jede Richtung zu. Es gilt die Richtung des Windenfahrers, ohne sie die des Betriebsleiters. Auf einer Position liegt immer nur ein Seil.
 
 > Bucht ihr ein Seil aus, übernimmt das neue Seil seine Positionen.

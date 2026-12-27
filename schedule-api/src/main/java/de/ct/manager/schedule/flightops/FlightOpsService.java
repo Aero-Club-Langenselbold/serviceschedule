@@ -41,6 +41,8 @@ import de.ct.manager.schedule.operations.OperationsSettingsService;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.ClubClock;
+import de.ct.manager.schedule.winch.WinchDay;
+import de.ct.manager.schedule.winch.WinchDayRepository;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -61,6 +63,7 @@ public class FlightOpsService {
     private final FlightOpsDayRepository dayRepository;
     private final FlightOpsEventRepository eventRepository;
     private final OperationsDirectionRepository directionRepository;
+    private final WinchDayRepository winchDayRepository;
     private final OperationsSectorRepository sectorRepository;
     private final OperationsSettingsService settings;
     private final OperationsRoles roles;
@@ -73,7 +76,7 @@ public class FlightOpsService {
     public FlightOpsService(FlightOpsDayRepository dayRepository, FlightOpsEventRepository eventRepository, OperationsDirectionRepository directionRepository,
             OperationsSectorRepository sectorRepository, OperationsSettingsService settings, OperationsRoles roles, MaintenanceAccess access,
             FlightOpsLogbook logbook, FlightOpsChannels channels, ClubClock clock,
-            AchievementService achievements) {
+            AchievementService achievements, WinchDayRepository winchDayRepository) {
         this.dayRepository = dayRepository;
         this.eventRepository = eventRepository;
         this.directionRepository = directionRepository;
@@ -85,6 +88,7 @@ public class FlightOpsService {
         this.channels = channels;
         this.clock = clock;
         this.achievements = achievements;
+        this.winchDayRepository = winchDayRepository;
     }
 
     // --- reading
@@ -120,13 +124,34 @@ public class FlightOpsService {
     public record Day(FlightOpsDay day, List<FlightOpsEvent> events, FlightOpsState state) {
     }
 
-    /** The direction of today's operations, null without; the winch book names the ropes after it. */
+    /** The name of the direction the flight director set today, null without. */
     @Transactional(readOnly = true)
-    public String directionIdToday() {
-        return dayRepository.findByDate(clock.today()).map(day -> {
-            FlightOpsEvent direction = FlightOpsState.of(eventRepository.findByDayOrderBySeqAsc(day)).direction();
-            return direction == null ? null : direction.getDirectionId();
-        }).orElse(null);
+    public String directionNameToday() {
+        FlightOpsEvent direction = stateToday().direction();
+        return direction == null ? null : direction.getDirectionName();
+    }
+
+    /** The direction that counts for the positions of the ropes today, null without. */
+    @Transactional(readOnly = true)
+    public String ropeDirectionIdToday() {
+        return ropeDirectionId(winchDirectionToday(), stateToday().direction());
+    }
+
+    private FlightOpsState stateToday() {
+        return FlightOpsState.of(dayRepository.findByDate(clock.today()).map(eventRepository::findByDayOrderBySeqAsc).orElse(List.of()));
+    }
+
+    /** The direction the winch driver set in the winch book today, null without. */
+    private OperationsDirection winchDirectionToday() {
+        return winchDayRepository.findByDate(clock.today()).map(WinchDay::getDirection).orElse(null);
+    }
+
+    /** For the ropes the direction of the winch driver goes before the one of the flight director, whichever was set later. */
+    private static String ropeDirectionId(OperationsDirection winchDriver, FlightOpsEvent flightDirector) {
+        if (winchDriver != null) {
+            return winchDriver.getId();
+        }
+        return flightDirector == null ? null : flightDirector.getDirectionId();
     }
 
     // --- the responsible flight director
@@ -545,7 +570,8 @@ public class FlightOpsService {
                 .map(entry -> new OpenRelease(entry.getKey(), entry.getValue().getSectorId(), entry.getValue().getSectorName(), lower(entry.getValue()),
                         upper(entry.getValue()), entry.getValue().getContact(), entry.getValue().getOccurredAt()))
                 .toList();
-        List<RopeNow> ropes = today ? settings.ropePlaces(direction == null ? null : direction.getDirectionId()).stream()
+        OperationsDirection winchDirection = today ? winchDirectionToday() : null;
+        List<RopeNow> ropes = today ? settings.ropePlaces(ropeDirectionId(winchDirection, direction)).stream()
                 .map(place -> new RopeNow(place.ropeId(), place.rope(), place.position())).toList() : List.of();
         boolean isDirector = director != null && currentUser != null && MaintenanceAccess.isSameUser(director.getDirector(), currentUser);
         return new DayView(date, today, day.isPresent(), state.isRunning(),
@@ -554,7 +580,8 @@ public class FlightOpsService {
                 today && operator, today && operator && isDirector, currentUser != null && day.isPresent() && canCorrect(date, currentUser),
                 today ? directionRepository.findAllByOrderByPositionAsc().stream().map(item -> new NamedView(item.getId(), item.getName())).toList() : List.of(),
                 today ? sectorRepository.findAllByOrderByPositionAsc().stream().map(item -> new NamedView(item.getId(), item.getName())).toList() : List.of(),
-                operator ? settings.contacts() : null, operator ? settings.documents() : null);
+                operator ? settings.contacts() : null, operator ? settings.documents() : null,
+                winchDirection == null ? null : winchDirection.getName());
     }
 
     private static ResponseStatusException conflict(String message) {

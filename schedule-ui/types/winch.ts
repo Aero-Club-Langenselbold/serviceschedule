@@ -164,6 +164,20 @@ export type WinchDay = {
     winch: { id: string, label: string } | null
     logbookEntryId: string | null
     training: WinchTrainingSection
+    direction: WinchDirection
+}
+
+/**
+ * The operating direction the winch driver set (name null: none) and the one of the flight director. The ropes follow the
+ * one of the winch driver, without it the one of the flight director. flightDirector and options only today.
+ */
+export type WinchDirection = {
+    id: string | null
+    name: string | null
+    setBy: Person | null
+    setAt: string | null
+    flightDirector: string | null
+    options: { id: string, name: string }[]
 }
 
 /** A winch student at the side of an instructor on a day, with the launches ("Schlepps") the student made; ids are member ids. */

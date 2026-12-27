@@ -5,6 +5,9 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -86,6 +89,29 @@ class PersonalScheduleIntegrationTest extends AbstractIntegrationTest {
         // Europe/Berlin is UTC+2 in April
         Assertions.assertThat(ics).contains("DTSTART:20990412T070000Z", "DTEND:20990412T113000Z");
         Assertions.assertThat(ics).doesNotContain("ps-e1", "ps-e6");
+    }
+
+    @Test
+    @WithServices
+    void testExportsTheServicesAsAllDayEvents() {
+        String ics = new String(get("/ics?allDay=true", UserRole.ROLE_USER).getBody(), StandardCharsets.UTF_8);
+        Assertions.assertThat(ics.split("BEGIN:VEVENT", -1)).hasSize(3);
+        // the same UID as with times; the end is exclusive
+        Assertions.assertThat(ics).contains("UID:ps-e3@serviceschedule", "DTSTART;VALUE=DATE:20990412\r\n", "DTEND;VALUE=DATE:20990413\r\n");
+        Assertions.assertThat(ics).doesNotContain("DTSTART:", "DTEND:");
+    }
+
+    @Test
+    void testTheLastDayOfAnAllDayEvent() {
+        LocalDateTime start = LocalDateTime.of(2099, 4, 12, 18, 0);
+        Assertions.assertThat(dayAfter(start, start.plusHours(4))).isEqualTo("2099-04-13");
+        Assertions.assertThat(dayAfter(start, start.plusHours(6))).as("until midnight").isEqualTo("2099-04-13");
+        Assertions.assertThat(dayAfter(start, start.plusHours(8))).as("into the next day").isEqualTo("2099-04-14");
+        Assertions.assertThat(dayAfter(start, start)).isEqualTo("2099-04-13");
+    }
+
+    private static LocalDate dayAfter(LocalDateTime start, LocalDateTime end) {
+        return PersonalScheduleService.dayAfter(new PersonalScheduleService.PersonalService("x", "p", "Plan", "Dienst", start, end, List.of()));
     }
 
     @Test

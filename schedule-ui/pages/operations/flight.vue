@@ -41,6 +41,9 @@
         <section class="rounded-xl border border-default bg-default p-4" data-flight-direction>
           <h2 class="text-sm font-medium text-muted">{{ $t('flightOps.direction.label') }}</h2>
           <p class="mt-1 text-xl font-semibold text-highlighted" data-flight-direction-value>{{ day.direction ?? $t('flightOps.none') }}</p>
+          <p v-if="day.winchDirection" class="mt-1 text-sm text-muted" data-flight-winch-direction>
+            {{ $t('flightOps.direction.winch', { direction: day.winchDirection }) }}
+          </p>
           <div v-if="day.isDirector && day.running" class="mt-3 flex flex-wrap gap-2">
             <UButton
               v-for="direction in day.directions.filter(item => item.id !== day!.directionId)" :key="direction.id" color="neutral" variant="outline"

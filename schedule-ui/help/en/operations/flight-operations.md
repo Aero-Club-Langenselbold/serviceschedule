@@ -20,7 +20,7 @@ Only the flight director in charge enters the direction and the releases. To han
 
 ## Direction {#direction}
 
-The current direction is shown at the top. The buttons next to it change it; every change is recorded with its time. If the ropes lie differently depending on the direction, the page shows below where each rope lies, e.g. "Rope links (Stoffseil)".
+The current direction is shown at the top. The buttons next to it change it; every change is recorded with its time. If the ropes lie differently depending on the direction, the page shows below where each rope lies, e.g. "Rope links (Stoffseil)". If the winch driver set a direction in the [winch book](help:operations/winch#direction), it is shown there too, and the ropes follow it.
 
 ## Sector releases {#releases}
 

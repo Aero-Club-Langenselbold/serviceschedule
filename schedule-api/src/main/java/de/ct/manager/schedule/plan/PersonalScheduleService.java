@@ -2,6 +2,7 @@ package de.ct.manager.schedule.plan;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -37,6 +38,7 @@ public class PersonalScheduleService {
     }
 
     private static final DateTimeFormatter ICS_UTC = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
+    private static final DateTimeFormatter ICS_DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final PlanEntryRepository planEntryRepository;
     private final ClubClock clock;
@@ -85,8 +87,11 @@ public class PersonalScheduleService {
         return participant != null ? participant.getFirstname() + " " + participant.getLastname() : entry.getParticipantName();
     }
 
-    /** An iCalendar file (RFC 5545) with the services, times in UTC so every calendar shows them right. */
-    public byte[] toIcs(List<PersonalService> services) {
+    /**
+     * An iCalendar file (RFC 5545) with the services, times in UTC so every calendar shows them right, or as all-day events
+     * on the days of the club ({@code allDay}). Both kinds have the same UID, so importing the other one replaces the event.
+     */
+    public byte[] toIcs(List<PersonalService> services, boolean allDay) {
         String stamp = ICS_UTC.format(Instant.now().atOffset(ZoneOffset.UTC));
         StringBuilder ics = new StringBuilder();
         line(ics, "BEGIN:VCALENDAR");
@@ -101,8 +106,13 @@ public class PersonalScheduleService {
             // keeps the former name of the application: another one would double what was imported before
             line(ics, "UID:" + service.id() + "@serviceschedule");
             line(ics, "DTSTAMP:" + stamp);
-            line(ics, "DTSTART:" + utc(service.startTime()));
-            line(ics, "DTEND:" + utc(service.endTime()));
+            if (allDay) {
+                line(ics, "DTSTART;VALUE=DATE:" + ICS_DAY.format(service.startTime()));
+                line(ics, "DTEND;VALUE=DATE:" + ICS_DAY.format(dayAfter(service)));
+            } else {
+                line(ics, "DTSTART:" + utc(service.startTime()));
+                line(ics, "DTEND:" + utc(service.endTime()));
+            }
             line(ics, "SUMMARY:" + escape(service.serviceName()));
             String description = service.planName()
                 + (service.colleagues().isEmpty() ? "" : "\n" + String.join(", ", service.colleagues()));
@@ -111,6 +121,13 @@ public class PersonalScheduleService {
         }
         line(ics, "END:VCALENDAR");
         return ics.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** The end of an all-day event is exclusive: the day after the last one; a service until midnight does not touch the next day. */
+    static LocalDate dayAfter(PersonalService service) {
+        LocalDate first = service.startTime().toLocalDate();
+        LocalDate last = service.endTime().minusNanos(1).toLocalDate();
+        return (last.isBefore(first) ? first : last).plusDays(1);
     }
 
     private String utc(LocalDateTime time) {

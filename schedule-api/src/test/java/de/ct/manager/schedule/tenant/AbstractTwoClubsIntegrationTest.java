@@ -254,6 +254,7 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("checklistItem", id("operations_checklist_item", tenantId));
         create(admin, "PUT", "operations/settings/directions", "{\"directions\":[{\"name\":\"25\"}]}");
         ids.put("direction", id("operations_direction", tenantId));
+        create(admin, "PUT", "maintenance/winch/direction", "{\"directionId\":\"" + ids.get("direction") + "\"}");
         create(admin, "PUT", "operations/settings/sectors", "{\"sectors\":[{\"name\":\"Sektor " + p + "\"}]}");
         ids.put("sector", id("operations_sector", tenantId));
         create(admin, "PUT", "operations/settings/contacts", "{\"contacts\":[{\"kind\":\"EMERGENCY\",\"name\":\"Notruf\",\"phone\":\"112\"}]}");

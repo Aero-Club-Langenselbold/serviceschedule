@@ -33,6 +33,23 @@ test.describe('Windenbuch', () => {
     await expect(page.getByRole('heading', { name: 'Windenbuch', exact: true })).toBeVisible()
   })
 
+  test('der Windenfahrer legt die Betriebsrichtung fest und nimmt sie wieder zurück', async ({ page, api, loginAs }) => {
+    api.state.winch.directions = [{ id: 'dir-25', name: '25' }, { id: 'dir-07', name: '07' }]
+    api.state.winch.flightDirection = '25'
+    await loginAs('user')
+    await page.goto('/maintenance/winch')
+    const value = page.locator('[data-winch-direction-value]')
+    await expect(value).toHaveText('25')
+    await expect(page.locator('[data-winch-direction-source]')).toHaveText('Vom Betriebsleiter festgelegt')
+
+    await page.getByRole('button', { name: 'Auf 07 festlegen' }).click()
+    await expect(value).toHaveText('07')
+    await expect(page.locator('[data-winch-direction-differs]')).toContainText('Der Betriebsleiter hat 25 festgelegt.')
+
+    await page.getByRole('button', { name: 'Festlegung zurücknehmen' }).click()
+    await expect(value).toHaveText('25')
+  })
+
   test('zeigt Betriebs-Admins die Windenbuch-Einstellungen als Tab der Einstellungen', async ({ page, loginAs }) => {
     await loginAs('operations')
     await page.goto('/')

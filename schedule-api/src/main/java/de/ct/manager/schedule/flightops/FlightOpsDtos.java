@@ -43,11 +43,12 @@ public final class FlightOpsDtos {
 
     /**
      * A day of the flight operations. {@code contacts}/{@code documents} only for flight directors and operations
-     * administrators (null for others), {@code directions}/{@code sectors} what can be chosen.
+     * administrators (null for others), {@code directions}/{@code sectors} what can be chosen,
+     * {@code winchDirection} the direction the winch driver set today (it goes before {@code direction} for {@code ropes}), null without.
      */
     public record DayView(LocalDate date, boolean today, boolean exists, boolean running, Person director, String direction, String directionId,
             List<OpenRelease> openReleases, List<EventView> events, List<RopeNow> ropes, boolean operable, boolean isDirector, boolean correctable,
-            List<NamedView> directions, List<NamedView> sectors, List<ContactView> contacts, List<DocumentView> documents) {
+            List<NamedView> directions, List<NamedView> sectors, List<ContactView> contacts, List<DocumentView> documents, String winchDirection) {
     }
 
     /** Starts the operations of today; the caller becomes the flight director, optionally with the direction. */

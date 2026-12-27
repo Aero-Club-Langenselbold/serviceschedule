@@ -94,6 +94,8 @@ function fill(state: MockApi['state']) {
   })
   fillEvents(state)
   state.winch.defectAircraft = { id: 'w1', label: 'Winde 1 · Winde' }
+  state.winch.directions = [{ id: 'dir-25', name: '25' }, { id: 'dir-07', name: '07' }]
+  state.winch.flightDirection = '25'
   state.winch.days[isoDay(0)] = {
     remark: '', remarkVersion: 0, remarkUpdatedBy: null, ropeRemarks: {}, drivers: [MARIA], photos: [],
     launches: { r1: { count: 14, by: MARIA } },

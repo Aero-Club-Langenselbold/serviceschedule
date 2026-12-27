@@ -5,10 +5,12 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.OptimisticLock;
 
+import de.ct.manager.schedule.operations.OperationsDirection;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
 import jakarta.persistence.Column;
@@ -31,6 +33,7 @@ import lombok.ToString;
 @Entity
 @Table(name = "winch_day",
         uniqueConstraints = @UniqueConstraint(name = "winch_day_date_unique", columnNames = { "tenant_id", "day_date" }))
+@DynamicUpdate // the direction and the remark are written independently of each other
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class WinchDay extends AbstractTenantEntity {
@@ -50,6 +53,34 @@ public class WinchDay extends AbstractTenantEntity {
 
     @Column
     private Instant remarkUpdatedAt;
+
+    /**
+     * The operating direction the winch driver set for the day; it goes before the one of the flight director for the
+     * positions of the ropes. Null without, also once the direction was removed from the settings (the name stays).
+     */
+    @OptimisticLock(excluded = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "direction_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private OperationsDirection direction;
+
+    @OptimisticLock(excluded = true)
+    @Column(length = 20)
+    private String directionName;
+
+    @OptimisticLock(excluded = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "direction_set_by_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User directionSetBy;
+
+    @OptimisticLock(excluded = true)
+    @Column
+    private Instant directionSetAt;
 
     // being a driver is no change of the remark, so it does not count for its optimistic locking
     @OptimisticLock(excluded = true)

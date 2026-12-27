@@ -1,6 +1,6 @@
 ---
 title: Windenbuch
-summary: Starts zählen, Vorfälle erfassen und den Zustand der Seile festhalten.
+summary: Betriebsrichtung festlegen, Starts zählen, Vorfälle erfassen und den Zustand der Seile festhalten.
 section: operations
 order: 3
 audience: winch
@@ -11,6 +11,12 @@ modules: WINCH
 ## Wer darf es nutzen? {#access}
 
 Das Windenbuch steht Windenfahrern offen, also Mitgliedern mit dem Dienst der Windenfahrer. Dazu kommen die Windenbuch-Admins, das sind Wartungs- und Betriebsadmins. Wer heute etwas einträgt, gilt als Windenfahrer des Tages.
+
+## Betriebsrichtung {#direction}
+
+Unter {{t:winch.direction.label}} legst du für heute fest, in welche Richtung die Winde arbeitet. Das geht auch, wenn kein Flugbetrieb läuft. Zur Auswahl stehen die Richtungen aus den [Betriebseinstellungen](help:operations/operations-settings#directions).
+
+Folgen die Seile der Betriebsrichtung, gilt immer deine Festlegung, auch wenn der Betriebsleiter eine andere Richtung einträgt. Hat kein Windenfahrer eine Richtung festgelegt, gilt die des Betriebsleiters. Mit {{t:winch.direction.clear}} gilt sie wieder. Der [Flugbetrieb](help:operations/flight-operations) und sein Protokoll ändern sich dadurch nicht.
 
 ## Starts zählen {#launches}
 
@@ -25,7 +31,7 @@ Tippe nach jedem Start beim benutzten Seil auf {{t:winch.launches.count}}. Das g
 
 Die Warnung {{t:winch.materials.incompatible}} erscheint, wenn du Teile mischst, die nicht zusammengehören. Prüfe dann, ob du die richtigen genommen hast.
 
-Liegen die Seile an festen Positionen (siehe [Seilpositionen](help:operations/operations-settings#ropes)), heißt ein Seil z. B. „Seil links (Stoffseil)“; folgen die Positionen der Betriebsrichtung, gilt die Richtung des [Flugbetriebs](help:operations/flight-operations) von heute. Jeder Vorfall merkt sich, wo das Seil gerade lag.
+Liegen die Seile an festen Positionen (siehe [Seilpositionen](help:operations/operations-settings#ropes)), heißt ein Seil z. B. „Seil links (Stoffseil)“; folgen die Positionen der Betriebsrichtung, gilt die [Betriebsrichtung](help:operations/winch#direction) von heute. Jeder Vorfall merkt sich, wo das Seil gerade lag.
 
 Deine eigenen Vorfälle und Fotos von heute kannst du wieder löschen.
 

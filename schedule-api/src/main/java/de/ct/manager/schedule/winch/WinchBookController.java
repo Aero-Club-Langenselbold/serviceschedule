@@ -25,6 +25,7 @@ import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.PhotoUpload;
+import de.ct.manager.schedule.winch.WinchDtos.WinchDirectionRequest;
 import de.ct.manager.schedule.winch.WinchDtos.AccessResponse;
 import de.ct.manager.schedule.winch.WinchDtos.DefectAircraftRequest;
 import de.ct.manager.schedule.winch.WinchDtos.LogbookTextsRequest;
@@ -184,6 +185,12 @@ public class WinchBookController {
     public ResponseEntity<DayDetail> saveRopeRemark(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @PathVariable String ropeId, @Valid @RequestBody RemarkRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(winchBookService.saveRopeRemark(date, ropeId, request, currentUser));
+    }
+
+    /** The operating direction the winch driver sets for today, null takes it back (see WinchBookService#setDirection). */
+    @PutMapping("/direction")
+    public ResponseEntity<DayDetail> setDirection(@Valid @RequestBody WinchDirectionRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(winchBookService.setDirection(request.directionId(), currentUser));
     }
 
     /** Sets the launches of a rope on a day (today everybody, earlier days winch book administrators). */

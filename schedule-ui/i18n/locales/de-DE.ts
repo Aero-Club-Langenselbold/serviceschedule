@@ -1449,6 +1449,8 @@ export default defineI18nLocale(async locale => {
         fileName: 'meine-dienste.ics',
         showPast: 'Vergangene Dienste anzeigen',
         showPastHint: 'Solange ihr Dienstplan noch nicht gelöscht wurde',
+        allDay: 'Kalender mit ganztägigen Terminen',
+        allDayHint: 'Sonst haben die Termine der Kalenderdatei die Uhrzeiten deiner Dienste',
         past: 'Vergangen',
         with: 'Mit {names}',
         empty: 'Keine anstehenden Dienste',
@@ -2326,7 +2328,8 @@ export default defineI18nLocale(async locale => {
         direction: {
           label: 'Betriebsrichtung',
           set: 'Auf {direction} wechseln',
-          later: 'Später festlegen'
+          later: 'Später festlegen',
+          winch: 'Der Windenfahrer hat {direction} festgelegt. Danach richten sich die Seile.'
         },
         release: {
           open: 'Sektorenfreigaben',
@@ -2417,6 +2420,15 @@ export default defineI18nLocale(async locale => {
         driver: 'Windenfahrer: {name}',
         unknownUser: 'Unbekannt',
         recordHint: 'Wer heute etwas einträgt, wird als Windenfahrer des Tages erfasst.',
+        direction: {
+          label: 'Betriebsrichtung',
+          none: 'Noch nicht festgelegt',
+          set: 'Auf {direction} festlegen',
+          clear: 'Festlegung zurücknehmen',
+          setBy: 'Festgelegt von {name}, {when}',
+          fromFlightDirector: 'Vom Betriebsleiter festgelegt',
+          differs: 'Der Betriebsleiter hat {direction} festgelegt. Für die Seile gilt die Richtung des Windenfahrers.'
+        },
         inactive: 'Nicht mehr in Gebrauch',
         retire: {
           action: 'Seil ausbuchen',

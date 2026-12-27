@@ -7,7 +7,10 @@
       />
     </template>
 
-    <USwitch v-model="showPast" class="mb-4" :label="$t('myServices.showPast')" :description="$t('myServices.showPastHint')" />
+    <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:gap-10">
+      <USwitch v-model="showPast" :label="$t('myServices.showPast')" :description="$t('myServices.showPastHint')" />
+      <USwitch v-model="allDay" :label="$t('myServices.allDay')" :description="$t('myServices.allDayHint')" data-ics-all-day />
+    </div>
 
     <div v-if="loaded && !services.length" class="rounded-xl border border-dashed border-default bg-default p-8 text-center">
       <UIcon name="i-lucide-calendar-x" class="mx-auto mb-2 size-8 text-dimmed" />
@@ -64,6 +67,8 @@ const loaded = ref(false)
 const errorMessage = ref<string | null>(null)
 const downloading = ref(false)
 const showPast = ref(false)
+// the calendar file: all-day events instead of events with the times of the services
+const allDay = ref(false)
 
 // Times are the club's local times without zone ("2026-05-03T09:00:00") and are shown as they are.
 const format = (time: string, options: Intl.DateTimeFormatOptions) => new Date(time).toLocaleString(locale.value, options)
@@ -78,7 +83,7 @@ const fetchServices = async () => {
 
 const downloadIcs = async () => {
   downloading.value = true
-  const { data, error } = await useAPI<string | Blob>(`/plan/mine/ics?past=${showPast.value}`, { method: 'GET', responseType: 'blob' })
+  const { data, error } = await useAPI<string | Blob>(`/plan/mine/ics?past=${showPast.value}&allDay=${allDay.value}`, { method: 'GET', responseType: 'blob' })
   downloading.value = false
   if (error.value || !data.value) {
     errorMessage.value = t('myServices.downloadError')

@@ -20,7 +20,7 @@ Nur der Betriebsleiter, der gerade die Betriebsleitung hat, trägt Richtung und 
 
 ## Betriebsrichtung {#direction}
 
-Die aktuelle Richtung steht oben. Mit den Knöpfen daneben wechselst du sie; jeder Wechsel wird mit Uhrzeit protokolliert. Liegen die Seile je nach Richtung anders, zeigt die Seite darunter, welches Seil wo liegt, z. B. „Seil links (Stoffseil)“.
+Die aktuelle Richtung steht oben. Mit den Knöpfen daneben wechselst du sie; jeder Wechsel wird mit Uhrzeit protokolliert. Liegen die Seile je nach Richtung anders, zeigt die Seite darunter, welches Seil wo liegt, z. B. „Seil links (Stoffseil)“. Hat der Windenfahrer im [Windenbuch](help:operations/winch#direction) selbst eine Richtung festgelegt, steht sie ebenfalls dort, und die Seile richten sich nach ihr.
 
 ## Sektorenfreigaben {#releases}
 

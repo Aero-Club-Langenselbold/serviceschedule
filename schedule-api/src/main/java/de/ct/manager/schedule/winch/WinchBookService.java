@@ -41,7 +41,11 @@ import de.ct.manager.schedule.maintenance.MaintenanceAircraftRepository;
 import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.flightops.FlightOpsChannels;
+import de.ct.manager.schedule.flightops.FlightOpsService;
 import de.ct.manager.schedule.flightops.RopePositionsNow;
+import de.ct.manager.schedule.operations.OperationsDirection;
+import de.ct.manager.schedule.operations.OperationsDirectionRepository;
 import de.ct.manager.schedule.operations.OperationsDirectionRopeRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
@@ -49,6 +53,8 @@ import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.util.ClubClock;
 import de.ct.manager.schedule.util.PhotoUpload;
+import de.ct.manager.schedule.winch.WinchDtos.DirectionRef;
+import de.ct.manager.schedule.winch.WinchDtos.DirectionResponse;
 import de.ct.manager.schedule.winch.WinchDtos.AircraftRef;
 import de.ct.manager.schedule.winch.WinchDtos.LogbookTextResponse;
 import de.ct.manager.schedule.winch.WinchDtos.ServiceRef;
@@ -93,6 +99,7 @@ import lombok.extern.slf4j.Slf4j;
  * <li>Launches are counted per rope and day: "+" counts one more for today, the count can also be entered by hand. The
  * total of a rope runs over all days; winch book administrators set it in the settings (e.g. reset it to 0).</li>
  * </ul>
+ * The winch driver also sets the operating direction of today ({@link #setDirection}), which the ropes follow.
  * A page without any entry left is removed. Every change of a day is written into its entry in the logbook of the winch
  * ({@link WinchLogbook}), which is how earlier days are found.
  */
@@ -106,6 +113,9 @@ public class WinchBookService {
     private final WinchRopeRepository ropeRepository;
     private final OperationsDirectionRopeRepository directionRopeRepository;
     private final RopePositionsNow ropePositions;
+    private final OperationsDirectionRepository directionRepository;
+    private final FlightOpsService flightOps;
+    private final FlightOpsChannels flightOpsChannels;
     private final WinchIncidentTypeRepository typeRepository;
     private final WinchDayRepository dayRepository;
     private final WinchRopeDayRepository ropeDayRepository;
@@ -137,7 +147,11 @@ public class WinchBookService {
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository,
-            ModuleAccess modules, OperationsDirectionRopeRepository directionRopeRepository, RopePositionsNow ropePositions) {
+            ModuleAccess modules, OperationsDirectionRopeRepository directionRopeRepository, RopePositionsNow ropePositions,
+            OperationsDirectionRepository directionRepository, FlightOpsService flightOps, FlightOpsChannels flightOpsChannels) {
+        this.directionRepository = directionRepository;
+        this.flightOps = flightOps;
+        this.flightOpsChannels = flightOpsChannels;
         this.directionRopeRepository = directionRopeRepository;
         this.ropePositions = ropePositions;
         this.ropeRepository = ropeRepository;
@@ -734,6 +748,30 @@ public class WinchBookService {
         return afterRemoval(day, currentUser);
     }
 
+    /**
+     * The operating direction the winch driver sets for today, whether or not flight operations run; for the positions of
+     * the ropes it goes before the one of the flight director. Null takes it back.
+     */
+    @Transactional
+    public DayDetail setDirection(String directionId, UserDetailsImpl currentUser) {
+        OperationsDirection direction = blankToNull(directionId) == null ? null : directionRepository.findById(directionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown direction"));
+        if (direction == null && dayRepository.findByDate(today()).isEmpty()) {
+            return toDetail(today(), Optional.empty(), currentUser);
+        }
+        User actor = access.currentUser(currentUser);
+        WinchDay day = todayForWriting(actor);
+        day.setDirection(direction);
+        day.setDirectionName(direction == null ? null : direction.getName());
+        day.setDirectionSetBy(direction == null ? null : actor);
+        day.setDirectionSetAt(direction == null ? null : Instant.now());
+        day = dayRepository.saveAndFlush(day);
+        log.info("User {} set the direction {} in the winch book", currentUser.getUsername(), day.getDirectionName());
+        // the page of the flight operations shows where the ropes lie
+        flightOpsChannels.changed();
+        return afterRemoval(day, currentUser);
+    }
+
     /** The remark of a rope on a day; blank removes it. */
     @Transactional
     public DayDetail saveRopeRemark(LocalDate date, String ropeId, RemarkRequest request, UserDetailsImpl currentUser) {
@@ -987,7 +1025,7 @@ public class WinchBookService {
 
     /** Removes the page of a day (with its logbook entry) if nothing is left on it. */
     private boolean removeIfEmpty(WinchDay day) {
-        if (day.getRemark() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
+        if (day.getRemark() == null && day.getDirectionName() == null && !incidentRepository.existsByDay(day) && !photoRepository.existsByDay(day) && !ropeDayRepository.existsByDay(day)
                 && !launchRepository.existsByDay(day) && !trainingRepository.existsByDay(day)) {
             logbook.remove(day);
             dayRepository.delete(day);
@@ -1028,6 +1066,7 @@ public class WinchBookService {
         List<User> people = new ArrayList<>();
         day.ifPresent(found -> {
             people.add(found.getRemarkUpdatedBy());
+            people.add(found.getDirectionSetBy());
             people.addAll(found.getDrivers());
         });
         incidents.forEach(incident -> people.add(incident.getDriver()));
@@ -1086,7 +1125,16 @@ public class WinchBookService {
         AircraftRef winch = Optional.ofNullable(logbook.winch()).map(WinchBookService::aircraftRef).orElse(null);
         return new DayDetail(date, isToday, day.isPresent(), remark, sortedPeople(day.map(WinchDay::getDrivers).orElse(Set.of()), names),
                 ropeEntries, types, isToday, isToday || (canManage && day.isPresent()), winch, day.map(logbook::entryId).orElse(null),
-                training(date, day, currentUser));
+                training(date, day, currentUser), direction(day, isToday, names));
+    }
+
+    private DirectionResponse direction(Optional<WinchDay> day, boolean isToday, Names names) {
+        // today a direction removed from the settings no longer counts, an earlier day keeps its name
+        WinchDay set = day.filter(found -> isToday ? found.getDirection() != null : found.getDirectionName() != null).orElse(null);
+        return new DirectionResponse(set == null || set.getDirection() == null ? null : set.getDirection().getId(), set == null ? null : set.getDirectionName(),
+                set == null ? null : names.of(set.getDirectionSetBy()), set == null ? null : set.getDirectionSetAt(),
+                isToday ? flightOps.directionNameToday() : null,
+                isToday ? directionRepository.findAllByOrderByPositionAsc().stream().map(option -> new DirectionRef(option.getId(), option.getName())).toList() : List.of());
     }
 
     // --- winch students at the side of an instructor

@@ -24,7 +24,7 @@ public class FlightOpsChannels {
         return channels.open(TOPIC, request);
     }
 
-    void changed() {
+    public void changed() {
         channels.sendAfterCommit(TOPIC, CHANGED, "");
     }
 }

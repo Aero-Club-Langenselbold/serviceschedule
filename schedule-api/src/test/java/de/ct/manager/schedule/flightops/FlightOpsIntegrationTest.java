@@ -323,6 +323,28 @@ class FlightOpsIntegrationTest extends AbstractIntegrationTest {
             // no positions in direction 25, the incident keeps its own
             Assertions.assertThat(fabric.get("position").isNull()).isTrue();
             Assertions.assertThat(fabric.at("/incidents/0/ropePosition").asString()).isEqualTo("rechts");
+            Assertions.assertThat(day.at("/direction/name").isNull()).isTrue();
+            Assertions.assertThat(day.at("/direction/flightDirector").asString()).isEqualTo("25");
+
+            // the direction of the winch driver goes before the one of the flight director, also when that is set later
+            day = winchDirection("fo-07");
+            Assertions.assertThat(day.at("/direction/id").asString()).isEqualTo("fo-07");
+            Assertions.assertThat(day.at("/direction/name").asString()).isEqualTo("07");
+            Assertions.assertThat(day.at("/direction/setBy/id").isNull()).isFalse();
+            Assertions.assertThat(places(day.get("ropes"), "/rope/name")).containsExactly("Stoffseil:rechts", "Stahlseil:links");
+            JsonNode flight = ok(HttpMethod.GET, "today", USER, null);
+            Assertions.assertThat(flight.get("direction").asString()).isEqualTo("25");
+            Assertions.assertThat(flight.get("winchDirection").asString()).isEqualTo("07");
+            Assertions.assertThat(places(flight.get("ropes"), "/name")).containsExactly("Stoffseil:rechts", "Stahlseil:links");
+            winchDirection("fo-25");
+            flight = ok(HttpMethod.POST, "today/direction", USER, Map.of("directionId", "fo-07"));
+            Assertions.assertThat(places(flight.get("ropes"), "/name")).containsExactly("Stoffseil:", "Stahlseil:");
+
+            // taken back: the one of the flight director counts again
+            day = winchDirection(null);
+            Assertions.assertThat(day.at("/direction/name").isNull()).isTrue();
+            Assertions.assertThat(places(day.get("ropes"), "/rope/name")).containsExactly("Stoffseil:rechts", "Stahlseil:links");
+            Assertions.assertThat(ok(HttpMethod.GET, "today", USER, null).get("winchDirection").isNull()).isTrue();
         } finally {
             jdbcTemplate.update("UPDATE operations_setting SET rope_positions_follow_direction = FALSE");
             for (String table : List.of("winch_incident_answer", "winch_incident_material", "winch_incident", "winch_day_driver", "winch_rope_day", "winch_day",
@@ -330,6 +352,46 @@ class FlightOpsIntegrationTest extends AbstractIntegrationTest {
                 jdbcTemplate.update("DELETE FROM " + table);
             }
         }
+    }
+
+    @Test
+    void testTheWinchDriverSetsTheDirectionWithoutFlightOperations() throws Exception {
+        try {
+            JsonNode day = winchDirection("fo-07");
+            Assertions.assertThat(day.get("exists").asBoolean()).isTrue();
+            Assertions.assertThat(day.get("drivers").size()).isEqualTo(1);
+            Assertions.assertThat(day.at("/direction/flightDirector").isNull()).isTrue();
+            Assertions.assertThat(day.at("/direction/options").valueStream().map(option -> option.get("name").asString()).toList()).containsExactly("25", "07");
+
+            // unknown directions change nothing, only winch drivers and winch book administrators set one
+            expectStatus(putWinchDirection(ADMIN, "unknown"), HttpStatus.BAD_REQUEST);
+            expectStatus(putWinchDirection(USER, "fo-25"), HttpStatus.FORBIDDEN);
+            Assertions.assertThat(ok(HttpMethod.GET, "today", USER, null).get("winchDirection").asString()).isEqualTo("07");
+
+            // the page goes with its last entry
+            Assertions.assertThat(winchDirection(null).get("exists").asBoolean()).isFalse();
+            Assertions.assertThat(count("SELECT COUNT(*) FROM winch_day")).isZero();
+        } finally {
+            jdbcTemplate.update("DELETE FROM winch_day_driver");
+            jdbcTemplate.update("DELETE FROM winch_day");
+        }
+    }
+
+    private ResponseEntity<String> putWinchDirection(UserRole role, String directionId) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("directionId", directionId);
+        return restTemplate.exchange(createURLWithPort("maintenance/winch/direction"), HttpMethod.PUT,
+                new HttpEntity<>(body, createHeadersWithToken(role)), String.class);
+    }
+
+    private JsonNode winchDirection(String directionId) throws Exception {
+        ResponseEntity<String> response = putWinchDirection(ADMIN, directionId);
+        expectStatus(response, HttpStatus.OK);
+        return objectMapper.readTree(response.getBody());
+    }
+
+    private static List<String> places(JsonNode ropes, String name) {
+        return ropes.valueStream().map(rope -> rope.at(name).asString() + ":" + rope.get("position").asString()).toList();
     }
 
     private static String text(byte[] content) throws IOException {

@@ -1449,6 +1449,8 @@ export default defineI18nLocale(async locale => {
         fileName: 'my-services.ics',
         showPast: 'Show past services',
         showPastHint: 'As long as their service plan has not been deleted',
+        allDay: 'Calendar with all-day events',
+        allDayHint: 'Otherwise the events in the calendar file have the times of your services',
         past: 'Past',
         with: 'With {names}',
         empty: 'No upcoming services',
@@ -2326,7 +2328,8 @@ export default defineI18nLocale(async locale => {
         direction: {
           label: 'Direction',
           set: 'Change to {direction}',
-          later: 'Set later'
+          later: 'Set later',
+          winch: 'The winch driver set {direction}. The ropes follow it.'
         },
         release: {
           open: 'Sector releases',
@@ -2417,6 +2420,15 @@ export default defineI18nLocale(async locale => {
         driver: 'Winch driver: {name}',
         unknownUser: 'Unknown',
         recordHint: 'Whoever records something today is listed as winch driver of the day.',
+        direction: {
+          label: 'Direction',
+          none: 'Not set yet',
+          set: 'Set {direction}',
+          clear: 'Take the direction back',
+          setBy: 'Set by {name}, {when}',
+          fromFlightDirector: 'Set by the flight director',
+          differs: 'The flight director set {direction}. The ropes follow the direction of the winch driver.'
+        },
         inactive: 'No longer in use',
         retire: {
           action: 'Retire rope',

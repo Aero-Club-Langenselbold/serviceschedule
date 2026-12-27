@@ -9,8 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import de.ct.manager.schedule.operations.OperationsSettingsService;
 
 /**
- * Where the ropes of the winch lie now: in the operating direction of today's flight operations while the positions
- * follow the direction, else the fixed positions (see the operations settings). Rope id → position, e.g. "links".
+ * Where the ropes of the winch lie now: in the operating direction of today (the one of the winch driver, else the one
+ * of the flight director, {@link FlightOpsService#ropeDirectionIdToday()}) while the positions follow the direction, else the fixed positions (see the operations settings). Rope id → position, e.g. "links".
  */
 @Component
 public class RopePositionsNow {
@@ -26,7 +26,7 @@ public class RopePositionsNow {
     @Transactional(readOnly = true)
     public Map<String, String> byRope() {
         Map<String, String> positions = new HashMap<>();
-        settings.ropePlaces(flightOps.directionIdToday()).stream().filter(place -> place.position() != null)
+        settings.ropePlaces(flightOps.ropeDirectionIdToday()).stream().filter(place -> place.position() != null)
                 .forEach(place -> positions.put(place.ropeId(), place.position()));
         return positions;
     }

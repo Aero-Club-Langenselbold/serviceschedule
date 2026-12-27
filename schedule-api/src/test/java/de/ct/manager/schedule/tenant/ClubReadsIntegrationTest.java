@@ -60,7 +60,7 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
     private static final List<String> WITH_PARAMETERS = List.of(
             "/participant/page?search=person", "/participant/page?search=test.com&size=1", "/participant/page?hideNoStatus=true",
             "/user/page?search=user", "/user/page?search=person", "/user/page?size=1", "/user/page?search=Two-Clubs",
-            "/plan/mine?past=true", "/plan/mine/ics?past=true",
+            "/plan/mine?past=true", "/plan/mine/ics?past=true", "/plan/mine/ics?past=true&allDay=true",
             "/maintenance/logbook?from=2020-01-01&to=2030-12-31", "/maintenance/logbook?kind=REPAIR&size=1",
             "/maintenance/defects?aircraftId=<aircraft>", "/maintenance/workshop?aircraftId=<aircraft>",
             "/operations/checklists?search=D-9999", "/operations/checklists?from=2020-01-01&to=2030-12-31",

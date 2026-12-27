@@ -43,15 +43,16 @@ public class PersonalScheduleController {
         return ResponseEntity.ok(personalScheduleService.getServices(currentUser.getUsername(), past));
     }
 
+    /** allDay: all-day events instead of events with the times of the services. */
     @GetMapping("/ics")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<byte[]> downloadIcs(@RequestParam(defaultValue = "false") boolean past,
+    public ResponseEntity<byte[]> downloadIcs(@RequestParam(defaultValue = "false") boolean past, @RequestParam(defaultValue = "false") boolean allDay,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         List<PersonalService> services = personalScheduleService.getServices(currentUser.getUsername(), past);
         achievements.award(currentUser, Achievements.ICS_DOWNLOADED);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=dienste.ics")
             .contentType(CALENDAR)
-            .body(personalScheduleService.toIcs(services));
+            .body(personalScheduleService.toIcs(services, allDay));
     }
 }

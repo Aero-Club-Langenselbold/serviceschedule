@@ -42,7 +42,14 @@ it ('Downloads the services as calendar file', async () => {
   await page.findAll('button').find(button => button.text().includes('Calendar (ICS)'))!.trigger('click')
   await vi.waitFor(() => expect(click).toHaveBeenCalled())
   expect(createObjectURL).toHaveBeenCalled()
+  // with the times of the services unless all-day events are chosen
+  const downloads = () => ((globalThis as any).__apiCalls as { url: string }[]).filter(call => call.url.startsWith('/plan/mine/ics')).map(call => call.url)
+  expect(downloads().at(-1)).toBe('/plan/mine/ics?past=false&allDay=false')
   // the download may have earned a trophy: the toast looks at once
   expect(useAchievementCheck().value).toBe(checks + 1)
+
+  await page.findAll('button[role="switch"]')[1]!.trigger('click')
+  await page.findAll('button').find(button => button.text().includes('Calendar (ICS)'))!.trigger('click')
+  await vi.waitFor(() => expect(downloads().at(-1)).toBe('/plan/mine/ics?past=false&allDay=true'))
   click.mockRestore()
 })

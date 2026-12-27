@@ -176,6 +176,22 @@ public final class WinchDtos {
             int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt, LocalDate retiredOn, String position) {
     }
 
+    /** directionId: an operating direction of the settings; null takes the own direction back, the flight director's counts again. */
+    public record WinchDirectionRequest(@Size(max = 36) String directionId) {
+    }
+
+    /** An operating direction to choose from. */
+    public record DirectionRef(String id, String name) {
+    }
+
+    /**
+     * The operating direction of the winch driver ({@code name} null: none set) and the one of the flight director; for the
+     * positions of the ropes the one of the winch driver counts, without it the one of the flight director. flightDirector
+     * and options (what can be chosen) only today.
+     */
+    public record DirectionResponse(String id, String name, Person setBy, Instant setAt, String flightDirector, List<DirectionRef> options) {
+    }
+
     /**
      * The page of a day. exists is false for today until the first entry. editable: incidents, photos and launches can be
      * added (only today); remarksEditable: the remarks and the launch counts can be changed (today everybody, earlier days
@@ -195,6 +211,7 @@ public final class WinchDtos {
             boolean remarksEditable,
             AircraftRef winch,
             String logbookEntryId,
-            WinchTrainingDtos.TrainingSection training) {
+            WinchTrainingDtos.TrainingSection training,
+            DirectionResponse direction) {
     }
 }

@@ -14,6 +14,6 @@ modules: SCHEDULE
 
 ## In den eigenen Kalender {#calendar}
 
-{{t:myServices.download}} lädt eine Datei mit deinen Diensten. Öffne sie, und dein Handy oder Computer bietet an, die Termine zu übernehmen.
+{{t:myServices.download}} lädt eine Datei mit deinen Diensten. Öffne sie, und dein Handy oder Computer bietet an, die Termine zu übernehmen. Sie haben die Uhrzeiten deiner Dienste. Möchtest du lieber ganztägige Termine, schalte vorher {{t:myServices.allDay}} ein.
 
 > Die Datei hält nur den aktuellen Stand fest. Ändert sich der Plan, lade sie neu.

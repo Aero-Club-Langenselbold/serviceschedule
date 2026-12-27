@@ -21,7 +21,7 @@ The [import from Vereinsflieger](help:members/import) gives every member the ser
 
 ## Operating directions {#directions}
 
-Under {{t:settings.sections.directions}} you add the {{t:settings.operations.directions}}, e.g. "25" and "07". The flight director chooses the direction of the day from them. The arrows change the order, {{t:common.save}} saves the whole list.
+Under {{t:settings.sections.directions}} you add the {{t:settings.operations.directions}}, e.g. "25" and "07". The flight director and the winch driver choose the direction of the day from them. The arrows change the order, {{t:common.save}} saves the whole list.
 
 ## Sectors {#sectors}
 
@@ -41,6 +41,6 @@ Under {{t:settings.sections.documents}} you upload manuals and how-tos: PDF, Wor
 
 A rope always keeps its name, e.g. "fabric rope". Under {{t:settings.sections.ropePositions}} you add where the ropes can lie at the winch, e.g. "left" and "right". Below you assign every rope its position. It is then shown as e.g. "Rope left (fabric rope)".
 
-If the ropes lie differently depending on the operating direction, switch on {{t:settings.operations.followDirection}} and assign the ropes for every direction. Only one rope lies in a position.
+If the ropes lie differently depending on the operating direction, switch on {{t:settings.operations.followDirection}} and assign the ropes for every direction. The direction of the winch driver counts, without it the one of the flight director. Only one rope lies in a position.
 
 > When you retire a rope, the new rope takes over its positions.

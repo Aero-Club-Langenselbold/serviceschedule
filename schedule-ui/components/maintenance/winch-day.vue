@@ -12,6 +12,30 @@
       <p v-if="detail.editable" class="mt-1 text-xs text-muted">{{ $t('winch.recordHint') }}</p>
     </div>
 
+    <!-- the operating direction: the ropes follow the one of the winch driver, without it the one of the flight director -->
+    <section v-if="detail.direction.options.length || detail.direction.name" class="rounded-xl border border-default bg-default p-4" data-winch-direction>
+      <h2 class="text-sm font-medium text-muted">{{ $t('winch.direction.label') }}</h2>
+      <p class="mt-1 text-xl font-semibold text-highlighted" data-winch-direction-value>{{ detail.direction.name ?? detail.direction.flightDirector ?? $t('winch.direction.none') }}</p>
+      <p v-if="detail.direction.name && detail.direction.setAt" class="mt-1 text-sm text-muted" data-winch-direction-source>
+        {{ $t('winch.direction.setBy', { name: detail.direction.setBy?.name ?? $t('winch.unknownUser'), when: formatWhen(detail.direction.setAt) }) }}
+      </p>
+      <p v-else-if="detail.direction.flightDirector" class="mt-1 text-sm text-muted" data-winch-direction-source>{{ $t('winch.direction.fromFlightDirector') }}</p>
+      <p v-if="directionDiffers" class="mt-1 text-sm text-warning" data-winch-direction-differs>
+        {{ $t('winch.direction.differs', { direction: detail.direction.flightDirector }) }}
+      </p>
+      <div v-if="detail.editable" class="mt-3 flex flex-wrap gap-2">
+        <UButton
+          v-for="option in detail.direction.options.filter(item => item.id !== detail.direction.id)" :key="option.id" color="neutral" variant="outline"
+          icon="i-lucide-compass" :label="$t('winch.direction.set', { direction: option.name })" :loading="busy" :data-set-winch-direction="option.name"
+          @click="setDirection(option.id)"
+        />
+        <UButton
+          v-if="detail.direction.id" color="neutral" variant="ghost" icon="i-lucide-undo-2" :label="$t('winch.direction.clear')" :loading="busy"
+          data-clear-winch-direction @click="setDirection(null)"
+        />
+      </div>
+    </section>
+
     <p v-if="!detail.ropes.length" class="text-sm text-muted" data-no-ropes>{{ detail.editable ? $t('winch.noRopesConfigured') : $t('winch.noRopeEntries') }}</p>
 
     <!-- one card per rope, side by side from tablet width on -->
@@ -273,6 +297,13 @@ const send = async (url: string, options: Record<string, unknown>) => {
   emit('update', data.value as WinchDay)
   return true
 }
+
+const directionDiffers = computed(() => {
+  const { name, flightDirector } = props.detail.direction
+  return !!name && !!flightDirector && name !== flightDirector
+})
+/** null: the direction of the flight director counts again. */
+const setDirection = (directionId: string | null) => send('/maintenance/winch/direction', { method: 'PUT', body: { directionId } })
 
 const openIncident = (entry: WinchRopeEntries, type: WinchIncidentType) => {
   incidentRope.value = entry

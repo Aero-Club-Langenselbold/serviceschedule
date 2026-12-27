@@ -69,6 +69,24 @@ it ('Records an incident of a rope with an optional comment', async () => {
   expect(page.find('[data-rope="r2"]').text()).toContain('Schlaufe × 1')
 })
 
+it ('Sets the direction of the winch driver and takes it back', async () => {
+  const page = await mountWinch()
+  // without an own direction the one of the flight director counts
+  expect(page.find('[data-winch-direction-value]').text()).toBe('25')
+  expect(page.find('[data-winch-direction-source]').text()).toBe('Set by the flight director')
+  expect(page.find('[data-clear-winch-direction]').exists()).toBe(false)
+
+  await page.find('[data-set-winch-direction="07"]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-winch-direction-value]').text()).toBe('07'))
+  expect(lastCall('/maintenance/winch/direction')!.options).toMatchObject({ method: 'PUT', body: { directionId: 'dir-07' } })
+  expect(page.find('[data-winch-direction-source]').text()).toContain('Set by testuser')
+  expect(page.find('[data-winch-direction-differs]').text()).toContain('The flight director set 25.')
+
+  await page.find('[data-clear-winch-direction]').trigger('click')
+  await vi.waitFor(() => expect(page.find('[data-winch-direction-value]').text()).toBe('25'))
+  expect(lastCall('/maintenance/winch/direction')!.options.body).toEqual({ directionId: null })
+})
+
 it ('Saves the remark of the day with the version it was loaded with', async () => {
   const page = await mountWinch()
   const save = page.find('[data-save-day-remark]')

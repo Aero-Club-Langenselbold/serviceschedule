@@ -76,6 +76,7 @@ const flightOpsDay = (overrides: Record<string, unknown> = {}) => ({
     sectors: [{ id: 'sec-n', name: 'Sektor Nord' }, { id: 'sec-s', name: 'Sektor Süd' }],
     contacts: operationsSettings().contacts,
     documents: operationsSettings().documents,
+    winchDirection: null,
     ...overrides,
     ...((globalThis as any).__flightOps ?? {})
 })
@@ -188,6 +189,11 @@ const winchTrainingOverview = () => ({
     // the service of the winch drivers unless a test sets globalThis.__winchNoService
     winchDriverService: (globalThis as any).__winchNoService ? null : { id: 's-winch', name: 'Windenfahrer' }
 })
+const WINCH_DIRECTIONS = [{ id: 'dir-25', name: '25' }, { id: 'dir-07', name: '07' }]
+const winchDirection = (id: string | null) => ({
+    id, name: WINCH_DIRECTIONS.find(direction => direction.id === id)?.name ?? null,
+    setBy: id ? { id: '1', name: 'testuser' } : null, setAt: id ? '2026-11-27T09:30:00Z' : null, flightDirector: '25', options: WINCH_DIRECTIONS
+})
 const winchDay = (overrides: Record<string, unknown> = {}) => ({
     date: dayFromToday(0), today: true, exists: true,
     remark: winchRemark('Winde läuft rund'),
@@ -208,6 +214,8 @@ const winchDay = (overrides: Record<string, unknown> = {}) => ({
     winch: (globalThis as any).__winchUnlinked ? null : { id: 'w1', label: 'Winde 1 · Winde' },
     logbookEntryId: (globalThis as any).__winchUnlinked ? null : 'lb-winch',
     training: (globalThis as any).__winchTraining ?? winchTraining(),
+    // the flight director set 25 unless a test sets globalThis.__winchDirection
+    direction: (globalThis as any).__winchDirection ?? winchDirection(null),
     ...overrides
 })
 // the logbook texts of the migration, with their placeholders as the backend lists them
@@ -1243,16 +1251,20 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: { allowed: !(globalThis as any).__winchNoAccess } }, error: {} }
         } else if (url === '/maintenance/winch/days/today') {
             return { data: { value: winchDay() }, error: {} }
+        } else if (url === '/maintenance/winch/direction') {
+            return { data: { value: winchDay({ direction: winchDirection(options.body.directionId) }) }, error: {} }
         } else if (url === '/maintenance/winch/days/2026-11-20') {
             // an earlier day as a member sees it
             return { data: { value: winchDay({ date: '2026-11-20', today: false, editable: false, remarksEditable: false, incidentTypes: [],
+                direction: { ...winchDirection('dir-07'), flightDirector: null, options: [] },
                 training: winchTraining({ addable: false, instructors: [], students: [],
                     trainings: winchTraining().trainings.map(training => ({ ...training, editable: false })) }),
                 // Seil 1 of that day was retired since
                 ropes: [{ ...winchDay().ropes[0], retiredOn: '2026-12-01', incidents: [{ ...winchDay().ropes[0]!.incidents[0], deletable: false }] }] }) }, error: {} }
         } else if (url === '/maintenance/winch/days/2026-11-21') {
             // an earlier day as a maintenance administrator sees it
-            return { data: { value: winchDay({ date: '2026-11-21', today: false, editable: false, remarksEditable: true, incidentTypes: [] }) }, error: {} }
+            return { data: { value: winchDay({ date: '2026-11-21', today: false, editable: false, remarksEditable: true, incidentTypes: [],
+                direction: { ...winchDirection(null), flightDirector: null, options: [] } }) }, error: {} }
         } else if (/^\/maintenance\/winch\/days\/\d{4}-\d{2}-\d{2}$/.test(url)) {
             return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
         } else if (/^\/maintenance\/winch\/days\/[^/]+(\/ropes\/[^/]+)?\/remark$/.test(url)) {

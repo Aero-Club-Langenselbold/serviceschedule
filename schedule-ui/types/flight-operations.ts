@@ -111,6 +111,8 @@ type FlightOpsDay = {
     /** only for flight directors and operations administrators */
     contacts: OperationsContact[] | null
     documents: OperationsDocument[] | null
+    /** the direction the winch driver set today, it goes before `direction` for the ropes; null without */
+    winchDirection: string | null
 }
 
 /** The sections of the tab "Betrieb" of the settings. */
