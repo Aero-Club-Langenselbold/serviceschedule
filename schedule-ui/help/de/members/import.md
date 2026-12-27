@@ -18,6 +18,8 @@ Die Mitglieder werden über die E-Mail-Adresse zugeordnet. Die Liste zeigt neue,
 
 Aus Vereinsflieger werden Funktionen dem Dienst mit gleichem Namen zugeordnet. Die Zuordnung steht über der Liste. Dienste bekommen nur Mitglieder, deren [Status](help:settings/schedule#statuses) in den Dienstplan gehört.
 
+Aus Vereinsflieger kommen auch {{t:participants.mobileNumber}} und {{t:participants.phoneNumber}}, die private Nummer vor der geschäftlichen. Fehlt eine Nummer dort, bleibt die gespeicherte stehen. Die CSV-Datei enthält keine Nummern.
+
 ## Übernehmen {#accept}
 
 Übernimm einzelne Zeilen oder mit {{t:participants.acceptAll.title}} alle neuen und geänderten auf einmal.

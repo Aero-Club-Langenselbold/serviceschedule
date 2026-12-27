@@ -109,8 +109,8 @@ it ('Takes over all new and changed participants with one click', async () => {
   await vi.waitFor(() => expect(page.find('[data-accept-all-box]').exists()).toBe(false))
   const sent = calls().filter(call => call.url === '/participant/import/accept').pop()!
   expect(sent.options.body.participants).toEqual([
-    { firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] },
-    { firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', dateOfBirth: '1940-01-01', memberSince: '1950-01-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] }
+    { firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', mobileNumber: '0173 1234567', phoneNumber: null, memberSince: '2015-03-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] },
+    { firstname: 'Donald', lastname: 'Duck', email: 'donald@test.de', dateOfBirth: '1940-01-01', mobileNumber: null, phoneNumber: null, memberSince: '1950-01-01', memberStatus: 'Aktiv', serviceIds: ['svc1'] }
   ])
   expect(sent.options.body.userEmails).toEqual([])
   // taken over: no longer listed as changes, only the member missing in the import is left
@@ -135,7 +135,7 @@ it ('Takes over selected members that were not imported', async () => {
   await vi.waitFor(() => expect(page.find('[data-vf-skipped]').text()).not.toContain('Gönner, Gerd'))
   const sent = calls().filter(call => call.url === '/participant/import/accept').pop()!
   expect(sent.options.body.participants).toEqual([{
-    firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', dateOfBirth: '1940-01-01', memberSince: null, memberStatus: 'Fördernd', serviceIds: []
+    firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', dateOfBirth: '1940-01-01', mobileNumber: null, phoneNumber: null, memberSince: null, memberStatus: 'Fördernd', serviceIds: []
   }])
 })
 

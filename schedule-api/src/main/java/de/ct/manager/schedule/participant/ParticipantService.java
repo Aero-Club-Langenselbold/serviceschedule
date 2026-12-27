@@ -105,6 +105,8 @@ public class ParticipantService {
             String status = participant.getMemberStatus().trim();
             participant.setMemberStatus(status.isEmpty() ? null : status);
         }
+        participant.setMobileNumber(trimmed(participant.getMobileNumber()));
+        participant.setPhoneNumber(trimmed(participant.getPhoneNumber()));
         SavedEntities.checkId(participant, participantRepository, "Participant");
         // clear old participant services list
         Participant oldParticipant = participantRepository.findById(participant.getId()).orElse(null);
@@ -139,6 +141,17 @@ public class ParticipantService {
             participant.setAvailabilityOverride(null);
         }
         return memberStatusService.withDefaultAvailability(participantRepository.save(participant));
+    }
+
+    /** Blank is no number; too long {@code 400}. */
+    private static String trimmed(String number) {
+        if (number == null || number.isBlank()) {
+            return null;
+        }
+        if (number.trim().length() > Participant.PHONE_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The phone number is too long");
+        }
+        return number.trim();
     }
 
     /** Ranges valid and every service known ({@code 400} otherwise). */
@@ -286,7 +299,7 @@ public class ParticipantService {
     /**
      * Takes over new and changed participants of an import (one row or all at once): existing participants (same
      * e-mail) keep id, override of the default answer, availabilities and the range of services they keep; their services are replaced by the ones of the import. New services get the default range of the schedule
-     * settings (2–5 per plan unless changed). A member status or entry date the import does not know ({@code null}) stays. Members left without
+     * settings (2–5 per plan unless changed). A phone number, member status or entry date the import does not know ({@code null}) stays. Members left without
      * services lose their override (see {@link #createOrUpdateParticipant}). Unknown service ids are {@code 400}.
      * Every one also becomes a user, and so do the existing participants of {@code userEmails} (unknown ones {@code 400}).
      */
@@ -325,6 +338,12 @@ public class ParticipantService {
             participant.setFirstname(entry.firstname().trim());
             participant.setLastname(entry.lastname().trim());
             participant.setDateOfBirth(entry.dateOfBirth());
+            if (trimmed(entry.mobileNumber()) != null) {
+                participant.setMobileNumber(trimmed(entry.mobileNumber()));
+            }
+            if (trimmed(entry.phoneNumber()) != null) {
+                participant.setPhoneNumber(trimmed(entry.phoneNumber()));
+            }
             if (entry.memberSince() != null) {
                 participant.setMemberSince(entry.memberSince());
             }

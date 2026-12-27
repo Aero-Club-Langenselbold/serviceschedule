@@ -19,6 +19,9 @@ type Participant = {
     // the default answer the member has (override, else status), only in responses
     defaultAvailability?: DefaultAvailability
     registrationKey: string
+    // as Vereinsflieger or somebody spells them; notifications go to the mobile number by WhatsApp
+    mobileNumber?: string | null
+    phoneNumber?: string | null
     // entry date (ISO date), read from Vereinsflieger at the import
     memberSince?: string | null
     participantServices: ParticipantService[] | undefined

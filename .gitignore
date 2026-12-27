@@ -37,3 +37,6 @@ replay_pid*
 /*.sql
 /*.sql.gz
 /builds
+
+# whatsapp script
+/whatsapp.sh

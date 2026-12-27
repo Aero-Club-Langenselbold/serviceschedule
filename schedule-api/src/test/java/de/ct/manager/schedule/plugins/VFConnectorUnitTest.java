@@ -341,11 +341,16 @@ public class VFConnectorUnitTest {
         assertEquals(java.time.LocalDate.of(1980, 4, 12), max.birthday());
         assertEquals(java.time.LocalDate.of(2015, 3, 1), max.memberBegin());
         assertEquals(null, max.memberEnd());
+        // the private number goes before the business one
+        assertEquals("0173 1234567", max.mobileNumber());
+        assertEquals("069 1234", max.phoneNumber());
         assertEquals(java.util.List.of("Windenfahrer", "Fluglehrer"), max.functions());
         assertEquals(java.util.List.of("Segelflug"), max.sectors());
         VFMember erika = members.get(1);
         assertEquals(null, erika.email());
         assertEquals(null, erika.memberBegin());
+        assertEquals("0170 7654321", erika.mobileNumber());
+        assertEquals(null, erika.phoneNumber());
         assertEquals(java.util.List.of("Motorflug", "Segelflug"), erika.sectors());
         assertEquals(java.util.List.of(), erika.functions());
         verify(restTemplate).delete(org.mockito.ArgumentMatchers.startsWith(VF_API_URL + "/auth/signout/"));

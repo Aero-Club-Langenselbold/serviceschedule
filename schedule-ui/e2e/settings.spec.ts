@@ -15,6 +15,18 @@ test.describe('Einstellungen', () => {
     await expect(page.locator('[data-setting="min_participation_count"]')).toHaveValue('3')
   })
 
+  test('hinterlegt das WhatsApp-Gateway', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/settings?tab=club&section=whatsapp')
+    await expect(page.locator('[data-whatsapp-input="appUrl"]')).toHaveValue(new URL(page.url()).origin)
+    await page.locator('[data-whatsapp-input="url"]').fill('http://gateway:3000/client/sendMessage/ABCD')
+    await page.locator('[data-whatsapp-input="apiKey"]').fill('geheim')
+    await page.locator('[data-whatsapp-form] button[type="submit"]').click()
+    await expect(page.getByText('Das Gateway wurde gespeichert.')).toBeVisible()
+    await expect(page.locator('[data-whatsapp-input="apiKey"]')).toHaveValue('')
+    expect(api.state.whatsapp).toMatchObject({ url: 'http://gateway:3000/client/sendMessage/ABCD', keySet: true })
+  })
+
   test('ändert Name und Farbe des Vereins', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings?tab=admin')

@@ -19,4 +19,8 @@ audience: member
 
 The number on the bell shows how many notifications are unread. Tapping one opens the entry and marks it as read. {{t:notifications.markAllRead}} clears the list. The latest 30 notifications are shown.
 
+## By WhatsApp {#whatsapp}
+
+If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get every new notification there, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
+
 The application does not send e-mails. There is no bell on the kiosk tablet.

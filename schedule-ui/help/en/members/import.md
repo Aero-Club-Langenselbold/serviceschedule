@@ -18,6 +18,8 @@ Members are matched by their e-mail address. The list shows new members, changed
 
 Functions from Vereinsflieger are matched with the service of the same name. The matches are shown above the list. Only members whose [status](help:settings/schedule#statuses) belongs on the service plan get services.
 
+Vereinsflieger also provides {{t:participants.mobileNumber}} and {{t:participants.phoneNumber}}, the private number before the business one. If a number is missing there, the stored one is kept. The CSV file contains no numbers.
+
 ## Accepting {#accept}
 
 Accept single rows or all new and changed ones at once with {{t:participants.acceptAll.title}}.

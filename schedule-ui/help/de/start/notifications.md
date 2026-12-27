@@ -19,4 +19,8 @@ audience: member
 
 Die Zahl an der Glocke zeigt, wie viele Meldungen ungelesen sind. Ein Tippen auf eine Meldung öffnet den Eintrag und markiert sie als gelesen. {{t:notifications.markAllRead}} räumt auf. Es werden die letzten 30 Meldungen gezeigt.
 
+## Per WhatsApp {#whatsapp}
+
+Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du jede neue Meldung auch dort, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
+
 E-Mails verschickt die Anwendung nicht. Am Kiosk-Tablet gibt es keine Glocke.

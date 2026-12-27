@@ -201,6 +201,8 @@ const toAcceptRequest = (participant: Participant) => ({
   lastname: participant.lastname,
   email: participant.email,
   dateOfBirth: participant.dateOfBirth,
+  mobileNumber: participant.mobileNumber ?? null,
+  phoneNumber: participant.phoneNumber ?? null,
   memberSince: participant.memberSince ?? null,
   memberStatus: participant.memberStatus ?? null,
   serviceIds: participant.participantServices?.map(ps => ps.service.id) ?? []
@@ -458,7 +460,11 @@ const columns = computed<TableColumn<Row>[]>(() => [
     accessorKey: 'dateOfBirth',
     header: t('participants.dateOfBirth'),
     cell: ({ row }) => fieldCell(row.original, 'dateOfBirth', participant => formatDate(participant?.dateOfBirth))
-  }, {
+  }, ...(['mobileNumber', 'phoneNumber'] as const).map(field => ({
+    accessorKey: field,
+    header: t(`participants.${field}`),
+    cell: ({ row }: { row: { original: Row } }) => fieldCell(row.original, field, participant => participant?.[field] ?? '')
+  })), {
     accessorKey: 'memberSince',
     header: t('participants.memberSince'),
     cell: ({ row }) => fieldCell(row.original, 'memberSince', participant => formatDate(participant?.memberSince))

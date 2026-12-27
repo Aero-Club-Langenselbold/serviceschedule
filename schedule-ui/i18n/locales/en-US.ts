@@ -529,13 +529,15 @@ export default defineI18nLocale(async locale => {
           }
         },
         memberSince: 'Member since',
+        mobileNumber: 'Mobile number',
+        phoneNumber: 'Phone',
         acceptAll: {
           title: 'Accept all',
           button: 'Accept all ({count})',
           summary: '{created} new and {updated} changed members are not taken over yet.',
           usersMissing: '{count} member without changes has no user yet. | {count} members without changes have no user yet.',
           users: 'Every member who has no user yet gets one.',
-          confirm: '{created} new members are created and {updated} existing ones updated (name, date of birth, entry date, member status and services – services changed by hand are replaced, too). Members missing in the import are kept.',
+          confirm: '{created} new members are created and {updated} existing ones updated (name, date of birth, phone numbers, entry date, member status and services – services changed by hand are replaced, too). Members missing in the import are kept.',
           success: '{created} members created, {updated} updated, {usersCreated} users created'
         },
         registrationKeyCopied: 'The registration key has been copied to the clipboard.',
@@ -729,6 +731,7 @@ export default defineI18nLocale(async locale => {
         sections: {
           general: 'General',
           signIn: 'Sign in',
+          whatsapp: 'WhatsApp',
           admins: 'Administrators',
           alarm: 'Alarm system',
           statuses: 'Member status',
@@ -927,6 +930,26 @@ export default defineI18nLocale(async locale => {
           title: 'Administrators',
           description: 'With an admin access (password and authenticator app) they always get in, also without Vereinsflieger. Other administrators set theirs up with a link.',
           own: 'Own access'
+        },
+        whatsapp: {
+          title: 'WhatsApp',
+          description: 'With a WhatsApp gateway, members with a mobile number also get every notification by WhatsApp, with a link to the entry. The API key is stored encrypted and never shown again.',
+          active: 'Notifications are also sent by WhatsApp',
+          inactive: 'No gateway: no messages by WhatsApp',
+          url: 'Messaging URL',
+          urlHint: 'Complete address for sending with the name of the session at the end, e.g. http://gateway:3000/client/sendMessage/SESSION. The server of the application has to reach it.',
+          apiKey: 'API key',
+          newApiKey: 'New API key',
+          apiKeyHint: 'To be entered again with every change, even if it stays the same.',
+          appUrl: 'Address of the application',
+          appUrlHint: 'The links in the messages start with it. It has to be reachable from a phone.',
+          saved: 'The gateway was saved.',
+          invalid: 'Check the addresses (they start with http:// or https://) and the API key (without spaces).',
+          remove: 'Remove gateway',
+          removeHint: 'Afterwards no messages are sent by WhatsApp any more.',
+          removeConfirm: 'Remove gateway and API key? Afterwards no messages are sent by WhatsApp any more.',
+          removed: 'The gateway was removed.',
+          unreadable: 'The stored API key cannot be decrypted (the encryption key of the server has changed). No messages are sent until a new key is entered.'
         },
         vf: {
           title: 'Vereinsflieger',

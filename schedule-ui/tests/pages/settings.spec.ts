@@ -22,7 +22,7 @@ it ('Shows administrators every tab and starts with the club', async () => {
 it ('Shows one section at a time and keeps the others', async () => {
   const page = await mountAs('testadmin', '/settings?tab=club&section=export')
   const visible = (selector: string) => (page.find(selector).element as HTMLElement).style.display !== 'none'
-  expect(page.findAll('[data-settings-section]').map(button => button.text())).toEqual(['General', 'Sign in', 'Administrators', 'Alarm system', 'Data export', 'Log'])
+  expect(page.findAll('[data-settings-section]').map(button => button.text())).toEqual(['General', 'Sign in', 'WhatsApp', 'Administrators', 'Alarm system', 'Data export', 'Log'])
   expect(visible('[data-club-export]')).toBe(true)
   expect(visible('[data-club-settings]')).toBe(false)
 

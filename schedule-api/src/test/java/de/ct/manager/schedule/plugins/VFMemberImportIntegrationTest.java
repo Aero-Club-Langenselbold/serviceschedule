@@ -51,9 +51,9 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
     void testScheduleAdministratorsImportTheMemberList() {
         when(apiKeyStore.isEnabled()).thenReturn(true);
         when(vfConnector.listMembers(any(LoginRequest.class))).thenReturn(List.of(
-                new VFMember("1", "Donald", "Duck", "DONALD@angermanagementissues.com", LocalDate.of(1934, 6, 9), LocalDate.of(1950, 1, 1),
+                new VFMember("1", "Donald", "Duck", "DONALD@angermanagementissues.com", null, null, LocalDate.of(1934, 6, 9), LocalDate.of(1950, 1, 1),
                         null, "Aktiv", List.of(), List.of(), List.of("Windenfahrer")),
-                new VFMember("2", "Daisy", "Duck", "daisy@test.de", LocalDate.of(1940, 1, 1), null, null, "Aktiv", List.of(), List.of(), List.of())));
+                new VFMember("2", "Daisy", "Duck", "daisy@test.de", null, null, LocalDate.of(1940, 1, 1), null, null, "Aktiv", List.of(), List.of(), List.of())));
 
         ResponseEntity<String> response = importMembers(UserRole.ROLE_ADMIN, CREDENTIALS);
 
@@ -113,7 +113,7 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
         List<Map<String, Object>> participants = List.of(
                 // changed: name, entry date and services; keeps id and the range of kept services
                 Map.of("firstname", "Donald", "lastname", "Duck-Neu", "email", "donald@angermanagementissues.com",
-                        "dateOfBirth", "1934-06-09T00:00:00.000Z", "memberSince", "1950-01-01", "serviceIds", List.of("5111", "5112")),
+                        "dateOfBirth", "1934-06-09T00:00:00.000Z", "memberSince", "1950-01-01", "mobileNumber", " 0173 1234567 ", "serviceIds", List.of("5111", "5112")),
                 Map.of("firstname", "Daisy", "lastname", "Duck", "email", "daisy@test.de",
                         "dateOfBirth", "1940-01-01T00:00:00.000Z", "serviceIds", List.of("5113")));
 
@@ -122,8 +122,9 @@ class VFMemberImportIntegrationTest extends AbstractIntegrationTest {
 
         Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         Assertions.assertThat(response.getBody()).isEqualTo("{\"created\":1,\"updated\":1,\"usersCreated\":2}");
-        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT lastname, member_since FROM participant WHERE id = '4711'"))
+        Assertions.assertThat(jdbcTemplate.queryForMap("SELECT lastname, member_since, mobile_number FROM participant WHERE id = '4711'"))
                 .containsEntry("LASTNAME", "Duck-Neu")
+                .containsEntry("MOBILE_NUMBER", "0173 1234567")
                 .containsEntry("MEMBER_SINCE", java.sql.Date.valueOf("1950-01-01"));
         Assertions.assertThat(jdbcTemplate.queryForList("SELECT service_id FROM participant_service WHERE participant_id = '4711' AND max_assignments IS NULL", String.class))
                 .as("kept services keep their range").contains("5111");

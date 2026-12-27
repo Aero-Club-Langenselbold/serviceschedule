@@ -220,7 +220,31 @@ const columns = computed<TableColumn<Participant>[]>(() => {
           }) :
           formatDay(row.getValue('dateOfBirth') as string, locale.value)
       }
-    }, {
+    }, ...(['mobileNumber', 'phoneNumber'] as const).map(field => ({
+      accessorKey: field,
+      meta: { label: t(`participants.${field}`) },
+      header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t(`participants.${field}`), field),
+      cell: ({ row }: { row: { original: Participant; getValue: (key: string) => any } }) => {
+        const rowId = row.original.id
+
+        return editingState[rowId] ?
+          h(UInput, {
+            modelValue: editedRows[rowId]?.[field] ?? '',
+            type: 'tel',
+            maxlength: 50,
+            class: 'min-w-36',
+            'aria-label': t(`participants.${field}`),
+            'data-phone-input': field,
+            'onUpdate:modelValue': (value: string) => {
+              if (!editedRows[rowId]) {
+                editedRows[rowId] = { ...row.original }
+              }
+              editedRows[rowId][field] = value.trim() || null
+            }
+          }) :
+          h('span', { class: 'whitespace-nowrap' }, row.original[field] ?? '')
+      }
+    })), {
       accessorKey: 'memberSince',
       meta: { label: t('participants.memberSince') },
       header: ({ column }: { column: TableColumn<Participant> }) => sortColumn(column, t('participants.memberSince'), 'memberSince'),

@@ -1,6 +1,6 @@
 ---
 title: Club
-summary: Name, colour and logo, login through Vereinsflieger, administrators and alarm system.
+summary: Name, colour and logo, login through Vereinsflieger, WhatsApp, administrators and alarm system.
 section: settings
 order: 2
 audience: admin
@@ -40,6 +40,19 @@ The key is stored encrypted and never shown again.
 ## Removing the key {#remove}
 
 After {{t:settings.vf.remove}} local passwords apply again. Members who have only logged in through Vereinsflieger have none and cannot get in for the time being. Administrators use their admin access.
+
+## Messages by WhatsApp {#whatsapp}
+
+If a gateway is stored here, members also get every [notification](help:start/notifications) of the bell by WhatsApp, with a link to the entry. The message goes to the {{t:participants.mobileNumber}} in the [member list](help:members/list#phone). Whoever has none gets no message.
+
+1. You need a WhatsApp gateway with the interface of wwebjs-api that is connected to a WhatsApp account of the club.
+2. Enter the complete address for sending under {{t:settings.whatsapp.url}} and the {{t:settings.whatsapp.apiKey}} of the gateway. The server of the application has to reach the address, not your browser.
+3. Check {{t:settings.whatsapp.appUrl}}. The links start with it, so it has to work from a phone too.
+4. Tap {{t:settings.save}}. No test message is sent. If nothing arrives, the reason is in the log of the server.
+
+The key is stored encrypted and never shown again. You enter it anew with every change. {{t:settings.whatsapp.remove}} stops the messages.
+
+> Name, content of the notification and mobile number go to WhatsApp. Clarify in the club beforehand that the members agree.
 
 ## Administrators {#admins}
 

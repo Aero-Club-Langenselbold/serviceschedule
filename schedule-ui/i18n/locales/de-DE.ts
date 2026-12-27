@@ -529,13 +529,15 @@ export default defineI18nLocale(async locale => {
           }
         },
         memberSince: 'Mitglied seit',
+        mobileNumber: 'Mobilnummer',
+        phoneNumber: 'Telefon',
         acceptAll: {
           title: 'Alle übernehmen',
           button: 'Alle übernehmen ({count})',
           summary: '{created} neue und {updated} geänderte Mitglieder sind noch nicht übernommen.',
           usersMissing: '{count} Mitglied ohne Änderungen hat noch keinen Benutzer. | {count} Mitglieder ohne Änderungen haben noch keinen Benutzer.',
           users: 'Jedes Mitglied, das noch keinen Benutzer hat, bekommt einen.',
-          confirm: '{created} neue Mitglieder werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Eintrittsdatum, Mitgliedsstatus und Dienste – auch von Hand geänderte Dienste werden ersetzt). Im Import fehlende Mitglieder bleiben erhalten.',
+          confirm: '{created} neue Mitglieder werden angelegt und {updated} bestehende aktualisiert (Name, Geburtsdatum, Telefonnummern, Eintrittsdatum, Mitgliedsstatus und Dienste – auch von Hand geänderte Dienste werden ersetzt). Im Import fehlende Mitglieder bleiben erhalten.',
           success: '{created} Mitglieder angelegt, {updated} aktualisiert, {usersCreated} Benutzer angelegt'
         },
         registrationKeyCopied: 'Der Registrierungsschlüssel wurde in die Zwischenablage kopiert.',
@@ -729,6 +731,7 @@ export default defineI18nLocale(async locale => {
         sections: {
           general: 'Allgemein',
           signIn: 'Anmeldung',
+          whatsapp: 'WhatsApp',
           admins: 'Administratoren',
           alarm: 'Alarmanlage',
           statuses: 'Mitgliedsstatus',
@@ -927,6 +930,26 @@ export default defineI18nLocale(async locale => {
           title: 'Administratoren',
           description: 'Mit einem Admin-Zugang (Passwort und Authenticator-App) kommen sie immer hinein, auch ohne Vereinsflieger. Andere Administratoren richten ihren über einen Link ein.',
           own: 'Eigener Zugang'
+        },
+        whatsapp: {
+          title: 'WhatsApp',
+          description: 'Mit einem WhatsApp-Gateway bekommen Mitglieder mit Mobilnummer jede Benachrichtigung auch per WhatsApp, mit einem Link zum Eintrag. Der API-Key wird verschlüsselt gespeichert und nie wieder angezeigt.',
+          active: 'Benachrichtigungen gehen auch per WhatsApp hinaus',
+          inactive: 'Kein Gateway: keine Nachrichten per WhatsApp',
+          url: 'Messaging-URL',
+          urlHint: 'Vollständige Adresse zum Senden mit dem Namen der Sitzung am Ende, z. B. http://gateway:3000/client/sendMessage/SITZUNG. Der Server der Anwendung muss sie erreichen.',
+          apiKey: 'API-Key',
+          newApiKey: 'Neuer API-Key',
+          apiKeyHint: 'Bei jeder Änderung neu einzugeben, auch wenn er gleich bleibt.',
+          appUrl: 'Adresse der Anwendung',
+          appUrlHint: 'Damit beginnen die Links in den Nachrichten. Sie muss vom Handy aus erreichbar sein.',
+          saved: 'Das Gateway wurde gespeichert.',
+          invalid: 'Prüfe die Adressen (sie beginnen mit http:// oder https://) und den API-Key (ohne Leerzeichen).',
+          remove: 'Gateway entfernen',
+          removeHint: 'Danach gehen keine Nachrichten mehr per WhatsApp hinaus.',
+          removeConfirm: 'Gateway und API-Key entfernen? Danach gehen keine Nachrichten mehr per WhatsApp hinaus.',
+          removed: 'Das Gateway wurde entfernt.',
+          unreadable: 'Der gespeicherte API-Key kann nicht entschlüsselt werden (der Verschlüsselungsschlüssel des Servers hat sich geändert). Bis ein neuer Key eingetragen ist, gehen keine Nachrichten hinaus.'
         },
         vf: {
           title: 'Vereinsflieger',

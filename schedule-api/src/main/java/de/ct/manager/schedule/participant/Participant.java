@@ -31,6 +31,8 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class Participant extends AbstractTenantEntity {
 
+    public static final int PHONE_LENGTH = 50;
+
     @Column(length = 50)
     @NotBlank
     @NotNull
@@ -67,6 +69,16 @@ public class Participant extends AbstractTenantEntity {
     @Transient
     @EqualsAndHashCode.Exclude
     private DefaultAvailability defaultAvailability;
+
+    /** Mobile number as Vereinsflieger or somebody spells it; notifications go there by WhatsApp ({@code WhatsAppNotifier}). */
+    @Column(name = "mobile_number", length = PHONE_LENGTH)
+    @Size(max = PHONE_LENGTH)
+    private String mobileNumber;
+
+    /** Landline number. */
+    @Column(name = "phone_number", length = PHONE_LENGTH)
+    @Size(max = PHONE_LENGTH)
+    private String phoneNumber;
 
     @Column(length = 36)
     private String registrationKey;
@@ -153,8 +165,8 @@ public class Participant extends AbstractTenantEntity {
 
     /**
      * The fields an import ({@code other}) would change: {@code firstname}, {@code lastname}, {@code email},
-     * {@code dateOfBirth}, {@code memberSince}, {@code memberStatus}, {@code services}. An entry date or member status
-     * the import does not know ({@code null}) is no change; the member status is compared ignoring case and spaces.
+     * {@code dateOfBirth}, {@code mobileNumber}, {@code phoneNumber}, {@code memberSince}, {@code memberStatus},
+     * {@code services}. A phone number, entry date or member status the import does not know ({@code null}) is no change; the member status is compared ignoring case and spaces.
      */
     public List<String> changedFields(Participant other) {
         List<String> fields = new ArrayList<>();
@@ -169,6 +181,12 @@ public class Participant extends AbstractTenantEntity {
         }
         if (!getDateOfBirth().equals(other.getDateOfBirth())) {
             fields.add("dateOfBirth");
+        }
+        if (other.getMobileNumber() != null && !other.getMobileNumber().equals(getMobileNumber())) {
+            fields.add("mobileNumber");
+        }
+        if (other.getPhoneNumber() != null && !other.getPhoneNumber().equals(getPhoneNumber())) {
+            fields.add("phoneNumber");
         }
         if (other.getMemberSince() != null && !other.getMemberSince().equals(getMemberSince())) {
             fields.add("memberSince");

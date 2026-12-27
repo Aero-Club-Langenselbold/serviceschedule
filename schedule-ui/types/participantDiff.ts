@@ -19,7 +19,7 @@ type AttributeMapping = {
 }
 
 /** A field an import changes. */
-type ChangedField = 'firstname' | 'lastname' | 'email' | 'dateOfBirth' | 'memberSince' | 'memberStatus' | 'services'
+type ChangedField = 'firstname' | 'lastname' | 'email' | 'dateOfBirth' | 'mobileNumber' | 'phoneNumber' | 'memberSince' | 'memberStatus' | 'services'
 
 /** A changed participant: the member as stored (incl. changes made in the member list) and the fields the import changes. */
 type ParticipantChange = {

@@ -376,6 +376,8 @@ public class VFConnector {
                     text(node, "firstname"),
                     text(node, "lastname"),
                     text(node, "email"),
+                    phone(node, "mobilenumber", "phonenumber2"),
+                    phone(node, "homenumber", "phonenumber"),
                     date(node, "birthday"),
                     date(node, "memberbegin"),
                     date(node, "memberend"),
@@ -394,6 +396,12 @@ public class VFConnector {
         }
         String text = value.asString().trim();
         return text.isEmpty() ? null : text;
+    }
+
+    /** The first of the fields with a number; one too long to be stored counts as none. */
+    private static String phone(JsonNode node, String... fields) {
+        return Arrays.stream(fields).map(field -> text(node, field)).filter(number -> number != null && number.length() <= Participant.PHONE_LENGTH)
+                .findFirst().orElse(null);
     }
 
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(

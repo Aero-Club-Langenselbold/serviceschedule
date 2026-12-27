@@ -830,10 +830,10 @@ mockNuxtImport('useAPI', () => {
             if (options.body.password === 'wrong') return { data: { value: null }, error: { value: { statusCode: 400 } } }
             if (options.body.username === 'noright@test.de') return { data: { value: null }, error: { value: { statusCode: 403 } } }
             const flugleiter = { participant: null, service: { id: 'svc1', servicename: 'Flugleiter' }, minAssignments: 2, maxAssignments: 5 }
-            const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', memberSince: '2015-03-01',
+            const daisy = { id: 'new', firstname: 'Daisy', lastname: 'Duck', email: 'daisy@test.de', dateOfBirth: '1940-01-01', mobileNumber: '0173 1234567', memberSince: '2015-03-01',
                 memberStatus: 'Aktiv', availabilityOverride: null, participantServices: [flugleiter] }
             // Donald: status changed in the member list (Passiv, no service), Vereinsflieger says Aktiv; Mickey unchanged; Goofy left
-            const donald = { ...daisy, id: 'p1', firstname: 'Donald', email: 'donald@test.de', memberSince: '1950-01-01' }
+            const donald = { ...daisy, mobileNumber: null, id: 'p1', firstname: 'Donald', email: 'donald@test.de', memberSince: '1950-01-01' }
             const mickey = { ...daisy, id: 'p2', firstname: 'Mickey', lastname: 'Mouse', email: 'mickey@test.de' }
             const goofy = { ...daisy, id: 'p3', firstname: 'Goofy', lastname: 'Goof', email: 'goofy@test.de', memberStatus: 'Passiv' }
             return { data: { value: {
@@ -841,7 +841,7 @@ mockNuxtImport('useAPI', () => {
                 changes: [{ email: 'donald@test.de', existing: { ...donald, memberStatus: 'Passiv', participantServices: [] }, fields: ['memberStatus', 'services'] }],
                 skippedMembers: [
                     { name: 'Muster, Erika', email: null, reason: 'NO_EMAIL', status: 'Aktiv', participant: null },
-                    { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'LEFT', status: 'Fördernd', participant: { ...daisy, id: 'gerd', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberSince: null, memberStatus: 'Fördernd', participantServices: [] } }
+                    { name: 'Gönner, Gerd', email: 'gerd@test.de', reason: 'LEFT', status: 'Fördernd', participant: { ...daisy, mobileNumber: null, id: 'gerd', firstname: 'Gerd', lastname: 'Gönner', email: 'gerd@test.de', memberSince: null, memberStatus: 'Fördernd', participantServices: [] } }
                 ],
                 attributeMappings: [{ kind: 'FUNCTION', value: 'Windenfahrer', members: 3, service: 'Windenfahrer' }, { kind: 'FUNCTION', value: 'Schatzmeister', members: 1, service: null }]
             } }, error: {} }
@@ -901,6 +901,15 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/settings/vf-api-key/security-question') {
             const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
             Object.assign(state, { securityQuestion: options.body.question, securityAnswer: options.body.answer })
+            return { data: { value: { ...state } }, error: {} }
+        } else if (url === '/settings/whatsapp') {
+            const state = ((globalThis as any).__whatsapp ??= { url: null, appUrl: null, keySet: false, encryptionAvailable: true, unreadable: false })
+            if (options.method === 'PUT') {
+                if (!/^https?:/.test(options.body.url)) return { data: { value: null }, error: { value: { statusCode: 400 } } }
+                Object.assign(state, { url: options.body.url, appUrl: options.body.appUrl, keySet: true, unreadable: false })
+            } else if (options.method === 'DELETE') {
+                Object.assign(state, { url: null, appUrl: null, keySet: false, unreadable: false })
+            }
             return { data: { value: { ...state } }, error: {} }
         } else if (url === '/settings/vf-api-key') {
             // like the backend: write only; the test sign in fails for the password 'wrong', 'offline' = not reachable;

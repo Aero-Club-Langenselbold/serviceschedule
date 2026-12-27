@@ -177,6 +177,7 @@ function createState() {
       { id: 'l1', createdAt: time('2026-11-20', '10:00'), action: 'SUPER_ADMIN_GRANTED', actor: 'super@example.org', clubName: null, details: 'ben@example.org' },
     ] as any[],
     adminAccess: false,
+    whatsapp: { url: null, appUrl: null, keySet: false, encryptionAvailable: true, unreadable: false } as Record<string, unknown>,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
     importDiff: {
@@ -611,6 +612,15 @@ export class MockApi {
       return { ...sessionFor(role).user, ...sessionFor(role).session }
     }
     // write only like the backend: the test sign in fails for the password 'wrong'; without security question 428
+    if (key === 'GET /settings/whatsapp') return s.whatsapp
+    if (key === 'PUT /settings/whatsapp') {
+      s.whatsapp = { ...s.whatsapp, url: body.url, appUrl: body.appUrl, keySet: true }
+      return s.whatsapp
+    }
+    if (key === 'DELETE /settings/whatsapp') {
+      s.whatsapp = { ...s.whatsapp, url: null, appUrl: null, keySet: false }
+      return s.whatsapp
+    }
     if (key === 'GET /settings/vf-api-key') return s.vfApiKey
     if (key === 'PUT /settings/vf-api-key/security-question') {
       s.vfApiKey = { ...s.vfApiKey, securityQuestion: body.question, securityAnswer: body.answer }

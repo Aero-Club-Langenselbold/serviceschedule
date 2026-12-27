@@ -198,7 +198,7 @@ class MemberIntegrationTest extends AbstractIntegrationTest {
             // every member reads the plans: names, but neither the key to register with nor private data
             for (String path : List.of("plan/fetch/m-pl", "plan/list", "plan/participantAvailability/fetch/m-pl")) {
                 String body = call(HttpMethod.GET, path, UserRole.ROLE_USER, null).getBody();
-                Assertions.assertThat(body).as(path).contains("Anna").doesNotContain("registrationKey", "dateOfBirth", "anna@test.de", "memberStatus");
+                Assertions.assertThat(body).as(path).contains("Anna").doesNotContain("registrationKey", "dateOfBirth", "anna@test.de", "memberStatus", "mobileNumber", "phoneNumber");
             }
         } finally {
             jdbcTemplate.update("DELETE FROM date_participant_availability");

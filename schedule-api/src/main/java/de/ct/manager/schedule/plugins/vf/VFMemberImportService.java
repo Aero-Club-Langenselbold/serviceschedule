@@ -178,6 +178,8 @@ public class VFMemberImportService {
         // keep the spelling of an existing participant, the import page matches rows by e-mail
         participant.setEmail(participantRepository.findFirstByEmailIgnoreCase(email).map(Participant::getEmail).orElse(email));
         participant.setDateOfBirth(member.birthday());
+        participant.setMobileNumber(member.mobileNumber());
+        participant.setPhoneNumber(member.phoneNumber());
         participant.setMemberSince(member.memberBegin());
         participant.setMemberStatus(status);
         participant.setRegistrationKey(UUID.randomUUID().toString());

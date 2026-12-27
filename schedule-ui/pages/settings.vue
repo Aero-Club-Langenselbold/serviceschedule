@@ -19,6 +19,7 @@
         <template v-if="tab === 'club'">
           <SettingsClub v-show="section === 'general'" />
           <SettingsVfApiKey v-show="section === 'signIn'" />
+          <SettingsWhatsapp v-show="section === 'whatsapp'" />
           <SettingsAdminAccesses v-show="section === 'admins'" />
           <SettingsAdmin v-if="sections.includes('alarm')" v-show="section === 'alarm'" />
           <!-- belongs to the members; without service plans there is no tab for it -->
@@ -50,7 +51,7 @@ import type { WinchSettingsSection } from '~/types/winch'
  * first section without).
  */
 type SettingsTab = 'club' | 'schedule' | 'winch' | 'operations' | 'events'
-type SettingsSection = 'general' | 'signIn' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | OperationsSettingsSection | EventSettingsSection
+type SettingsSection = 'general' | 'signIn' | 'whatsapp' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | OperationsSettingsSection | EventSettingsSection
 
 const { t } = useI18n()
 const { uses } = useClubsStore()
@@ -82,6 +83,7 @@ const tab = ref<SettingsTab | undefined>(tabs.value.includes(wanted) ? wanted : 
 const SECTION_ICONS: Record<SettingsSection, string> = {
   general: 'i-lucide-building-2',
   signIn: 'i-lucide-log-in',
+  whatsapp: 'i-lucide-message-circle',
   admins: 'i-lucide-key-round',
   alarm: 'i-lucide-siren',
   statuses: 'i-lucide-users',
@@ -103,7 +105,7 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
 const sections = computed<SettingsSection[]>(() => {
   switch (tab.value) {
     case 'club':
-      return ['general', 'signIn', 'admins', ...(uses('ALARM') ? ['alarm' as const] : []), ...(canManageSchedule.value ? [] : ['statuses' as const]), 'export', 'log']
+      return ['general', 'signIn', 'whatsapp', 'admins', ...(uses('ALARM') ? ['alarm' as const] : []), ...(canManageSchedule.value ? [] : ['statuses' as const]), 'export', 'log']
     case 'schedule':
       return ['plans', 'statuses']
     case 'winch':

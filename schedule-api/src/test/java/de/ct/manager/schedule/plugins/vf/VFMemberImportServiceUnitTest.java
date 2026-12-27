@@ -89,7 +89,7 @@ class VFMemberImportServiceUnitTest {
     }
 
     private static VFMember member(String email, LocalDate birthday, LocalDate end, List<String> functions) {
-        return new VFMember("1", "Max", "Powers", email, birthday, LocalDate.of(2015, 3, 1), end, "Aktiv",
+        return new VFMember("1", "Max", "Powers", email, "0173 1234567", null, birthday, LocalDate.of(2015, 3, 1), end, "Aktiv",
                 List.of("Mitglied"), List.of("Segelflug"), functions);
     }
 
@@ -157,7 +157,7 @@ class VFMemberImportServiceUnitTest {
         Assertions.assertThat(diff.getChanges()).singleElement().satisfies(change -> {
             Assertions.assertThat(change.email()).isEqualTo("Max@Test.de");
             Assertions.assertThat(change.existing()).isSameAs(existing);
-            Assertions.assertThat(change.fields()).containsExactly("memberSince", "memberStatus");
+            Assertions.assertThat(change.fields()).containsExactly("mobileNumber", "memberSince", "memberStatus");
         });
         Assertions.assertThat(diff.getMissingParticipants()).containsExactly(gone);
     }
@@ -199,7 +199,7 @@ class VFMemberImportServiceUnitTest {
     }
 
     private static VFMember withStatus(String email, String status) {
-        return new VFMember("1", "Max", "Powers", email, LocalDate.of(1980, 1, 1), null, null, status, List.of(), List.of(), List.of());
+        return new VFMember("1", "Max", "Powers", email, null, null, LocalDate.of(1980, 1, 1), null, null, status, List.of(), List.of(), List.of());
     }
 
     @Test
@@ -225,11 +225,11 @@ class VFMemberImportServiceUnitTest {
     @Test
     void testOnlyStatusesAddedToThePlansGetServices() {
         ParticipantDiff diff = importing(
-                new VFMember("1", "A", "Aktiv", "a@test.de", LocalDate.of(1980, 1, 1), null, null, "aktiv", List.of(), List.of(), List.of("Windenfahrer")),
-                new VFMember("2", "P", "Passiv", "p@test.de", LocalDate.of(1980, 1, 1), null, null, "Passiv", List.of(), List.of(), List.of()),
-                new VFMember("3", "F", "Fördernd", "f@test.de", LocalDate.of(1980, 1, 1), null, null, "Fördernd", List.of(), List.of(), List.of("Windenfahrer")),
-                new VFMember("4", "E", "Ehren", "e@test.de", LocalDate.of(1980, 1, 1), null, null, "Ehrenmitglied", List.of(), List.of(), List.of("Windenfahrer")),
-                new VFMember("5", "N", "Ohne", "n@test.de", LocalDate.of(1980, 1, 1), null, null, null, List.of(), List.of(), List.of("Windenfahrer")));
+                new VFMember("1", "A", "Aktiv", "a@test.de", null, null, LocalDate.of(1980, 1, 1), null, null, "aktiv", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("2", "P", "Passiv", "p@test.de", null, null, LocalDate.of(1980, 1, 1), null, null, "Passiv", List.of(), List.of(), List.of()),
+                new VFMember("3", "F", "Fördernd", "f@test.de", null, null, LocalDate.of(1980, 1, 1), null, null, "Fördernd", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("4", "E", "Ehren", "e@test.de", null, null, LocalDate.of(1980, 1, 1), null, null, "Ehrenmitglied", List.of(), List.of(), List.of("Windenfahrer")),
+                new VFMember("5", "N", "Ohne", "n@test.de", null, null, LocalDate.of(1980, 1, 1), null, null, null, List.of(), List.of(), List.of("Windenfahrer")));
 
         Assertions.assertThat(diff.getNewParticipants()).extracting(Participant::getEmail, Participant::getServices).containsExactly(
                 Assertions.tuple("a@test.de", List.of(winch, kitchen)),
@@ -243,9 +243,9 @@ class VFMemberImportServiceUnitTest {
     @Test
     void testMembersWhoLeftCanBeTakenOverOneByOne() {
         ParticipantDiff diff = importing(
-                new VFMember("1", "Gerd", "Gönner", "gerd@test.de", LocalDate.of(1960, 1, 1), LocalDate.of(2001, 1, 1), LocalDate.of(2010, 1, 1), "Aktiv",
+                new VFMember("1", "Gerd", "Gönner", "gerd@test.de", null, null, LocalDate.of(1960, 1, 1), LocalDate.of(2001, 1, 1), LocalDate.of(2010, 1, 1), "Aktiv",
                         List.of(), List.of(), List.of("Windenfahrer")),
-                new VFMember("2", "Fritz", "Förderer", "fritz@test.de", LocalDate.of(1960, 1, 1), null, LocalDate.of(2010, 1, 1), "Fördernd",
+                new VFMember("2", "Fritz", "Förderer", "fritz@test.de", null, null, LocalDate.of(1960, 1, 1), null, LocalDate.of(2010, 1, 1), "Fördernd",
                         List.of(), List.of(), List.of("Windenfahrer")),
                 member(null, LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),
                 member("shared@test.de", LocalDate.of(1980, 1, 1), LocalDate.of(2000, 1, 1), List.of()),

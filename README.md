@@ -141,6 +141,8 @@ Everything else happens in the application. The help topic **Getting started wit
    - `app.severalClubs` no longer exists, remove the line.
 2. **Deploy** with `./build-and-run.sh`. It dumps the database to `backups/` before migrating.
 
+**WhatsApp:** a club can send its notifications through a gateway with the API of [wwebjs-api](https://github.com/avoylenko/wwebjs-api) (**Settings › Club › WhatsApp**). The API sends the messages, so the messaging URL has to be reachable from its container: `127.0.0.1` there is the container itself. Use the name of the gateway's container in the same network or `host.containers.internal` (Podman) for a gateway on the host. The gateway must not be reachable from the internet without need. Failures are logged by the API (`WhatsAppNotifier`).
+
 **Databases from before multi-club support** (older than `V4.10`) with a stored Vereinsflieger API key need a step in between: the version of commit `a211db4` converts the key at its start, later ones only read the new format. Without it migration `V4.11` stops with a message and changes nothing. Start that version once (`./build-and-run.sh --tag a211db4`, or `git checkout a211db4` and `./mvnw spring-boot:run` for the local database), then the current one. Or delete the key (`DELETE FROM common_settings WHERE setting_key = 'vf_api_key';`) and enter it again in the settings.
 
 ## Reverse proxy

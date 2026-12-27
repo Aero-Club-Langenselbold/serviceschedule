@@ -30,6 +30,7 @@ import de.ct.manager.schedule.notification.NotificationDtos.NotificationResponse
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationsResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.RequestRef;
 import de.ct.manager.schedule.operations.OperationsChecklist;
+import de.ct.manager.schedule.plugins.whatsapp.WhatsAppNotifier;
 import de.ct.manager.schedule.request.Request;
 import de.ct.manager.schedule.request.RequestStatus;
 import de.ct.manager.schedule.tenant.CurrentTenant;
@@ -40,7 +41,7 @@ import de.ct.manager.schedule.user.UserPermission;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
 
-/** Notifications in the header: created by other modules, read and dismissed by their recipient only. */
+/** Notifications in the header: created by other modules, read and dismissed by their recipient only; the same content also goes out by WhatsApp. */
 @Service
 public class NotificationService {
 
@@ -51,13 +52,32 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final MaintenanceAccess access;
     private final CurrentTenant currentTenant;
+    private final NotificationTexts texts;
+    private final WhatsAppNotifier whatsApp;
 
     public NotificationService(UserNotificationRepository notificationRepository, UserRepository userRepository, MaintenanceAccess access,
-            CurrentTenant currentTenant) {
+            CurrentTenant currentTenant, NotificationTexts texts, WhatsAppNotifier whatsApp) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.access = access;
         this.currentTenant = currentTenant;
+        this.texts = texts;
+        this.whatsApp = whatsApp;
+    }
+
+    /** Every notification is stored here: shown in the header and sent by WhatsApp. They all belong to the same club. */
+    private void send(List<UserNotification> notifications) {
+        if (notifications.isEmpty()) {
+            return;
+        }
+        notificationRepository.saveAll(notifications);
+        Names names = access.names(notifications.stream().map(UserNotification::getActor).toList());
+        whatsApp.sendAfterCommit(notifications.getFirst().getTenantId(), notifications.stream()
+                .map(notification -> {
+                    NotificationResponse shown = toResponse(notification, names);
+                    return new WhatsAppNotifier.Message(notification.getUser().getId(), notification.getUser().getUsername(), texts.of(shown), texts.path(shown));
+                })
+                .toList());
     }
 
     /** Tells the user that the defect was assigned to them; nobody is notified about their own action. */
@@ -72,7 +92,7 @@ public class NotificationService {
         notification.setTenantId(currentTenant.id());
         notification.setDefect(defect);
         notification.setActor(actor);
-        notificationRepository.save(notification);
+        send(List.of(notification));
     }
 
     /** An assignment that was taken back before it was read is not news anymore. */
@@ -90,17 +110,17 @@ public class NotificationService {
     public void checklistSubmitted(OperationsChecklist checklist, User actor, List<User> approvers) {
         List<User> holders = new ArrayList<>(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE));
         holders.addAll(approvers);
-        withAdministrators(holders).stream()
+        send(withAdministrators(holders).stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
-                .forEach(user -> {
+                .map(user -> {
                     UserNotification notification = new UserNotification();
                     notification.setUser(user);
                     notification.setType(NotificationType.CHECKLIST_SUBMITTED);
                     notification.setTenantId(currentTenant.id());
                     notification.setChecklist(checklist);
                     notification.setActor(actor);
-                    notificationRepository.save(notification);
-                });
+                    return notification;
+                }).toList());
     }
 
     /** Once one operations administrator approved the checklist, it is no news for the others anymore. */
@@ -132,16 +152,16 @@ public class NotificationService {
      */
     @Transactional
     public void requestCreated(Request request, User actor) {
-        userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull().stream()
+        send(userRepository.findAllBySuperAdminIsTrueAndDeletedAtIsNull().stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
-                .forEach(user -> {
+                .map(user -> {
                     UserNotification notification = new UserNotification();
                     notification.setUser(user);
                     notification.setType(NotificationType.REQUEST_CREATED);
                     notification.setRequest(request);
                     notification.setActor(actor);
-                    notificationRepository.save(notification);
-                });
+                    return notification;
+                }).toList());
     }
 
     /**
@@ -160,14 +180,14 @@ public class NotificationService {
                     notification.setRequest(request);
                     notification.setRequestStatus(status);
                     notification.setActor(actor);
-                    notificationRepository.save(notification);
+                    send(List.of(notification));
                 });
     }
 
     // --- events
 
     /** What event administrators are reminded of; there is at most one of them per event at a time. */
-    private static final Set<NotificationType> REMINDERS =
+    static final Set<NotificationType> REMINDERS =
             Set.of(NotificationType.EVENT_DELETION_DUE, NotificationType.EVENT_PROTOCOL_MISSING, NotificationType.EVENT_NOT_ENDED);
 
     /** Tells every member who signed in before, except whoever created it. */
@@ -210,7 +230,7 @@ public class NotificationService {
     }
 
     private void notifyAboutEvent(List<User> recipients, NotificationType type, ClubEvent event, ClubEventPoll poll, User actor) {
-        notificationRepository.saveAll(recipients.stream().filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId())).map(user -> {
+        send(recipients.stream().filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId())).map(user -> {
             UserNotification notification = new UserNotification();
             notification.setUser(user);
             notification.setType(type);

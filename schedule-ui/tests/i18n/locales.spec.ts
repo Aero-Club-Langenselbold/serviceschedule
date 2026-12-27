@@ -41,7 +41,7 @@ const SAME_IN_BOTH = new Set([
   'users.roleNames.ROLE_ADMIN', 'statistics.person', 'statistics.period.showing', 'statistics.inventory.status',
   'statistics.alarm.zone', 'statistics.alarm.zoneName', 'statistics.schedule.plan',
   // the product name
-  'settings.vf.title'
+  'settings.vf.title', 'settings.whatsapp.title', 'settings.sections.whatsapp'
 ])
 
 describe('translations', () => {

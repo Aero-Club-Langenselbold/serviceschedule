@@ -44,7 +44,7 @@ public class PlanEntry extends AbstractTenantEntity {
     @JoinColumn(name = "participant_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     // every member reads the plans, so nothing but the name and the services; with the key anybody could register as them
-    @JsonIgnoreProperties(value = { "registrationKey", "email", "dateOfBirth", "memberSince", "memberStatus", "availabilityOverride" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "registrationKey", "email", "dateOfBirth", "mobileNumber", "phoneNumber", "memberSince", "memberStatus", "availabilityOverride" }, allowSetters = true)
     private Participant participant;
 
     /** Name of the participant once they were removed (participant is null then). */

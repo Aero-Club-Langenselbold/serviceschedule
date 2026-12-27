@@ -13,6 +13,10 @@ public final class SettingConstants {
     public static final String ALARM_PASSWORD = "alarm_password";
     /** The Vereinsflieger API key, encrypted (see {@code VFApiKeyStore}); it has its own endpoint and never leaves the backend. */
     public static final String VF_API_KEY = "vf_api_key";
+    /** The API key of the WhatsApp gateway, encrypted, and its address, and the one of the application for the links in the messages (see {@code WhatsAppSettings}). */
+    public static final String WHATSAPP_API_KEY = "whatsapp_api_key";
+    public static final String WHATSAPP_URL = "whatsapp_url";
+    public static final String WHATSAPP_APP_URL = "whatsapp_app_url";
 
     /**
      * Common settings of the service plans, maintained by schedule administrators in their own tab of the settings
@@ -22,10 +26,11 @@ public final class SettingConstants {
 
     /**
      * Common settings with their own endpoints (the Vereinsflieger sign in: API key, security question and answer, see
-     * {@code VFApiKeyController}): never listed or saved with the other common settings. The login page gets the
+     * {@code VFApiKeyController}; the WhatsApp gateway, see {@code WhatsAppController}): never listed or saved with the other common settings. The login page gets the
      * security question from {@code GET /auth/login-options}.
      */
-    public static final List<String> INTERNAL_KEYS = List.of(VF_API_KEY, SECURITY_QUESTION, SECURITY_ANSWER);
+    public static final List<String> INTERNAL_KEYS = List.of(VF_API_KEY, SECURITY_QUESTION, SECURITY_ANSWER, WHATSAPP_API_KEY, WHATSAPP_URL,
+            WHATSAPP_APP_URL);
 
     private SettingConstants() {
     }

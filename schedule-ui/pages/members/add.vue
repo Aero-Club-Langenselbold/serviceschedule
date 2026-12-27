@@ -14,6 +14,11 @@
         <UFormField :label="$t('participants.email')">
           <UInput v-model="participant.email" type="email" autocomplete="off" class="w-full" />
         </UFormField>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <UFormField v-for="field in (['mobileNumber', 'phoneNumber'] as const)" :key="field" :label="$t(`participants.${field}`)">
+            <UInput :model-value="participant[field] ?? ''" type="tel" maxlength="50" autocomplete="off" class="w-full" :data-phone-input="field" @update:model-value="participant[field] = String($event).trim() || null" />
+          </UFormField>
+        </div>
         <UFormField :label="$t('participants.dateOfBirth')">
           <UPopover>
             <UButton color="neutral" variant="outline" icon="i-lucide-calendar" class="w-full justify-start">
@@ -67,6 +72,8 @@ const participant = ref<Participant> ({
   fullname: '',
   email: '',
   dateOfBirth: undefined,
+  mobileNumber: null,
+  phoneNumber: null,
   memberStatus: null,
   availabilityOverride: null,
   registrationKey: '',
@@ -123,6 +130,8 @@ const onSubmit = async () => {
       participant.value.lastname = ''
       participant.value.email = ''
       participant.value.dateOfBirth = undefined
+      participant.value.mobileNumber = null
+      participant.value.phoneNumber = null
       memberStatus.value = ''
       override.value = STATUS_DEFAULT
     }

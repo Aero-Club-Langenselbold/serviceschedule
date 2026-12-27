@@ -17,6 +17,10 @@ Oben suchst du nach Name oder E-Mail-Adresse. {{t:participants.hideStatus}} blen
 
 Meldet sich der Verein ohne Vereinsflieger an, zeigt die Liste den {{t:participants.registrationKey}}, den das Mitglied zum [Registrieren](help:login/register) braucht.
 
+## Telefonnummern {#phone}
+
+{{t:participants.mobileNumber}} und {{t:participants.phoneNumber}} kommen aus Vereinsflieger oder werden von Hand eingetragen. Nur Mitglieder- und Dienstplan-Admins sehen sie. Hat der Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp), gehen Benachrichtigungen an die Mobilnummer. Nummern ohne Ländervorwahl gelten als deutsche und müssen mit 0 beginnen, andere mit + und Ländervorwahl.
+
 ## Wer steht im Dienstplan? {#schedule}
 
 Jedes Mitglied mit mindestens einem Dienst. Beantwortet es einen Termin nicht, gilt die Standardantwort seines Status ([Einstellungen](help:settings/schedule#statuses)). Für einzelne Mitglieder kannst du sie überschreiben.

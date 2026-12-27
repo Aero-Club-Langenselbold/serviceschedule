@@ -1,6 +1,6 @@
 ---
 title: Verein
-summary: Name, Farbe und Logo, Anmeldung über Vereinsflieger, Administratoren und Alarmanlage.
+summary: Name, Farbe und Logo, Anmeldung über Vereinsflieger, WhatsApp, Administratoren und Alarmanlage.
 section: settings
 order: 2
 audience: admin
@@ -40,6 +40,19 @@ Der Key wird verschlüsselt gespeichert und nie wieder angezeigt.
 ## Key entfernen {#remove}
 
 Nach {{t:settings.vf.remove}} gelten wieder lokale Passwörter. Mitglieder, die sich nur über Vereinsflieger angemeldet haben, haben keines und kommen bis auf Weiteres nicht hinein. Administratoren nutzen ihren Admin-Zugang.
+
+## Nachrichten per WhatsApp {#whatsapp}
+
+Ist hier ein Gateway hinterlegt, bekommen Mitglieder jede [Benachrichtigung](help:start/notifications) der Glocke auch per WhatsApp, mit einem Link zum Eintrag. Die Nachricht geht an die {{t:participants.mobileNumber}} aus der [Mitgliederliste](help:members/list#phone). Wer keine hat, bekommt keine.
+
+1. Du brauchst ein WhatsApp-Gateway mit der Schnittstelle von wwebjs-api, das mit einem WhatsApp-Konto des Vereins verbunden ist.
+2. Trage unter {{t:settings.whatsapp.url}} die vollständige Adresse zum Senden ein und dazu den {{t:settings.whatsapp.apiKey}} des Gateways. Der Server der Anwendung muss die Adresse erreichen, nicht dein Browser.
+3. Prüfe {{t:settings.whatsapp.appUrl}}. Damit beginnen die Links, sie muss also auch vom Handy aus funktionieren.
+4. Tippe auf {{t:settings.save}}. Eine Testnachricht wird nicht verschickt. Kommt nichts an, steht der Grund im Protokoll des Servers.
+
+Der Key wird verschlüsselt gespeichert und nie wieder angezeigt. Bei jeder Änderung gibst du ihn neu ein. {{t:settings.whatsapp.remove}} beendet den Versand.
+
+> Name, Inhalt der Meldung und Mobilnummer gehen dabei an WhatsApp. Kläre vorher im Verein, ob die Mitglieder damit einverstanden sind.
 
 ## Administratoren {#admins}
 
