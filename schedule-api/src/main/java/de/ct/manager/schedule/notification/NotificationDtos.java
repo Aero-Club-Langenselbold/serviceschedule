@@ -31,7 +31,7 @@ public final class NotificationDtos {
     public record EventRef(String id, String name, LocalDateTime startsAt, String question) {
     }
 
-    /** defect for DEFECT_ASSIGNED, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED, event for EVENT_*. */
+    /** defect for DEFECT_*, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED, event for EVENT_*. */
     public record NotificationResponse(String id, NotificationType type, Instant createdAt, boolean read, Person actor, DefectSummary defect,
             ChecklistRef checklist, RequestRef request, EventRef event) {
     }

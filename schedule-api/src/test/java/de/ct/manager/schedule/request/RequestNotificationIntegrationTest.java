@@ -70,7 +70,7 @@ class RequestNotificationIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(item.at("/request/headline").asText()).isEqualTo("Knopf fehlt");
         Assertions.assertThat(item.at("/request/type").asText()).isEqualTo("FEATURE");
         Assertions.assertThat(item.at("/request/status").asText()).isEqualTo("OPEN");
-        Assertions.assertThat(item.at("/actor/name").asText()).isEqualTo("Duck, Donald");
+        Assertions.assertThat(item.at("/actor/name").asText()).isEqualTo("Donald Duck");
         // the author is not told of their own request
         Assertions.assertThat(notifications(USER).get("unreadCount").asLong()).isZero();
 

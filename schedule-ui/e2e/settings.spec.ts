@@ -18,7 +18,10 @@ test.describe('Einstellungen', () => {
   test('hinterlegt das WhatsApp-Gateway', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings?tab=club&section=whatsapp')
-    await expect(page.locator('[data-whatsapp-input="appUrl"]')).toHaveValue(new URL(page.url()).origin)
+    await page.locator('[data-whatsapp-input="appUrl"]').fill('http://localhost:8081')
+    await expect(page.locator('[data-whatsapp-not-linkable]')).toBeVisible()
+    await page.locator('[data-whatsapp-input="appUrl"]').fill('https://verein.example.org')
+    await expect(page.locator('[data-whatsapp-not-linkable]')).toBeHidden()
     await page.locator('[data-whatsapp-input="url"]').fill('http://gateway:3000/client/sendMessage/ABCD')
     await page.locator('[data-whatsapp-input="apiKey"]').fill('geheim')
     await page.locator('[data-whatsapp-form] button[type="submit"]').click()

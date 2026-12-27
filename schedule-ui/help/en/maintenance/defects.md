@@ -65,7 +65,7 @@ When a defect is finished or rejected and no logbook entry documents it yet, one
 
 ## Assigning, rejecting, accepting {#admin}
 
-Maintenance administrators assign defects, and those assigned are [notified](help:start/notifications). With {{t:maintenance.defect.reject}} they close a defect without a repair, which needs a reason. {{t:maintenance.defect.sign}} closes a finished or rejected defect for good. It is then locked until this is withdrawn.
+All maintenance administrators and administrators are notified of new defects assigned to nobody. Maintenance administrators assign defects, and those assigned are [notified](help:start/notifications). With {{t:maintenance.defect.reject}} they close a defect without a repair, which needs a reason. {{t:maintenance.defect.sign}} closes a finished or rejected defect for good. It is then locked until this is withdrawn.
 
 {{t:maintenance.defect.createTask}} turns the defect into a task on the [board](help:maintenance/board).
 

@@ -38,8 +38,9 @@
             <UInput v-model="form.apiKey" type="password" maxlength="100" autocomplete="off" class="w-full" data-whatsapp-input="apiKey" />
           </UFormField>
           <UFormField :label="$t('settings.whatsapp.appUrl')" :help="$t('settings.whatsapp.appUrlHint')" required>
-            <UInput v-model="form.appUrl" type="url" maxlength="200" autocomplete="off" class="w-full" data-whatsapp-input="appUrl" />
+            <UInput v-model="form.appUrl" type="url" maxlength="200" autocomplete="off" placeholder="https://" class="w-full" data-whatsapp-input="appUrl" />
           </UFormField>
+          <UAlert v-if="form.appUrl.trim() && !isLinkable(form.appUrl)" color="warning" variant="subtle" icon="i-lucide-unlink" :description="$t('settings.whatsapp.notLinkable')" data-whatsapp-not-linkable />
           <UButton block size="lg" :label="$t('settings.save')" type="submit" :loading="saving" :disabled="!complete" />
         </form>
       </template>
@@ -71,8 +72,21 @@ const removing = ref(false)
 const form = reactive({ url: '', apiKey: '', appUrl: '' })
 const complete = computed(() => !!form.url.trim() && !!form.apiKey.trim() && !!form.appUrl.trim())
 
-// where the administrator has opened the application, which is where the members do
-const ownAddress = () => window.location.origin + useRuntimeConfig().app.baseURL.replace(/\/$/, '')
+/** WhatsApp only turns addresses with a domain into links, not "localhost", the name of a computer or an IP address. */
+const isLinkable = (address: string) => {
+  try {
+    const { protocol, hostname } = new URL(address.trim())
+    return /^https?:$/.test(protocol) && /\.[a-z][a-z0-9-]+$/i.test(hostname)
+  } catch {
+    return false
+  }
+}
+
+// where the administrator has opened the application, if members can do so too
+const ownAddress = () => {
+  const address = window.location.origin + useRuntimeConfig().app.baseURL.replace(/\/$/, '')
+  return isLinkable(address) ? address : ''
+}
 
 const applyStatus = (value: WhatsAppStatus) => {
   status.value = value

@@ -50,8 +50,8 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     void deleteAllOfUserWithoutClub(User user);
 
     @Modifying
-    @Query("DELETE FROM UserNotification n WHERE n.defect = :defect AND n.user = :user AND n.readAt IS NULL")
-    void deleteUnreadByDefectAndUser(MaintenanceDefect defect, User user);
+    @Query("DELETE FROM UserNotification n WHERE n.defect = :defect AND n.user = :user AND n.type = :type AND n.readAt IS NULL")
+    void deleteUnreadByDefectAndUser(MaintenanceDefect defect, User user, NotificationType type);
 
     @Modifying
     @Query("UPDATE UserNotification n SET n.readAt = :readAt WHERE n.checklist = :checklist AND n.readAt IS NULL")

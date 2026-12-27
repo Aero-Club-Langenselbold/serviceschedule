@@ -23,6 +23,7 @@ import de.ct.manager.schedule.event.ClubEventPoll;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.notification.NotificationDtos.ChecklistRef;
 import de.ct.manager.schedule.notification.NotificationDtos.DefectSummary;
 import de.ct.manager.schedule.notification.NotificationDtos.EventRef;
@@ -65,12 +66,18 @@ public class NotificationService {
         this.whatsApp = whatsApp;
     }
 
-    /** Every notification is stored here: shown in the header and sent by WhatsApp. They all belong to the same club. */
+    /**
+     * Every notification is stored here: shown in the header and, except the ones about events, sent by WhatsApp. They all are of
+     * the same kind and club.
+     */
     private void send(List<UserNotification> notifications) {
         if (notifications.isEmpty()) {
             return;
         }
         notificationRepository.saveAll(notifications);
+        if (!notifications.getFirst().getType().isSentByWhatsApp()) {
+            return;
+        }
         Names names = access.names(notifications.stream().map(UserNotification::getActor).toList());
         whatsApp.sendAfterCommit(notifications.getFirst().getTenantId(), notifications.stream()
                 .map(notification -> {
@@ -95,10 +102,29 @@ public class NotificationService {
         send(List.of(notification));
     }
 
+    /**
+     * Tells the maintenance administrators (and the administrators of the club) of a new defect nobody was assigned to, so
+     * somebody takes care of it; not the one who reported it.
+     */
+    @Transactional
+    public void defectReported(MaintenanceDefect defect, User actor) {
+        send(withAdministrators(userRepository.findMembersWithPermission(UserPermission.PERMISSION_MAINTENANCE_MANAGE)).stream()
+                .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
+                .map(user -> {
+                    UserNotification notification = new UserNotification();
+                    notification.setUser(user);
+                    notification.setType(NotificationType.DEFECT_REPORTED);
+                    notification.setTenantId(currentTenant.id());
+                    notification.setDefect(defect);
+                    notification.setActor(actor);
+                    return notification;
+                }).toList());
+    }
+
     /** An assignment that was taken back before it was read is not news anymore. */
     @Transactional
     public void defectUnassigned(MaintenanceDefect defect, User assignee) {
-        notificationRepository.deleteUnreadByDefectAndUser(defect, assignee);
+        notificationRepository.deleteUnreadByDefectAndUser(defect, assignee, NotificationType.DEFECT_ASSIGNED);
     }
 
     /**
@@ -187,7 +213,7 @@ public class NotificationService {
     // --- events
 
     /** What event administrators are reminded of; there is at most one of them per event at a time. */
-    static final Set<NotificationType> REMINDERS =
+    private static final Set<NotificationType> REMINDERS =
             Set.of(NotificationType.EVENT_DELETION_DUE, NotificationType.EVENT_PROTOCOL_MISSING, NotificationType.EVENT_NOT_ENDED);
 
     /** Tells every member who signed in before, except whoever created it. */
@@ -277,6 +303,16 @@ public class NotificationService {
         }
     }
 
+    /** Named as in a sentence, "Eva Muster"; the lists of the application say "Muster, Eva". */
+    private static Person actor(UserNotification notification, Names names) {
+        Person actor = names.of(notification.getActor());
+        if (actor == null || actor.name() == null) {
+            return actor;
+        }
+        String[] parts = actor.name().split(", ", 2);
+        return parts.length < 2 ? actor : new Person(actor.id(), (parts[1] + " " + parts[0]).trim());
+    }
+
     private static NotificationResponse toResponse(UserNotification notification, Names names) {
         MaintenanceDefect defect = notification.getDefect();
         DefectSummary summary = defect == null ? null : new DefectSummary(defect.getId(), defect.getTitle(), defect.getAircraft().getId(),
@@ -291,6 +327,6 @@ public class NotificationService {
         EventRef eventRef = event == null ? null : new EventRef(event.getId(), event.getName(), event.getStartsAt(),
                 notification.getPoll() == null ? null : notification.getPoll().getQuestion());
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getCreatedAt(), notification.getReadAt() != null,
-                names.of(notification.getActor()), summary, checklistRef, requestRef, eventRef);
+                actor(notification, names), summary, checklistRef, requestRef, eventRef);
     }
 }

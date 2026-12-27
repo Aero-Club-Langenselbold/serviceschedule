@@ -43,11 +43,11 @@ After {{t:settings.vf.remove}} local passwords apply again. Members who have onl
 
 ## Messages by WhatsApp {#whatsapp}
 
-If a gateway is stored here, members also get every [notification](help:start/notifications) of the bell by WhatsApp, with a link to the entry. The message goes to the {{t:participants.mobileNumber}} in the [member list](help:members/list#phone). Whoever has none gets no message.
+If a gateway is stored here, members also get the [notifications](help:start/notifications) of the bell by WhatsApp, with a link to the entry. The ones about events are only shown in the bell. The message goes to the {{t:participants.mobileNumber}} in the [member list](help:members/list#phone). Whoever has none gets no message.
 
 1. You need a WhatsApp gateway with the interface of wwebjs-api that is connected to a WhatsApp account of the club.
 2. Enter the complete address for sending under {{t:settings.whatsapp.url}} and the {{t:settings.whatsapp.apiKey}} of the gateway. The server of the application has to reach the address, not your browser.
-3. Check {{t:settings.whatsapp.appUrl}}. The links start with it, so it has to work from a phone too.
+3. Check {{t:settings.whatsapp.appUrl}}. The links start with it, so it has to work from a phone too. They can only be tapped if the address has a domain, not with `localhost` or an IP address. If the phone does not know the sender yet, links often only work once the member saves it as a contact or replies.
 4. Tap {{t:settings.save}}. No test message is sent. If nothing arrives, the reason is in the log of the server.
 
 The key is stored encrypted and never shown again. You enter it anew with every change. {{t:settings.whatsapp.remove}} stops the messages.

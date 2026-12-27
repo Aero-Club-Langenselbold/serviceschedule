@@ -8,6 +8,7 @@ audience: member
 ## Was gemeldet wird {#kinds}
 
 - Dir wurde ein [Mangel](help:maintenance/defects) zugewiesen.
+- Für Wartungs-Admins und Administratoren: Jemand hat einen neuen [Mangel](help:maintenance/defects) gemeldet, der niemandem zugewiesen ist.
 - Der Status deines Eintrags unter {{t:nav.requests}} hat sich geändert.
 - Der Verein hat eine [Veranstaltung](help:events/overview) angelegt.
 - In einer Veranstaltung, an der du teilnimmst, ist eine [Abstimmung](help:events/overview#vote) offen und du darfst mitstimmen. Nach dem Schließen verschwindet die ungelesene Meldung.
@@ -21,6 +22,6 @@ Die Zahl an der Glocke zeigt, wie viele Meldungen ungelesen sind. Ein Tippen auf
 
 ## Per WhatsApp {#whatsapp}
 
-Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du jede neue Meldung auch dort, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
+Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du neue Meldungen auch dort, außer denen zu Veranstaltungen, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
 
 E-Mails verschickt die Anwendung nicht. Am Kiosk-Tablet gibt es keine Glocke.

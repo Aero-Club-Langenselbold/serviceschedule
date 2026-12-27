@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import de from '~/i18n/locales/de-DE'
 
-// The backend sends the notifications by WhatsApp with texts of its own; they have to say the same as the bell.
+// The backend sends the notifications by WhatsApp (except the ones about events) with texts of its own; they have to say
+// the same as the bell.
 const file = readFileSync(resolve(__dirname, '../../../schedule-api/src/main/resources/notification/messages_de.properties'), 'utf8')
 const backend = Object.fromEntries(file.split('\n').filter(line => line && !line.startsWith('#')).map((line) => {
   const at = line.indexOf('=')
@@ -13,7 +14,7 @@ const backend = Object.fromEntries(file.split('\n').filter(line => line && !line
 it('sends the same texts by WhatsApp as the bell shows', async () => {
   const texts = await (de as any)({})
   const { notifications, request, operations } = (texts.default ?? texts) as any
-  const kinds = Object.entries(notifications).filter(([key]) => key === 'someone' || key === key.toUpperCase())
+  const kinds = Object.entries(notifications).filter(([key]) => key === 'someone' || (key === key.toUpperCase() && !key.startsWith('EVENT_')))
   const lower = (group: Record<string, string>, prefix: string, keys: string[]) => keys.map(key => [`${prefix}.${key}`, group[key.toLowerCase()]])
   expect(backend).toEqual(Object.fromEntries([
     ...kinds,

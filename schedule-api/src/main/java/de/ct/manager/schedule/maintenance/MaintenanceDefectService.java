@@ -158,6 +158,8 @@ public class MaintenanceDefectService {
         if (request.assigneeIds() != null && !request.assigneeIds().isEmpty()) {
             access.requireManage(currentUser);
             assign(saved, request.assigneeIds(), actor);
+        } else {
+            notificationService.defectReported(saved, actor);
         }
         log.info("User {} reported defect {} on {}", currentUser.getUsername(), saved.getTitle(), saved.getAircraft().getRegistration());
         return saved;

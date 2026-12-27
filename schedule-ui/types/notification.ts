@@ -1,7 +1,7 @@
 import type { DefectStatus, Person } from '~/types/maintenance'
 import type { ChecklistKind, ChecklistStatus } from '~/types/operations'
 
-type NotificationType = 'DEFECT_ASSIGNED' | 'CHECKLIST_SUBMITTED' | 'REQUEST_CREATED' | 'REQUEST_STATUS_CHANGED'
+type NotificationType = 'DEFECT_ASSIGNED' | 'DEFECT_REPORTED' | 'CHECKLIST_SUBMITTED' | 'REQUEST_CREATED' | 'REQUEST_STATUS_CHANGED'
     | 'EVENT_PUBLISHED' | 'EVENT_POLL_OPENED' | 'EVENT_DELETION_DUE' | 'EVENT_PROTOCOL_MISSING' | 'EVENT_NOT_ENDED'
 
 type RequestStatus = 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'REJECTED'

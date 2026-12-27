@@ -5,6 +5,8 @@ import de.ct.manager.schedule.tenant.ClubModule;
 public enum NotificationType {
     /** A defect of the defect book was assigned to the user. */
     DEFECT_ASSIGNED(ClubModule.DEFECTS),
+    /** A defect was reported and assigned to nobody; sent to the maintenance administrators. */
+    DEFECT_REPORTED(ClubModule.DEFECTS),
     /** An operations checklist was confirmed complete and waits for the approval of an operations administrator. */
     CHECKLIST_SUBMITTED(ClubModule.CHECKLISTS),
     /** A bug report or feature request was created; sent to the administrators. */
@@ -31,5 +33,10 @@ public enum NotificationType {
     /** The module it tells about, {@code null} for what every club has. */
     public ClubModule getModule() {
         return module;
+    }
+
+    /** Whether it also goes out by WhatsApp; the ones about events only show in the header. */
+    public boolean isSentByWhatsApp() {
+        return module != ClubModule.EVENTS;
     }
 }

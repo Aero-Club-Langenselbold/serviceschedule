@@ -73,7 +73,7 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
     @AfterEach
     void cleanUp() {
         server.stop(0);
-        for (String table : List.of("user_notification", "club_event", "request", "participant")) {
+        for (String table : List.of("user_notification", "club_event", "maintenance_defect_event", "maintenance_defect", "maintenance_aircraft", "request", "participant")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM common_settings");
@@ -98,6 +98,15 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
     private void member(String id, String email, String mobileNumber) {
         jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth, mobile_number, phone_number) VALUES (?, 0, 'Eva', 'Muster', ?, '1980-01-01', ?, '030 12345')",
                 id, email, mobileNumber);
+    }
+
+    /** Told to the administrator of the tests. */
+    private void reportDefect() {
+        if (jdbcTemplate.queryForObject("SELECT count(*) FROM maintenance_aircraft", Integer.class) == 0) {
+            jdbcTemplate.update("INSERT INTO maintenance_aircraft (id, version, category, registration, aircraft_type, created_at) VALUES ('w-a', 0, 'AIRCRAFT', 'D-1234', 'ASK 21', '2026-05-03 10:00:00+02')");
+        }
+        ResponseEntity<String> response = call(HttpMethod.POST, "maintenance/aircraft/w-a/defects", UserRole.ROLE_USER, Map.of("title", "Riss", "priority", "HIGH"));
+        Assertions.assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.CREATED);
     }
 
     private void createEvent() {
@@ -149,8 +158,8 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
     void testANotificationGoesToTheMobileNumberOfTheMember() throws Exception {
         saveGateway();
         // the e-mail address is compared ignoring case
-        member("w-1", "Test@test.com", "0173 / 123 45 67");
-        createEvent();
+        member("w-1", "Admin@test.de", "0173 / 123 45 67");
+        reportDefect();
 
         Received message = received.poll(10, TimeUnit.SECONDS);
         Assertions.assertThat(message).isNotNull();
@@ -159,22 +168,31 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(message.body().size()).isEqualTo(3);
         Assertions.assertThat(message.body().get("chatId").asString()).isEqualTo("491731234567@c.us");
         Assertions.assertThat(message.body().get("contentType").asString()).isEqualTo("string");
-        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("Neue Veranstaltung\nVersammlung\nFr., 06.03.2099, 19:00\n"
-                + APP + "/events/" + jdbcTemplate.queryForObject("SELECT id FROM club_event", String.class));
+        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("test@test.com hat einen neuen Mangel gemeldet\nD-1234 · Riss\n"
+                + APP + "/maintenance/defects?defect=" + jdbcTemplate.queryForObject("SELECT id FROM maintenance_defect", String.class));
         expectNoMessage();
     }
 
     @Test
     void testNothingIsSentWithoutMobileNumberOrGateway() throws Exception {
-        member("w-1", "test@test.com", "0173 1234567");
-        createEvent();
+        member("w-1", "admin@test.de", "0173 1234567");
+        reportDefect();
         expectNoMessage();
 
         saveGateway();
         jdbcTemplate.update("UPDATE participant SET mobile_number = NULL");
+        reportDefect();
+        expectNoMessage();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE type = 'DEFECT_REPORTED'", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void testEventsAreOnlyShownInTheHeader() throws Exception {
+        saveGateway();
+        member("w-1", "test@test.com", "0173 1234567");
         createEvent();
         expectNoMessage();
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE user_id = '1234'", Integer.class)).isEqualTo(2);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE user_id = '1234' AND type = 'EVENT_PUBLISHED'", Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -189,22 +207,22 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
         Received message = received.poll(10, TimeUnit.SECONDS);
         Assertions.assertThat(message).isNotNull();
         Assertions.assertThat(message.body().get("chatId").asString()).isEqualTo("491707654321@c.us");
-        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("Muster, Eva hat einen neuen Eintrag gemeldet\nBug · Knopf fehlt\n"
+        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("Eva Muster hat einen neuen Eintrag gemeldet\nBug · Knopf fehlt\n"
                 + APP + "/request/list?request=" + jdbcTemplate.queryForObject("SELECT id FROM request", String.class));
     }
 
     @Test
     void testAFailingGatewayBreaksNothingAndRedirectsAreNotFollowed() throws Exception {
         saveGateway();
-        member("w-1", "test@test.com", "0173 1234567");
+        member("w-1", "admin@test.de", "0173 1234567");
         for (int status : new int[] { 500, 302 }) {
             answer = status;
-            createEvent();
+            reportDefect();
             Assertions.assertThat(received.poll(10, TimeUnit.SECONDS)).isNotNull();
             expectNoMessage();
         }
         server.stop(0);
-        createEvent();
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE user_id = '1234'", Integer.class)).isEqualTo(3);
+        reportDefect();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE type = 'DEFECT_REPORTED'", Integer.class)).isEqualTo(3);
     }
 }

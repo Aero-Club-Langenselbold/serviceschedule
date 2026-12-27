@@ -8,6 +8,7 @@ audience: member
 ## What you are told {#kinds}
 
 - A [defect](help:maintenance/defects) was assigned to you.
+- For maintenance administrators and administrators: somebody reported a new [defect](help:maintenance/defects) that is assigned to nobody.
 - The status of your entry under {{t:nav.requests}} has changed.
 - The club created an [event](help:events/overview).
 - A [vote](help:events/overview#vote) is open in an event you take part in, and you may vote. Once it is closed, the unread notification disappears.
@@ -21,6 +22,6 @@ The number on the bell shows how many notifications are unread. Tapping one open
 
 ## By WhatsApp {#whatsapp}
 
-If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get every new notification there, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
+If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get new notifications there, except the ones about events, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
 
 The application does not send e-mails. There is no bell on the kiosk tablet.

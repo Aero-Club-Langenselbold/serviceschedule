@@ -65,7 +65,7 @@ Wird ein Mangel erledigt oder abgewiesen und steht er noch in keinem Logbucheint
 
 ## Zuweisen, abweisen, abnehmen {#admin}
 
-Wartungs-Admins weisen Mängel zu, die Zugewiesenen werden [benachrichtigt](help:start/notifications). Mit {{t:maintenance.defect.reject}} schließen sie einen Mangel ohne Reparatur, dafür ist eine Begründung nötig. {{t:maintenance.defect.sign}} schließt einen erledigten oder abgewiesenen Mangel endgültig ab. Er ist dann gesperrt, bis die Abnahme zurückgenommen wird.
+Neue Mängel ohne Zuweisung melden sich bei allen Wartungs-Admins und Administratoren. Wartungs-Admins weisen Mängel zu, die Zugewiesenen werden [benachrichtigt](help:start/notifications). Mit {{t:maintenance.defect.reject}} schließen sie einen Mangel ohne Reparatur, dafür ist eine Begründung nötig. {{t:maintenance.defect.sign}} schließt einen erledigten oder abgewiesenen Mangel endgültig ab. Er ist dann gesperrt, bis die Abnahme zurückgenommen wird.
 
 {{t:maintenance.defect.createTask}} macht aus dem Mangel eine Aufgabe auf dem [Board](help:maintenance/board).
 

@@ -43,11 +43,11 @@ Nach {{t:settings.vf.remove}} gelten wieder lokale Passwörter. Mitglieder, die 
 
 ## Nachrichten per WhatsApp {#whatsapp}
 
-Ist hier ein Gateway hinterlegt, bekommen Mitglieder jede [Benachrichtigung](help:start/notifications) der Glocke auch per WhatsApp, mit einem Link zum Eintrag. Die Nachricht geht an die {{t:participants.mobileNumber}} aus der [Mitgliederliste](help:members/list#phone). Wer keine hat, bekommt keine.
+Ist hier ein Gateway hinterlegt, bekommen Mitglieder die [Benachrichtigungen](help:start/notifications) der Glocke auch per WhatsApp, mit einem Link zum Eintrag. Meldungen zu Veranstaltungen stehen nur in der Glocke. Die Nachricht geht an die {{t:participants.mobileNumber}} aus der [Mitgliederliste](help:members/list#phone). Wer keine hat, bekommt keine.
 
 1. Du brauchst ein WhatsApp-Gateway mit der Schnittstelle von wwebjs-api, das mit einem WhatsApp-Konto des Vereins verbunden ist.
 2. Trage unter {{t:settings.whatsapp.url}} die vollständige Adresse zum Senden ein und dazu den {{t:settings.whatsapp.apiKey}} des Gateways. Der Server der Anwendung muss die Adresse erreichen, nicht dein Browser.
-3. Prüfe {{t:settings.whatsapp.appUrl}}. Damit beginnen die Links, sie muss also auch vom Handy aus funktionieren.
+3. Prüfe {{t:settings.whatsapp.appUrl}}. Damit beginnen die Links, sie muss also auch vom Handy aus funktionieren. Antippbar sind sie nur bei einer Adresse mit Domain, nicht bei `localhost` oder einer IP-Adresse. Kennt das Handy den Absender noch nicht, werden Links oft erst antippbar, wenn das Mitglied ihn als Kontakt speichert oder ihm antwortet.
 4. Tippe auf {{t:settings.save}}. Eine Testnachricht wird nicht verschickt. Kommt nichts an, steht der Grund im Protokoll des Servers.
 
 Der Key wird verschlüsselt gespeichert und nie wieder angezeigt. Bei jeder Änderung gibst du ihn neu ein. {{t:settings.whatsapp.remove}} beendet den Versand.

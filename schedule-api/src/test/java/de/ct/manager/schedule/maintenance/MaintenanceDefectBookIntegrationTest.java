@@ -235,6 +235,27 @@ class MaintenanceDefectBookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Sql(statements = { OTHER_USER, OTHER_MEMBER, "INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('9999', 'PERMISSION_MAINTENANCE_MANAGE')" })
+    @Sql(statements = { "DELETE FROM user_notification", "DELETE FROM tenant_membership_permission", REMOVE_OTHER_USER }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+    void testMaintenanceAdministratorsHearOfDefectsAssignedToNobody() throws Exception {
+        String aircraft = createAircraft("ASK 21", "D-1234");
+        String path = "maintenance/aircraft/" + aircraft + "/defects";
+        String defect = json(call(HttpMethod.POST, path, USER, defect("Bremse quietscht", null))).at("/defect/id").asText();
+        List<String> recipients = jdbcTemplate.queryForList("SELECT user_id FROM user_notification WHERE type = 'DEFECT_REPORTED' AND defect_id = ? ORDER BY user_id", String.class, defect);
+        Assertions.assertThat(recipients).containsExactlyInAnyOrder(ADMIN_ID, "9999");
+        JsonNode item = json(call(HttpMethod.GET, "notifications", ADMIN, null)).get("items").get(0);
+        Assertions.assertThat(item.get("type").asText()).isEqualTo("DEFECT_REPORTED");
+        Assertions.assertThat(item.at("/defect/id").asText()).isEqualTo(defect);
+
+        // assigned while reporting: only the assignee hears of it; whoever reports one is not told either
+        json(call(HttpMethod.POST, path, ADMIN, defect("Riss", Set.of(USER_ID))));
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE type = 'DEFECT_REPORTED'", Integer.class)).isEqualTo(2);
+        json(call(HttpMethod.POST, path, ADMIN, defect("Delle", Set.of())));
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT user_id FROM user_notification n JOIN maintenance_defect d ON d.id = n.defect_id WHERE d.title = 'Delle'", String.class))
+                .containsExactly("9999");
+    }
+
+    @Test
     @Sql(statements = { OTHER_USER, OTHER_MEMBER })
     @Sql(statements = REMOVE_OTHER_USER, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void testAssigneesAreNotifiedAndMayEditTheDefect() throws Exception {

@@ -65,7 +65,7 @@ it ('Lists a submitted checklist and opens it', async () => {
   const wrapper = await mountBell()
   await openList(wrapper)
   const list = document.body.querySelector('[data-notification-list]')!
-  expect(list.textContent).toContain('Albers, Anna confirmed a checklist for approval')
+  expect(list.textContent).toContain('Albers, Anna completed a checklist that is waiting for approval')
   expect(list.textContent).toContain('D-1234 · Start of operations')
 
   document.body.querySelector<HTMLButtonElement>('[data-notification="n2"]')!.click()
