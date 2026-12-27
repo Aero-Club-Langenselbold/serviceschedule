@@ -40,7 +40,7 @@ class NotificationTextsUnitTest {
                 new ChecklistRef("c1", "a1", "D-1234", ChecklistKind.START, LocalDate.of(2026, 5, 3), ChecklistStatus.SUBMITTED), null),
                 "Jemand hat eine Checkliste abgearbeitet, die auf Freigabe wartet\nD-1234 · Betriebsbeginn · 03.05.2026", "/operations/checklists/c1");
         expect(notification(NotificationType.REQUEST_STATUS_CHANGED, "Eva Muster", null, null, new RequestRef("r1", "Knopf", RequestType.FEATURE, RequestStatus.IN_PROGRESS)),
-                "Eva Muster hat deinen Eintrag auf „In Bearbeitung“ gesetzt\nFeature · Knopf", "/request/list?request=r1");
+                "Eva Muster hat deinen Bug/Feature Request auf „In Bearbeitung“ gesetzt\nFeature · Knopf", "/request/list?request=r1");
     }
 
     @Test

@@ -207,7 +207,7 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
         Received message = received.poll(10, TimeUnit.SECONDS);
         Assertions.assertThat(message).isNotNull();
         Assertions.assertThat(message.body().get("chatId").asString()).isEqualTo("491707654321@c.us");
-        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("Eva Muster hat einen neuen Eintrag gemeldet\nBug · Knopf fehlt\n"
+        Assertions.assertThat(message.body().get("content").asString()).isEqualTo("Eva Muster hat einen neuen Bug/Feature Request gemeldet\nBug · Knopf fehlt\n"
                 + APP + "/request/list?request=" + jdbcTemplate.queryForObject("SELECT id FROM request", String.class));
     }
 
