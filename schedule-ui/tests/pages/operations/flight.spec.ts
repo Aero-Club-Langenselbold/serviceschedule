@@ -57,11 +57,11 @@ it('changes the direction', async () => {
   await vi.waitFor(() => expect(calls().some(call => call.url === '/operations/flight/today/direction' && call.options.body.directionId === 'dir-07')).toBe(true))
 })
 
-it('tells the direction the winch driver set, which the ropes follow', async () => {
+it('tells the direction the winch driver set, which the names of the ropes follow', async () => {
   ;(globalThis as any).__flightOps = { winchDirection: '07' }
   const page = await open('/operations/flight')
   await vi.waitFor(() => expect(page.find('[data-flight-winch-direction]').exists()).toBe(true))
-  expect(page.find('[data-flight-winch-direction]').text()).toBe('The winch driver set 07. The ropes follow it.')
+  expect(page.find('[data-flight-winch-direction]').text()).toBe('The winch driver set 07. The names of the ropes follow it.')
   expect(page.find('[data-flight-direction-value]').text()).toBe('25')
 })
 

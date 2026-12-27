@@ -18,7 +18,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class OperationsSetting extends AbstractTenantEntity {
 
-    /** The positions of the winch ropes ("links", "rechts") change with the operating direction; else one fixed assignment. */
+    /** The names of the winch ropes at their positions ("links", "rechts") change with the operating direction; else every rope keeps its name. */
     @ColumnDefault("false")
     @Column(name = "rope_positions_follow_direction", nullable = false)
     private boolean ropePositionsFollowDirection;

@@ -810,17 +810,19 @@ export default defineI18nLocale(async locale => {
           uploadError: 'Das Dokument konnte nicht hochgeladen werden. Ist es eine erlaubte Datei?',
           fileTooLarge: 'Die Datei ist größer als 50 MB.',
           ropePositions: 'Seilpositionen',
-          ropePositionsHint: 'Wo die Seile an der Winde liegen, z. B. „links“ und „rechts“. Das Seil behält seinen Namen, angezeigt wird z. B. „Seil links (Stoffseil)“.',
+          ropePositionsHint: 'Wo die Seile an der Winde liegen, z. B. „links“ und „rechts“. Angezeigt wird z. B. „Seil links (Stoffseil)“.',
           noPositions: 'Noch keine Seilposition angelegt.',
           addPosition: 'Seilposition hinzufügen',
           ropeAssignment: 'Seile zuordnen',
           ropeAssignmentHint: 'Welches Seil auf welcher Position liegt.',
           noRopes: 'Es gibt noch keine Seile. Lege sie in den Einstellungen des Windenbuchs an.',
-          followDirection: 'Seilpositionen wechseln mit der Betriebsrichtung',
-          followDirectionHint: 'Liegen die Seile je nach Betriebsrichtung anders, ordne sie für jede Richtung zu.',
+          followDirection: 'Seilnamen wechseln mit der Betriebsrichtung',
+          followDirectionHint: 'Heißt das linke Seil je nach Betriebsrichtung anders, lege für jede Richtung fest, welcher Name auf welcher Position gilt.',
           noDirectionsForRopes: 'Lege zuerst die Betriebsrichtungen an.',
           rope: 'Seil',
           position: 'Position',
+          countedAt: 'Zählerstand gehört zu',
+          countedAtHint: 'Starts, Vorfälle, Fotos und Bemerkungen gehören immer zur Position, nicht zum Namen. „Zählerstand gehört zu“ legt fest, auf welcher Position der bisherige Stand eines Seils weitergezählt wird. Wechselt die Betriebsrichtung, ändert sich nur der angezeigte Name.',
           inDirection: 'Richtung {direction}',
           nowhere: 'Keine',
           positionTwice: 'Auf einer Position kann nur ein Seil liegen.'
@@ -2329,7 +2331,7 @@ export default defineI18nLocale(async locale => {
           label: 'Betriebsrichtung',
           set: 'Auf {direction} wechseln',
           later: 'Später festlegen',
-          winch: 'Der Windenfahrer hat {direction} festgelegt. Danach richten sich die Seile.'
+          winch: 'Der Windenfahrer hat {direction} festgelegt. Danach richten sich die Namen der Seile.'
         },
         release: {
           open: 'Sektorenfreigaben',
@@ -2427,7 +2429,7 @@ export default defineI18nLocale(async locale => {
           clear: 'Festlegung zurücknehmen',
           setBy: 'Festgelegt von {name}, {when}',
           fromFlightDirector: 'Vom Betriebsleiter festgelegt',
-          differs: 'Der Betriebsleiter hat {direction} festgelegt. Für die Seile gilt die Richtung des Windenfahrers.'
+          differs: 'Der Betriebsleiter hat {direction} festgelegt. Für die Namen der Seile gilt die Richtung des Windenfahrers.'
         },
         inactive: 'Nicht mehr in Gebrauch',
         retire: {
@@ -2492,6 +2494,7 @@ export default defineI18nLocale(async locale => {
           ropes: 'Seile',
           ropesHint: 'Die Seile der Winde, in dieser Reihenfolge im Windenbuch. „Starts gesamt“ ist der Zählerstand des Seils; jeder gezählte Start erhöht ihn. Hier lässt er sich auf einen Wert setzen, z. B. auf 0 nach einem Seiltausch. Die Starts der einzelnen Tage bleiben im Windenbuch erhalten.',
           launchTotal: 'Starts gesamt',
+          launchTotalAt: 'Starts gesamt (Seil {position})',
           launchTotalOf: 'Starts gesamt von {name}',
           launchTotalSaved: 'Zählerstand gespeichert',
           incidentTypes: 'Vorfälle',

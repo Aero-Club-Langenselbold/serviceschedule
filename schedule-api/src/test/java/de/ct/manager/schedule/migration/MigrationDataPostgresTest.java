@@ -239,6 +239,23 @@ class MigrationDataPostgresTest {
 
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
+    void testV4_57_ropesBelongWhereTheyLieInTheFirstDirection() throws Exception {
+        migrateWithData("4.56");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO operations_direction (id, version, name, position) VALUES ('d-0', 0, '18', 0), ('d-1', 0, '25', 1), ('d-2', 0, '07', 2)",
+                club + "INSERT INTO winch_rope_position (id, version, name, position) VALUES ('p-l', 0, 'links', 0), ('p-r', 0, 'rechts', 1)",
+                club + "INSERT INTO winch_rope (id, version, name, position, active, retirement_key) VALUES ('r-a', 0, 'Dorfseil', 5, true, ''), ('r-b', 0, 'Kinzigseil', 6, true, '')",
+                club + "INSERT INTO operations_direction_rope (id, version, direction_id, rope_id, rope_position_id) VALUES "
+                        + "('o-1', 0, 'd-1', 'r-a', 'p-l'), ('o-2', 0, 'd-1', 'r-b', 'p-r'), ('o-3', 0, 'd-2', 'r-a', 'p-r'), ('o-4', 0, 'd-2', 'r-b', 'p-l')",
+                "UPDATE operations_setting SET rope_positions_follow_direction = true WHERE tenant_id = '" + TestTenant.ID + "'");
+
+        flyway("4.57").migrate();
+
+        Assertions.assertThat(query("SELECT id || ' ' || rope_position_id FROM winch_rope WHERE rope_position_id IS NOT NULL ORDER BY id"))
+                .containsExactly("r-a p-l", "r-b p-r");
+    }
+
+    @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {
         migrateWithData(null);
         try (Connection connection = connect()) {

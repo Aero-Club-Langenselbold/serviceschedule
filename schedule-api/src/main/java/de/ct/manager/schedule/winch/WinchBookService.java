@@ -43,10 +43,11 @@ import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.flightops.FlightOpsChannels;
 import de.ct.manager.schedule.flightops.FlightOpsService;
-import de.ct.manager.schedule.flightops.RopePositionsNow;
+import de.ct.manager.schedule.flightops.RopePlaces;
 import de.ct.manager.schedule.operations.OperationsDirection;
 import de.ct.manager.schedule.operations.OperationsDirectionRepository;
 import de.ct.manager.schedule.operations.OperationsDirectionRopeRepository;
+import de.ct.manager.schedule.operations.OperationsSettingsDtos.RopePlace;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
@@ -110,9 +111,12 @@ public class WinchBookService {
     /** Largest photo accepted (10 MB); the UI scales photos down before uploading them. */
     public static final int MAX_PHOTO_BYTES = PhotoUpload.MAX_BYTES;
 
+    /** Length of {@code WinchRopeRetirement#ropeName}. */
+    private static final int MAX_ROPE_NAME = 100;
+
     private final WinchRopeRepository ropeRepository;
     private final OperationsDirectionRopeRepository directionRopeRepository;
-    private final RopePositionsNow ropePositions;
+    private final RopePlaces ropePlaces;
     private final OperationsDirectionRepository directionRepository;
     private final FlightOpsService flightOps;
     private final FlightOpsChannels flightOpsChannels;
@@ -147,13 +151,13 @@ public class WinchBookService {
             MaintenanceInventoryItemRepository itemRepository, MaintenanceInventoryService inventoryService, WinchTrainingRepository trainingRepository,
             WinchTrainingRoles trainingRoles, ParticipantRepository participantRepository, ServiceRepository serviceRepository,
             WinchLogbookTexts logbookTexts, WinchRopeRetirementRepository retirementRepository,
-            ModuleAccess modules, OperationsDirectionRopeRepository directionRopeRepository, RopePositionsNow ropePositions,
+            ModuleAccess modules, OperationsDirectionRopeRepository directionRopeRepository, RopePlaces ropePlaces,
             OperationsDirectionRepository directionRepository, FlightOpsService flightOps, FlightOpsChannels flightOpsChannels) {
         this.directionRepository = directionRepository;
         this.flightOps = flightOps;
         this.flightOpsChannels = flightOpsChannels;
         this.directionRopeRepository = directionRopeRepository;
-        this.ropePositions = ropePositions;
+        this.ropePlaces = ropePlaces;
         this.ropeRepository = ropeRepository;
         this.typeRepository = typeRepository;
         this.dayRepository = dayRepository;
@@ -216,11 +220,13 @@ public class WinchBookService {
     @Transactional(readOnly = true)
     public SettingsResponse getSettings() {
         Map<String, Long> totals = launchTotals();
+        // the counter belongs to the position, the name may be another one today
+        Map<String, String> positions = ropePlaces.countedPositions();
         Map<String, Integer> offsets = ropeRepository.findAll().stream().collect(Collectors.toMap(WinchRope::getId, WinchRope::getLaunchOffset));
         List<OptionResponse> ropes = toOptions(options(WinchOptionKind.ROPES)).stream()
                 .map(rope -> {
                     long total = offsets.getOrDefault(rope.id(), 0) + totals.getOrDefault(rope.id(), 0L);
-                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total, null, null);
+                    return new OptionResponse(rope.id(), rope.name(), rope.position(), rope.active(), rope.used(), total, null, null, positions.get(rope.id()));
                 })
                 .toList();
         List<WinchIncidentType> allTypes = typeRepository.findAll();
@@ -232,7 +238,7 @@ public class WinchBookService {
                         .sorted(Comparator.comparing(ItemRef::name, String.CASE_INSENSITIVE_ORDER)).toList()));
         List<OptionResponse> types = toOptions(options(WinchOptionKind.INCIDENT_TYPES)).stream()
                 .map(type -> new OptionResponse(type.id(), type.name(), type.position(), type.active(), type.used(), null,
-                        questions.getOrDefault(type.id(), List.of()), materials.getOrDefault(type.id(), List.of())))
+                        questions.getOrDefault(type.id(), List.of()), materials.getOrDefault(type.id(), List.of()), null))
                 .toList();
         de.ct.manager.schedule.service.Service driverService = settingRepository.findCurrent().map(WinchBookSetting::getWinchDriverService).orElse(null);
         List<ServiceRef> services = serviceRepository.findAll().stream().map(WinchBookService::serviceRef)
@@ -400,7 +406,8 @@ public class WinchBookService {
 
         WinchRopeRetirement retirement = new WinchRopeRetirement();
         retirement.setRope(rope);
-        retirement.setRopeName(rope.getName());
+        String label = ropePlaces.label(rope);
+        retirement.setRopeName(label.length() <= MAX_ROPE_NAME ? label : label.substring(0, MAX_ROPE_NAME - 1) + "…");
         LocalDate first = dates.isEmpty() ? null : dates.first();
         retirement.setUsedFrom(rope.getInServiceSince() != null && (first == null || !rope.getInServiceSince().isAfter(first)) ? rope.getInServiceSince() : first);
         retirement.setUsedTo(today);
@@ -464,7 +471,7 @@ public class WinchBookService {
         Set<String> used = options.usedIds().get();
         return options.all().get().stream()
                 .map(option -> new OptionResponse(option.getId(), option.getName(), option.getPosition(), option.isActive(), used.contains(option.getId()),
-                        null, null, null))
+                        null, null, null, null))
                 .toList();
     }
 
@@ -580,7 +587,7 @@ public class WinchBookService {
         incident.setType(type);
         incident.setDriver(driver);
         incident.setComment(blankToNull(request.comment()));
-        incident.setRopePositionName(ropePositions.byRope().get(rope.getId()));
+        incident.setRopePositionName(Optional.ofNullable(ropePlaces.on(today()).get(rope.getId())).map(RopePlace::position).orElse(null));
         applyAnswers(incident, type, request.answers() == null ? List.of() : request.answers());
         List<MaintenanceInventoryItem> items = materialItems(type, request.materials() == null ? List.of() : request.materials());
         WinchDay day = todayForWriting(driver);
@@ -750,7 +757,7 @@ public class WinchBookService {
 
     /**
      * The operating direction the winch driver sets for today, whether or not flight operations run; for the positions of
-     * the ropes it goes before the one of the flight director. Null takes it back.
+     * the ropes (their names there) it goes before the one of the flight director. Null takes it back.
      */
     @Transactional
     public DayDetail setDirection(String directionId, UserDetailsImpl currentUser) {
@@ -1082,11 +1089,11 @@ public class WinchBookService {
                         launches.values().stream().map(WinchLaunchCount::getRope))
                         .flatMap(Function.identity()))
                 .forEach(rope -> ropes.putIfAbsent(rope.getId(), rope));
-        Map<String, String> positions = isToday ? ropePositions.byRope() : Map.of();
+        Map<String, RopePlace> places = ropePlaces.on(date);
         // a retired rope after the new one with its name
         List<RopeEntries> ropeEntries = ropes.values().stream()
                 .sorted(Comparator.comparingInt(WinchRope::getPosition).thenComparing(WinchRope::getName).thenComparing(WinchRope::isRetired))
-                .map(rope -> new RopeEntries(ref(rope),
+                .map(rope -> new RopeEntries(new OptionRef(rope.getId(), places.containsKey(rope.getId()) ? places.get(rope.getId()).rope() : rope.getName(), rope.isActive()),
                         remarks.stream().filter(remark -> remark.getRope().getId().equals(rope.getId())).findFirst()
                                 .map(remark -> new RemarkResponse(remark.getRemark(), remark.getVersion(), names.of(remark.getUpdatedBy()), remark.getUpdatedAt()))
                                 .orElse(new RemarkResponse(null, null, null, null)),
@@ -1111,7 +1118,7 @@ public class WinchBookService {
                         Optional.ofNullable(launches.get(rope.getId())).map(count -> names.of(count.getUpdatedBy())).orElse(null),
                         Optional.ofNullable(launches.get(rope.getId())).map(WinchLaunchCount::getUpdatedAt).orElse(null),
                         rope.isRetired() ? retirementRepository.findByRope(rope).map(WinchRopeRetirement::getUsedTo).orElse(null) : null,
-                        positions.get(rope.getId())))
+                        places.containsKey(rope.getId()) ? places.get(rope.getId()).position() : null))
                 .toList();
 
         RemarkResponse remark = day.map(found -> new RemarkResponse(found.getRemark(), found.getVersion(), names.of(found.getRemarkUpdatedBy()),

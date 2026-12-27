@@ -29,10 +29,11 @@ public final class WinchDtos {
     /**
      * used: referenced by recorded entries, so removing it only deactivates it. launchTotal: only ropes, the launches
      * counted in total (null for incident types). questions and materials (the items that may be used to fix it, empty =
-     * every item): only incident types (null for ropes).
+     * every item): only incident types (null for ropes). ropePosition: only ropes, the position the counter belongs to
+     * while the names of the ropes follow the operating direction, else null.
      */
     public record OptionResponse(String id, String name, int position, boolean active, boolean used, Long launchTotal,
-            List<QuestionResponse> questions, List<ItemRef> materials) {
+            List<QuestionResponse> questions, List<ItemRef> materials, String ropePosition) {
     }
 
     /** An item of the inventory. */
@@ -169,8 +170,9 @@ public final class WinchDtos {
     /**
      * launches: of the rope on that day; launchTotal: of the rope in total (as in the settings), as of now;
      * launchesUpdatedBy/At: who changed the count of that day last; retiredOn: the day the rope was retired ("ausgebucht",
-     * its launches and incidents are closed), null while in use; position: where the rope lies now ("links", see the
-     * operations settings), only today, null without.
+     * its launches and incidents are closed), null while in use; position: where the rope lies ("links", see the
+     * operations settings), null without. While the names follow the direction, the name of the rope is the one of the
+     * direction of the day and the position is there on every day, else only today.
      */
     public record RopeEntries(OptionRef rope, RemarkResponse remark, List<IncidentResponse> incidents, List<PhotoResponse> photos,
             int launches, long launchTotal, Person launchesUpdatedBy, Instant launchesUpdatedAt, LocalDate retiredOn, String position) {
@@ -186,7 +188,7 @@ public final class WinchDtos {
 
     /**
      * The operating direction of the winch driver ({@code name} null: none set) and the one of the flight director; for the
-     * positions of the ropes the one of the winch driver counts, without it the one of the flight director. flightDirector
+     * names of the ropes the one of the winch driver counts, without it the one of the flight director. flightDirector
      * and options (what can be chosen) only today.
      */
     public record DirectionResponse(String id, String name, Person setBy, Instant setAt, String flightDirector, List<DirectionRef> options) {

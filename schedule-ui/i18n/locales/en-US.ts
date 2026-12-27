@@ -810,17 +810,19 @@ export default defineI18nLocale(async locale => {
           uploadError: 'The document could not be uploaded. Is it an allowed file?',
           fileTooLarge: 'The file is larger than 50 MB.',
           ropePositions: 'Rope positions',
-          ropePositionsHint: 'Where the ropes lie at the winch, e.g. “left” and “right”. A rope keeps its name, it is shown as e.g. “Rope left (fabric rope)”.',
+          ropePositionsHint: 'Where the ropes lie at the winch, e.g. “left” and “right”. They are shown as e.g. “Rope left (fabric rope)”.',
           noPositions: 'No rope position yet.',
           addPosition: 'Add rope position',
           ropeAssignment: 'Assign the ropes',
           ropeAssignmentHint: 'Which rope lies in which position.',
           noRopes: 'There are no ropes yet. Add them in the settings of the winch book.',
-          followDirection: 'Rope positions change with the operating direction',
-          followDirectionHint: 'If the ropes lie differently depending on the direction, assign them for every direction.',
+          followDirection: 'Rope names change with the operating direction',
+          followDirectionHint: 'If the left rope has another name depending on the operating direction, choose for every direction which name applies in which position.',
           noDirectionsForRopes: 'Add the operating directions first.',
           rope: 'Rope',
           position: 'Position',
+          countedAt: 'Counter belongs to',
+          countedAtHint: 'Launches, incidents, photos and remarks always belong to the position, not to the name. “Counter belongs to” sets the position where the previous count of a rope continues. When the operating direction changes, only the name shown changes.',
           inDirection: 'Direction {direction}',
           nowhere: 'None',
           positionTwice: 'Only one rope can lie in a position.'
@@ -2329,7 +2331,7 @@ export default defineI18nLocale(async locale => {
           label: 'Direction',
           set: 'Change to {direction}',
           later: 'Set later',
-          winch: 'The winch driver set {direction}. The ropes follow it.'
+          winch: 'The winch driver set {direction}. The names of the ropes follow it.'
         },
         release: {
           open: 'Sector releases',
@@ -2427,7 +2429,7 @@ export default defineI18nLocale(async locale => {
           clear: 'Take the direction back',
           setBy: 'Set by {name}, {when}',
           fromFlightDirector: 'Set by the flight director',
-          differs: 'The flight director set {direction}. The ropes follow the direction of the winch driver.'
+          differs: 'The flight director set {direction}. The names of the ropes follow the direction of the winch driver.'
         },
         inactive: 'No longer in use',
         retire: {
@@ -2492,6 +2494,7 @@ export default defineI18nLocale(async locale => {
           ropes: 'Ropes',
           ropesHint: 'The ropes of the winch, in this order in the winch book. "Total launches" is the counter of the rope; every counted launch adds to it. It can be set to a value here, e.g. to 0 after the rope was replaced. The launches of the single days stay in the winch book.',
           launchTotal: 'Total launches',
+          launchTotalAt: 'Total launches (rope {position})',
           launchTotalOf: 'Total launches of {name}',
           launchTotalSaved: 'Counter saved',
           incidentTypes: 'Incidents',

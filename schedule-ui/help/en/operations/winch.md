@@ -16,7 +16,9 @@ The winch book is open to winch drivers, that is, members with the service of th
 
 Under {{t:winch.direction.label}} you set the direction the winch works in today. You can do so even if no flight operations are running. You choose from the directions of the [operations settings](help:operations/operations-settings#directions).
 
-If the ropes follow the operating direction, the one you set always counts, even if the flight director enters another one. If no winch driver has set a direction, the one of the flight director counts. {{t:winch.direction.clear}} makes it count again. The [flight operations](help:operations/flight-operations) and their minutes do not change.
+If the rope names change with the operating direction, the one you set always counts for them, even if the flight director enters another one. If no winch driver has set a direction, the one of the flight director counts. {{t:winch.direction.clear}} makes it count again. The [flight operations](help:operations/flight-operations) and their minutes do not change.
+
+The direction only changes the name of a rope. Launches, incidents, photos and remarks stay with the position: a launch on the left rope keeps counting for the left rope, whatever it is called at the moment.
 
 ## Counting launches {#launches}
 
@@ -31,7 +33,7 @@ After every launch, tap {{t:winch.launches.count}} at the rope that was used. Th
 
 The warning {{t:winch.materials.incompatible}} appears if you mix parts that do not belong together. Check then whether you took the right ones.
 
-If the ropes lie at fixed positions (see [rope positions](help:operations/operations-settings#ropes)), a rope is called e.g. "Rope links (Stoffseil)"; if the positions follow the direction, today's [direction](help:operations/winch#direction) counts. Every incident keeps where the rope lay at the time.
+If the ropes have positions (see [rope positions](help:operations/operations-settings#ropes)), a rope is called e.g. "Rope links (Stoffseil)"; if the names change with the direction, the name of the [direction](help:operations/winch#direction) of the day is used. Every incident keeps the position of the rope.
 
 You can delete your own incidents and photos of today.
 

@@ -38,7 +38,7 @@ type OperationsDocument = {
     uploadedAt: string
 }
 type RopePosition = { id: string, name: string }
-/** A rope in use with its fixed position. */
+/** A rope in use with its fixed position, which its launches and incidents belong to. */
 type OperationsRope = { id: string, name: string, positionId: string | null }
 
 /** GET /operations/settings, also the answer of every change. */
@@ -84,7 +84,7 @@ type FlightOpsEvent = {
 
 type OpenRelease = { grantId: string, sectorId: string, sector: string, lower: Altitude | null, upper: Altitude | null, contact: string | null, since: string }
 
-/** Where a rope lies now ("links"); position null: nowhere. */
+/** A rope with its position ("links") and its name in the direction of now; position null: nowhere. */
 type RopeNow = { ropeId: string, name: string, position: string | null }
 
 /** GET /operations/flight/today and /days/{date}, also the answer of every change. */

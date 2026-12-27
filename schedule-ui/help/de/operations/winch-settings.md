@@ -15,7 +15,7 @@ Wartungs- und Betriebsadmins finden alles unter {{t:nav.settings}} im Reiter {{t
 
 ## Seile {#ropes}
 
-Lege Seile an, benenne sie um und ordne sie. {{t:winch.settings.launchTotal}} ist der Zählerstand, den du auch selbst setzen kannst, zum Beispiel beim Umstieg auf das Windenbuch.
+Lege Seile an, benenne sie um und ordne sie. {{t:winch.settings.launchTotal}} ist der Zählerstand, den du auch selbst setzen kannst, zum Beispiel beim Umstieg auf das Windenbuch. Wechseln die Seilnamen mit der Betriebsrichtung, steht die [Position](help:operations/operations-settings#ropes) dabei, zu der er gehört.
 
 ## Seil ausbuchen {#retire}
 

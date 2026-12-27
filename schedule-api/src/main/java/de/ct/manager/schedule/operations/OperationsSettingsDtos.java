@@ -54,7 +54,7 @@ public final class OperationsSettingsDtos {
     public record NamedView(String id, String name) {
     }
 
-    /** A rope in use with its fixed position (used while the positions do not follow the direction). */
+    /** A rope in use with its fixed position: what is counted for the rope belongs to it, also while the names follow the direction. */
     public record RopeView(String id, String name, String positionId) {
     }
 
@@ -93,7 +93,7 @@ public final class OperationsSettingsDtos {
     }
 
     /**
-     * Where the ropes lie: {@code fixed} while the positions do not follow the direction, {@code directions} per
+     * Where the ropes lie: {@code fixed}, and with {@code followDirection} which rope gives a position its name, {@code directions} per
      * direction while they do; both are kept, the switch decides which one counts.
      */
     public record RopeAssignmentRequest(boolean followDirection, @NotNull List<@Valid @NotNull RopeAssignment> fixed,
@@ -103,7 +103,7 @@ public final class OperationsSettingsDtos {
     public record DocumentTitle(@NotBlank @Size(max = 200) String title) {
     }
 
-    /** Where a rope in use lies, e.g. "links" for the "Stoffseil"; position null: nowhere. */
+    /** The rope at a position, e.g. "links", and the name it goes by ("Stoffseil", may follow the direction); position null: nowhere. */
     public record RopePlace(String ropeId, String rope, String position) {
     }
 

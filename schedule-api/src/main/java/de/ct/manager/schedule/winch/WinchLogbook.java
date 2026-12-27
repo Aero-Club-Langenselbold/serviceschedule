@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import de.ct.manager.schedule.flightops.RopePlaces;
 import de.ct.manager.schedule.tenant.TenantStartTask;
 import de.ct.manager.schedule.logbook.LogbookEntry;
 import de.ct.manager.schedule.logbook.LogbookEntryRepository;
@@ -59,10 +60,12 @@ public class WinchLogbook implements TenantStartTask {
     private final WinchLogbookTexts logbookTexts;
     private final MaintenanceAccess access;
     private final ClubClock clock;
+    private final RopePlaces ropePlaces;
 
     public WinchLogbook(LogbookEntryRepository entryRepository, WinchBookSettingRepository settingRepository, WinchDayRepository dayRepository,
             WinchIncidentRepository incidentRepository, WinchPhotoRepository photoRepository, WinchRopeDayRepository ropeDayRepository,
-            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, ClubClock clock) {
+            WinchLaunchCountRepository launchRepository, WinchTrainingRepository trainingRepository, WinchLogbookTexts logbookTexts, MaintenanceAccess access, ClubClock clock,
+            RopePlaces ropePlaces) {
         this.entryRepository = entryRepository;
         this.settingRepository = settingRepository;
         this.dayRepository = dayRepository;
@@ -74,6 +77,7 @@ public class WinchLogbook implements TenantStartTask {
         this.logbookTexts = logbookTexts;
         this.access = access;
         this.clock = clock;
+        this.ropePlaces = ropePlaces;
     }
 
     /** The equipment the winch book is linked to, or null. */
@@ -285,9 +289,10 @@ public class WinchLogbook implements TenantStartTask {
         if (day.getRemark() != null) {
             texts.add(blocks, WinchLogbookText.DAY_REMARK, values("remark", day.getRemark()));
         }
+        Map<String, String> labels = ropePlaces.labelsOn(day.getDate());
         for (WinchRope rope : ropes) {
             List<String> lines = new ArrayList<>();
-            texts.add(lines, WinchLogbookText.ROPE, values("rope", rope.getName(), "launches", launches.getOrDefault(rope.getId(), 0)));
+            texts.add(lines, WinchLogbookText.ROPE, values("rope", labels.getOrDefault(rope.getId(), rope.getName()), "launches", launches.getOrDefault(rope.getId(), 0)));
             incidents.stream().filter(incident -> incident.getRope().getId().equals(rope.getId())).forEach(incident -> {
                 String driver = Optional.ofNullable(names.of(incident.getDriver())).map(person -> person.name()).orElse(null);
                 texts.add(lines, WinchLogbookText.INCIDENT, values("time", TIME.format(incident.getCreatedAt().atZone(clock.zone())), "type",

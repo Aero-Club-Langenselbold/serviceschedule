@@ -171,6 +171,13 @@ class OperationsSettingsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(saved.at("/directions/1/ropes/0/ropeId").asString()).isEqualTo("os-steel");
         Assertions.assertThat(saved.at("/directions/1/ropes/0/positionId").asString()).isEqualTo(left);
 
+        // without positions of their own the ropes belong where the first direction has them, so their counters have a place
+        Map<String, Object> withoutFixed = new java.util.HashMap<>(request);
+        withoutFixed.put("fixed", List.of());
+        saved = ok(HttpMethod.PUT, "operations/settings/rope-assignment", withoutFixed);
+        Assertions.assertThat(saved.at("/ropes/0/positionId").asString()).isEqualTo(left);
+        Assertions.assertThat(saved.at("/ropes/1/positionId").asString()).isEqualTo(right);
+
         // two ropes in one position, unknown ropes and directions
         expectStatus(call(HttpMethod.PUT, "operations/settings/rope-assignment", ADMIN, Map.of("followDirection", false,
                 "fixed", List.of(Map.of("ropeId", "os-fabric", "positionId", left), Map.of("ropeId", "os-steel", "positionId", left)), "directions", List.of())),

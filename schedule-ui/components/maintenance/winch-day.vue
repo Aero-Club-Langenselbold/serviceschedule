@@ -47,7 +47,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
             <UIcon name="i-lucide-cable" class="size-5 text-primary" />
-            <span data-rope-label>{{ entry.position ? $t('winch.ropeAt', { position: entry.position, name: entry.rope.name }) : entry.rope.name }}</span>
+            <span data-rope-label>{{ ropeLabel(entry) }}</span>
             <UBadge
               v-if="entry.retiredOn" color="neutral" variant="subtle" size="sm" icon="i-lucide-archive"
               :label="$t('winch.retire.retiredOn', { date: formatDay(entry.retiredOn) })" data-retired
@@ -91,7 +91,7 @@
             <UButton
               v-if="canManageWinch && detail.today && !entry.retiredOn" icon="i-lucide-archive" color="neutral" variant="ghost" size="sm"
               :label="$t('winch.retire.action')" :aria-label="$t('winch.retire.titleOf', { name: entry.rope.name })" data-retire-rope
-              @click="retireOf = { id: entry.rope.id, name: entry.rope.name, launchTotal: entry.launchTotal }; retireOpen = true"
+              @click="retireOf = { id: entry.rope.id, name: ropeLabel(entry), launchTotal: entry.launchTotal }; retireOpen = true"
             />
           </div>
           <p v-if="entry.launches && entry.launchesUpdatedAt" class="mt-1 text-xs text-muted" data-launches-meta>
@@ -263,6 +263,9 @@ watch(() => props.detail, (detail) => {
 }, { immediate: true })
 
 const formatTime = (timestamp: string) => new Date(timestamp).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+
+/** "Seil links (Stoffseil)"; the name may follow the operating direction, what is counted belongs to the position. */
+const ropeLabel = (entry: WinchRopeEntries) => entry.position ? t('winch.ropeAt', { position: entry.position, name: entry.rope.name }) : entry.rope.name
 
 /** Incidents of a rope by kind, in the order they were recorded first. */
 const countsOf = (entry: WinchRopeEntries) => {

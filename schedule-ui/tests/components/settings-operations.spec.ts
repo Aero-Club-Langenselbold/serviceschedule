@@ -55,6 +55,9 @@ it ('Assigns the ropes per direction and refuses two ropes in one position', asy
   const assignment = component.find('[data-rope-assignment]')
   expect(assignment.find('[data-follow-direction]').attributes('aria-checked')).toBe('true')
   expect(assignment.findAll('[data-direction-position]').length).toBe(4)
+  // the counter of every rope belongs to a position, also while the names follow the direction
+  expect(assignment.findAll('[data-fixed-position]').length).toBe(2)
+  expect(assignment.find('[data-counted-at-hint]').exists()).toBe(true)
 
   await assignment.find('form').trigger('submit')
   await vi.waitFor(() => expect(lastPut('/operations/settings/rope-assignment')).toBeDefined())

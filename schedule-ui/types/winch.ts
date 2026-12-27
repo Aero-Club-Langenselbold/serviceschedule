@@ -9,6 +9,8 @@ export type WinchOption = {
     used: boolean
     /** Only ropes: the launches counted in total (set or reset in the settings). */
     launchTotal?: number | null
+    /** Only ropes: the position the total belongs to while the names of the ropes follow the operating direction, else null. */
+    ropePosition?: string | null
     /** Only incident types: the questions the winch driver answers. */
     questions?: WinchQuestion[] | null
     /** Only incident types: the items of the inventory that may be used to fix it, empty = every item. */
@@ -142,7 +144,7 @@ export type WinchRopeEntries = {
     launchesUpdatedAt: string | null
     /** The day the rope was retired ("ausgebucht": launches and incidents closed), null while in use. */
     retiredOn: string | null
-    /** Where the rope lies now ("links", by the operations settings and the direction of today); only today, else null. */
+    /** Where the rope lies ("links", by the operations settings), null without. Its name may follow the direction of the day. */
     position: string | null
 }
 

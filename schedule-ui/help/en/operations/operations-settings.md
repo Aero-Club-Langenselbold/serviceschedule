@@ -39,8 +39,8 @@ Under {{t:settings.sections.documents}} you upload manuals and how-tos: PDF, Wor
 
 ## Rope positions {#ropes}
 
-A rope always keeps its name, e.g. "fabric rope". Under {{t:settings.sections.ropePositions}} you add where the ropes can lie at the winch, e.g. "left" and "right". Below you assign every rope its position. It is then shown as e.g. "Rope left (fabric rope)".
+Under {{t:settings.sections.ropePositions}} you add where the ropes can lie at the winch, e.g. "left" and "right". Below you assign every rope its position. It is then shown as e.g. "Rope left (fabric rope)".
 
-If the ropes lie differently depending on the operating direction, switch on {{t:settings.operations.followDirection}} and assign the ropes for every direction. The direction of the winch driver counts, without it the one of the flight director. Only one rope lies in a position.
+If the left rope has another name depending on the operating direction, switch on {{t:settings.operations.followDirection}} and choose for every direction which name applies in which position. Launches, incidents, photos and remarks always belong to the position, only the name changes. {{t:settings.operations.countedAt}} sets the position where the previous count of a rope continues. The direction of the winch driver counts, without it the one of the flight director. Only one rope lies in a position.
 
 > When you retire a rope, the new rope takes over its positions.

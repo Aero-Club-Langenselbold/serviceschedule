@@ -16,7 +16,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/** Where a rope lies while the flight operations use the direction (V4.45); only read while the positions follow the direction. */
+/** Which rope gives the position its name in the direction (V4.45); only read while the names follow the direction. What is counted stays with {@code WinchRope#ropePosition}. */
 @Entity
 @Table(name = "operations_direction_rope", uniqueConstraints = {
     @UniqueConstraint(name = "operations_direction_rope_rope_unique", columnNames = { "direction_id", "rope_id" }),

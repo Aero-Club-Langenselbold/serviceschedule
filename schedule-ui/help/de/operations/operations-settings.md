@@ -39,8 +39,8 @@ Unter {{t:settings.sections.documents}} lädst du Handbücher und Anleitungen ho
 
 ## Seilpositionen {#ropes}
 
-Ein Seil behält immer seinen Namen, z. B. „Stoffseil“. Unter {{t:settings.sections.ropePositions}} legst du an, wo die Seile an der Winde liegen können, z. B. „links“ und „rechts“. Darunter ordnest du jedem Seil seine Position zu. Angezeigt wird es dann z. B. als „Seil links (Stoffseil)“.
+Unter {{t:settings.sections.ropePositions}} legst du an, wo die Seile an der Winde liegen können, z. B. „links“ und „rechts“. Darunter ordnest du jedem Seil seine Position zu. Angezeigt wird es dann z. B. als „Seil links (Stoffseil)“.
 
-Liegen die Seile je nach Betriebsrichtung anders, schalte {{t:settings.operations.followDirection}} ein und ordne die Seile für jede Richtung zu. Es gilt die Richtung des Windenfahrers, ohne sie die des Betriebsleiters. Auf einer Position liegt immer nur ein Seil.
+Heißt das linke Seil je nach Betriebsrichtung anders, schalte {{t:settings.operations.followDirection}} ein und wähle für jede Richtung, welcher Name auf welcher Position gilt. Starts, Vorfälle, Fotos und Bemerkungen gehören dabei immer zur Position, nur der Name wechselt. {{t:settings.operations.countedAt}} legt fest, auf welcher Position der bisherige Stand eines Seils weitergezählt wird. Es gilt die Richtung des Windenfahrers, ohne sie die des Betriebsleiters. Auf einer Position liegt immer nur ein Seil.
 
 > Bucht ihr ein Seil aus, übernimmt das neue Seil seine Positionen.

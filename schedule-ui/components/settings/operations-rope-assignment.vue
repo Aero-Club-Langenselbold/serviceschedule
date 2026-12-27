@@ -19,7 +19,7 @@
           <thead>
             <tr class="text-left text-muted">
               <th class="py-2 pr-3 font-medium">{{ $t('settings.operations.rope') }}</th>
-              <th v-if="!follow" class="py-2 pr-3 font-medium">{{ $t('settings.operations.position') }}</th>
+              <th class="py-2 pr-3 font-medium">{{ follow ? $t('settings.operations.countedAt') : $t('settings.operations.position') }}</th>
               <th v-for="direction in follow ? settings.directions : []" :key="direction.id" class="py-2 pr-3 font-medium">
                 {{ $t('settings.operations.inDirection', { direction: direction.name }) }}
               </th>
@@ -28,8 +28,11 @@
           <tbody>
             <tr v-for="rope in settings.ropes" :key="rope.id" class="border-t border-default" :data-rope="rope.name">
               <td class="py-2 pr-3 font-medium text-highlighted">{{ rope.name }}</td>
-              <td v-if="!follow" class="py-2 pr-3">
-                <USelect v-model="fixed[rope.id]" :items="positionItems" class="w-40" :aria-label="$t('settings.operations.position')" data-fixed-position />
+              <td class="py-2 pr-3">
+                <USelect
+                  v-model="fixed[rope.id]" :items="positionItems" class="w-40"
+                  :aria-label="follow ? $t('settings.operations.countedAt') : $t('settings.operations.position')" data-fixed-position
+                />
               </td>
               <td v-for="direction in follow ? settings.directions : []" :key="direction.id" class="py-2 pr-3">
                 <USelect
@@ -41,6 +44,7 @@
           </tbody>
         </table>
       </div>
+      <p v-if="follow" class="text-sm text-muted" data-counted-at-hint>{{ $t('settings.operations.countedAtHint') }}</p>
       <p v-if="twice" class="text-sm text-error" data-position-twice>{{ $t('settings.operations.positionTwice') }}</p>
       <div class="flex justify-end">
         <UButton type="submit" icon="i-lucide-save" :label="$t('common.save')" :loading="saving" :disabled="twice" data-rope-assignment-save />
@@ -54,8 +58,9 @@ import type { OperationsSettings, RopeAssignment } from '~/types/flight-operatio
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /**
- * Where the ropes of the winch lie ("links", "rechts"): one position for each rope, or one per operating direction
- * when the positions follow the direction. The flight operations and the winch book then name the rope after its
+ * Where the ropes of the winch lie ("links", "rechts"): one position for each rope, which its launches and incidents
+ * belong to. When the names follow the operating direction, the rope chosen for a position in a direction only gives it
+ * its name there. The flight operations and the winch book then name the rope after its
  * position, e.g. "Seil links (Stoffseil)".
  */
 const props = defineProps<{ settings: OperationsSettings }>()
@@ -87,7 +92,7 @@ const usedTwice = (map: Record<string, string>) => {
   const used = Object.values(map).filter(value => value !== NO_SELECTION)
   return new Set(used).size !== used.length
 }
-const twice = computed(() => follow.value ? Object.values(byDirection.value).some(usedTwice) : usedTwice(fixed.value))
+const twice = computed(() => usedTwice(fixed.value) || (follow.value && Object.values(byDirection.value).some(usedTwice)))
 
 const toList = (map: Record<string, string>): RopeAssignment[] =>
   Object.entries(map).map(([ropeId, positionId]) => ({ ropeId, positionId: positionId === NO_SELECTION ? null : positionId }))

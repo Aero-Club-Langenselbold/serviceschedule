@@ -8,9 +8,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * Where a rope of the winch lies, e.g. "links" or "rechts" (V4.45). A rope keeps its identity and name ("Stoffseil");
- * its position is fixed ({@code WinchRope#ropePosition}) or follows the operating direction of the flight operations
- * ({@code OperationsDirectionRope}), see {@code RopePositions}.
+ * Where a rope of the winch lies, e.g. "links" or "rechts" (V4.45): fixed ({@code WinchRope#ropePosition}), so launches
+ * and incidents always belong to the position. The name shown there may follow the operating direction
+ * ({@code OperationsDirectionRope}), see {@code RopePlaces}.
  */
 @Entity
 @Table(name = "winch_rope_position")

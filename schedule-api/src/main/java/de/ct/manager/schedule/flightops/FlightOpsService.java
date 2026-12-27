@@ -127,23 +127,23 @@ public class FlightOpsService {
     /** The name of the direction the flight director set today, null without. */
     @Transactional(readOnly = true)
     public String directionNameToday() {
-        FlightOpsEvent direction = stateToday().direction();
+        FlightOpsEvent direction = state(clock.today()).direction();
         return direction == null ? null : direction.getDirectionName();
     }
 
-    /** The direction that counts for the positions of the ropes today, null without. */
+    /** The direction that counts for the names of the ropes on a day (the last one set), null without. */
     @Transactional(readOnly = true)
-    public String ropeDirectionIdToday() {
-        return ropeDirectionId(winchDirectionToday(), stateToday().direction());
+    public String ropeDirectionId(LocalDate date) {
+        return ropeDirectionId(winchDirection(date), state(date).direction());
     }
 
-    private FlightOpsState stateToday() {
-        return FlightOpsState.of(dayRepository.findByDate(clock.today()).map(eventRepository::findByDayOrderBySeqAsc).orElse(List.of()));
+    private FlightOpsState state(LocalDate date) {
+        return FlightOpsState.of(dayRepository.findByDate(date).map(eventRepository::findByDayOrderBySeqAsc).orElse(List.of()));
     }
 
-    /** The direction the winch driver set in the winch book today, null without. */
-    private OperationsDirection winchDirectionToday() {
-        return winchDayRepository.findByDate(clock.today()).map(WinchDay::getDirection).orElse(null);
+    /** The direction the winch driver set in the winch book on a day, null without. */
+    private OperationsDirection winchDirection(LocalDate date) {
+        return winchDayRepository.findByDate(date).map(WinchDay::getDirection).orElse(null);
     }
 
     /** For the ropes the direction of the winch driver goes before the one of the flight director, whichever was set later. */
@@ -570,7 +570,7 @@ public class FlightOpsService {
                 .map(entry -> new OpenRelease(entry.getKey(), entry.getValue().getSectorId(), entry.getValue().getSectorName(), lower(entry.getValue()),
                         upper(entry.getValue()), entry.getValue().getContact(), entry.getValue().getOccurredAt()))
                 .toList();
-        OperationsDirection winchDirection = today ? winchDirectionToday() : null;
+        OperationsDirection winchDirection = today ? winchDirection(date) : null;
         List<RopeNow> ropes = today ? settings.ropePlaces(ropeDirectionId(winchDirection, direction)).stream()
                 .map(place -> new RopeNow(place.ropeId(), place.rope(), place.position())).toList() : List.of();
         boolean isDirector = director != null && currentUser != null && MaintenanceAccess.isSameUser(director.getDirector(), currentUser);

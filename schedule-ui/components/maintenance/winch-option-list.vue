@@ -65,7 +65,9 @@
           v-if="kind === 'ropes'" class="flex w-full flex-wrap items-center gap-2 pl-9 text-sm" data-launch-total
           @submit.prevent="saveTotal(option)"
         >
-          <span class="text-muted">{{ $t('winch.settings.launchTotal') }}</span>
+          <span class="text-muted" data-launch-total-label>
+            {{ option.ropePosition ? $t('winch.settings.launchTotalAt', { position: option.ropePosition }) : $t('winch.settings.launchTotal') }}
+          </span>
           <UInput
             v-model="totals[option.id]" type="number" inputmode="numeric" min="0" :max="MAX_TOTAL" step="1" size="sm" class="w-28"
             :aria-label="$t('winch.settings.launchTotalOf', { name: option.name })" data-launch-total-input

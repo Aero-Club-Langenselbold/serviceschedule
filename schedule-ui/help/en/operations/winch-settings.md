@@ -15,7 +15,7 @@ Maintenance and operations administrators find everything under {{t:nav.settings
 
 ## Ropes {#ropes}
 
-Add, rename and sort the ropes. {{t:winch.settings.launchTotal}} is the counter of the rope. You can also set it yourself, for example when you start using the winch book.
+Add, rename and sort the ropes. {{t:winch.settings.launchTotal}} is the counter of the rope. You can also set it yourself, for example when you start using the winch book. If the rope names change with the operating direction, the [position](help:operations/operations-settings#ropes) it belongs to is shown too.
 
 ## Retiring a rope {#retire}
 

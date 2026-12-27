@@ -62,6 +62,8 @@ it ('Shows the total of launches of every rope, not of the incidents', async () 
   expect(total('r1')).toBe('1514')
   expect(total('r0')).toBe('4210')
   expect(page.find('[data-option="r1"] [data-launch-total]').text()).toContain('Total launches')
+  // the names follow the operating direction: the total belongs to the position
+  expect(page.find('[data-option="r2"] [data-launch-total-label]').text()).toBe('Total launches (rope left)')
   expect(page.find('[data-option="r1"] [data-save-launch-total]').exists()).toBe(false)
   expect(page.find('[data-option-list="incident-types"] [data-launch-total]').exists()).toBe(false)
 })

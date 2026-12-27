@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -232,7 +234,8 @@ public class OperationsSettingsService {
     }
 
     /**
-     * Where the ropes in use lie: the fixed positions and those of every direction; a position holds one rope at a time
+     * Where the ropes in use lie: the fixed positions (what is counted for a rope belongs to it) and which rope gives a
+     * position its name in every direction; a position holds one rope at a time
      * per direction ({@code 400}), unknown ropes, positions or directions {@code 400}. Ropes left out keep no position.
      */
     @Transactional
@@ -251,6 +254,11 @@ public class OperationsSettingsService {
             perDirection.put(direction, resolve(item.ropes(), ropes, positions));
         }
 
+        if (request.followDirection() && fixed.isEmpty()) {
+            // what is counted needs a place of its own: without any it is the one of the first direction with ropes
+            directionRepository.findAllByOrderByPositionAsc().stream().map(perDirection::get).filter(assigned -> assigned != null && !assigned.isEmpty())
+                    .findFirst().ifPresent(fixed::putAll);
+        }
         ropes.values().forEach(rope -> rope.setRopePosition(fixed.get(rope.getId())));
         ropeRepository.saveAll(ropes.values());
         directionRopeRepository.deleteAll(directionRopeRepository.findAllBy());
@@ -369,20 +377,90 @@ public class OperationsSettingsService {
     // --- read by the flight operations
 
     /**
-     * Where the ropes in use lie: in the operating direction {@code directionId} while the positions follow the direction
-     * (the fixed positions without direction), else the fixed positions.
+     * Where the ropes in use lie and what they are called. The position of a rope is always its fixed one, so what is
+     * counted for it stays with the position. While the names follow the direction, the rope at a position is called like
+     * the rope assigned to that position in the operating direction {@code directionId}; without direction by its own name.
      */
     @Transactional(readOnly = true)
     public List<RopePlace> ropePlaces(String directionId) {
-        Map<String, String> positions = new HashMap<>();
         List<WinchRope> ropes = ropeRepository.findInUse();
-        if (settingRepository.current().isRopePositionsFollowDirection() && directionId != null) {
+        Map<String, String> names = ropeNames(ropes, directionId);
+        return ropes.stream().map(rope -> new RopePlace(rope.getId(), names.get(rope.getId()), positionName(rope))).toList();
+    }
+
+    /** Rope id → name shown in the direction. Every name is used once: ropes at a position without assignment take what is left, their own name first. */
+    private Map<String, String> ropeNames(List<WinchRope> ropes, String directionId) {
+        Map<String, WinchRope> assigned = new HashMap<>();
+        if (directionId != null && ropeNamesFollowDirection()) {
             directionRopeRepository.findAllBy().stream().filter(row -> row.getDirection().getId().equals(directionId))
-                    .forEach(row -> positions.put(row.getRope().getId(), row.getRopePosition().getName()));
-        } else {
-            ropes.stream().filter(rope -> rope.getRopePosition() != null).forEach(rope -> positions.put(rope.getId(), rope.getRopePosition().getName()));
+                    .forEach(row -> assigned.put(row.getRopePosition().getId(), row.getRope()));
         }
-        return ropes.stream().map(rope -> new RopePlace(rope.getId(), rope.getName(), positions.get(rope.getId()))).toList();
+        Map<String, String> left = new LinkedHashMap<>();
+        ropes.forEach(rope -> left.put(rope.getId(), rope.getName()));
+        Map<String, String> names = new HashMap<>();
+        ropes.stream().filter(rope -> rope.getRopePosition() != null && assigned.containsKey(rope.getRopePosition().getId())).forEach(rope -> {
+            WinchRope namesake = assigned.get(rope.getRopePosition().getId());
+            names.put(rope.getId(), namesake.getName());
+            left.remove(namesake.getId());
+        });
+        ropes.stream().filter(rope -> !names.containsKey(rope.getId()) && left.containsKey(rope.getId()))
+                .forEach(rope -> names.put(rope.getId(), left.remove(rope.getId())));
+        ropes.stream().filter(rope -> !names.containsKey(rope.getId()))
+                .forEach(rope -> names.put(rope.getId(), left.remove(left.keySet().iterator().next())));
+        return names;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean ropeNamesFollowDirection() {
+        return settingRepository.current().isRopePositionsFollowDirection();
+    }
+
+    /** Rope id → place as {@link #ropePlaces}; while the names follow the direction also retired ropes, called like the one now lying there. */
+    @Transactional(readOnly = true)
+    public Map<String, RopePlace> ropePlacesById(String directionId) {
+        Map<String, RopePlace> places = new HashMap<>();
+        Map<String, String> nameAt = new HashMap<>();
+        ropePlaces(directionId).forEach(place -> {
+            places.put(place.ropeId(), place);
+            if (place.position() != null) {
+                nameAt.put(place.position(), place.rope());
+            }
+        });
+        if (ropeNamesFollowDirection()) {
+            ropeRepository.findAll().stream().filter(WinchRope::isRetired).forEach(rope -> {
+                String position = positionName(rope);
+                places.put(rope.getId(), new RopePlace(rope.getId(), nameAt.getOrDefault(position, rope.getName()), position));
+            });
+        }
+        return places;
+    }
+
+    /**
+     * Rope id → label for evaluations over several days: the name, while the names follow the direction the position with
+     * every name used there, "links (Stoffseil / Stahlseil)". Retired ropes included.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, String> ropeLabels() {
+        List<WinchRope> ropes = ropeRepository.findAll();
+        Map<String, Set<String>> names = new HashMap<>();
+        ropes.forEach(rope -> names.put(rope.getId(), new LinkedHashSet<>()));
+        if (ropeNamesFollowDirection()) {
+            directionRepository.findAllByOrderByPositionAsc()
+                    .forEach(direction -> ropePlacesById(direction.getId()).values().forEach(place -> names.get(place.ropeId()).add(place.rope())));
+        }
+        return ropes.stream().collect(Collectors.toMap(WinchRope::getId, rope -> {
+            Set<String> used = names.get(rope.getId());
+            return used.isEmpty() ? rope.getName() : ropeLabel(positionName(rope), String.join(" / ", used));
+        }));
+    }
+
+    /** "links (Stoffseil)", without position only the name. */
+    public static String ropeLabel(String position, String name) {
+        return position == null ? name : position + " (" + name + ")";
+    }
+
+    private static String positionName(WinchRope rope) {
+        return rope.getRopePosition() == null ? null : rope.getRopePosition().getName();
     }
 
     /** The contacts and emergency numbers in their order. */

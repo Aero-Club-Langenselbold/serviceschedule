@@ -37,7 +37,7 @@ public final class FlightOpsDtos {
     public record OpenRelease(String grantId, String sectorId, String sector, Altitude lower, Altitude upper, String contact, Instant since) {
     }
 
-    /** Where a rope lies now, e.g. "links" for the "Stoffseil"; position null: nowhere. */
+    /** A rope with its position, e.g. "links", and the name it goes by in the direction of now; position null: nowhere. */
     public record RopeNow(String ropeId, String name, String position) {
     }
 

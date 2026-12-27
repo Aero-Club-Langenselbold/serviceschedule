@@ -27,6 +27,7 @@ import de.ct.manager.schedule.operations.ChecklistKind;
 import de.ct.manager.schedule.operations.ChecklistStatus;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.operations.OperationsChecklistItem;
+import de.ct.manager.schedule.operations.OperationsSettingsService;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ChecklistAircraftRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ChecklistPersonRow;
 import de.ct.manager.schedule.statistics.StatisticsDtos.ChecklistStatistics;
@@ -61,14 +62,17 @@ public class OperationsStatisticsService {
     private final WinchRopeRepository ropeRepository;
     private final WinchIncidentTypeRepository incidentTypeRepository;
     private final WinchRopeRetirementRepository retirementRepository;
+    private final OperationsSettingsService operationsSettings;
 
     public OperationsStatisticsService(EntityManager entityManager, MaintenanceAccess access, WinchRopeRepository ropeRepository,
-            WinchIncidentTypeRepository incidentTypeRepository, WinchRopeRetirementRepository retirementRepository) {
+            WinchIncidentTypeRepository incidentTypeRepository, WinchRopeRetirementRepository retirementRepository,
+            OperationsSettingsService operationsSettings) {
         this.entityManager = entityManager;
         this.access = access;
         this.ropeRepository = ropeRepository;
         this.incidentTypeRepository = incidentTypeRepository;
         this.retirementRepository = retirementRepository;
+        this.operationsSettings = operationsSettings;
     }
 
     // --- winch book
@@ -122,9 +126,11 @@ public class OperationsStatisticsService {
         List<WinchRopeRetirement> retirements = retirementRepository.findUsedBetween(period.from(), period.to());
         Map<String, LocalDate> retiredOn = new HashMap<>();
         retirementRepository.findAll().forEach(retirement -> retiredOn.put(retirement.getRope().getId(), retirement.getUsedTo()));
+        // the names may follow the operating direction, what is counted belongs to the position
+        Map<String, String> ropeLabels = operationsSettings.ropeLabels();
         for (WinchRope rope : ropeRepository.findAllByOrderByPositionAscNameAsc()) {
             if (rope.isActive() || ropeDays.containsKey(rope.getId())) {
-                ropes.add(new WinchRopeRow(new Ref(rope.getId(), rope.getName(), rope.isActive()), ropeDays.getOrDefault(rope.getId(), Set.of()).size(),
+                ropes.add(new WinchRopeRow(new Ref(rope.getId(), ropeLabels.getOrDefault(rope.getId(), rope.getName()), rope.isActive()), ropeDays.getOrDefault(rope.getId(), Set.of()).size(),
                         ropeLaunches.getOrDefault(rope.getId(), 0L), ropeIncidents.getOrDefault(rope.getId(), zeros(typeIds)), retiredOn.get(rope.getId())));
             }
         }

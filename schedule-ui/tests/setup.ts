@@ -245,7 +245,7 @@ const winchLogbookTexts = () => [
 const winchSettings = () => ({
     ropes: [
         { id: 'r1', name: 'Seil 1', position: 0, active: true, used: true, launchTotal: 1514 },
-        { id: 'r2', name: 'Seil 2', position: 1, active: true, used: false, launchTotal: 230 },
+        { id: 'r2', name: 'Seil 2', position: 1, active: true, used: false, launchTotal: 230, ropePosition: 'left' },
         { id: 'r0', name: 'Altes Seil', position: 2, active: false, used: true, launchTotal: 4210 }
     ],
     incidentTypes: [

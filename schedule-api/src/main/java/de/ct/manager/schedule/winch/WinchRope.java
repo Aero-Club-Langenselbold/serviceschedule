@@ -44,7 +44,7 @@ public class WinchRope extends WinchOption {
     /** The day the rope was put into service, null for ropes created before this was recorded. */
     private LocalDate inServiceSince;
 
-    /** Where the rope lies while the positions do not follow the operating direction (V4.45); null: no position. */
+    /** Where the rope lies (V4.45), in every operating direction: a direction only changes the name shown there; null: no position. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rope_position_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
