@@ -20,6 +20,10 @@
           <dd class="font-medium text-highlighted">{{ summary.submittedBy?.name ?? $t('operations.checklist.unknownUser') }}</dd>
           <dd class="text-muted">({{ formatWhen(summary.submittedAt) }})</dd>
         </div>
+        <div v-if="summary.instructor" class="flex flex-wrap gap-x-1.5" data-assigned-instructor>
+          <dt class="text-muted">{{ $t('operations.checklist.assignedTo') }}:</dt>
+          <dd class="font-medium text-highlighted">{{ summary.instructor.name ?? $t('operations.checklist.unknownUser') }}</dd>
+        </div>
         <div v-if="summary.approvedAt" class="flex flex-wrap gap-x-1.5" data-approved-by>
           <dt class="text-muted">{{ $t('operations.checklist.approvedBy') }}:</dt>
           <dd class="font-medium text-highlighted">{{ summary.approvedBy?.name ?? $t('operations.checklist.unknownUser') }}</dd>
@@ -80,6 +84,14 @@
       </li>
     </ol>
 
+    <!-- who shall approve: the flight instructor of the day unless another one is chosen -->
+    <UFormField
+      v-if="started && detail.editable && detail.instructors.length" class="rounded-xl border border-default bg-default p-4"
+      :label="$t('operations.checklist.instructor')" :help="$t(detail.dayInstructor || instructor !== NO_SELECTION ? 'operations.checklist.instructorHint' : 'operations.checklist.noInstructorHint')"
+    >
+      <USelect v-model="instructor" :items="instructorItems" class="w-full sm:w-80" data-checklist-instructor />
+    </UFormField>
+
     <!-- reporting a defect and the actions stay at the bottom of the window while the list scrolls, like saving the availabilities -->
     <div
       v-if="canReport || detail.submittable || detail.approvable || detail.reopenable || detail.editable"
@@ -113,6 +125,7 @@
 
 <script lang="ts" setup>
 import type { ChecklistDetail, ChecklistPoint, ChecklistItemResult } from '~/types/operations'
+import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /**
  * A checklist of a day: check items, comment, report defects, confirm complete (completes it unless it needs approval);
@@ -133,6 +146,23 @@ const started = computed(() => !!summary.value.id)
 const busy = ref(false)
 const comments = reactive<Record<string, string>>({})
 const defectOpen = ref(false)
+
+/** The flight instructor chosen; without a choice the server takes the one of the day as they are when it is confirmed. */
+const instructor = ref<string>(NO_SELECTION)
+const instructorItems = computed(() => [
+  { label: props.detail.dayInstructor
+    ? t('operations.checklist.dayInstructor', { name: props.detail.dayInstructor.name ?? t('common.unknownUser') })
+    : t('operations.checklist.noInstructor'), value: NO_SELECTION },
+  ...props.detail.instructors.filter(person => person.id !== props.detail.dayInstructor?.id)
+    .map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id }))
+])
+// the one chosen may have become the one of the day or none at all meanwhile
+watch(instructorItems, (items) => {
+  if (!items.some(item => item.value === instructor.value)) {
+    instructor.value = NO_SELECTION
+  }
+})
+
 // one button for the whole checklist; the dialog asks which item the defect is about
 const canReport = computed(() => props.detail.editable && uses('DEFECTS'))
 
@@ -176,15 +206,18 @@ const onDefectReported = (detail: ChecklistDetail) => {
 
 const act = async (action: 'submit' | 'approve' | 'reopen') => {
   busy.value = true
-  const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${summary.value.id}/${action}`, { method: 'POST' })
+  const { data, error } = await useAPI<ChecklistDetail>(`/operations/checklists/${summary.value.id}/${action}`, {
+    method: 'POST', ...(action === 'submit' ? { body: { instructorId: instructor.value === NO_SELECTION ? null : instructor.value } } : {})
+  })
   busy.value = false
   if (error.value) {
     toast.add({ title: t('operations.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return
   }
   const result = data.value as ChecklistDetail
-  const message = action === 'submit' && result.checklist.status === 'COMPLETED' ? 'completeSuccess' : `${action}Success`
-  toast.add({ title: t(`operations.checklist.${message}`), icon: 'i-lucide-circle-check', color: 'primary' })
+  const assigned = action === 'submit' ? result.checklist.instructor : null
+  const message = action === 'submit' && result.checklist.status === 'COMPLETED' ? 'completeSuccess' : assigned ? 'assignSuccess' : `${action}Success`
+  toast.add({ title: t(`operations.checklist.${message}`, { name: assigned?.name ?? t('common.unknownUser') }), icon: 'i-lucide-circle-check', color: 'primary' })
   emit('update', result)
 }
 </script>

@@ -113,7 +113,8 @@ public class OperationsSettingsService {
 
     @Transactional(readOnly = true)
     public OperationsAccess access(UserDetailsImpl currentUser) {
-        return new OperationsAccess(roles.canRunFlightOperations(currentUser), roles.canApproveChecklists(currentUser), access.canManageOperations(currentUser));
+        return new OperationsAccess(roles.canRunFlightOperations(currentUser), roles.canApproveChecklists(currentUser), access.canManageOperations(currentUser),
+                roles.has(currentUser, OperationsRole.FLIGHT_DIRECTOR), roles.has(currentUser, OperationsRole.FLIGHT_INSTRUCTOR));
     }
 
     @Transactional(readOnly = true)

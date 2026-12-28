@@ -1,22 +1,28 @@
 ---
 title: Flugbetrieb
-summary: Betriebsleitung, Betriebsrichtung und Sektorenfreigaben des Tages protokollieren, Protokoll als PDF.
+summary: Betriebsleitung, Fluglehrer, Betriebsrichtung und Sektorenfreigaben des Tages protokollieren, Protokoll als PDF.
 section: operations
 order: 7
 audience: flight
 modules: CHECKLISTS, WINCH
 ---
-Im Flugbetrieb protokolliert der Betriebsleiter, wer den Betrieb leitet, in welche Richtung geflogen wird und welche Sektoren freigegeben sind. Du findest ihn im Menü {{t:nav.operations.menu}} unter {{t:nav.operations.flight}}. Bedienen dürfen ihn Betriebsleiter und Betriebsadmins (siehe [Betrieb einrichten](help:operations/operations-settings#roles)), lesen darf ihn jedes Mitglied.
+Im Flugbetrieb protokolliert der Betriebsleiter, wer den Betrieb leitet, welcher Fluglehrer zuständig ist, in welche Richtung geflogen wird und welche Sektoren freigegeben sind. Du findest ihn im Menü {{t:nav.operations.menu}} unter {{t:nav.operations.flight}}. Bedienen dürfen ihn Betriebsleiter und Betriebsadmins (siehe [Betrieb einrichten](help:operations/operations-settings#roles)), lesen darf ihn jedes Mitglied.
 
 > Jeder Eintrag bleibt für immer so, wie er gemacht wurde. Nichts wird geändert oder gelöscht, Fehler werden mit einer Korrektur berichtigt. Als „Eingetragen von“ steht immer, wer angemeldet ist.
 
 ## Betrieb beginnen {#start}
 
-Wähle die Betriebsrichtung (oder {{t:flightOps.direction.later}}) und tippe auf {{t:flightOps.start.button}}. Damit hast du die Betriebsleitung. Der Flugbetrieb gilt nur für heute.
+Wähle die Betriebsrichtung (oder {{t:flightOps.direction.later}}), wenn schon bekannt den Fluglehrer, und tippe auf {{t:flightOps.start.button}}. Damit hast du die Betriebsleitung. Der Flugbetrieb gilt nur für heute.
 
 ## Betriebsleitung übergeben {#director}
 
 Nur der Betriebsleiter, der gerade die Betriebsleitung hat, trägt Richtung und Freigaben ein. Zur Übergabe meldet sich der neue Betriebsleiter mit seinem eigenen Konto an und tippt auf {{t:flightOps.director.takeOver}}.
+
+## Fluglehrer {#instructors}
+
+Mit {{t:flightOps.instructor.set}} bzw. {{t:flightOps.instructor.change}} hält der Betriebsleiter fest, wer heute als Fluglehrer zuständig ist. Das lässt sich jederzeit ändern, jeder Wechsel wird mit Uhrzeit protokolliert. Unter {{t:flightOps.instructor.second}} kannst du einen weiteren eintragen, der ebenfalls Flugaufträge erteilen kann. Mit {{t:flightOps.instructor.nobody}} nimmst du einen Fluglehrer wieder heraus.
+
+Dem Fluglehrer des Tages (nicht dem zweiten) werden die [Checklisten](help:operations/checklists#instructor) zur Abnahme zugewiesen, die ab dann bestätigt werden. Schon bestätigte bleiben, wo sie sind. Zur Wahl stehen die Mitglieder mit einem [Dienst der Fluglehrer](help:operations/operations-settings#roles).
 
 ## Betriebsrichtung {#direction}
 
@@ -43,7 +49,7 @@ Betriebsleiter und Betriebsadmins sehen unten die Kontakte und Notrufnummern (zu
 
 ## Korrekturen {#corrections}
 
-Ist etwas falsch eingetragen, tippe im Verlauf bei dem Eintrag auf {{t:flightOps.correction.button}}. Gib an, wie es richtig gewesen wäre (Uhrzeit, Richtung, Höhen oder Kontaktperson), oder schalte {{t:flightOps.correction.void}} ein, und begründe die Korrektur. Der ursprüngliche Eintrag bleibt durchgestrichen stehen.
+Ist etwas falsch eingetragen, tippe im Verlauf bei dem Eintrag auf {{t:flightOps.correction.button}}. Gib an, wie es richtig gewesen wäre (Uhrzeit, Fluglehrer, Richtung, Höhen oder Kontaktperson), oder schalte {{t:flightOps.correction.void}} ein, und begründe die Korrektur. Der ursprüngliche Eintrag bleibt durchgestrichen stehen.
 
 Am selben Tag korrigieren Betriebsleiter und Betriebsadmins, danach nur noch Betriebsadmins.
 

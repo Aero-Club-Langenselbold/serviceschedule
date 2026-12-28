@@ -141,22 +141,23 @@ test.describe('Anmeldung', () => {
 })
 
 test.describe('Startseite', () => {
-  test('begrüßt Teilnehmer mit Namen', async ({ page, loginAs }) => {
+  test('begrüßt Mitglieder mit Namen und nennt ihre Rolle', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.goto('/')
     await expect(page.getByText('Uta User')).toBeVisible()
-    await expect(page.getByText('deine eigenen Verfügbarkeiten eintragen')).toBeVisible()
+    await expect(page.locator('[data-own-role]')).toHaveText(['Mitglied'])
+    await expect(page.locator('[data-not-linked]')).toHaveCount(0)
   })
 
-  test('weist Administratoren auf ihre Rolle hin', async ({ page, loginAs }) => {
+  test('nennt Administratoren ihre Rolle', async ({ page, loginAs }) => {
     await loginAs('admin')
     await page.goto('/')
-    await expect(page.getByText('in der Rolle als Administrator')).toBeVisible()
+    await expect(page.locator('[data-own-role="admin"]')).toHaveText('Administrator')
   })
 
-  test('weist Benutzer ohne zugeordneten Teilnehmer darauf hin', async ({ page, loginAs }) => {
+  test('weist Benutzer ohne zugeordnetes Mitglied darauf hin', async ({ page, loginAs }) => {
     await loginAs('nobody')
     await page.goto('/')
-    await expect(page.getByText('dir ist aber noch kein Teilnehmer zugeordnet')).toBeVisible()
+    await expect(page.getByText('Du bist noch keinem Mitglied der Mitgliederliste zugeordnet')).toBeVisible()
   })
 })

@@ -160,3 +160,51 @@ it('enters a release of a sector not released yet, from the ground to a flight l
   expect(calls().find(call => call.url === '/operations/flight/today/releases')!.options.body)
     .toEqual({ sectorId: 'sec-s', lower: null, upper: { value: 65, unit: 'FL' }, contact: 'Langen Radar', occurredAt: null })
 })
+
+const select = (page: Awaited<ReturnType<typeof open>>, attribute: string) =>
+  page.findAllComponents({ name: 'USelect' }).find(candidate => candidate.vm.$attrs[attribute] !== undefined)!
+
+it('changes the flight instructor and adds a second one', async () => {
+  const page = await open('/operations/flight')
+  await vi.waitFor(() => expect(page.find('[data-flight-instructor-value]').exists()).toBe(true))
+  expect(page.find('[data-flight-instructor-value]').text()).toBe('Lehrer, Fritz')
+  expect(page.find('[data-flight-second-instructor]').exists()).toBe(false)
+
+  await page.find('[data-flight-instructor-edit]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-instructor-save]')).not.toBeNull())
+  const save = () => document.querySelector('[data-instructor-save]') as HTMLButtonElement
+  expect(save().disabled).toBe(true)
+  // the same one twice
+  select(page, 'data-instructor-second').vm.$emit('update:modelValue', 'u-fi1')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('The second flight instructor needs another first one.'))
+  expect(save().disabled).toBe(true)
+  select(page, 'data-instructor-first').vm.$emit('update:modelValue', 'u-fi2')
+  await vi.waitFor(() => expect(save().disabled).toBe(false))
+  save().click()
+
+  await vi.waitFor(() => expect(calls().some(call => call.url === '/operations/flight/today/instructors')).toBe(true))
+  expect(calls().find(call => call.url === '/operations/flight/today/instructors')!.options.body)
+    .toEqual({ instructorId: 'u-fi2', secondInstructorId: 'u-fi1', occurredAt: null })
+})
+
+it('shows both flight instructors to everybody, only the flight director changes them', async () => {
+  ;(globalThis as any).__flightOps = { operable: false, isDirector: false, correctable: false, contacts: null, documents: null, instructors: [], secondInstructor: { id: 'u-fi2', name: 'Otto, Olga' } }
+  const page = await open('/operations/flight')
+  await vi.waitFor(() => expect(page.find('[data-flight-second-instructor]').exists()).toBe(true))
+  expect(page.find('[data-flight-second-instructor]').text()).toContain('Otto, Olga')
+  expect(page.find('[data-flight-instructor-edit]').exists()).toBe(false)
+})
+
+it('tells the changes of the flight instructors in the course of the day', async () => {
+  const event = (seq: number, type: string, instructor: string | null) => ({ id: `fi${seq}`, seq, type, occurredAt: '2026-11-27T09:00:00Z', recordedAt: '2026-11-27T09:00:00Z', recordedBy: 'Albers, Anna',
+    director: null, instructor, direction: null, sector: null, lower: null, upper: null, contact: null, refersToId: null, voided: false, automatic: false, comment: null, correctedById: null })
+  ;(globalThis as any).__flightOps = { events: [event(0, 'INSTRUCTOR_SET', 'Lehrer, Fritz'), event(1, 'SECOND_INSTRUCTOR_SET', null)] }
+  const page = await open('/operations/flight')
+  await vi.waitFor(() => expect(page.findAll('[data-flight-event]')).toHaveLength(2))
+  expect(page.find('[data-flight-event="INSTRUCTOR_SET"]').text()).toContain('Flight instructor: Lehrer, Fritz')
+  expect(page.find('[data-flight-event="SECOND_INSTRUCTOR_SET"]').text()).toContain('No second flight instructor any more')
+
+  await page.find('[data-flight-event="INSTRUCTOR_SET"] [data-correct-event]').trigger('click')
+  await vi.waitFor(() => expect(document.querySelector('[data-correction-instructor]')).not.toBeNull())
+  expect(select(page, 'data-correction-instructor').props('modelValue')).toBe('u-fi1')
+})

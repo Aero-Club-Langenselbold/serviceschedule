@@ -257,6 +257,15 @@ class WinchBookIntegrationTest extends AbstractIntegrationTest {
         // the winch driver gets in, in the session and on the tablet; the answers past the gate are the usual ones
         Assertions.assertThat(access(driver)).isTrue();
         Assertions.assertThat(access(kiosk("test@test.com"))).isTrue();
+        // the roles are those of the member, administrators may use it without driving
+        JsonNode roles = json(call(HttpMethod.GET, "maintenance/winch/access", driver, null));
+        Assertions.assertThat(roles.get("driver").asBoolean()).isTrue();
+        Assertions.assertThat(roles.get("instructor").asBoolean()).isFalse();
+        Assertions.assertThat(roles.get("student").asBoolean()).isFalse();
+        jdbcTemplate.update("DELETE FROM participant_service WHERE participant_id = 'wb-admin'");
+        JsonNode administrator = json(call(HttpMethod.GET, "maintenance/winch/access", createHeadersWithToken(UserRole.ROLE_ADMIN), null));
+        Assertions.assertThat(administrator.get("allowed").asBoolean()).isTrue();
+        Assertions.assertThat(administrator.get("driver").asBoolean()).isFalse();
         Assertions.assertThat(callEverything(driver, seil1, riss).subList(0, PAST_THE_GATE)).noneSatisfy(response ->
                 Assertions.assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
 

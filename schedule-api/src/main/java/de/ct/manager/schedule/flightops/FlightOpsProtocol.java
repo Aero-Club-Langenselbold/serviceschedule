@@ -150,6 +150,7 @@ public class FlightOpsProtocol {
             Table facts = new Table(UnitValue.createPercentArray(new float[] { 30, 70 })).useAllAvailableWidth().setMarginBottom(4);
             fact(facts, "date", dayFormat.format(day.day().getDate()));
             fact(facts, "directors", orNone(String.join("; ", state.directors().stream().map(FlightOpsEvent::getDirectorName).filter(Objects::nonNull).distinct().toList())));
+            fact(facts, "instructors", orNone(String.join("; ", state.instructorNames())));
             fact(facts, "directions", orNone(String.join(" / ", state.directionNames())));
             fact(facts, "releases", orNone(String.join("; ", state.openReleases().values().stream()
                     .map(grant -> grant.getSectorName() + " (" + altitude(grant.getLowerAltitude(), grant.getLowerUnit()) + " – "
@@ -185,6 +186,8 @@ public class FlightOpsProtocol {
         private String describe(FlightOpsEvent event, Map<String, Integer> numbers) {
             return switch (event.getType()) {
                 case DIRECTOR_TAKEN_OVER -> get("type.DIRECTOR_TAKEN_OVER", orNone(event.getDirectorName()));
+                case INSTRUCTOR_SET, SECOND_INSTRUCTOR_SET -> event.getInstructorName() == null ? get("type." + event.getType() + ".none")
+                        : get("type." + event.getType(), event.getInstructorName());
                 case DIRECTION_SET -> get("type.DIRECTION_SET", orNone(event.getDirectionName()));
                 case SECTOR_GRANTED -> get("type.SECTOR_GRANTED", event.getSectorName(), altitude(event.getLowerAltitude(), event.getLowerUnit()),
                         altitude(event.getUpperAltitude(), event.getUpperUnit()), orNone(event.getContact()));
@@ -205,6 +208,7 @@ public class FlightOpsProtocol {
             FlightOpsEvent copy = new FlightOpsEvent();
             copy.setType(original.getType());
             copy.setDirectorName(correction.getDirectorName());
+            copy.setInstructorName(correction.getInstructorName());
             copy.setDirectionName(correction.getDirectionName());
             copy.setSectorName(correction.getSectorName());
             copy.setLowerAltitude(correction.getLowerAltitude());

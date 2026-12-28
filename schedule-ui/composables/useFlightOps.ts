@@ -39,6 +39,9 @@ export const useFlightOps = () => {
     switch (event.type) {
       case 'DIRECTOR_TAKEN_OVER':
         return t('flightOps.events.DIRECTOR_TAKEN_OVER', { name: event.director ?? none })
+      case 'INSTRUCTOR_SET':
+      case 'SECOND_INSTRUCTOR_SET':
+        return event.instructor ? t(`flightOps.events.${event.type}`, { name: event.instructor }) : t(`flightOps.events.${event.type}_NONE`)
       case 'DIRECTION_SET':
         return t('flightOps.events.DIRECTION_SET', { direction: event.direction ?? none })
       case 'SECTOR_GRANTED':

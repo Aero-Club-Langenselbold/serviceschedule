@@ -68,8 +68,8 @@ class ClubReadsPostgresTest extends ClubReadsIntegrationTest {
                 .forEach(table -> statements.add("DELETE FROM " + table + " WHERE tenant_id = '" + OTHER + "'"));
         statements.add("DELETE FROM tenant WHERE id = '" + OTHER + "'");
         statements.add("DELETE FROM tenant_membership_role WHERE membership_id = 'a-member'");
-        statements.add("DELETE FROM tenant_membership WHERE id = 'a-member'");
-        statements.add("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
+        statements.add("DELETE FROM tenant_membership WHERE id IN ('a-member', 'a-pilot')");
+        statements.add("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user', 'a-pilot', 'b-pilot')");
         statements.add("DELETE FROM common_settings WHERE id LIKE 'a-%'");
         asOwner(statements);
     }

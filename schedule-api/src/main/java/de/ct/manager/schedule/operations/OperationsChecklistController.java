@@ -27,6 +27,7 @@ import de.ct.manager.schedule.operations.OperationsDtos.ChecklistDetail;
 import de.ct.manager.schedule.operations.OperationsDtos.ChecklistSummary;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.OverviewResponse;
+import de.ct.manager.schedule.operations.OperationsDtos.SubmitRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateDuplicateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateRequest;
 import de.ct.manager.schedule.operations.OperationsDtos.TemplateResponse;
@@ -133,8 +134,9 @@ public class OperationsChecklistController {
     }
 
     @PostMapping("/checklists/{id}/submit")
-    public ResponseEntity<ChecklistDetail> submit(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(checklistService.submit(id, currentUser));
+    public ResponseEntity<ChecklistDetail> submit(@PathVariable String id, @Valid @RequestBody(required = false) SubmitRequest request,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return ResponseEntity.ok(checklistService.submit(id, request == null ? null : request.instructorId(), currentUser));
     }
 
     @PostMapping("/checklists/{id}/approve")

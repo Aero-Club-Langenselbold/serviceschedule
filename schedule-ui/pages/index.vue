@@ -1,6 +1,11 @@
 <template>
   <AppPage :title="$t('app.welcome', { club: branding?.name ?? $t('app.name') })" document-title="" :description="`${userData?.firstname ?? ''} ${userData?.lastname ?? ''}`.trim() || undefined" width="md">
-    <p class="mb-6 text-muted">{{ displayText }}</p>
+    <div class="mb-6 space-y-2">
+      <ul class="flex flex-wrap gap-2" :aria-label="$t('app.roles.label')" data-own-roles>
+        <li v-for="role in roles" :key="role"><UBadge color="neutral" variant="subtle" size="lg" :label="$t(`app.roles.${role}`)" :data-own-role="role" /></li>
+      </ul>
+      <p v-if="notLinked" class="text-muted" data-not-linked>{{ $t('app.notLinked') }}</p>
+    </div>
     <ul class="grid gap-3 sm:grid-cols-2">
       <li v-for="tile in tiles" :key="tile.to">
         <NuxtLink :to="tile.to" class="flex items-center gap-4 rounded-xl border border-default bg-default p-4 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">
@@ -79,18 +84,14 @@ const tiles = computed(() => [
   ] : [])
 ])
 
-// see who we got here
-const displayText = ref('')
-if (user.value?.roles.includes('ROLE_ADMIN')) {
-    displayText.value = t('app.user.adminWelcome')
-} else {
-    const {data, error } = await useAPI<Participant>('/participant/fetchByMail/' + user.value?.username, { method: 'GET' })
+const roles = useOwnRoles()
+
+// members belong to an entry of the member list, administrators need none
+const notLinked = ref(false)
+if (!hasRole('ROLE_ADMIN')) {
+    const { data, error } = await useAPI<Participant>('/participant/fetchByMail/' + user.value?.username, { method: 'GET' })
 
     userData.value = data.value
-    if (error.value || data.value === null) {
-      displayText.value = t('app.user.userWelcome')
-    } else {
-      displayText.value = t(uses('SCHEDULE') ? 'app.user.participantWelcome' : 'app.user.memberWelcome')
-    }
+    notLinked.value = !!error.value || data.value === null
 }
 </script>

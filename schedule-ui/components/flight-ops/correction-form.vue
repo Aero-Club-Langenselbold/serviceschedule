@@ -17,6 +17,9 @@
           <UFormField v-if="event.type === 'DIRECTION_SET'" :label="$t('flightOps.direction.label')">
             <USelect v-model="directionId" :items="directionItems" class="w-full" data-correction-direction />
           </UFormField>
+          <UFormField v-if="isInstructor" :label="$t('flightOps.instructor.label')">
+            <USelect v-model="instructorId" :items="instructorItems" class="w-full" data-correction-instructor />
+          </UFormField>
           <template v-if="event.type === 'SECTOR_GRANTED'">
             <UFormField :label="$t('flightOps.release.lower')">
               <div class="flex flex-wrap items-center gap-3">
@@ -53,7 +56,7 @@
 import type { Altitude, FlightOpsDay, FlightOpsEvent } from '~/types/flight-operations'
 
 /**
- * Corrects an event: a new event that says what it should have been (time, direction, limits, contact) or takes it back,
+ * Corrects an event: a new event that says what it should have been (time, instructor, direction, limits, contact) or takes it back,
  * always with the reason. The original stays in the record.
  */
 const props = defineProps<{ day: FlightOpsDay, event: FlightOpsEvent | null }>()
@@ -67,6 +70,7 @@ const { formatTime, timeOf, momentOf, describeCorrection, numbersOf } = useFligh
 const voided = ref(false)
 const time = ref('')
 const directionId = ref<string | undefined>()
+const instructorId = ref<string | undefined>()
 const ground = ref(true)
 const lower = ref<Altitude | null>(null)
 const upper = ref<Altitude | null>(null)
@@ -82,12 +86,16 @@ const current = computed(() => {
 
 const directionItems = computed(() => props.day.directions.map(direction => ({ label: direction.name, value: direction.id })))
 
+const isInstructor = computed(() => props.event?.type === 'INSTRUCTOR_SET' || props.event?.type === 'SECOND_INSTRUCTOR_SET')
+const instructorItems = computed(() => props.day.instructors.map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id! })))
+
 watch(open, (isOpen) => {
   const now = current.value
   if (isOpen && now) {
     voided.value = false
     time.value = timeOf(now.occurredAt)
     directionId.value = props.day.directions.find(direction => direction.name === now.direction)?.id
+    instructorId.value = props.day.instructors.find(person => person.name === now.instructor)?.id ?? undefined
     ground.value = !now.lower
     lower.value = now.lower
     upper.value = now.upper
@@ -106,6 +114,9 @@ const save = async () => {
     body.occurredAt = momentOf(props.day.date, time.value)
     if (event.type === 'DIRECTION_SET') {
       body.directionId = directionId.value
+    }
+    if (isInstructor.value && instructorId.value) {
+      body.instructorId = instructorId.value
     }
     if (event.type === 'SECTOR_GRANTED') {
       body.lower = ground.value ? null : lower.value

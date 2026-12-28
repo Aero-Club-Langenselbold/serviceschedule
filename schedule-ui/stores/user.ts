@@ -68,6 +68,9 @@ export const useUserStore = defineStore('user', () => {
     const winchAccess = ref<boolean | null>(null)
     const canUseWinch = computed(() => !!winchAccess.value && uses('WINCH'))
 
+    // The roles of the winch the member has themselves (same answer), administrators use the winch book without them.
+    const winchRoles = ref<{ driver: boolean, instructor: boolean, student: boolean } | null>(null)
+
     // Flight directors and flight instructors are members with the services chosen for them in the operations settings,
     // like the winch drivers: the backend decides (GET /operations/access), asked and kept like the winch access.
     const operationsAccess = ref<OperationsAccess | null>(null)
@@ -129,12 +132,15 @@ export const useUserStore = defineStore('user', () => {
     async function refreshWinchAccess() {
         if (!session.value?.token || !uses('WINCH')) {
             winchAccess.value = false
+            winchRoles.value = null
             return false
         }
-        const { data, error } = await useAPI<{ allowed: boolean }>('/maintenance/winch/access', { method: 'GET' })
+        const { data, error } = await useAPI<{ allowed: boolean, driver: boolean, instructor: boolean, student: boolean }>('/maintenance/winch/access', { method: 'GET' })
         winchAccess.value = !error?.value && !!data.value?.allowed
+        winchRoles.value = error?.value || !data.value ? null : { driver: !!data.value.driver, instructor: !!data.value.instructor, student: !!data.value.student }
         if (import.meta.client) {
             localStorage.setItem('winchAccess', JSON.stringify(winchAccess.value))
+            localStorage.setItem('winchRoles', JSON.stringify(winchRoles.value))
         }
         return winchAccess.value
     }
@@ -301,6 +307,10 @@ export const useUserStore = defineStore('user', () => {
             if (storedWinchAccess) {
                 winchAccess.value = JSON.parse(storedWinchAccess) === true
             }
+            const storedWinchRoles = localStorage.getItem('winchRoles')
+            if (storedWinchRoles) {
+                winchRoles.value = JSON.parse(storedWinchRoles)
+            }
             const storedOperationsAccess = localStorage.getItem('operationsAccess')
             if (storedOperationsAccess) {
                 operationsAccess.value = JSON.parse(storedOperationsAccess)
@@ -313,12 +323,14 @@ export const useUserStore = defineStore('user', () => {
         localStorage.removeItem('user')
         localStorage.removeItem('session')
         localStorage.removeItem('winchAccess')
+        localStorage.removeItem('winchRoles')
         localStorage.removeItem('operationsAccess')
         user.value = null
         session.value = null
         winchAccess.value = null
+        winchRoles.value = null
         operationsAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canRunFlightOperations, canApproveChecklists, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canManageEvents, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, canUseWinch, refreshWinchAccess, operationsAccess, refreshOperationsAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canRunFlightOperations, canApproveChecklists, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canManageEvents, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, winchRoles, canUseWinch, refreshWinchAccess, operationsAccess, refreshOperationsAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
 })

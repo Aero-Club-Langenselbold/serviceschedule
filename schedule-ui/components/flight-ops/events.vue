@@ -35,7 +35,7 @@ const numbers = computed(() => numbersOf(props.day))
 const original = (event: FlightOpsEvent) => props.day.events.find(item => item.id === event.refersToId)
 const correction = (event: FlightOpsEvent) => props.day.events.find(item => item.id === event.correctedById)
 
-const CORRECTABLE = ['DIRECTOR_TAKEN_OVER', 'DIRECTION_SET', 'SECTOR_GRANTED', 'SECTOR_WITHDRAWN']
+const CORRECTABLE = ['DIRECTOR_TAKEN_OVER', 'INSTRUCTOR_SET', 'SECOND_INSTRUCTOR_SET', 'DIRECTION_SET', 'SECTOR_GRANTED', 'SECTOR_WITHDRAWN']
 /** Events that can be corrected and were not taken back. */
 const correctable = (event: FlightOpsEvent) => CORRECTABLE.includes(event.type) && !correction(event)?.voided
 </script>

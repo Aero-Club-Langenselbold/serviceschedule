@@ -390,11 +390,23 @@ export default defineI18nLocale(async locale => {
         name: APP_NAME,
         shortName: APP_SHORT_NAME,
         welcome: 'Welcome to {club}',
-        user: {
-          participantWelcome: 'You are logged in as a user and can therefore view service plans and enter your own availability.',
-          memberWelcome: 'You are logged in as a user.',
-          userWelcome: 'You are logged in as a user, but no participant has been assigned to you yet. Please contact the administrator.',
-          adminWelcome: 'You are logged in as an administrator and can therefore use all functions.'
+        notLinked: 'You do not belong to an entry of the member list yet. Please contact an administrator.',
+        roles: {
+          label: 'Your roles',
+          member: 'Member',
+          superAdmin: 'Super admin',
+          admin: 'Administrator',
+          schedule: 'Schedule admin',
+          members: 'Member admin',
+          maintenance: 'Maintenance admin',
+          operations: 'Operations admin',
+          events: 'Event admin',
+          alarm: 'Alarm system admin',
+          flightDirector: 'Flight director',
+          flightInstructor: 'Flight instructor',
+          winchDriver: 'Winch driver',
+          winchInstructor: 'Winch instructor',
+          winchStudent: 'Winch student'
         }
       },
       alarm: {
@@ -2351,6 +2363,18 @@ export default defineI18nLocale(async locale => {
           you: 'You are the flight director.',
           takeOver: 'Take over as flight director'
         },
+        instructor: {
+          label: 'Flight instructor',
+          second: 'Second flight instructor',
+          title: 'Flight instructors of the day',
+          set: 'Set flight instructor',
+          change: 'Change flight instructor',
+          nobody: 'Nobody',
+          hint: 'The checklists of today are assigned to this flight instructor for approval.',
+          secondHint: 'May give flight orders as well.',
+          secondInvalid: 'The second flight instructor needs another first one.',
+          noneToChoose: 'There are no flight instructors with an account. Operations admins choose the services of the flight instructors in the operations settings.'
+        },
         direction: {
           label: 'Direction',
           set: 'Change to {direction}',
@@ -2404,6 +2428,10 @@ export default defineI18nLocale(async locale => {
           title: 'Course of the day',
           STARTED: 'Flight operations started',
           DIRECTOR_TAKEN_OVER: 'Took over as flight director: {name}',
+          INSTRUCTOR_SET: 'Flight instructor: {name}',
+          INSTRUCTOR_SET_NONE: 'No flight instructor any more',
+          SECOND_INSTRUCTOR_SET: 'Second flight instructor: {name}',
+          SECOND_INSTRUCTOR_SET_NONE: 'No second flight instructor any more',
           DIRECTION_SET: 'Direction {direction}',
           SECTOR_GRANTED: 'Sector {sector} released, {lower} – {upper}, granted by {contact}',
           SECTOR_WITHDRAWN: 'Release of sector {sector} withdrawn by {contact}',
@@ -2766,6 +2794,13 @@ export default defineI18nLocale(async locale => {
           comment: 'Remark',
           commentPlaceholder: 'Remark (optional)',
           submit: 'Completed',
+          instructor: 'Approval by flight instructor',
+          dayInstructor: '{name} (in charge today)',
+          noInstructor: 'No particular flight instructor',
+          instructorHint: 'Only this flight instructor is notified.',
+          noInstructorHint: 'Without a choice everybody who approves checklists is notified.',
+          assignedTo: 'Assigned for approval to',
+          assignSuccess: 'Checklist confirmed and assigned to {name} for approval.',
           submitHint: 'The checklist can be confirmed once every item is checked.',
           submitHintNoApproval: 'The checklist can be completed once every item is checked.',
           approve: 'Approve',

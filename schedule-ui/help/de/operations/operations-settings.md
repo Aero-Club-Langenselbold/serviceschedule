@@ -13,7 +13,7 @@ Betriebsadmins finden die Betriebseinstellungen unter {{t:nav.settings}} im Reit
 Betriebsleiter und Fluglehrer sind wie die Windenfahrer Mitglieder mit einem bestimmten Dienst. Unter {{t:settings.sections.roles}} wählst du, welche Dienste dazu gehören:
 
 - {{t:settings.operations.flightDirectors}}: z. B. „Betriebsleiter“ und „Flugleiter“. Betriebsleiter führen den Flugbetrieb des Tages.
-- {{t:settings.operations.flightInstructors}}: z. B. „Fluglehrer“. Fluglehrer geben [Checklisten](help:operations/checklists) frei, sehen das Checklisten-Archiv und werden benachrichtigt, wenn eine Checkliste auf Freigabe wartet.
+- {{t:settings.operations.flightInstructors}}: z. B. „Fluglehrer“. Fluglehrer geben [Checklisten](help:operations/checklists) frei, sehen das Checklisten-Archiv und werden benachrichtigt, wenn eine Checkliste auf Freigabe wartet. Nur sie lassen sich im [Flugbetrieb](help:operations/flight-operations#instructors) als Fluglehrer des Tages festlegen.
 
 Der [Import aus Vereinsflieger](help:members/import) gibt jedem Mitglied die Dienste mit dem Namen seiner Funktionen. Lege die Dienste deshalb vor dem Import an. Wer den Dienst verliert, verliert auch die Rolle.
 

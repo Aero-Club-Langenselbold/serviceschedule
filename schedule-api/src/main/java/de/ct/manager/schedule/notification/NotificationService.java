@@ -128,15 +128,21 @@ public class NotificationService {
     }
 
     /**
-     * Tells who approves checklists that one waits for approval: the users granted the operations right, the
+     * Tells who approves checklists that one waits for approval: only the flight instructor it is assigned to, without one the users granted the operations right, the
      * administrators (who hold every right) and the flight instructors ({@code approvers}), each once; nobody is notified
      * about their own action.
      */
     @Transactional
     public void checklistSubmitted(OperationsChecklist checklist, User actor, List<User> approvers) {
-        List<User> holders = new ArrayList<>(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE));
-        holders.addAll(approvers);
-        send(withAdministrators(holders).stream()
+        List<User> recipients;
+        if (checklist.getInstructor() != null) {
+            recipients = List.of(checklist.getInstructor());
+        } else {
+            List<User> holders = new ArrayList<>(userRepository.findMembersWithPermission(UserPermission.PERMISSION_OPERATIONS_MANAGE));
+            holders.addAll(approvers);
+            recipients = withAdministrators(holders);
+        }
+        send(recipients.stream()
                 .filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId()))
                 .map(user -> {
                     UserNotification notification = new UserNotification();

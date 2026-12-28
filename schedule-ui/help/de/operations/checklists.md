@@ -36,6 +36,12 @@ Mehrere können gleichzeitig mithelfen. Bei jedem Punkt steht, wer ihn geprüft 
 
 Nur die Checkliste von heute lässt sich ausfüllen. Für jeden Tag gibt es je Gerät eine für {{t:operations.kind.START}} und eine für {{t:operations.kind.END}}, sofern sie angelegt wurde.
 
+## Wer nimmt ab? {#instructor}
+
+Braucht die Checkliste eine Freigabe, steht unter den Punkten {{t:operations.checklist.instructor}}. Ist im [Flugbetrieb](help:operations/flight-operations#instructors) ein Fluglehrer festgelegt, ist er vorausgewählt; du kannst auch einen anderen wählen. Ist keiner festgelegt, wähle deinen Fluglehrer selbst.
+
+Mit dem Bestätigen wird die Checkliste diesem Fluglehrer zugewiesen, und nur er wird benachrichtigt. Bleibt es bei {{t:operations.checklist.noInstructor}}, werden alle Fluglehrer, Betriebsadmins und Administratoren benachrichtigt. Freigeben können sie die Checkliste in jedem Fall alle.
+
 ## Mangel beim Prüfen {#defect}
 
 Über der Checkliste stehen die {{t:operations.openDefects.title}} des Geräts, die wichtigsten zuerst. So weißt du schon beim Prüfen, was bereits gemeldet ist, und meldest es nicht doppelt. Ein Tipp öffnet den Mangel im Mängelbuch. Haben Mängel eine markierte Stelle, steht sie dabei, und {{t:maintenance.schema.map.open}} zeigt sie auf der [Schadenskarte](help:maintenance/defects#map).

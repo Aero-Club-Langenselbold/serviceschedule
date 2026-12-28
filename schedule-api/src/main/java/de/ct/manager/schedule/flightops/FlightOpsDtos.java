@@ -29,7 +29,7 @@ public final class FlightOpsDtos {
      * when that takes it back.
      */
     public record EventView(String id, int seq, FlightOpsEventType type, Instant occurredAt, Instant recordedAt, String recordedBy, String director,
-            String direction, String sector, Altitude lower, Altitude upper, String contact, String refersToId, boolean voided, boolean automatic,
+            String instructor, String direction, String sector, Altitude lower, Altitude upper, String contact, String refersToId, boolean voided, boolean automatic,
             String comment, String correctedById) {
     }
 
@@ -44,15 +44,18 @@ public final class FlightOpsDtos {
     /**
      * A day of the flight operations. {@code contacts}/{@code documents} only for flight directors and operations
      * administrators (null for others), {@code directions}/{@code sectors} what can be chosen,
+     * {@code instructors} the flight instructors to choose from (empty for who may not enter or correct anything),
      * {@code winchDirection} the direction the winch driver set today (it goes before {@code direction} for {@code ropes}), null without.
      */
-    public record DayView(LocalDate date, boolean today, boolean exists, boolean running, Person director, String direction, String directionId,
+    public record DayView(LocalDate date, boolean today, boolean exists, boolean running, Person director, Person instructor,
+            Person secondInstructor, String direction, String directionId,
             List<OpenRelease> openReleases, List<EventView> events, List<RopeNow> ropes, boolean operable, boolean isDirector, boolean correctable,
-            List<NamedView> directions, List<NamedView> sectors, List<ContactView> contacts, List<DocumentView> documents, String winchDirection) {
+            List<NamedView> directions, List<NamedView> sectors, List<ContactView> contacts, List<DocumentView> documents, String winchDirection,
+            List<Person> instructors) {
     }
 
-    /** Starts the operations of today; the caller becomes the flight director, optionally with the direction. */
-    public record StartRequest(String directionId, Instant occurredAt) {
+    /** Starts the operations of today; the caller becomes the flight director, optionally with the direction and the flight instructor. */
+    public record StartRequest(String directionId, String instructorId, Instant occurredAt) {
     }
 
     /** Only the time: the caller takes over. */
@@ -60,6 +63,10 @@ public final class FlightOpsDtos {
     }
 
     public record DirectionRequest(@NotBlank String directionId, Instant occurredAt) {
+    }
+
+    /** Both flight instructors as they are from now on; null: nobody. A second one needs a first one. */
+    public record InstructorsRequest(String instructorId, String secondInstructorId, Instant occurredAt) {
     }
 
     public record GrantRequest(@NotBlank String sectorId, @Valid Altitude lower, @NotNull @Valid Altitude upper, @NotBlank @Size(max = 200) String contact,
@@ -70,10 +77,10 @@ public final class FlightOpsDtos {
     }
 
     /**
-     * A correction: the fields that may change for the kind of the event (time, direction, altitudes, contact; null keeps
+     * A correction: the fields that may change for the kind of the event (time, instructor, direction, altitudes, contact; null keeps
      * them) or {@code voided}; always with the reason.
      */
-    public record CorrectionRequest(Instant occurredAt, String directionId, @Valid Altitude lower, @Valid Altitude upper, @Size(max = 200) String contact,
+    public record CorrectionRequest(Instant occurredAt, String instructorId, String directionId, @Valid Altitude lower, @Valid Altitude upper, @Size(max = 200) String contact,
             boolean voided, @NotBlank @Size(max = 500) String comment) {
     }
 }

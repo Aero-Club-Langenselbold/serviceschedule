@@ -12,7 +12,7 @@ audience: member
 - Der Status deines Eintrags unter {{t:nav.requests}} hat sich geändert.
 - Der Verein hat eine [Veranstaltung](help:events/overview) angelegt.
 - In einer Veranstaltung, an der du teilnimmst, ist eine [Abstimmung](help:events/overview#vote) offen und du darfst mitstimmen. Nach dem Schließen verschwindet die ungelesene Meldung.
-- Für Betriebsadmins und Administratoren: Eine [Checkliste](help:operations/checklist-admin#approve) wartet auf Freigabe.
+- Für Fluglehrer, Betriebsadmins und Administratoren: Eine [Checkliste](help:operations/checklist-admin#approve) wartet auf Freigabe. Ist sie [einem Fluglehrer zugewiesen](help:operations/checklists#instructor), bekommt nur er die Meldung.
 - Für Veranstaltungs-Admins und Administratoren: Eine Veranstaltung wird [bald gelöscht](help:events/manage#delete), ihr Protokoll ist noch nicht gesichert oder sie wurde nie beendet.
 - Für Super-Admins: Es gibt einen neuen Eintrag in der Bugliste.
 

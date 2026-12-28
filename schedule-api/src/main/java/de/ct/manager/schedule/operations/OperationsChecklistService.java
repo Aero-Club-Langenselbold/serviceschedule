@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.Achievements;
+import de.ct.manager.schedule.flightops.FlightOpsService;
 import de.ct.manager.schedule.logbook.LogbookChangeAction;
 import de.ct.manager.schedule.logbook.LogbookChanges;
 import de.ct.manager.schedule.maintenance.AircraftFileService;
@@ -34,6 +35,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDefect;
 import de.ct.manager.schedule.maintenance.MaintenanceDefectService;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRef;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.DefectRequest;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.operations.OperationsChecklistItemRepository.Progress;
 import de.ct.manager.schedule.operations.OperationsDtos.AircraftChecklists;
@@ -57,8 +59,9 @@ import lombok.extern.slf4j.Slf4j;
  * <li>Maintenance and operations administrators maintain one template per aircraft and kind.</li>
  * <li>Every signed in member starts the checklist of today (at most one per aircraft, kind and day; the starter is
  * recorded as initial recorder for good), checks its items as OK or not OK, reports defects to the defect book and
- * finally confirms it complete. If the template asks for approval, that notifies the operations administrators;
- * otherwise the checklist is completed.</li>
+ * finally confirms it complete. If the template asks for approval, it is assigned to the flight instructor of the
+ * day or the one chosen, the only one notified then; without one everybody who approves is. Otherwise the checklist is
+ * completed.</li>
  * <li>Operations administrators approve submitted checklists, send them back and search the archive. Members only see
  * the checklists of today.</li>
  * </ul>
@@ -80,12 +83,13 @@ public class OperationsChecklistService {
     private final AchievementService achievements;
     private final LogbookChanges logbookChanges;
     private final AircraftFileService fileService;
+    private final FlightOpsService flightOps;
 
     public OperationsChecklistService(OperationsChecklistTemplateRepository templateRepository, OperationsChecklistRepository checklistRepository,
             OperationsChecklistItemRepository itemRepository, MaintenanceAircraftRepository aircraftRepository,
             MaintenanceAircraftService aircraftService, MaintenanceDefectService defectService, NotificationService notificationService,
             MaintenanceAccess access, ClubClock clock, AchievementService achievements, LogbookChanges logbookChanges,
-            AircraftFileService fileService, OperationsRoles roles) {
+            AircraftFileService fileService, OperationsRoles roles, FlightOpsService flightOps) {
         this.templateRepository = templateRepository;
         this.checklistRepository = checklistRepository;
         this.itemRepository = itemRepository;
@@ -99,6 +103,7 @@ public class OperationsChecklistService {
         this.logbookChanges = logbookChanges;
         this.fileService = fileService;
         this.roles = roles;
+        this.flightOps = flightOps;
     }
 
     /** The day of the club, see {@link ClubClock}. */
@@ -398,12 +403,16 @@ public class OperationsChecklistService {
     }
 
     /**
-     * Confirms the checklist complete (every item checked). If its template asks for approval it waits for the operations
-     * administrators, who are notified; otherwise it is completed.
+     * Confirms the checklist complete (every item checked). If its template asks for approval it is assigned to the
+     * flight instructor chosen ({@code instructorId}) or else the one of the flight operations of the day: only they are
+     * notified, though everybody who approves still can. Without either all of these are. No approval: it is completed.
      */
     @Transactional
-    public ChecklistDetail submit(String id, UserDetailsImpl currentUser) {
+    public ChecklistDetail submit(String id, String instructorId, UserDetailsImpl currentUser) {
         OperationsChecklist checklist = findEditable(id);
+        List<User> instructors = roles.usersWith(OperationsRole.FLIGHT_INSTRUCTOR);
+        User chosen = blankToNull(instructorId) == null ? null : instructors.stream().filter(user -> user.getId().equals(instructorId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown flight instructor"));
         if (itemRepository.findAllByChecklistOrderByPosition(checklist).stream().anyMatch(item -> item.getResult() == null)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Every item has to be checked first");
         }
@@ -415,9 +424,12 @@ public class OperationsChecklistService {
         checklist.setStatus(checklist.isApprovalRequired() ? ChecklistStatus.SUBMITTED : ChecklistStatus.COMPLETED);
         checklist.setSubmittedBy(actor);
         checklist.setSubmittedAt(Instant.now());
+        if (checklist.isApprovalRequired()) {
+            checklist.setInstructor(chosen != null ? chosen : flightOps.instructor(checklist.getDate()));
+        }
         checklistRepository.save(checklist);
         if (checklist.isApprovalRequired()) {
-            notificationService.checklistSubmitted(checklist, actor, roles.usersWith(OperationsRole.FLIGHT_INSTRUCTOR));
+            notificationService.checklistSubmitted(checklist, actor, instructors);
         }
         achievements.award(actor, Achievements.CHECKLIST_SUBMITTED);
         log.info("User {} submitted the {} checklist of {} on {}", currentUser.getUsername(), checklist.getKind(),
@@ -457,6 +469,7 @@ public class OperationsChecklistService {
         }
         checklist.setSubmittedBy(null);
         checklist.setSubmittedAt(null);
+        checklist.setInstructor(null);
         checklist.setApprovedBy(null);
         checklist.setApprovedAt(null);
         checklistRepository.save(checklist);
@@ -530,14 +543,15 @@ public class OperationsChecklistService {
     }
 
     private static Stream<User> people(OperationsChecklist checklist) {
-        return Stream.of(checklist.getCreatedBy(), checklist.getSubmittedBy(), checklist.getApprovedBy());
+        return Stream.of(checklist.getCreatedBy(), checklist.getSubmittedBy(), checklist.getInstructor(), checklist.getApprovedBy());
     }
 
     private static ChecklistSummary toSummary(OperationsChecklist checklist, Progress progress, Names names) {
         MaintenanceAircraft aircraft = checklist.getAircraft();
         return new ChecklistSummary(checklist.getId(), aircraft.getId(), aircraft.getRegistration(), aircraft.getType(), checklist.getKind(),
                 checklist.getDate(), checklist.getStatus(), checklist.isApprovalRequired(), names.of(checklist.getCreatedBy()), checklist.getCreatedAt(),
-                names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getApprovedBy()), checklist.getApprovedAt(),
+                names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getInstructor()),
+                names.of(checklist.getApprovedBy()), checklist.getApprovedAt(),
                 progress == null ? 0 : progress.getTotal(), progress == null ? 0 : progress.getChecked(), progress == null ? 0 : progress.getNotOk());
     }
 
@@ -549,9 +563,13 @@ public class OperationsChecklistService {
         ChecklistSummary summary = new ChecklistSummary(checklist.getId(), checklist.getAircraft().getId(), checklist.getAircraft().getRegistration(),
                 checklist.getAircraft().getType(), checklist.getKind(), checklist.getDate(), checklist.getStatus(), checklist.isApprovalRequired(),
                 names.of(checklist.getCreatedBy()),
-                checklist.getCreatedAt(), names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getApprovedBy()),
-                checklist.getApprovedAt(), items.size(), checked, notOk);
+                checklist.getCreatedAt(), names.of(checklist.getSubmittedBy()), checklist.getSubmittedAt(), names.of(checklist.getInstructor()),
+                names.of(checklist.getApprovedBy()), checklist.getApprovedAt(), items.size(), checked, notOk);
         boolean editable = isEditable(checklist);
+        // as when it is confirmed: the template may have been changed meanwhile
+        boolean assignable = editable && (checklist.getTemplate() == null ? checklist.isApprovalRequired() : checklist.getTemplate().isApprovalRequired());
+        List<Person> instructors = assignable ? roles.people(OperationsRole.FLIGHT_INSTRUCTOR) : List.of();
+        User dayInstructor = instructors.isEmpty() ? null : flightOps.instructor(checklist.getDate());
         return new ChecklistDetail(summary,
                 items.stream().map(item -> new ItemResponse(item.getId(), item.getPosition(), item.getText(), item.getResult(), item.getComment(),
                         names.of(item.getCheckedBy()), item.getCheckedAt(),
@@ -559,6 +577,7 @@ public class OperationsChecklistService {
                         .toList(),
                 editable, editable && checked == items.size(),
                 checklist.getStatus() == ChecklistStatus.SUBMITTED && roles.canApproveChecklists(currentUser),
-                isReopenable(checklist, currentUser));
+                isReopenable(checklist, currentUser),
+                dayInstructor == null ? null : instructors.stream().filter(person -> person.id().equals(dayInstructor.getId())).findFirst().orElse(null), instructors);
     }
 }

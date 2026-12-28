@@ -232,6 +232,80 @@ class FlightOpsIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(count("SELECT COUNT(*) FROM maintenance_logbook_performer")).isEqualTo(2);
     }
 
+    /** other@test.com and admin@test.de are flight instructors. */
+    private void instructors() {
+        jdbcTemplate.update("INSERT INTO service (id, version, servicename, add_at_import) VALUES ('fo-fi', 0, 'Fluglehrer', false)");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES ('fo-ada', 0, 'Ada', 'Admin', 'admin@test.de', '1990-01-01')");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES ('fo-ada', 'fo-fi'), ('fo-otto', 'fo-fi')");
+        jdbcTemplate.update("INSERT INTO operations_role_service (id, version, role, service_id) VALUES ('fo-role-fi', 0, 'FLIGHT_INSTRUCTOR', 'fo-fi')");
+    }
+
+    private static Map<String, Object> instructors(String first, String second) {
+        Map<String, Object> request = new HashMap<>();
+        request.put("instructorId", first);
+        request.put("secondInstructorId", second);
+        return request;
+    }
+
+    @Test
+    void testTheFlightInstructorsOfTheDayChange() throws Exception {
+        instructors();
+        String admin = jdbcTemplate.queryForObject("SELECT id FROM auth_user WHERE username = 'admin@test.de'", String.class);
+        String tina = jdbcTemplate.queryForObject("SELECT id FROM auth_user WHERE username = 'test@test.com'", String.class);
+        expectStatus(call(HttpMethod.POST, "today/start", USER, Map.of("instructorId", tina)), HttpStatus.BAD_REQUEST);
+        JsonNode day = ok(HttpMethod.POST, "today/start", USER, Map.of("instructorId", "9999", "directionId", "fo-25"));
+        Assertions.assertThat(types(day)).containsExactly("STARTED", "DIRECTOR_TAKEN_OVER", "INSTRUCTOR_SET", "DIRECTION_SET");
+        Assertions.assertThat(day.at("/instructor/name").asString()).isEqualTo("Other, Otto");
+        Assertions.assertThat(day.get("secondInstructor").isNull()).isTrue();
+        Assertions.assertThat(day.get("instructors").valueStream().map(person -> person.get("name").asString()).toList()).containsExactly("Admin, Ada", "Other, Otto");
+
+        // no flight instructor, the same twice, a second one alone, nothing changed, not the responsible flight director
+        expectStatus(call(HttpMethod.POST, "today/instructors", USER, instructors(tina, null)), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.POST, "today/instructors", USER, instructors("9999", "9999")), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.POST, "today/instructors", USER, instructors(null, admin)), HttpStatus.BAD_REQUEST);
+        expectStatus(call(HttpMethod.POST, "today/instructors", USER, instructors("9999", null)), HttpStatus.CONFLICT);
+        expectStatus(call(HttpMethod.POST, "today/instructors", other(), instructors(admin, null)), HttpStatus.CONFLICT);
+
+        // a second one, then they swap; who is it already stays without the role
+        day = ok(HttpMethod.POST, "today/instructors", USER, instructors("9999", admin));
+        Assertions.assertThat(day.at("/secondInstructor/name").asString()).isEqualTo("Admin, Ada");
+        jdbcTemplate.update("DELETE FROM participant_service WHERE participant_id = 'fo-ada'");
+        day = ok(HttpMethod.POST, "today/instructors", USER, instructors(null, null));
+        Assertions.assertThat(day.get("instructor").isNull()).isTrue();
+        Assertions.assertThat(day.get("secondInstructor").isNull()).isTrue();
+        expectStatus(call(HttpMethod.POST, "today/instructors", USER, instructors(admin, null)), HttpStatus.BAD_REQUEST);
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES ('fo-ada', 'fo-fi')");
+        ok(HttpMethod.POST, "today/instructors", USER, instructors("9999", admin));
+        day = ok(HttpMethod.POST, "today/instructors", USER, instructors(admin, "9999"));
+        Assertions.assertThat(day.at("/instructor/name").asString()).isEqualTo("Admin, Ada");
+        Assertions.assertThat(day.at("/secondInstructor/name").asString()).isEqualTo("Other, Otto");
+
+        // corrections: another one, or taken back; the same one twice is never shown
+        String second = day.get("events").get(day.get("events").size() - 1).get("id").asString();
+        String first = day.get("events").get(day.get("events").size() - 2).get("id").asString();
+        String path = "days/" + clock.today() + "/events/";
+        expectStatus(call(HttpMethod.POST, path + first + "/correct", USER, Map.of("comment", "x", "instructorId", tina)), HttpStatus.BAD_REQUEST);
+        day = ok(HttpMethod.POST, path + first + "/correct", USER, Map.of("comment", "Falsch gewählt", "instructorId", "9999"));
+        Assertions.assertThat(day.at("/instructor/name").asString()).isEqualTo("Other, Otto");
+        Assertions.assertThat(day.get("secondInstructor").isNull()).isTrue();
+        day = ok(HttpMethod.POST, path + second + "/correct", USER, Map.of("comment", "War nicht da", "voided", true));
+        Assertions.assertThat(day.at("/secondInstructor/name").asString()).isEqualTo("Admin, Ada");
+
+        // starting again keeps them, members without rights see them but no list to choose from
+        ok(HttpMethod.POST, "today/end", USER, Map.of());
+        day = ok(HttpMethod.POST, "today/start", USER, Map.of("instructorId", admin));
+        Assertions.assertThat(day.at("/instructor/name").asString()).isEqualTo("Admin, Ada");
+        Assertions.assertThat(day.get("secondInstructor").isNull()).as("the second one is the first one now").isTrue();
+        jdbcTemplate.update("DELETE FROM operations_role_service WHERE id = 'fo-role'");
+        day = ok(HttpMethod.GET, "today", USER, null);
+        Assertions.assertThat(day.at("/instructor/name").asString()).isEqualTo("Admin, Ada");
+        Assertions.assertThat(day.get("instructors").size()).isZero();
+
+        String text = text(restTemplate.exchange(createURLWithPort("operations/flight/days/" + clock.today() + "/protocol?lang=de"), HttpMethod.GET,
+                new HttpEntity<>(createHeadersWithToken(USER)), byte[].class).getBody());
+        Assertions.assertThat(text).contains("Fluglehrer: Other, Otto", "Zweiter Fluglehrer: Admin, Ada", "Kein Fluglehrer mehr", "Kein zweiter Fluglehrer mehr");
+    }
+
     @Test
     void testCorrectionsAreNewEventsOnTheDayByFlightDirectorsLaterByAdministrators() throws Exception {
         JsonNode day = ok(HttpMethod.POST, "today/start", USER, Map.of("directionId", "fo-25"));

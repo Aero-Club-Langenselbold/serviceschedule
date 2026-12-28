@@ -7,7 +7,7 @@ audience: member
 ---
 ## Menü {#menu}
 
-Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts oben. Du siehst nur, was dein Verein nutzt und was du öffnen darfst. Deshalb fehlen dir vielleicht einige der folgenden Einträge. Das Vereinslogo links oben führt immer zur Startseite mit den Kacheln.
+Die Bereiche stehen oben im Menü, auf dem Handy hinter dem Menü-Symbol rechts oben. Du siehst nur, was dein Verein nutzt und was du öffnen darfst. Deshalb fehlen dir vielleicht einige der folgenden Einträge. Das Vereinslogo links oben führt immer zur Startseite. Dort stehen deine Rollen im Verein und die Kacheln zu den Bereichen.
 
 - {{t:nav.schedules}}: [Verfügbarkeiten eintragen](help:schedules/availabilities) und [deine Dienste](help:schedules/my-services)
 - {{t:nav.maintenance.menu}}: [Flugzeuge und Aufgaben](help:maintenance/overview), [Mängelbuch](help:maintenance/defects), [Werkstattplan](help:maintenance/schedule) und [Inventar](help:maintenance/inventory)

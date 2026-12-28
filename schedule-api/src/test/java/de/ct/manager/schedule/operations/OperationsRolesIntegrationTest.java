@@ -56,11 +56,13 @@ class OperationsRolesIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        for (String table : List.of("user_notification", "operations_checklist_item", "operations_checklist", "operations_checklist_template_item",
+        jdbcTemplate.update("UPDATE maintenance_logbook_entry SET flight_ops_day_id = NULL");
+        for (String table : List.of("maintenance_logbook_performer", "maintenance_logbook_entry", "flight_ops_event", "flight_ops_day", "user_notification", "operations_checklist_item", "operations_checklist", "operations_checklist_template_item",
                 "operations_checklist_template", "maintenance_aircraft", "operations_role_service", "participant_service", "participant", "service")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
-        jdbcTemplate.update("DELETE FROM auth_user WHERE id = '9999'");
+        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('9998', '9999')");
+        jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('9998', '9999')");
     }
 
     // --- helpers
@@ -110,6 +112,12 @@ class OperationsRolesIntegrationTest extends AbstractIntegrationTest {
 
     /** A submitted START checklist of today, filled in by test@test.com. */
     private String submittedChecklist() throws Exception {
+        String id = filledInChecklist();
+        expectStatus(call(HttpMethod.POST, "operations/checklists/" + id + "/submit", USER, null), HttpStatus.OK);
+        return id;
+    }
+
+    private String filledInChecklist() throws Exception {
         ResponseEntity<String> aircraft = call(HttpMethod.POST, "maintenance/aircraft", ADMIN, Map.of("category", "AIRCRAFT", "type", "ASK 21", "registration", "D-1234"));
         expectStatus(aircraft, HttpStatus.CREATED);
         String aircraftId = json(aircraft).get("id").asText();
@@ -117,9 +125,7 @@ class OperationsRolesIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders user = createHeadersWithToken(USER);
         ResponseEntity<String> started = call(HttpMethod.PUT, "operations/aircraft/" + aircraftId + "/checklists/START/today/items/0", user, Map.of("result", "OK"));
         expectStatus(started, HttpStatus.OK);
-        String id = json(started).at("/checklist/id").asText();
-        expectStatus(call(HttpMethod.POST, "operations/checklists/" + id + "/submit", user, null), HttpStatus.OK);
-        return id;
+        return json(started).at("/checklist/id").asText();
     }
 
     // --- tests
@@ -157,12 +163,79 @@ class OperationsRolesIntegrationTest extends AbstractIntegrationTest {
         JsonNode instructor = access(other());
         Assertions.assertThat(instructor.get("flightOperations").asBoolean()).isFalse();
         Assertions.assertThat(instructor.get("checklistApproval").asBoolean()).isTrue();
+        Assertions.assertThat(director.get("flightDirector").asBoolean()).isTrue();
+        Assertions.assertThat(director.get("flightInstructor").asBoolean()).isFalse();
+        Assertions.assertThat(instructor.get("flightInstructor").asBoolean()).isTrue();
         Assertions.assertThat(access(kiosk("other@test.com")).get("checklistApproval").asBoolean()).as("from the member, not a right").isTrue();
 
         JsonNode admin = access(createHeadersWithToken(ADMIN));
         Assertions.assertThat(admin.get("flightOperations").asBoolean()).isTrue();
         Assertions.assertThat(admin.get("checklistApproval").asBoolean()).isTrue();
         Assertions.assertThat(admin.get("settings").asBoolean()).isTrue();
+        Assertions.assertThat(admin.get("flightDirector").asBoolean()).as("may do it, but is none").isFalse();
+        Assertions.assertThat(admin.get("flightInstructor").asBoolean()).isFalse();
+    }
+
+    private int unread(HttpHeaders headers) throws Exception {
+        return json(call(HttpMethod.GET, "notifications", headers, null)).get("unreadCount").asInt();
+    }
+
+    /** fritz@test.com, another flight instructor. */
+    private HttpHeaders fritz() {
+        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES ('9998', 0, 'fritz@test.com', 'x')");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, user_id) VALUES ('9998', 0, '9998')");
+        jdbcTemplate.update("INSERT INTO participant (id, version, firstname, lastname, email, date_of_birth) VALUES ('or-fritz', 0, 'Fritz', 'Lehrer', 'fritz@test.com', '1990-01-01')");
+        jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id) VALUES ('or-fritz', 'or-fi')");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(jwtUtils.generateJwtToken(new TestingAuthenticationToken(new UserDetailsImpl("9998", "fritz@test.com", "x", List.of()), null)));
+        return headers;
+    }
+
+    @Test
+    void testAChecklistIsAssignedToTheFlightInstructorOfTheDayOrTheOneChosen() throws Exception {
+        setRoles(Set.of("or-fl"), Set.of("or-fi"));
+        HttpHeaders fritz = fritz();
+        HttpHeaders admin = createHeadersWithToken(ADMIN);
+        String id = filledInChecklist();
+        String submit = "operations/checklists/" + id + "/submit";
+        String reopen = "operations/checklists/" + id + "/reopen";
+
+        // no flight operations: every flight instructor can be chosen, only they are notified
+        JsonNode detail = json(call(HttpMethod.GET, "operations/checklists/" + id, USER, null));
+        Assertions.assertThat(detail.get("dayInstructor").isNull()).isTrue();
+        Assertions.assertThat(detail.get("instructors").findValuesAsString("name")).containsExactly("Lehrer, Fritz", "Other, Otto");
+        expectStatus(call(HttpMethod.POST, submit, USER, Map.of("instructorId", "5678")), HttpStatus.BAD_REQUEST);
+        detail = json(call(HttpMethod.POST, submit, USER, Map.of("instructorId", "9998")));
+        Assertions.assertThat(detail.at("/checklist/instructor/name").asString()).isEqualTo("Lehrer, Fritz");
+        Assertions.assertThat(detail.get("instructors").size()).as("not filled in any more").isZero();
+        Assertions.assertThat(List.of(unread(fritz), unread(other()), unread(admin))).containsExactly(1, 0, 0);
+
+        // sent back: not assigned any more, without a choice everybody who approves is notified
+        detail = json(call(HttpMethod.POST, reopen, other(), null));
+        Assertions.assertThat(detail.at("/checklist/instructor").isNull()).isTrue();
+        expectStatus(call(HttpMethod.POST, submit, USER, null), HttpStatus.OK);
+        Assertions.assertThat(List.of(unread(fritz), unread(other()), unread(admin))).containsExactly(1, 1, 1);
+        call(HttpMethod.POST, reopen, admin, null);
+
+        // the one of the flight operations, also once these ended
+        expectStatus(call(HttpMethod.POST, "operations/flight/today/start", USER, Map.of("instructorId", OTHER_ID)), HttpStatus.OK);
+        expectStatus(call(HttpMethod.POST, "operations/flight/today/end", USER, Map.of()), HttpStatus.OK);
+        Assertions.assertThat(json(call(HttpMethod.GET, "operations/checklists/" + id, USER, null)).at("/dayInstructor/name").asString()).isEqualTo("Other, Otto");
+        Assertions.assertThat(json(call(HttpMethod.POST, submit, USER, Map.of())).at("/checklist/instructor/name").asString()).isEqualTo("Other, Otto");
+        Assertions.assertThat(List.of(unread(fritz), unread(other()), unread(admin))).containsExactly(0, 1, 0);
+        call(HttpMethod.POST, reopen, admin, null);
+
+        // the choice goes before the one of the day; the others may still approve
+        expectStatus(call(HttpMethod.POST, submit, USER, Map.of("instructorId", "9998")), HttpStatus.OK);
+        Assertions.assertThat(List.of(unread(fritz), unread(other()), unread(admin))).containsExactly(1, 0, 0);
+        expectStatus(call(HttpMethod.POST, "operations/checklists/" + id + "/approve", other(), null), HttpStatus.OK);
+        Assertions.assertThat(unread(fritz)).isZero();
+        call(HttpMethod.POST, reopen, admin, null);
+
+        // who is no flight instructor any more gets nothing assigned
+        jdbcTemplate.update("DELETE FROM participant_service WHERE participant_id = 'or-otto'");
+        Assertions.assertThat(json(call(HttpMethod.POST, submit, USER, null)).at("/checklist/instructor").isNull()).isTrue();
     }
 
     @Test

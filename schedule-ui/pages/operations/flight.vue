@@ -20,12 +20,15 @@
           <UFormField :label="$t('flightOps.direction.label')" class="sm:w-48">
             <USelect v-model="startDirection" :items="directionItems" class="w-full" data-start-direction />
           </UFormField>
+          <UFormField v-if="day.instructors.length" :label="$t('flightOps.instructor.label')" class="sm:w-64">
+            <USelect v-model="startInstructor" :items="instructorItems" class="w-full" data-start-instructor />
+          </UFormField>
           <UButton icon="i-lucide-plane-takeoff" :label="$t('flightOps.start.button')" :loading="busy" data-flight-start-button @click="start" />
         </div>
       </section>
       <p v-else-if="day.today && !day.running && !day.operable" class="text-sm text-muted" data-flight-not-running>{{ $t('flightOps.notRunning') }}</p>
 
-      <div v-if="day.running || day.exists" class="grid gap-4 md:grid-cols-2">
+      <div v-if="day.running || day.exists" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <!-- the responsible flight director -->
         <section class="rounded-xl border border-default bg-default p-4" data-flight-director>
           <h2 class="text-sm font-medium text-muted">{{ $t('flightOps.director.label') }}</h2>
@@ -35,6 +38,22 @@
             v-else-if="day.operable && day.running" class="mt-3" color="neutral" variant="outline" icon="i-lucide-user-check" :label="$t('flightOps.director.takeOver')"
             :loading="busy" data-flight-take-over @click="takeOver"
           />
+        </section>
+
+        <!-- the flight instructors: the one checklists are assigned to and a second one -->
+        <section class="rounded-xl border border-default bg-default p-4" data-flight-instructor>
+          <h2 class="text-sm font-medium text-muted">{{ $t('flightOps.instructor.label') }}</h2>
+          <p class="mt-1 text-xl font-semibold text-highlighted" data-flight-instructor-value>{{ day.instructor?.name ?? $t('flightOps.none') }}</p>
+          <p v-if="day.secondInstructor" class="mt-1 text-sm" data-flight-second-instructor>
+            <span class="text-muted">{{ $t('flightOps.instructor.second') }}:</span> {{ day.secondInstructor.name }}
+          </p>
+          <template v-if="day.isDirector && day.running">
+            <UButton
+              v-if="day.instructors.length || day.instructor" class="mt-3" color="neutral" variant="outline" icon="i-lucide-graduation-cap"
+              :label="$t(day.instructor ? 'flightOps.instructor.change' : 'flightOps.instructor.set')" data-flight-instructor-edit @click="instructorsOpen = true"
+            />
+            <p v-else class="mt-2 text-sm text-muted">{{ $t('flightOps.instructor.noneToChoose') }}</p>
+          </template>
         </section>
 
         <!-- the operating direction -->
@@ -122,6 +141,7 @@
       </div>
     </div>
 
+    <FlightOpsInstructorsForm v-if="day" v-model:open="instructorsOpen" :day="day" @saved="show" />
     <FlightOpsReleaseForm v-if="day" v-model:open="releaseOpen" :day="day" @saved="show" />
     <FlightOpsWithdrawForm v-if="day" v-model:open="withdrawOpen" :day="day" :release="withdrawing" @saved="show" />
     <FlightOpsCorrectionForm v-if="day" v-model:open="correctionOpen" :day="day" :event="correcting" @saved="show" />
@@ -134,7 +154,7 @@ import { NO_SELECTION } from '~/composables/useMaintenance'
 
 /**
  * The flight operations of a day ("Flugbetrieb"): flight directors and operations administrators start them, take
- * over, set the direction, enter the releases of sectors and end them; every member reads them (also earlier days with
+ * over, set the flight instructors and the direction, enter the releases of sectors and end them; every member reads them (also earlier days with
  * `?date=`, linked from the logbook). Several devices follow each other through the live channel.
  */
 definePageMeta({
@@ -155,6 +175,8 @@ const errorMessage = ref<string | null>(null)
 const busy = ref(false)
 const downloading = ref(false)
 const startDirection = ref<string>(NO_SELECTION)
+const startInstructor = ref<string>(NO_SELECTION)
+const instructorsOpen = ref(false)
 const releaseOpen = ref(false)
 const withdrawOpen = ref(false)
 const withdrawing = ref<OpenRelease | null>(null)
@@ -168,6 +190,10 @@ const description = computed(() => day.value ? formatDay(day.value.date) : undef
 const directionItems = computed(() => [
   { label: t('flightOps.direction.later'), value: NO_SELECTION },
   ...(day.value?.directions ?? []).map(direction => ({ label: direction.name, value: direction.id }))
+])
+const instructorItems = computed(() => [
+  { label: t('flightOps.direction.later'), value: NO_SELECTION },
+  ...(day.value?.instructors ?? []).map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id! }))
 ])
 const ropes = computed(() => (day.value?.ropes ?? []).filter(rope => rope.position))
 const sortedContacts = computed(() => [...(day.value?.contacts ?? [])].sort((a, b) => (a.kind === 'EMERGENCY' ? 0 : 1) - (b.kind === 'EMERGENCY' ? 0 : 1)))
@@ -200,7 +226,10 @@ const send = async (action: string, body: Record<string, unknown> = {}) => {
   day.value = data.value
 }
 
-const start = () => send('start', { directionId: startDirection.value === NO_SELECTION ? null : startDirection.value })
+const start = () => send('start', {
+  directionId: startDirection.value === NO_SELECTION ? null : startDirection.value,
+  instructorId: startInstructor.value === NO_SELECTION ? null : startInstructor.value
+})
 const takeOver = () => send('take-over')
 const setDirection = (directionId: string) => send('direction', { directionId })
 const end = () => send('end')

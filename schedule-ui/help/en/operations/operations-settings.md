@@ -13,7 +13,7 @@ Operations administrators find the operations settings under {{t:nav.settings}} 
 Like the winch drivers, flight directors and flight instructors are members with a certain service. Under {{t:settings.sections.roles}} you choose the services that count:
 
 - {{t:settings.operations.flightDirectors}}: e.g. "Betriebsleiter" and "Flugleiter". Flight directors run the flight operations of the day.
-- {{t:settings.operations.flightInstructors}}: e.g. "Fluglehrer". Flight instructors approve [checklists](help:operations/checklists), see the checklist archive and are notified when a checklist waits for approval.
+- {{t:settings.operations.flightInstructors}}: e.g. "Fluglehrer". Flight instructors approve [checklists](help:operations/checklists), see the checklist archive and are notified when a checklist waits for approval. Only they can be set as flight instructor of the day in the [flight operations](help:operations/flight-operations#instructors).
 
 The [import from Vereinsflieger](help:members/import) gives every member the services named like their functions. So add the services before the import. Whoever loses the service loses the role too.
 

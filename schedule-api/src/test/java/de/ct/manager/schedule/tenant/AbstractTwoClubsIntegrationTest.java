@@ -91,8 +91,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         emptyBefore.forEach(table -> jdbcTemplate.update("DELETE FROM \"" + table + "\""));
         jdbcTemplate.update("DELETE FROM winch_logbook_text WHERE tenant_id = ?", OTHER);
         jdbcTemplate.update("DELETE FROM tenant_membership_role WHERE membership_id IN ('m-other', 'a-member', 'b-member')");
-        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member')");
-        jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user')");
+        jdbcTemplate.update("DELETE FROM tenant_membership WHERE id IN ('m-other', 'a-member', 'b-member', 'a-pilot', 'b-pilot')");
+        jdbcTemplate.update("DELETE FROM auth_user WHERE id IN ('a-user', 'b-user', 'a-pilot', 'b-pilot')");
         jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ?", OTHER);
         switchedOn.forEach(module -> jdbcTemplate.update("DELETE FROM tenant_module WHERE tenant_id = ? AND module = ?", TestTenant.ID, module));
         jdbcTemplate.update("DELETE FROM tenant WHERE id = ?", OTHER);
@@ -264,7 +264,19 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "PUT", "operations/settings/rope-assignment", "{\"followDirection\":true,\"fixed\":[],\"directions\":[{\"directionId\":\"" + ids.get("direction")
                 + "\",\"ropes\":[{\"ropeId\":\"" + ids.get("rope") + "\",\"positionId\":\"" + ids.get("ropePosition") + "\"}]}]}");
         create(admin, "POST", "operations/settings/documents", "document");
-        create(admin, "POST", "operations/flight/today/start", "{\"directionId\":\"" + ids.get("direction") + "\"}");
+        // the account of the club and another one are flight instructors
+        jdbcTemplate.update("INSERT INTO auth_user (id, version, username, password) VALUES (?, 0, ?, 'x')", p + "-pilot", p + "-pilot@test.com");
+        jdbcTemplate.update("INSERT INTO tenant_membership (id, version, tenant_id, user_id) VALUES (?, 0, ?, ?)", p + "-pilot", tenantId, p + "-pilot");
+        ids.put("pilot", p + "-pilot");
+        jdbcTemplate.update("INSERT INTO service (id, version, tenant_id, servicename, add_at_import, minimum_age) VALUES (?, 0, ?, 'Fluglehrer', false, 18)", p + "-flight", tenantId);
+        for (String person : List.of("user", "pilot")) {
+            jdbcTemplate.update("INSERT INTO participant (id, version, tenant_id, firstname, lastname, email, date_of_birth) VALUES (?, 0, ?, 'Frida', ?, ?, '1990-01-01')",
+                    p + "-flight-" + person, tenantId, "Person-" + p, p + "-" + person + "@test.com");
+            jdbcTemplate.update("INSERT INTO participant_service (participant_id, service_id, tenant_id) VALUES (?, ?, ?)", p + "-flight-" + person, p + "-flight", tenantId);
+        }
+        create(admin, "PUT", "operations/settings/roles", "{\"flightDirectorServiceIds\":[],\"flightInstructorServiceIds\":[\"" + p + "-flight\"]}");
+        create(admin, "POST", "operations/flight/today/start", "{\"directionId\":\"" + ids.get("direction") + "\",\"instructorId\":\"" + ids.get("pilot") + "\"}");
+        ids.put("flightInstructor", id("flight_ops_event", tenantId, "type = 'INSTRUCTOR_SET'"));
         ids.put("flightDirection", id("flight_ops_event", tenantId, "type = 'DIRECTION_SET'"));
         create(admin, "POST", "operations/flight/today/releases", "{\"sectorId\":\"" + ids.get("sector") + "\",\"upper\":{\"value\":70,\"unit\":\"FL\"},\"contact\":\"Langen\"}");
         ids.put("flightGrant", id("flight_ops_event", tenantId, "type = 'SECTOR_GRANTED'"));

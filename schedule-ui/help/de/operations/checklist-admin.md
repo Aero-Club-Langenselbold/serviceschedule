@@ -10,7 +10,7 @@ modules: CHECKLISTS
 
 Wartungs- und Betriebsadmins legen unter {{t:nav.operations.checklists}} je Gerät eine Checkliste für Beginn und Ende an, ein Prüfpunkt pro Zeile.
 
-{{t:operations.template.approvalRequired}}: Ist das eingeschaltet, werden die Betriebsadmins und die [Fluglehrer](help:operations/operations-settings#roles) nach dem Ausfüllen benachrichtigt und geben die Checkliste frei. Sonst ist sie mit dem Bestätigen abgeschlossen.
+{{t:operations.template.approvalRequired}}: Ist das eingeschaltet, werden die Betriebsadmins und die [Fluglehrer](help:operations/operations-settings#roles) nach dem Ausfüllen benachrichtigt und geben die Checkliste frei. Ist die Checkliste [einem Fluglehrer zugewiesen](help:operations/checklists#instructor), wird nur dieser benachrichtigt. Sonst ist sie mit dem Bestätigen abgeschlossen.
 
 Änderungen an den Prüfpunkten gelten ab der nächsten Checkliste. Eine heute schon begonnene behält ihre Punkte.
 

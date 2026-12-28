@@ -7,7 +7,7 @@ audience: member
 ---
 ## Menu {#menu}
 
-The areas are in the menu at the top, on a phone behind the menu icon at the top right. You only see what your club uses and what you may open. So some of the following entries may be missing. The club logo at the top left always leads to the home page with the tiles.
+The areas are in the menu at the top, on a phone behind the menu icon at the top right. You only see what your club uses and what you may open. So some of the following entries may be missing. The club logo at the top left always leads to the home page. It shows your roles in the club and the tiles of the areas.
 
 - {{t:nav.schedules}}: [enter your availability](help:schedules/availabilities) and see [your services](help:schedules/my-services)
 - {{t:nav.maintenance.menu}}: [aircraft and tasks](help:maintenance/overview), [defect book](help:maintenance/defects), [workshop schedule](help:maintenance/schedule) and [inventory](help:maintenance/inventory)

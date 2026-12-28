@@ -314,6 +314,9 @@ export const today = () => {
 
 const person = (username: string) => ({ id: `u-${username.split('@')[0]}`, name: username })
 
+/** The flight instructors a checklist can be assigned to; there are no flight operations here. */
+const FLIGHT_INSTRUCTORS = [{ id: 'u-fritz', name: 'Falke, Fritz' }, { id: 'u-olga', name: 'Otto, Olga' }]
+
 /** A checklist as the API answers it, with the flags for the given user. */
 const checklistDetail = (checklist: any, username: string) => {
   const operations = !!PERMISSIONS[username]?.includes('PERMISSION_OPERATIONS_MANAGE') || !!ROLES[username]?.includes('ROLE_ADMIN')
@@ -327,6 +330,8 @@ const checklistDetail = (checklist: any, username: string) => {
     submittable: editable && checked === checklist.items.length,
     approvable: checklist.status === 'SUBMITTED' && operations,
     reopenable: checklist.status !== 'IN_PROGRESS' && operations,
+    dayInstructor: null,
+    instructors: editable && checklist.approvalRequired !== false ? FLIGHT_INSTRUCTORS : [],
   }
 }
 
@@ -1113,7 +1118,8 @@ export class MockApi {
         return checklistDetail(checklist, this.caller)
       }
       if (action === 'POST /submit') {
-        Object.assign(checklist, { status: checklist.approvalRequired === false ? 'COMPLETED' : 'SUBMITTED', submittedBy: person(this.caller), submittedAt: time(today(), '09:00') })
+        Object.assign(checklist, { status: checklist.approvalRequired === false ? 'COMPLETED' : 'SUBMITTED', submittedBy: person(this.caller), submittedAt: time(today(), '09:00'),
+          instructor: FLIGHT_INSTRUCTORS.find(person => person.id === body?.instructorId) ?? null })
         return checklistDetail(checklist, this.caller)
       }
       if (action === 'POST /approve') {
@@ -1121,7 +1127,7 @@ export class MockApi {
         return checklistDetail(checklist, this.caller)
       }
       if (action === 'POST /reopen') {
-        Object.assign(checklist, { status: 'IN_PROGRESS', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null })
+        Object.assign(checklist, { status: 'IN_PROGRESS', submittedBy: null, submittedAt: null, instructor: null, approvedBy: null, approvedAt: null })
         return checklistDetail(checklist, this.caller)
       }
     }

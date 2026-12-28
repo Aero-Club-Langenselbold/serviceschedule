@@ -305,7 +305,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         String id = checklistService.checkTodayItem(aircraftId, ChecklistKind.START, 0, new ItemRequest(ChecklistItemResult.OK, null), member).checklist().id();
         Assertions.assertThat(achievementsOf(MEMBER_ID)).isEmpty();
 
-        checklistService.submit(id, member);
+        checklistService.submit(id, null, member);
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.CHECKLIST_SUBMITTED);
 
         checklistService.approve(id, admin);
@@ -316,7 +316,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testStartingTheFlightOperationsButNotTakingThemOver() {
-        flightOpsService.start(new StartRequest(null, null), admin);
+        flightOpsService.start(new StartRequest(null, null, null), admin);
         Assertions.assertThat(achievementsOf(ADMIN_ID)).containsExactly(Achievements.FLIGHT_OPS_STARTED);
 
         jdbcTemplate.update("INSERT INTO tenant_membership_role (membership_id, role) VALUES (?, 'ROLE_ADMIN')", OTHER_ID);

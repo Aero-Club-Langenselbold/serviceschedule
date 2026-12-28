@@ -4,7 +4,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.winch.WinchDtos.AccessResponse;
 
 /**
  * Who reads and writes the winch book: winch drivers (members holding the service of the winch drivers chosen in the
@@ -31,5 +33,11 @@ public class WinchBookAccess {
 
     public boolean canUse(UserDetailsImpl currentUser) {
         return currentUser != null && (access.canManageWinch(currentUser) || roles.memberOf(currentUser).map(roles::isWinchDriver).orElse(false));
+    }
+
+    /** {@link #canUse} and the roles of the winch the signed in member has. */
+    public AccessResponse access(UserDetailsImpl currentUser) {
+        Participant member = roles.memberOf(currentUser).orElse(null);
+        return new AccessResponse(canUse(currentUser), roles.isWinchDriver(member), roles.isInstructor(member), roles.isStudent(member));
     }
 }

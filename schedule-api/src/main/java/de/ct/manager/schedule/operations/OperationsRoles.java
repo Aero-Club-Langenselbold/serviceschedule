@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.operations;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -10,6 +11,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
+import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
+import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserDetailsImpl;
@@ -64,6 +67,13 @@ public class OperationsRoles {
         Set<String> addresses = addresses(role);
         return addresses.isEmpty() ? List.of()
                 : userRepository.findAllMembers().stream().filter(user -> addresses.contains(user.getUsername().toLowerCase(Locale.ROOT))).toList();
+    }
+
+    /** {@link #usersWith} with their names, in the order of these, to choose from. */
+    public List<Person> people(OperationsRole role) {
+        List<User> users = usersWith(role);
+        Names names = access.names(users);
+        return users.stream().map(names::of).sorted(Comparator.comparing(Person::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))).toList();
     }
 
     /** Flight directors and operations administrators run the flight operations. */

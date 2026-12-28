@@ -23,6 +23,7 @@ import de.ct.manager.schedule.flightops.FlightOpsDtos.CorrectionRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.DayView;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.DirectionRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.GrantRequest;
+import de.ct.manager.schedule.flightops.FlightOpsDtos.InstructorsRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.MomentRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.StartRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.WithdrawRequest;
@@ -77,6 +78,11 @@ public class FlightOpsController {
     @PostMapping("/today/take-over")
     public DayView takeOver(@Valid @RequestBody MomentRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return service.takeOver(request, currentUser);
+    }
+
+    @PostMapping("/today/instructors")
+    public DayView instructors(@Valid @RequestBody InstructorsRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        return service.setInstructors(request, currentUser);
     }
 
     @PostMapping("/today/direction")

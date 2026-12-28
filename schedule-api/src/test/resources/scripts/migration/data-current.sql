@@ -179,6 +179,10 @@ INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recor
 INSERT INTO maintenance_logbook_entry (id, version, entry_date, kind, summary, created_by_id, created_at, flight_ops_day_id) VALUES
     ('log-flight', 0, '2026-05-02', 'FLIGHT_OPS', '–', 'u-admin', now(), 'fod-1');
 
+-- V4.60: the flight instructor of the day
+INSERT INTO flight_ops_event (id, version, day_id, seq, type, occurred_at, recorded_at, recorded_by_id, recorded_by_name, instructor_id, instructor_name) VALUES
+    ('foe-5', 0, 'fod-1', 5, 'INSTRUCTOR_SET', '2026-05-02 08:00:00+00', '2026-05-02 17:01:00+00', 'u-admin', 'Ada Admin', 'u-admin', 'Ada Admin');
+
 -- V4.52: a task that waits for another one
 INSERT INTO maintenance_task (id, version, aircraft_id, title, skill_level, status, created_at) VALUES
     ('task-after', 0, 'ac-doc', 'Rumpf polieren', 'BEGINNER', 'OPEN', now());

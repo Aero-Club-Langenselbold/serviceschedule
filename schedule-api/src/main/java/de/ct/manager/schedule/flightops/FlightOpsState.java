@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -20,6 +21,8 @@ public final class FlightOpsState {
     private final Map<String, FlightOpsEvent> corrections = new HashMap<>();
     private boolean running;
     private FlightOpsEvent director;
+    private FlightOpsEvent instructor;
+    private FlightOpsEvent secondInstructor;
     private FlightOpsEvent direction;
     private final Map<String, FlightOpsEvent> openReleases = new LinkedHashMap<>();
 
@@ -40,6 +43,8 @@ public final class FlightOpsState {
                 case STARTED -> running = true;
                 case ENDED, AUTO_ENDED -> running = false;
                 case DIRECTOR_TAKEN_OVER -> director = effective;
+                case INSTRUCTOR_SET -> instructor = effective.getInstructorName() == null ? null : effective;
+                case SECOND_INSTRUCTOR_SET -> secondInstructor = effective.getInstructorName() == null ? null : effective;
                 case DIRECTION_SET -> direction = effective;
                 case SECTOR_GRANTED -> openReleases.put(event.getId(), effective);
                 case SECTOR_WITHDRAWN -> withdrawn.add(event.getRefersTo().getId());
@@ -49,6 +54,10 @@ public final class FlightOpsState {
             }
         }
         withdrawn.forEach(openReleases::remove);
+        if (secondInstructor != null && Objects.equals(id(secondInstructor), id(instructor))) {
+            // only corrections can lead here
+            secondInstructor = null;
+        }
     }
 
     public static FlightOpsState of(List<FlightOpsEvent> events) {
@@ -76,6 +85,20 @@ public final class FlightOpsState {
     /** The effective DIRECTOR_TAKEN_OVER (or its correction) of the responsible flight director, null before. */
     public FlightOpsEvent director() {
         return director;
+    }
+
+    private static String id(FlightOpsEvent event) {
+        return event == null || event.getInstructor() == null ? null : event.getInstructor().getId();
+    }
+
+    /** The effective INSTRUCTOR_SET (or its correction) of the flight instructor of the day, null without. */
+    public FlightOpsEvent instructor() {
+        return instructor;
+    }
+
+    /** The effective SECOND_INSTRUCTOR_SET (or its correction), null without. */
+    public FlightOpsEvent secondInstructor() {
+        return secondInstructor;
     }
 
     /** The effective DIRECTION_SET (or its correction), null before. */
@@ -115,6 +138,12 @@ public final class FlightOpsState {
             }
         }
         return directors;
+    }
+
+    /** The names of the flight instructors of the day, the second ones too, in their order, each once. */
+    public List<String> instructorNames() {
+        return events.stream().filter(event -> event.getType().isInstructor()).map(this::effective).filter(Objects::nonNull)
+                .map(FlightOpsEvent::getInstructorName).filter(Objects::nonNull).distinct().toList();
     }
 
     public int nextSeq() {

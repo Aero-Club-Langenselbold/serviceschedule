@@ -88,6 +88,14 @@ public class OperationsChecklist extends AbstractTenantEntity {
     @Column
     private Instant submittedAt;
 
+    /** The flight instructor it was assigned to when it was confirmed: only they are notified. Null: everybody who approves. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "instructor_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User instructor;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "approved_by_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)

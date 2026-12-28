@@ -77,6 +77,8 @@ const flightOpsDay = (overrides: Record<string, unknown> = {}) => ({
     contacts: operationsSettings().contacts,
     documents: operationsSettings().documents,
     winchDirection: null,
+    instructor: { id: 'u-fi1', name: 'Lehrer, Fritz' }, secondInstructor: null,
+    instructors: [{ id: 'u-fi1', name: 'Lehrer, Fritz' }, { id: 'u-fi2', name: 'Otto, Olga' }],
     ...overrides,
     ...((globalThis as any).__flightOps ?? {})
 })
@@ -90,7 +92,7 @@ const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknow
     return {
         checklist: {
             id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: dayFromToday(0), status: 'IN_PROGRESS', approvalRequired: true,
-            createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
+            createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, instructor: null, approvedBy: null, approvedAt: null,
             itemCount: list.length, checkedCount: list.filter(item => item.result).length, notOkCount: list.filter(item => item.result === 'NOT_OK').length,
             ...overrides
         },
@@ -98,7 +100,9 @@ const checklistDetail = (overrides: Record<string, unknown> = {}, items?: unknow
         editable: true,
         submittable: list.every(item => item.result),
         approvable: false,
-        reopenable: false
+        reopenable: false,
+        dayInstructor: null,
+        instructors: []
     }
 }
 const checklistTemplate = (aircraftId: string, kind: string, items: string[], approvalRequired = true) => ({ id: `tpl-${aircraftId}-${kind}`, aircraftId, kind, items, approvalRequired, updatedAt: '2026-11-01T10:00:00Z' })
@@ -1222,8 +1226,9 @@ mockNuxtImport('useAPI', () => {
         } else if (/^\/operations\/checklists\/[^/]+\/(submit|approve|reopen)$/.test(url)) {
             const action = url.split('/')[4]
             const done = checklistDetail().items.map((item: any) => ({ ...item, result: item.result ?? 'OK' }))
+            const instructor = action === 'submit' && options.body?.instructorId ? { id: options.body.instructorId, name: 'Otto, Olga' } : null
             const status = { submit: 'SUBMITTED', approve: 'APPROVED', reopen: 'IN_PROGRESS' }[action!]
-            return { data: { value: { ...checklistDetail({ status, submittedBy: status === 'IN_PROGRESS' ? null : { id: '1', name: 'testuser' }, submittedAt: status === 'IN_PROGRESS' ? null : '2026-11-27T09:00:00Z' }, done),
+            return { data: { value: { ...checklistDetail({ status, instructor, submittedBy: status === 'IN_PROGRESS' ? null : { id: '1', name: 'testuser' }, submittedAt: status === 'IN_PROGRESS' ? null : '2026-11-27T09:00:00Z' }, done),
                 editable: status === 'IN_PROGRESS', submittable: status === 'IN_PROGRESS', approvable: status === 'SUBMITTED', reopenable: status !== 'IN_PROGRESS' } }, error: {} }
         } else if (url === '/operations/checklists/c-old') {
             return { data: { value: null }, error: { value: Object.assign(new Error('forbidden'), { statusCode: 403 }) } }
@@ -1254,10 +1259,10 @@ mockNuxtImport('useAPI', () => {
             return { data: { value: operationsSettings() }, error: {} }
         } else if (url === '/operations/access') {
             // no role from services unless a test sets globalThis.__operationsAccess (rights count in the store anyway)
-            return { data: { value: (globalThis as any).__operationsAccess ?? { flightOperations: false, checklistApproval: false, settings: false } }, error: {} }
+            return { data: { value: (globalThis as any).__operationsAccess ?? { flightOperations: false, checklistApproval: false, settings: false, flightDirector: false, flightInstructor: false } }, error: {} }
         } else if (url === '/maintenance/winch/access') {
             // winch driver unless a test sets globalThis.__winchNoAccess
-            return { data: { value: { allowed: !(globalThis as any).__winchNoAccess } }, error: {} }
+            return { data: { value: { allowed: !(globalThis as any).__winchNoAccess, driver: !(globalThis as any).__winchNoAccess, instructor: false, student: false } }, error: {} }
         } else if (url === '/maintenance/winch/days/today') {
             return { data: { value: winchDay() }, error: {} }
         } else if (url === '/maintenance/winch/direction') {

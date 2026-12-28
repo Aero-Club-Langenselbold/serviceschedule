@@ -10,7 +10,7 @@ const calls = () => (globalThis as any).__apiCalls as { url: string, options: an
 const detail = (overrides: Partial<ChecklistDetail> = {}, resultOfSecond: 'OK' | 'NOT_OK' | null = null): ChecklistDetail => ({
   checklist: {
     id: 'c1', aircraftId: 'a1', registration: 'D-1234', aircraftType: 'ASK 21', kind: 'START', date: '2026-11-27', status: 'IN_PROGRESS', approvalRequired: true,
-    createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
+    createdBy: { id: 'u1', name: 'Albers, Anna' }, createdAt: '2026-11-27T07:55:00Z', submittedBy: null, submittedAt: null, instructor: null, approvedBy: null, approvedAt: null,
     itemCount: 2, checkedCount: resultOfSecond ? 2 : 1, notOkCount: resultOfSecond === 'NOT_OK' ? 1 : 0
   },
   items: [
@@ -21,6 +21,8 @@ const detail = (overrides: Partial<ChecklistDetail> = {}, resultOfSecond: 'OK' |
   submittable: !!resultOfSecond,
   approvable: false,
   reopenable: false,
+  dayInstructor: null,
+  instructors: [],
   ...overrides
 })
 
@@ -164,4 +166,38 @@ it ('Presets the priority of a defect from its classification', async () => {
   await typeTitleAndReport('Lack abgeplatzt')
   await vi.waitFor(() => expect(wrapper.emitted('defectReported')).toBeTruthy())
   expect(calls().slice(before).find(entry => entry.url === '/maintenance/aircraft/a1/defects')!.options.body).toMatchObject({ priority: 'LOW', classificationId: 'dc1' })
+})
+
+const FRITZ = { id: 'u-fi1', name: 'Lehrer, Fritz' }
+const OLGA = { id: 'u-fi2', name: 'Otto, Olga' }
+const instructorSelect = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
+  wrapper.findAllComponents({ name: 'USelect' }).find(select => select.vm.$attrs['data-checklist-instructor'] !== undefined)
+const submitted = () => calls().filter(entry => entry.url === '/operations/checklists/c1/submit').at(-1)!.options.body
+
+it ('Assigns the checklist to the flight instructor chosen', async () => {
+  const wrapper = await mountView(detail({ instructors: [FRITZ, OLGA] }, 'OK'))
+  expect((instructorSelect(wrapper)!.props('items') as { label: string }[]).map(item => item.label)).toEqual(['No particular flight instructor', 'Lehrer, Fritz', 'Otto, Olga'])
+  expect(wrapper.text()).toContain('Without a choice everybody who approves checklists is notified.')
+
+  instructorSelect(wrapper)!.vm.$emit('update:modelValue', 'u-fi2')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Only this flight instructor is notified.')
+  await wrapper.find('[data-submit]').trigger('click')
+  await flushPromises()
+  expect(submitted()).toEqual({ instructorId: 'u-fi2' })
+  const updated = wrapper.emitted('update')!.at(-1)![0] as ChecklistDetail
+  await wrapper.setProps({ detail: { ...updated, instructors: [], dayInstructor: null } })
+  expect(wrapper.find('[data-assigned-instructor]').text()).toContain('Otto, Olga')
+})
+
+it ('Presets the flight instructor of the flight operations, whom the server takes without a choice', async () => {
+  const wrapper = await mountView(detail({ instructors: [FRITZ, OLGA], dayInstructor: FRITZ }, 'OK'))
+  expect((instructorSelect(wrapper)!.props('items') as { label: string }[]).map(item => item.label)).toEqual(['Lehrer, Fritz (in charge today)', 'Otto, Olga'])
+  await wrapper.find('[data-submit]').trigger('click')
+  await flushPromises()
+  expect(submitted()).toEqual({ instructorId: null })
+})
+
+it ('Asks for no flight instructor when there is none to choose', async () => {
+  expect(instructorSelect(await mountView(detail({}, 'OK')))).toBeUndefined()
 })

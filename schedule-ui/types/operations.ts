@@ -29,6 +29,8 @@ type ChecklistSummary = {
     createdAt: string
     submittedBy: Person | null
     submittedAt: string | null
+    /** the flight instructor it was assigned to when it was confirmed; null: everybody who approves */
+    instructor: Person | null
     approvedBy: Person | null
     approvedAt: string | null
     itemCount: number
@@ -54,6 +56,10 @@ type ChecklistDetail = {
     submittable: boolean
     approvable: boolean
     reopenable: boolean
+    /** the flight instructor of the flight operations of the day, whom it is assigned to unless another one is chosen */
+    dayInstructor: Person | null
+    /** to choose from; empty while it cannot be confirmed or needs no approval */
+    instructors: Person[]
 }
 
 type TodayChecklist = {

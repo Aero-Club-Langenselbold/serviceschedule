@@ -6,6 +6,10 @@ public enum FlightOpsEventType {
     STARTED,
     /** A flight director became responsible ({@code director}). */
     DIRECTOR_TAKEN_OVER,
+    /** The flight instructor of the day ({@code instructor}, null: nobody any more); checklists are assigned to them. */
+    INSTRUCTOR_SET,
+    /** A second flight instructor ({@code instructor}, null: nobody any more), who may give flight orders as well. */
+    SECOND_INSTRUCTOR_SET,
     /** The operating direction ({@code direction}). */
     DIRECTION_SET,
     /** A sector was released up to an altitude, by {@code contact}. */
@@ -21,6 +25,10 @@ public enum FlightOpsEventType {
 
     /** Events a correction may refer to. */
     public boolean isCorrectable() {
-        return this == DIRECTOR_TAKEN_OVER || this == DIRECTION_SET || this == SECTOR_GRANTED || this == SECTOR_WITHDRAWN;
+        return this == DIRECTOR_TAKEN_OVER || isInstructor() || this == DIRECTION_SET || this == SECTOR_GRANTED || this == SECTOR_WITHDRAWN;
+    }
+
+    public boolean isInstructor() {
+        return this == INSTRUCTOR_SET || this == SECOND_INSTRUCTOR_SET;
     }
 }

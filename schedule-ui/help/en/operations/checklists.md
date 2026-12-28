@@ -36,6 +36,12 @@ Several people can help at the same time. Every item shows who checked it. Depen
 
 Only the checklist of today can be filled in. Every day there is one for {{t:operations.kind.START}} and one for {{t:operations.kind.END}} per piece of equipment, if they were set up.
 
+## Who approves? {#instructor}
+
+If the checklist needs approval, {{t:operations.checklist.instructor}} is shown below the items. If a flight instructor is set in the [flight operations](help:operations/flight-operations#instructors), they are preselected; you can choose another one. If none is set, choose your flight instructor yourself.
+
+Confirming assigns the checklist to this flight instructor, and only they are notified. If you leave it at {{t:operations.checklist.noInstructor}}, all flight instructors, operations administrators and administrators are notified. All of them can approve the checklist in any case.
+
 ## A defect during the check {#defect}
 
 Above the checklist you see the {{t:operations.openDefects.title}} of the equipment, the most important first. So you already know while checking what has been reported and do not report it twice. Tap one to open it in the defect book. Where defects have a marked place it is shown with them, and {{t:maintenance.schema.map.open}} shows them on the [damage map](help:maintenance/defects#map).

@@ -9,6 +9,9 @@ type OperationsAccess = {
     checklistApproval: boolean
     /** operations administrators */
     settings: boolean
+    /** the roles of the member themselves, without what administrators may do anyway */
+    flightDirector: boolean
+    flightInstructor: boolean
 }
 
 type ServiceRef = { id: string, name: string }
@@ -56,7 +59,7 @@ type AltitudeUnit = 'FT_MSL' | 'FL'
 /** An altitude; a lower limit of null is the ground (GND). */
 type Altitude = { value: number, unit: AltitudeUnit }
 
-type FlightOpsEventType = 'STARTED' | 'DIRECTOR_TAKEN_OVER' | 'DIRECTION_SET' | 'SECTOR_GRANTED' | 'SECTOR_WITHDRAWN' | 'CORRECTED' | 'ENDED' | 'AUTO_ENDED'
+type FlightOpsEventType = 'STARTED' | 'DIRECTOR_TAKEN_OVER' | 'INSTRUCTOR_SET' | 'SECOND_INSTRUCTOR_SET' | 'DIRECTION_SET' | 'SECTOR_GRANTED' | 'SECTOR_WITHDRAWN' | 'CORRECTED' | 'ENDED' | 'AUTO_ENDED'
 
 /** An event as it was entered; the names are those of the moment it happened. */
 type FlightOpsEvent = {
@@ -68,6 +71,8 @@ type FlightOpsEvent = {
     /** null: the application (the end of the day) */
     recordedBy: string | null
     director: string | null
+    /** null of a change of the instructors: nobody any more */
+    instructor: string | null
     direction: string | null
     sector: string | null
     lower: Altitude | null
@@ -87,6 +92,8 @@ type OpenRelease = { grantId: string, sectorId: string, sector: string, lower: A
 /** A rope with its position ("links") and its name in the direction of now; position null: nowhere. */
 type RopeNow = { ropeId: string, name: string, position: string | null }
 
+type OpsPerson = { id: string | null, name: string | null }
+
 /** GET /operations/flight/today and /days/{date}, also the answer of every change. */
 type FlightOpsDay = {
     date: string
@@ -94,7 +101,11 @@ type FlightOpsDay = {
     /** whether there are operations that day */
     exists: boolean
     running: boolean
-    director: { id: string | null, name: string | null } | null
+    director: OpsPerson | null
+    /** the flight instructor of the day, whom the checklists are assigned to */
+    instructor: OpsPerson | null
+    /** another one who may give flight orders */
+    secondInstructor: OpsPerson | null
     direction: string | null
     directionId: string | null
     openReleases: OpenRelease[]
@@ -113,6 +124,8 @@ type FlightOpsDay = {
     documents: OperationsDocument[] | null
     /** the direction the winch driver set today, it goes before `direction` for the ropes; null without */
     winchDirection: string | null
+    /** the flight instructors to choose from; empty for who may neither enter nor correct anything */
+    instructors: OpsPerson[]
 }
 
 /** The sections of the tab "Betrieb" of the settings. */

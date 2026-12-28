@@ -76,6 +76,17 @@ public class FlightOpsEvent extends AbstractTenantEntity {
     @Column(name = "director_name", length = 200)
     private String directorName;
 
+    /** Of INSTRUCTOR_SET and SECOND_INSTRUCTOR_SET; null: nobody any more. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "instructor_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private User instructor;
+
+    @Column(name = "instructor_name", length = 200)
+    private String instructorName;
+
     @Column(name = "direction_id", length = 36)
     private String directionId;
 

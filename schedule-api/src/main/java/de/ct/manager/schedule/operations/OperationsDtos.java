@@ -51,6 +51,8 @@ public final class OperationsDtos {
             Instant createdAt,
             Person submittedBy,
             Instant submittedAt,
+            /** The flight instructor it was assigned to when it was confirmed, null without. */
+            Person instructor,
             Person approvedBy,
             Instant approvedAt,
             long itemCount,
@@ -62,14 +64,24 @@ public final class OperationsDtos {
             Instant checkedAt, DefectRef defect) {
     }
 
-    /** The flags tell the UI what the caller may do, so it does not duplicate the rules. */
+    /**
+     * The flags tell the UI what the caller may do, so it does not duplicate the rules. {@code dayInstructor}: the flight
+     * instructor of the flight operations of the day, whom it is assigned to unless another one of {@code instructors} is
+     * chosen; both only while it is filled in and needs approval (null, empty).
+     */
     public record ChecklistDetail(
             ChecklistSummary checklist,
             List<ItemResponse> items,
             boolean editable,
             boolean submittable,
             boolean approvable,
-            boolean reopenable) {
+            boolean reopenable,
+            Person dayInstructor,
+            List<Person> instructors) {
+    }
+
+    /** The flight instructor who shall approve; null: the one of the day, without one everybody who approves is notified. */
+    public record SubmitRequest(@Size(max = 36) String instructorId) {
     }
 
     /** result null unchecks the item. */

@@ -37,6 +37,23 @@ test.describe('Checklisten für Betriebsbeginn und -ende', () => {
     await expect(page.getByRole('button', { name: 'OK', exact: true }).first()).toBeDisabled()
   })
 
+  test('wer die Checkliste ausfüllt, wählt den Fluglehrer, dem sie zur Abnahme zugewiesen wird', async ({ page, api, loginAs }) => {
+    await loginAs('user')
+    await page.goto('/operations/checklist/a1/start')
+    for (const position of [0, 1]) {
+      await item(page, position).getByRole('button', { name: 'OK', exact: true }).click()
+      await expect(item(page, position)).toContainText('Geprüft von')
+    }
+    await page.locator('[data-checklist-instructor]').click()
+    await page.getByRole('option', { name: 'Falke, Fritz' }).click()
+
+    await page.getByRole('button', { name: 'Abgeschlossen', exact: true }).click()
+    await expect(page.locator('[data-checklist-status]')).toHaveText('Freigabe offen')
+    await expect(page.locator('[data-assigned-instructor]')).toContainText('Falke, Fritz')
+    await expect(page.locator('[data-checklist-instructor]')).toHaveCount(0)
+    expect(api.state.checklists[0].instructor).toEqual({ id: 'u-fritz', name: 'Falke, Fritz' })
+  })
+
   test('ohne Abnahme ist die Checkliste abgeschlossen, sobald sie bestätigt wurde', async ({ page, api, loginAs }) => {
     api.state.checklistTemplates[0].approvalRequired = false
     await loginAs('user')

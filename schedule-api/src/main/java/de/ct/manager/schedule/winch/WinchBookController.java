@@ -70,7 +70,7 @@ public class WinchBookController {
     @GetMapping("/access")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AccessResponse> getAccess(@AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(new AccessResponse(winchBookAccess.canUse(currentUser)));
+        return ResponseEntity.ok(winchBookAccess.access(currentUser));
     }
 
     // --- settings: ropes and incident types

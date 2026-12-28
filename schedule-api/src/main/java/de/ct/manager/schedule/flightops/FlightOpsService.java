@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +25,7 @@ import de.ct.manager.schedule.flightops.FlightOpsDtos.DayView;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.DirectionRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.EventView;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.GrantRequest;
+import de.ct.manager.schedule.flightops.FlightOpsDtos.InstructorsRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.MomentRequest;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.OpenRelease;
 import de.ct.manager.schedule.flightops.FlightOpsDtos.RopeNow;
@@ -33,6 +35,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.operations.OperationsDirection;
 import de.ct.manager.schedule.operations.OperationsDirectionRepository;
+import de.ct.manager.schedule.operations.OperationsRole;
 import de.ct.manager.schedule.operations.OperationsRoles;
 import de.ct.manager.schedule.operations.OperationsSector;
 import de.ct.manager.schedule.operations.OperationsSectorRepository;
@@ -47,7 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * The flight operations of a day ("Flugbetrieb"): flight directors (and operations administrators) start them, take
- * over the responsibility, set the operating direction, enter the releases of sectors and end them. Everything is an
+ * over the responsibility, set the flight instructors and the operating direction, enter the releases of sectors and end them. Everything is an
  * event that is only ever added ({@link FlightOpsEvent}); what the events amount to is {@link FlightOpsState}. Only the
  * responsible flight director enters anything but a takeover, always as the signed in user. Mistakes are corrected by
  * a new event: on the day by flight directors, later by operations administrators only. Operations still running when
@@ -137,6 +140,17 @@ public class FlightOpsService {
         return ropeDirectionId(winchDirection(date), state(date).direction());
     }
 
+    /**
+     * The flight instructor of a day, also before a restart and after the end (checklists of the end of operations are
+     * filled in then); null without or when they are no flight instructor any more.
+     */
+    @Transactional(readOnly = true)
+    public User instructor(LocalDate date) {
+        FlightOpsEvent instructor = state(date).instructor();
+        return instructor == null || instructor.getInstructor() == null ? null
+                : roles.usersWith(OperationsRole.FLIGHT_INSTRUCTOR).stream().filter(user -> user.getId().equals(instructor.getInstructor().getId())).findFirst().orElse(null);
+    }
+
     private FlightOpsState state(LocalDate date) {
         return FlightOpsState.of(dayRepository.findByDate(date).map(eventRepository::findByDayOrderBySeqAsc).orElse(List.of()));
     }
@@ -160,6 +174,7 @@ public class FlightOpsService {
     public DayView start(StartRequest request, UserDetailsImpl currentUser) {
         requireOperator(currentUser);
         OperationsDirection direction = request.directionId() == null || request.directionId().isBlank() ? null : direction(request.directionId());
+        User instructor = request.instructorId() == null || request.instructorId().isBlank() ? null : flightInstructor(request.instructorId());
         endOverdueDays();
         LocalDate today = clock.today();
         FlightOpsDay day = dayForUpdate(today);
@@ -176,8 +191,13 @@ public class FlightOpsService {
         takeover.setDirector(user);
         takeover.setDirectorName(takeover.getRecordedByName());
         added.add(takeover);
+        if (instructor != null) {
+            // a second one from before stays, unless they are the first one now
+            User second = instructorOf(state.secondInstructor());
+            added.addAll(instructorChanges(day, state, state.nextSeq() + added.size(), instructor, isSame(instructor, second) ? null : second, at, user));
+        }
         if (direction != null) {
-            FlightOpsEvent set = event(day, state.nextSeq() + 2, FlightOpsEventType.DIRECTION_SET, at, user);
+            FlightOpsEvent set = event(day, state.nextSeq() + added.size(), FlightOpsEventType.DIRECTION_SET, at, user);
             set.setDirectionId(direction.getId());
             set.setDirectionName(direction.getName());
             added.add(set);
@@ -204,6 +224,27 @@ public class FlightOpsService {
         takeover.setDirectorName(takeover.getRecordedByName());
         log.info("User {} took over the flight operations", currentUser.getUsername());
         return save(running.day(), running.events(), List.of(takeover), currentUser);
+    }
+
+    /**
+     * The flight instructors from now on: the one of the day, whom checklists are assigned to, and a second one. Only
+     * who changes is recorded and has to be a flight instructor ({@code 400}); nothing changed is {@code 409}.
+     */
+    @Transactional
+    public DayView setInstructors(InstructorsRequest request, UserDetailsImpl currentUser) {
+        Running running = runningAsDirector(currentUser);
+        User first = instructor(request.instructorId(), running.state().instructor());
+        User second = instructor(request.secondInstructorId(), running.state().secondInstructor());
+        if (second != null && (first == null || isSame(first, second))) {
+            throw badRequest("The second flight instructor needs another first one");
+        }
+        List<FlightOpsEvent> added = instructorChanges(running.day(), running.state(), running.state().nextSeq(), first, second,
+                moment(request.occurredAt(), running.day().getDate()), access.currentUser(currentUser));
+        if (added.isEmpty()) {
+            throw conflict("The flight instructors are set already");
+        }
+        log.info("User {} set the flight instructors", currentUser.getUsername());
+        return save(running.day(), running.events(), added, currentUser);
     }
 
     @Transactional
@@ -305,6 +346,11 @@ public class FlightOpsService {
                 correction.setOccurredAt(moment(request.occurredAt(), date, false));
             }
             switch (original.getType()) {
+                case INSTRUCTOR_SET, SECOND_INSTRUCTOR_SET -> {
+                    if (request.instructorId() != null && !(current.getInstructor() != null && request.instructorId().equals(current.getInstructor().getId()))) {
+                        setInstructor(correction, flightInstructor(request.instructorId()));
+                    }
+                }
                 case DIRECTION_SET -> {
                     if (request.directionId() != null) {
                         OperationsDirection direction = direction(request.directionId());
@@ -385,6 +431,49 @@ public class FlightOpsService {
         return added;
     }
 
+    /** The events that make {@code first} and {@code second} the flight instructors, none for who is it already. */
+    private List<FlightOpsEvent> instructorChanges(FlightOpsDay day, FlightOpsState state, int seq, User first, User second, Instant at, User user) {
+        List<FlightOpsEvent> changes = new ArrayList<>();
+        if (!isSame(first, instructorOf(state.instructor()))) {
+            FlightOpsEvent set = event(day, seq, FlightOpsEventType.INSTRUCTOR_SET, at, user);
+            setInstructor(set, first);
+            changes.add(set);
+        }
+        if (!isSame(second, instructorOf(state.secondInstructor()))) {
+            FlightOpsEvent set = event(day, seq + changes.size(), FlightOpsEventType.SECOND_INSTRUCTOR_SET, at, user);
+            setInstructor(set, second);
+            changes.add(set);
+        }
+        return changes;
+    }
+
+    private void setInstructor(FlightOpsEvent event, User instructor) {
+        event.setInstructor(instructor);
+        event.setInstructorName(instructor == null ? null : Objects.requireNonNullElse(access.names(List.of(instructor)).of(instructor).name(), instructor.getUsername()));
+    }
+
+    private static User instructorOf(FlightOpsEvent event) {
+        return event == null ? null : event.getInstructor();
+    }
+
+    private static boolean isSame(User one, User other) {
+        return Objects.equals(one == null ? null : one.getId(), other == null ? null : other.getId());
+    }
+
+    /** Who is it already stays, also without the role by now. */
+    private User instructor(String id, FlightOpsEvent current) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        User same = instructorOf(current);
+        return same != null && same.getId().equals(id) ? same : flightInstructor(id);
+    }
+
+    private User flightInstructor(String id) {
+        return roles.usersWith(OperationsRole.FLIGHT_INSTRUCTOR).stream().filter(user -> user.getId().equals(id)).findFirst()
+                .orElseThrow(() -> badRequest("Unknown flight instructor"));
+    }
+
     private FlightOpsEvent withdrawal(FlightOpsDay day, int seq, FlightOpsEvent original, FlightOpsEvent grant, Instant at, User user) {
         FlightOpsEvent withdrawal = event(day, seq, FlightOpsEventType.SECTOR_WITHDRAWN, at, user);
         withdrawal.setRefersTo(original);
@@ -415,6 +504,8 @@ public class FlightOpsService {
         to.setOccurredAt(from.getOccurredAt());
         to.setDirector(from.getDirector());
         to.setDirectorName(from.getDirectorName());
+        to.setInstructor(from.getInstructor());
+        to.setInstructorName(from.getInstructorName());
         to.setDirectionId(from.getDirectionId());
         to.setDirectionName(from.getDirectionName());
         to.setSectorId(from.getSectorId());
@@ -562,7 +653,7 @@ public class FlightOpsService {
         List<EventView> eventViews = events.stream().map(event -> {
             FlightOpsEvent correction = state.correctionOf(event);
             return new EventView(event.getId(), event.getSeq(), event.getType(), event.getOccurredAt(), event.getRecordedAt(), event.getRecordedByName(),
-                    event.getDirectorName(), event.getDirectionName(), event.getSectorName(), lower(event), upper(event), event.getContact(),
+                    event.getDirectorName(), event.getInstructorName(), event.getDirectionName(), event.getSectorName(), lower(event), upper(event), event.getContact(),
                     event.getRefersTo() == null ? null : event.getRefersTo().getId(), event.isVoided(), event.isAutomatic(), event.getComment(),
                     correction == null ? null : correction.getId());
         }).toList();
@@ -574,14 +665,21 @@ public class FlightOpsService {
         List<RopeNow> ropes = today ? settings.ropePlaces(ropeDirectionId(winchDirection, direction)).stream()
                 .map(place -> new RopeNow(place.ropeId(), place.rope(), place.position())).toList() : List.of();
         boolean isDirector = director != null && currentUser != null && MaintenanceAccess.isSameUser(director.getDirector(), currentUser);
+        boolean correctable = currentUser != null && day.isPresent() && canCorrect(date, currentUser);
         return new DayView(date, today, day.isPresent(), state.isRunning(),
                 director == null ? null : new Person(director.getDirector() == null ? null : director.getDirector().getId(), director.getDirectorName()),
+                instructorView(state.instructor()), instructorView(state.secondInstructor()),
                 direction == null ? null : direction.getDirectionName(), direction == null ? null : direction.getDirectionId(), open, eventViews, ropes,
-                today && operator, today && operator && isDirector, currentUser != null && day.isPresent() && canCorrect(date, currentUser),
+                today && operator, today && operator && isDirector, correctable,
                 today ? directionRepository.findAllByOrderByPositionAsc().stream().map(item -> new NamedView(item.getId(), item.getName())).toList() : List.of(),
                 today ? sectorRepository.findAllByOrderByPositionAsc().stream().map(item -> new NamedView(item.getId(), item.getName())).toList() : List.of(),
                 operator ? settings.contacts() : null, operator ? settings.documents() : null,
-                winchDirection == null ? null : winchDirection.getName());
+                winchDirection == null ? null : winchDirection.getName(),
+                correctable || (today && operator) ? roles.people(OperationsRole.FLIGHT_INSTRUCTOR) : List.of());
+    }
+
+    private static Person instructorView(FlightOpsEvent event) {
+        return event == null ? null : new Person(event.getInstructor() == null ? null : event.getInstructor().getId(), event.getInstructorName());
     }
 
     private static ResponseStatusException conflict(String message) {

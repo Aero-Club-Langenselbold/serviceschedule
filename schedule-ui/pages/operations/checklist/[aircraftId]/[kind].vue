@@ -56,13 +56,13 @@ const detail = computed<ChecklistDetail | null>(() => {
   return {
     checklist: {
       id: '', aircraftId: value.aircraftId, registration: value.registration, aircraftType: value.aircraftType, kind: value.kind, date: value.date,
-      status: 'IN_PROGRESS', approvalRequired: value.approvalRequired, createdBy: null, createdAt: '', submittedBy: null, submittedAt: null, approvedBy: null, approvedAt: null,
+      status: 'IN_PROGRESS', approvalRequired: value.approvalRequired, createdBy: null, createdAt: '', submittedBy: null, submittedAt: null, instructor: null, approvedBy: null, approvedAt: null,
       itemCount: value.templateItems.length, checkedCount: 0, notOkCount: 0
     },
     items: value.templateItems.map((text, position) => ({
       id: `draft-${position}`, position, text, result: null, comment: null, checkedBy: null, checkedAt: null, defect: null
     })),
-    editable: true, submittable: false, approvable: false, reopenable: false
+    editable: true, submittable: false, approvable: false, reopenable: false, dayInstructor: null, instructors: []
   }
 })
 

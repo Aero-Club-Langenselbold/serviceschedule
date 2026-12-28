@@ -20,8 +20,8 @@ public final class WinchDtos {
     private WinchDtos() {
     }
 
-    /** allowed: the caller is a winch driver or a winch book administrator (see WinchBookAccess). */
-    public record AccessResponse(boolean allowed) {
+    /** allowed: the caller is a winch driver or a winch book administrator (see WinchBookAccess); the others: the roles the caller has as a member. */
+    public record AccessResponse(boolean allowed, boolean driver, boolean instructor, boolean student) {
     }
 
     // --- settings

@@ -390,11 +390,23 @@ export default defineI18nLocale(async locale => {
         name: APP_NAME,
         shortName: APP_SHORT_NAME,
         welcome: 'Herzlich willkommen – {club}',
-        user: {
-          participantWelcome: 'Du bist in der Rolle als Benutzer angemeldet und kannst daher Dienstpläne einsehen und deine eigenen Verfügbarkeiten eintragen.',
-          memberWelcome: 'Du bist in der Rolle als Benutzer angemeldet.',
-          userWelcome: 'Du bist in der Rolle als Benutzer angemeldet, dir ist aber noch kein Teilnehmer zugeordnet. Bitte wende dich an den Administrator.',
-          adminWelcome: 'Du bist in der Rolle als Administrator angemeldet und kannst daher alle Funktionen nutzen.'
+        notLinked: 'Du bist noch keinem Mitglied der Mitgliederliste zugeordnet. Bitte wende dich an einen Administrator.',
+        roles: {
+          label: 'Deine Rollen',
+          member: 'Mitglied',
+          superAdmin: 'Super-Admin',
+          admin: 'Administrator',
+          schedule: 'Dienstplan-Admin',
+          members: 'Mitglieder-Admin',
+          maintenance: 'Wartungs-Admin',
+          operations: 'Betriebsadmin',
+          events: 'Veranstaltungs-Admin',
+          alarm: 'Alarmanlagen-Admin',
+          flightDirector: 'Betriebsleiter',
+          flightInstructor: 'Fluglehrer',
+          winchDriver: 'Windenfahrer',
+          winchInstructor: 'Windenausbilder',
+          winchStudent: 'Windenschüler'
         }
       },
       alarm: {
@@ -2351,6 +2363,18 @@ export default defineI18nLocale(async locale => {
           you: 'Du hast die Betriebsleitung.',
           takeOver: 'Betriebsleitung übernehmen'
         },
+        instructor: {
+          label: 'Fluglehrer',
+          second: 'Zweiter Fluglehrer',
+          title: 'Fluglehrer des Tages',
+          set: 'Fluglehrer festlegen',
+          change: 'Fluglehrer ändern',
+          nobody: 'Niemand',
+          hint: 'Checklisten von heute werden diesem Fluglehrer zur Abnahme zugewiesen.',
+          secondHint: 'Kann ebenfalls Flugaufträge erteilen.',
+          secondInvalid: 'Der zweite Fluglehrer braucht einen anderen ersten Fluglehrer.',
+          noneToChoose: 'Es gibt keine Fluglehrer mit Benutzerkonto. Betriebsadmins wählen die Dienste der Fluglehrer in den Betriebseinstellungen.'
+        },
         direction: {
           label: 'Betriebsrichtung',
           set: 'Auf {direction} wechseln',
@@ -2404,6 +2428,10 @@ export default defineI18nLocale(async locale => {
           title: 'Verlauf',
           STARTED: 'Flugbetrieb begonnen',
           DIRECTOR_TAKEN_OVER: 'Betriebsleitung übernommen: {name}',
+          INSTRUCTOR_SET: 'Fluglehrer: {name}',
+          INSTRUCTOR_SET_NONE: 'Kein Fluglehrer mehr',
+          SECOND_INSTRUCTOR_SET: 'Zweiter Fluglehrer: {name}',
+          SECOND_INSTRUCTOR_SET_NONE: 'Kein zweiter Fluglehrer mehr',
           DIRECTION_SET: 'Betriebsrichtung {direction}',
           SECTOR_GRANTED: 'Sektor {sector} freigegeben, {lower} – {upper}, erteilt von {contact}',
           SECTOR_WITHDRAWN: 'Freigabe Sektor {sector} zurückgezogen von {contact}',
@@ -2766,6 +2794,13 @@ export default defineI18nLocale(async locale => {
           comment: 'Bemerkung',
           commentPlaceholder: 'Bemerkung (optional)',
           submit: 'Abgeschlossen',
+          instructor: 'Abnahme durch Fluglehrer',
+          dayInstructor: '{name} (heute im Flugbetrieb)',
+          noInstructor: 'Kein bestimmter Fluglehrer',
+          instructorHint: 'Nur dieser Fluglehrer wird benachrichtigt.',
+          noInstructorHint: 'Ohne Auswahl werden alle benachrichtigt, die Checklisten freigeben.',
+          assignedTo: 'Zur Abnahme bei',
+          assignSuccess: 'Checkliste bestätigt und {name} zur Abnahme zugewiesen.',
           submitHint: 'Erst wenn alle Punkte geprüft sind, kann die Checkliste bestätigt werden.',
           submitHintNoApproval: 'Erst wenn alle Punkte geprüft sind, kann die Checkliste abgeschlossen werden.',
           approve: 'Erledigung bestätigen',

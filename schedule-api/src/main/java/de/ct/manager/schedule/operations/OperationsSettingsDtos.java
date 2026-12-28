@@ -29,8 +29,8 @@ public final class OperationsSettingsDtos {
     public record RolesRequest(@NotNull Set<String> flightDirectorServiceIds, @NotNull Set<String> flightInstructorServiceIds) {
     }
 
-    /** What the signed in user may do in the operations, for the menus of the UI. */
-    public record OperationsAccess(boolean flightOperations, boolean checklistApproval, boolean settings) {
+    /** What the signed in user may do in the operations, for the menus of the UI; flightDirector/flightInstructor: the roles of the member, without the administrators. */
+    public record OperationsAccess(boolean flightOperations, boolean checklistApproval, boolean settings, boolean flightDirector, boolean flightInstructor) {
     }
 
     // --- the settings of the flight operations
