@@ -194,7 +194,7 @@ public class MaintenanceDefectService {
         if (defect.getStatus() != status && (status == DefectStatus.REJECTED || defect.getStatus() == DefectStatus.REJECTED)) {
             access.requireManage(currentUser);
         }
-        String reason = MaintenanceTaskService.blankToNull(comment);
+        String reason = TaskWorkflow.blankToNull(comment);
         if (status == DefectStatus.REJECTED && reason == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rejecting a defect needs a reason");
         }
@@ -556,7 +556,7 @@ public class MaintenanceDefectService {
 
     private void apply(MaintenanceDefect defect, DefectRequest request) {
         defect.setTitle(request.title().strip());
-        defect.setDescription(MaintenanceTaskService.blankToNull(request.description()));
+        defect.setDescription(TaskWorkflow.blankToNull(request.description()));
         defect.setPriority(request.priority());
         defect.setClassification(classifications.find(request.classificationId()));
     }

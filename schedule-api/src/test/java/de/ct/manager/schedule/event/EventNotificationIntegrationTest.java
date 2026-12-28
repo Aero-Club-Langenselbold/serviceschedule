@@ -86,9 +86,9 @@ class EventNotificationIntegrationTest extends AbstractEventIntegrationTest {
         Assertions.assertThat(item.at("/event/id").asString()).isEqualTo(id);
         Assertions.assertThat(item.at("/event/name").asString()).isEqualTo("Versammlung");
         Assertions.assertThat(item.at("/event/startsAt").asString()).startsWith(clock.today() + "T19:00");
-        Assertions.assertThat(item.at("/event/question").isNull()).isTrue();
+        Assertions.assertThat(item.at("/event/question").isNull() && item.at("/event/task").isNull()).isTrue();
         // no more than other members may see
-        Assertions.assertThat(item.get("event").size()).isEqualTo(4);
+        Assertions.assertThat(item.get("event").size()).isEqualTo(5);
 
         call(HttpMethod.PUT, "notifications/" + item.get("id").asString() + "/read", createHeadersWithToken(UserRole.ROLE_USER), null);
         admin(HttpMethod.POST, "events/" + id + "/start", null);

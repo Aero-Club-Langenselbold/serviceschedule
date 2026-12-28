@@ -82,6 +82,7 @@ public class EventProtocol {
     @Transactional(readOnly = true)
     public File create(String id, String language) {
         ClubEvent event = events.findById(id).orElseThrow(EventService::notFound);
+        EventAccess.requireMeeting(event);
         ProtocolTexts texts = ProtocolTexts.of(language).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown language"));
         // the polls first: everybody who voted in a closed one is on the list that is read afterwards
         List<ClubEventPoll> shown = polls.findByEventIdOrderByPositionAscIdAsc(id).stream().filter(poll -> poll.getStatus() != Status.DRAFT).toList();

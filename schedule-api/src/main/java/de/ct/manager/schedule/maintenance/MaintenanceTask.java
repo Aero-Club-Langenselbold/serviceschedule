@@ -3,11 +3,14 @@ package de.ct.manager.schedule.maintenance;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import de.ct.manager.schedule.event.ClubEvent;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import de.ct.manager.schedule.user.User;
 import jakarta.persistence.OrderColumn;
@@ -20,6 +23,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
@@ -29,19 +34,38 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/** A kanban card: one piece of work on an aircraft. */
+/** A kanban card: one piece of work on an aircraft or for an activity of the events, never both. */
 @Entity
 @Table(name = "maintenance_task")
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class MaintenanceTask extends AbstractTenantEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "aircraft_id", nullable = false)
+    /** {@code null} for the tasks of an event. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "aircraft_id")
     @OnDelete(action = OnDeleteAction.CASCADE)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private MaintenanceAircraft aircraft;
+
+    /** {@code null} for the tasks of an aircraft. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "event_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private ClubEvent event;
+
+    /** Organizers of the event who take care of the task; always empty for the tasks of an aircraft. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "maintenance_task_assignee",
+            joinColumns = @JoinColumn(name = "task_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<User> assignees = new HashSet<>();
 
     /** Workshop visit whose board shows the task; null for tasks outside a workshop period. Same aircraft as the task. */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -81,8 +105,9 @@ public class MaintenanceTask extends AbstractTenantEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    /** {@code null} for the tasks of an event. */
     @Enumerated(EnumType.STRING)
-    @Column(name = "skill_level", length = 20, nullable = false)
+    @Column(name = "skill_level", length = 20)
     private SkillLevel level = SkillLevel.BEGINNER;
 
     @Enumerated(EnumType.STRING)
@@ -150,6 +175,14 @@ public class MaintenanceTask extends AbstractTenantEntity {
         List<DocumentLink> all = new ArrayList<>(template == null ? List.of() : template.getDocuments());
         all.addAll(documents);
         return all;
+    }
+
+    /** Before the template is deleted: its documents become own ones. */
+    public void leaveTemplate() {
+        List<DocumentLink> own = allDocuments().stream().map(link -> new DocumentLink(link.getTitle(), link.getUrl())).toList();
+        documents.clear();
+        documents.addAll(own);
+        template = null;
     }
 
     /** Signed off tasks are locked until an administrator withdraws the sign-off. */

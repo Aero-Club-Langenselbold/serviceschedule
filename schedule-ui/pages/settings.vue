@@ -31,7 +31,10 @@
           <SettingsSchedule v-show="section === 'plans'" />
           <SettingsMemberStatuses v-show="section === 'statuses'" />
         </template>
-        <SettingsEvents v-else-if="tab === 'events'" :section="section" />
+        <template v-else-if="tab === 'events'">
+          <SettingsEvents v-show="section !== 'eventTypes'" :section="section" />
+          <SettingsEventTypes v-show="section === 'eventTypes'" />
+        </template>
         <SettingsWinch v-else-if="tab === 'winch'" :section="section" />
         <SettingsOperations v-else-if="tab === 'operations'" :section="section as OperationsSettingsSection" />
       </div>
@@ -100,6 +103,7 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
   documents: 'i-lucide-file-text',
   ropePositions: 'i-lucide-cable',
   voting: 'i-lucide-vote',
+  eventTypes: 'i-lucide-tent',
   eventData: 'i-lucide-shield'
 }
 const sections = computed<SettingsSection[]>(() => {
@@ -113,7 +117,7 @@ const sections = computed<SettingsSection[]>(() => {
     case 'operations':
       return ['roles', 'directions', 'contacts', 'documents', 'ropePositions']
     case 'events':
-      return ['voting', 'eventData']
+      return ['voting', 'eventTypes', 'eventData']
     default:
       return []
   }

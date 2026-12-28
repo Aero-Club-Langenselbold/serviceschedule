@@ -4,9 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -40,7 +38,6 @@ import de.ct.manager.schedule.util.ClubClock;
 public class AttendanceService {
 
     private static final int MAX_WRONG_CODES = 20;
-    private static final int MAX_CANDIDATES = 20;
 
     private final ClubEventRepository events;
     private final ClubEventAttendeeRepository attendees;
@@ -137,19 +134,16 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public Attendance list(String id) {
-        return attendance(events.findById(id).orElseThrow(EventService::notFound));
+        return attendance(meeting(id));
     }
 
-    /** Members by name, at most {@value #MAX_CANDIDATES}: to enter them or to choose the representative of the youth. */
+    /** Members by name, the first ones: to enter them or to choose the representative of the youth. */
     @Transactional(readOnly = true)
     public List<Candidate> candidates(String id, String search) {
-        ClubEvent event = events.findById(id).orElseThrow(EventService::notFound);
+        ClubEvent event = meeting(id);
         Set<String> present = attendees.findByEventIdOrderByNameAscIdAsc(event.getId()).stream().filter(attendee -> attendee.isPresent() && attendee.getParticipant() != null)
                 .map(attendee -> attendee.getParticipant().getId()).collect(Collectors.toSet());
-        List<String> words = List.of(search.replace(",", " ").strip().toLowerCase(Locale.ROOT).split("\\s+"));
-        return participants.findAll().stream()
-                .filter(member -> words.stream().allMatch(word -> member.getFullname().toLowerCase(Locale.ROOT).contains(word)))
-                .sorted(Comparator.comparing(Participant::getFullname, String.CASE_INSENSITIVE_ORDER).thenComparing(Participant::getId)).limit(MAX_CANDIDATES)
+        return ActivityService.search(participants.findAll(), search).stream()
                 .map(member -> new Candidate(member.getId(), member.getFullname(), member.getMemberStatus(), present.contains(member.getId()))).toList();
     }
 
@@ -251,8 +245,17 @@ public class AttendanceService {
 
     // --- shared
 
+    /** A meeting only. */
     ClubEvent locked(String id) {
-        return events.findForUpdate(id).orElseThrow(EventService::notFound);
+        ClubEvent event = events.findForUpdate(id).orElseThrow(EventService::notFound);
+        EventAccess.requireMeeting(event);
+        return event;
+    }
+
+    private ClubEvent meeting(String id) {
+        ClubEvent event = events.findById(id).orElseThrow(EventService::notFound);
+        EventAccess.requireMeeting(event);
+        return event;
     }
 
     static void requireRunning(ClubEvent event) {

@@ -27,8 +27,11 @@ public final class NotificationDtos {
     public record RequestRef(String id, String headline, RequestType type, RequestStatus status) {
     }
 
-    /** question: only for EVENT_POLL_OPENED. */
-    public record EventRef(String id, String name, LocalDateTime startsAt, String question) {
+    /** question: only for EVENT_POLL_OPENED, task: only for EVENT_TASK_ASSIGNED. */
+    public record EventRef(String id, String name, LocalDateTime startsAt, String question, TaskRef task) {
+    }
+
+    public record TaskRef(String id, String title) {
     }
 
     /** defect for DEFECT_*, checklist for CHECKLIST_SUBMITTED, request for REQUEST_CREATED and REQUEST_STATUS_CHANGED, event for EVENT_*. */

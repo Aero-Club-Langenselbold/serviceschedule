@@ -220,6 +220,36 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             path("POST /events/{id}/" + action, null, "event");
         }
         path("GET /events/{id}/stream", null, "event");
+        path("POST /events/{id}/cancel", null, "activity");
+        path("GET /events/{id}/organizer-candidates", null, "activity");
+        path("PUT /events/{id}/organizers", "{\"userIds\":[]}", "activity");
+        path("GET /events/{id}/registrations", null, "activity");
+        path("PUT /events/{id}/registrations/me", "{\"status\":\"ACCEPTED\"}", "activity");
+        path("DELETE /events/{id}/registrations/me", null, "activity");
+        path("GET /events/{id}/members", null, "activity");
+        path("POST /events/{id}/invitations", "{\"everybody\":true}", "activity");
+        path("POST /events/{id}/registrations", "{\"participantId\":\"x\"}", "activity");
+        path("PUT /events/{id}/registrations/{registrationId}", "{\"status\":\"MAYBE\"}", "activity", "registration");
+        path("DELETE /events/{id}/registrations/{registrationId}", null, "activity", "registration");
+        path("GET /events/{eventId}/tasks", null, "activity");
+        path("POST /events/{eventId}/tasks", EVENT_TASK.formatted(""), "activity");
+        path("GET /events/{eventId}/task-templates", null, "activity");
+        path("POST /events/{eventId}/import-templates", "{\"templateIds\":[\"x\"]}", "activity");
+        path("GET /events/{eventId}/tasks/{id}", null, "activity", "eventTask");
+        path("PUT /events/{eventId}/tasks/{id}", EVENT_TASK.formatted(""), "activity", "eventTask");
+        path("DELETE /events/{eventId}/tasks/{id}", null, "activity", "eventTask");
+        path("POST /events/{eventId}/tasks/{id}/duplicate", "{}", "activity", "eventTask");
+        path("PUT /events/{eventId}/tasks/{id}/status", "{\"status\":\"DONE\"}", "activity", "eventTask");
+        path("POST /events/{eventId}/tasks/{id}/notes", "{\"content\":\"x\"}", "activity", "eventTask");
+        for (String action : List.of("start", "reset", "finish", "reopen")) {
+            path("POST /events/{eventId}/tasks/{id}/" + action, null, "activity", "eventTask");
+        }
+        path("PUT /events/{eventId}/tasks/{id}/checklist/{itemId}", "{\"done\":true}", "activity", "eventTask", "eventTaskStep");
+        path("DELETE /events/{eventId}/tasks/{id}/notes/{noteId}", null, "activity", "eventTask", "eventTaskNote");
+        path("PUT /events/task-templates/{templateId}", EVENT_TEMPLATE.formatted(""), "eventTemplate");
+        path("DELETE /events/task-templates/{templateId}", null, "eventTemplate");
+        path("PUT /events/task-categories/{categoryId}", "{\"name\":\"Neu\"}", "eventTaskCategory");
+        path("DELETE /events/task-categories/{categoryId}", null, "eventTaskCategory");
         path("GET /events/{id}/protocol", null, "event");
         path("GET /events/{id}/attendees", null, "event");
         path("GET /events/{id}/candidates", null, "event");
@@ -348,6 +378,28 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             new String[] { "DELETE", "maintenance/tasks/<task>/materials/>taskMaterial<", null },
             new String[] { "DELETE", "maintenance/defects/<defect>/comments/>defectComment<", null },
             new String[] { "DELETE", "maintenance/defects/<defect>/materials/>defectMaterial<", null },
+            new String[] { "POST", "events", "{\"name\":\"x\",\"startsAt\":\"2099-01-03T19:00:00\",\"version\":0,\"kind\":\"ACTIVITY\",\"typeId\":\">eventType<\"}" },
+            new String[] { "PUT", "events/<activity>", "{\"name\":\"x\",\"startsAt\":\"2099-01-03T19:00:00\",\"version\":0,\"kind\":\"ACTIVITY\",\"typeId\":\">eventType<\"}" },
+            new String[] { "PUT", "events/types", "{\"types\":[{\"id\":\">eventType<\",\"name\":\"x\"}]}" },
+            new String[] { "PUT", "events/<activity>/organizers", "{\"userIds\":[\">user<\"]}" },
+            new String[] { "POST", "events/<activity>/invitations", "{\"participantIds\":[\">instructor<\"]}" },
+            new String[] { "POST", "events/<activity>/registrations", "{\"participantId\":\">instructor<\"}" },
+            new String[] { "PUT", "events/<activity>/registrations/>registration<", "{\"status\":\"MAYBE\"}" },
+            new String[] { "POST", "events/<activity>/tasks", EVENT_TASK.formatted(",\"taskCategoryId\":\">eventTaskCategory<\"") },
+            new String[] { "POST", "events/<activity>/tasks", EVENT_TASK.formatted(",\"prerequisiteIds\":[\">eventTask<\"]") },
+            new String[] { "POST", "events/<activity>/tasks", EVENT_TASK.formatted(",\"assigneeIds\":[\">user<\"]") },
+            new String[] { "PUT", "events/<activity>/tasks/<laterEventTask>", EVENT_TASK.formatted(",\"taskCategoryId\":\">eventTaskCategory<\"") },
+            new String[] { "PUT", "events/<activity>/tasks/<laterEventTask>", EVENT_TASK.formatted(",\"prerequisiteIds\":[\">eventTask<\"]") },
+            new String[] { "PUT", "events/<activity>/tasks/<laterEventTask>", EVENT_TASK.formatted(",\"assigneeIds\":[\">user<\"]") },
+            new String[] { "GET", "events/<activity>/tasks/>eventTask<", null },
+            new String[] { "POST", "events/task-templates", EVENT_TEMPLATE.formatted(",\"typeIds\":[\">eventType<\"]") },
+            new String[] { "POST", "events/task-templates", EVENT_TEMPLATE.formatted(",\"taskCategoryId\":\">eventTaskCategory<\"") },
+            new String[] { "POST", "events/task-templates", EVENT_TEMPLATE.formatted(",\"prerequisiteIds\":[\">eventTemplate<\"]") },
+            new String[] { "PUT", "events/task-templates/<laterEventTemplate>", EVENT_TEMPLATE.formatted(",\"typeIds\":[\">eventType<\"]") },
+            new String[] { "PUT", "events/task-templates/<laterEventTemplate>", EVENT_TEMPLATE.formatted(",\"taskCategoryId\":\">eventTaskCategory<\"") },
+            new String[] { "PUT", "events/task-templates/<laterEventTemplate>", EVENT_TEMPLATE.formatted(",\"prerequisiteIds\":[\">eventTemplate<\"]") },
+            new String[] { "POST", "events/<activity>/import-templates", "{\"templateIds\":[\">eventTemplate<\"]}" },
+            new String[] { "PUT", "events/task-categories/order", "{\"ids\":[\">eventTaskCategory<\"]}" },
             new String[] { "PUT", "events/<event>/attendees/>attendee</left", "{\"left\":true}" },
             new String[] { "POST", "events/<event>/attendees", "{\"participantId\":\">student<\"}" },
             new String[] { "PUT", "events/<event>/youth-representative", "{\"participantId\":\">student<\"}" },

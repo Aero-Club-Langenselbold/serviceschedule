@@ -155,7 +155,7 @@ public class MaintenanceAircraftService {
         MaintenanceWorkshopSlot slot = workshopService.resolve(aircraft, request.workshopId());
         List<String> existing = slot == null ? taskRepository.findUnscheduledTemplateIdsByAircraft(aircraft) : taskRepository.findTemplateIdsByWorkshopSlot(slot);
         Set<String> chosen = new LinkedHashSet<>(request.templateIds());
-        List<MaintenanceTemplate> templates = templateRepository.findAllById(chosen);
+        List<MaintenanceTemplate> templates = templateRepository.findAllByIdInAndScope(chosen, BoardScope.EQUIPMENT);
         if (templates.size() != chosen.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown template");
         }
@@ -166,11 +166,16 @@ public class MaintenanceAircraftService {
 
         List<MaintenanceTask> tasks = templates.stream()
                 .filter(template -> !existing.contains(template.getId()))
-                .map(template -> MaintenanceTaskService.fromTemplate(template, aircraft, slot, actor))
+                .map(template -> {
+                    MaintenanceTask task = TaskWorkflow.fromTemplate(template, actor);
+                    task.setAircraft(aircraft);
+                    task.setWorkshopSlot(slot);
+                    return task;
+                })
                 .toList();
         taskRepository.saveAll(tasks);
         if (!tasks.isEmpty()) {
-            templatePrerequisites.order(aircraft, slot, tasks.stream().map(MaintenanceTask::getId).collect(Collectors.toSet()));
+            templatePrerequisites.order(taskRepository.findBoard(aircraft, slot), tasks.stream().map(MaintenanceTask::getId).collect(Collectors.toSet()));
             achievements.award(actor, Achievements.TASK_CREATED);
         }
         log.info("User {} created {} tasks from templates for {}", currentUser.getUsername(), tasks.size(), aircraft.getRegistration());

@@ -50,7 +50,7 @@ class EventIntegrationTest extends AbstractIntegrationTest {
     @AfterEach
     void cleanUp() {
         tenants.setModules(TestTenant.ID, modulesBefore);
-        for (String table : List.of("club_event_attendee", "club_event", "club_event_voting_status", "club_event_setting", "participant", "member_status", "tenant_membership_permission")) {
+        for (String table : List.of("club_event_attendee", "club_event_registration", "club_event_organizer", "club_event", "club_event_type", "club_event_voting_status", "club_event_setting", "participant", "member_status", "tenant_membership_permission")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
     }
@@ -157,7 +157,7 @@ class EventIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode list = ok(call(HttpMethod.GET, "events", UserRole.ROLE_USER, null));
         Assertions.assertThat(list.toString()).isEqualTo("[{\"id\":\"" + planned
-                + "\",\"name\":\"Versammlung\",\"startsAt\":\"2027-03-05T19:00:00\",\"endsAt\":null,\"location\":\"Vereinsheim\",\"status\":\"PLANNED\"}]");
+                + "\",\"kind\":\"MEETING\",\"name\":\"Versammlung\",\"startsAt\":\"2027-03-05T19:00:00\",\"endsAt\":null,\"location\":\"Vereinsheim\",\"status\":\"PLANNED\",\"type\":null,\"cancelled\":false,\"ownStatus\":null,\"organizes\":false}]");
 
         JsonNode detail = ok(call(HttpMethod.GET, "events/" + planned, UserRole.ROLE_USER, null));
         Assertions.assertThat(detail.get("management").isNull()).isTrue();

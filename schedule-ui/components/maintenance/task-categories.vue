@@ -2,7 +2,7 @@
   <section class="rounded-xl border border-default bg-default p-4" data-task-categories>
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold text-highlighted">{{ $t('maintenance.taskCategories.title') }}</h2>
-      <HelpButton topic="maintenance/templates#categories" />
+      <HelpButton :topic="scope === 'events' ? 'events/templates#categories' : 'maintenance/templates#categories'" />
       <UButton
         v-if="categories.length" class="ms-auto" size="sm" color="neutral" variant="outline" :icon="editing ? 'i-lucide-check' : 'i-lucide-pencil'"
         :label="editing ? $t('maintenance.taskCategories.done') : $t('maintenance.taskCategories.edit')" data-edit-categories @click="editing = !editing"
@@ -20,7 +20,7 @@
     </template>
 
     <template v-else>
-      <p class="mt-1 text-sm text-muted">{{ $t('maintenance.taskCategories.hint') }}</p>
+      <p class="mt-1 text-sm text-muted">{{ $t(scope === 'events' ? 'events.templates.categoriesHint' : 'maintenance.taskCategories.hint') }}</p>
       <ul v-if="categories.length" class="mt-4 space-y-2">
         <li v-for="(category, index) in categories" :key="category.id" class="flex flex-wrap items-center gap-2 rounded-lg border border-default p-2" :data-task-category="category.id">
           <div class="flex shrink-0 flex-col">
@@ -75,7 +75,7 @@
 
       <form class="mt-4 flex gap-2" data-add-category @submit.prevent="add">
         <UInput
-          v-model="newName" class="flex-1" :placeholder="$t('maintenance.taskCategories.placeholder')" :aria-label="$t('maintenance.taskCategories.placeholder')"
+          v-model="newName" class="flex-1" :placeholder="placeholder" :aria-label="placeholder"
           maxlength="100" data-new-category
         />
         <UButton type="submit" icon="i-lucide-plus" :label="$t('maintenance.taskCategories.add')" :disabled="!newName.trim()" :loading="busy" />
@@ -86,17 +86,20 @@
 
 <script lang="ts" setup>
 import type { TaskCategory, TaskCategoryColor } from '~/types/maintenance'
+import type { TaskCategoryScope } from '~/composables/useTaskCategories'
 
 /**
- * Maintenance administrators keep the categories of tasks here: add, rename, reorder and delete. Deleting one only
+ * Maintenance or event administrators (scope: the list) keep the categories of tasks here: add, rename, reorder and delete. Deleting one only
  * removes it from the tasks and templates that name it. Every change answers the whole list. Above the templates it
  * is a row of chips with the number of templates; "Bearbeiten" opens the list for changes.
  */
+const { scope = 'maintenance' } = defineProps<{ scope?: TaskCategoryScope }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { categories } = useTaskCategories()
+const { categories } = useTaskCategories(scope)
+const placeholder = computed(() => t(scope === 'events' ? 'events.templates.categoryPlaceholder' : 'maintenance.taskCategories.placeholder'))
 
 const busy = ref(false)
 // shown as a row of chips above the templates; the editing opens on demand (or at once while there are none)
@@ -112,7 +115,7 @@ watch(categories, (list) => {
 
 const send = async (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) => {
   busy.value = true
-  const { data, error } = await useAPI<TaskCategory[]>(`/maintenance/task-categories${path}`, { method, body })
+  const { data, error } = await useAPI<TaskCategory[]>(`/${scope}/task-categories${path}`, { method, body })
   busy.value = false
   if (error.value) {
     toast.add({ title: error.value.statusCode === 409 ? t('maintenance.taskCategories.duplicate') : t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })

@@ -112,7 +112,7 @@ class RowLevelSecurityPostgresTest extends AbstractIntegrationTest {
                     "SELECT name || position || active FROM winch_incident_type",
                     "SELECT t.name || q.position || q.question || q.answer_type || q.required FROM winch_incident_question q JOIN winch_incident_type t ON t.id = q.type_id",
                     "SELECT text_key || template FROM winch_logbook_text", "SELECT name || add_to_schedule || default_available || position FROM member_status",
-                    "SELECT version::text FROM winch_book_setting",
+                    "SELECT name || position FROM club_event_type", "SELECT version::text FROM winch_book_setting",
                     "SELECT setting_key || CASE WHEN setting_key = 'alarm_password' THEN '' ELSE setting_value END FROM common_settings "
                             // everybody would know the answer: a club sets its own before it stores a key
                             + "WHERE setting_key NOT LIKE 'security_feature_%'")) {

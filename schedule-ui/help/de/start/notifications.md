@@ -10,7 +10,9 @@ audience: member
 - Dir wurde ein [Mangel](help:maintenance/defects) zugewiesen.
 - Für Wartungs-Admins und Administratoren: Jemand hat einen neuen [Mangel](help:maintenance/defects) gemeldet, der niemandem zugewiesen ist.
 - Der Status deines Eintrags unter {{t:nav.requests}} hat sich geändert.
-- Der Verein hat eine [Veranstaltung](help:events/overview) angelegt.
+- Der Verein hat eine [Versammlung](help:events/overview) angelegt.
+- Du bist zu einer [Aktivität](help:events/activities) eingeladen, oder eine Aktivität ist abgesagt, für die du nicht abgelehnt hast.
+- Du [organisierst](help:events/activity-manage) eine Aktivität oder bist für eine [Aufgabe](help:events/board) auf ihrem Board zuständig.
 - In einer Veranstaltung, an der du teilnimmst, ist eine [Abstimmung](help:events/overview#vote) offen und du darfst mitstimmen. Nach dem Schließen verschwindet die ungelesene Meldung.
 - Für Fluglehrer, Betriebsadmins und Administratoren: Eine [Checkliste](help:operations/checklist-admin#approve) wartet auf Freigabe. Ist sie [einem Fluglehrer zugewiesen](help:operations/checklists#instructor), bekommt nur er die Meldung.
 - Für Veranstaltungs-Admins und Administratoren: Eine Veranstaltung wird [bald gelöscht](help:events/manage#delete), ihr Protokoll ist noch nicht gesichert oder sie wurde nie beendet.
@@ -22,6 +24,6 @@ Die Zahl an der Glocke zeigt, wie viele Meldungen ungelesen sind. Ein Tippen auf
 
 ## Per WhatsApp {#whatsapp}
 
-Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du neue Meldungen auch dort, außer denen zu Veranstaltungen, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
+Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du neue Meldungen auch dort, außer denen zu Versammlungen und den Erinnerungen an Veranstaltungs-Admins, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
 
 E-Mails verschickt die Anwendung nicht. Am Kiosk-Tablet gibt es keine Glocke.

@@ -200,7 +200,7 @@ public final class MaintenanceDtos {
     public record DefectRef(String id, String title, DefectStatus status) {
     }
 
-    /** Card on the kanban board. */
+    /** Card on the kanban board; without aircraft, level, visit, defect and sign-off on the board of an event. */
     public record TaskSummary(
             String id,
             String aircraftId,
@@ -223,7 +223,9 @@ public final class MaintenanceDtos {
             Instant signedAt,
             TaskCategoryRef taskCategory,
             /** What has to be done first; the task is blocked while one of them is not DONE. */
-            List<TaskRef> prerequisites) {
+            List<TaskRef> prerequisites,
+            /** Who takes care of a task of an event, empty for the ones of an aircraft. */
+            List<Person> assignees) {
     }
 
     public record ChecklistItemResponse(String id, String text, boolean done, Person doneBy, Instant doneAt) {
@@ -264,7 +266,8 @@ public final class MaintenanceDtos {
             List<MaterialUsageResponse> materials,
             List<HistoryResponse> history,
             TaskCategoryRef taskCategory,
-            List<TaskRef> prerequisites) {
+            List<TaskRef> prerequisites,
+            List<Person> assignees) {
     }
 
     public record ChecklistToggleRequest(boolean done) {

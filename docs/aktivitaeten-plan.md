@@ -1,12 +1,12 @@
 # Umsetzungsplan: Fliegerlager, Fly-Ins und Feste im Modul „Veranstaltungen“
 
-Stand: 2026-12-18. **Status: geplant, noch nichts umgesetzt.**
+Stand: 2026-12-28. **Status: alle fünf Phasen umgesetzt auf dem Branch `activities`, der Probelauf im Verein steht aus.**
 
 Neben den Versammlungen (Anwesenheit, Abstimmungen, Protokoll) soll es Aktivitäten geben: Veranstaltungen mit Organisatoren, Einladungen, Anmeldungen und einem Kanban-Board, das den Code der Wartungsaufgaben mitbenutzt.
 
 > Vor jeder Phase den Plan gegen den aktuellen Code prüfen und Abweichungen unter [Änderungen am Plan](#änderungen-am-plan) eintragen.
 
-## Entscheidungen (2026-12-18)
+## Entscheidungen (2026-12-18, ergänzt 2026-12-28)
 
 | Thema | Entscheidung |
 |---|---|
@@ -15,11 +15,14 @@ Neben den Versammlungen (Anwesenheit, Abstimmungen, Protokoll) soll es Aktivitä
 | Organisatoren | Der Veranstaltungs-Admin benennt sie je Aktivität. Sie verwalten nur diese, ohne vereinsweites Recht |
 | Sichtbarkeit | Alle Mitglieder sehen Name, Termin, Ort und Beschreibung einer Aktivität |
 | Teilnahme | Einladen mit Zusage, „vielleicht“ oder Absage. Hinzufügen gilt als Zusage. Selbst anmelden ist je Aktivität einstellbar |
-| Board | Offen/In Arbeit/Erledigt, Checkliste, Notizen, Frist, Dokumentlinks, Verlauf und Duplizieren wie in der Wartung; zusätzlich Zuständige, Bereiche und Vorlagen; keine Abnahme |
+| Board | Offen/In Arbeit/Erledigt, Checkliste, Notizen, Frist, Dokumentlinks, Verlauf und Duplizieren wie in der Wartung; zusätzlich Zuständige und eigene Vorlagen; keine Abnahme |
+| Aufgabenbereiche | Wie in der Wartung mit Farbe und Reihenfolge, aber eine eigene Liste, die Veranstaltungs-Admins pflegen (2026-12-28) |
+| Reihenfolge der Aufgaben | Voraussetzungen zwischen Aufgaben und zwischen Vorlagen wie in der Wartung (2026-12-28) |
+| WhatsApp | Die vier Benachrichtigungen der Aktivitäten gehen auch per WhatsApp, alle anderen zu Veranstaltungen weiterhin nur in die App (2026-12-28) |
 
-### Vorläufig bestätigte Annahmen
+### Bestätigte Annahmen
 
-Sie gelten, bis der Verein etwas anderes entscheidet. Die ersten drei wirken auf Datenmodell und Rechte, eine Änderung sollte vor Phase 2 feststehen.
+Die ersten drei wirken auf Datenmodell und Rechte und sind am 2026-12-28 bestätigt worden. Die übrigen gelten, bis der Verein etwas anderes entscheidet.
 
 1. **Zuständige:** nur Organisatoren, weil andere das Board nicht sehen.
 2. **Kein Starten und Beenden:** Der Status folgt dem Datum. Das Board bleibt danach für Abbau und Abrechnung offen. Aktivitäten lassen sich absagen.
@@ -35,11 +38,12 @@ Sie gelten, bis der Verein etwas anderes entscheidet. Die ersten drei wirken auf
 |---|---|---|---|
 | Name, Termin, Ort, Beschreibung, Anzahl der Teilnehmer | ja | ja | ja |
 | Auf eine Einladung antworten, sich selbst anmelden (falls erlaubt) | ja | ja | ja |
+| Namen der Organisatoren | ja | ja | ja |
 | Namen der Teilnehmer | nur Zugesagte und „vielleicht“ | ja | ja |
 | Details ändern, absagen, einladen, hinzufügen, entfernen | – | ja | ja |
 | Board sehen, Aufgaben anlegen, bearbeiten, zuweisen, löschen, Vorlagen übernehmen | – | ja | ja |
 | Anlegen, löschen, Organisatoren benennen | – | – | ja |
-| Typen, Vorlagen und Löschfrist pflegen | – | – | ja |
+| Typen, Aufgabenbereiche, Vorlagen und Löschfrist pflegen | – | – | ja |
 
 - Vereins-Admins haben das Recht `PERMISSION_EVENT_MANAGE` automatisch.
 - `EventController` verlangt das Recht heute für die ganze Klasse. Endpunkte der Aktivitäten prüfen stattdessen je Veranstaltung (`EventAccess#canOrganize(eventId, user)`). Die Endpunkte der Versammlungen bleiben unverändert.
@@ -78,7 +82,10 @@ Sie gelten, bis der Verein etwas anderes entscheidet. Die ersten drei wirken auf
 
 ### Board
 
-- Ein Board je Aktivität. Bereiche (z. B. Verpflegung, Flugbetrieb) sind freier Text an der Aufgabe mit Vorschlägen aus dem Board und den Vorlagen. Filter nach Bereich und „Meine Aufgaben“ stehen in der URL.
+- Ein Board je Aktivität. Aufgabenbereiche (z. B. Verpflegung, Flugbetrieb) sind dieselbe Entität wie in der Wartung, getrennt durch `scope`. Filter nach Bereich und „Meine Aufgaben“ stehen in der URL.
+- Voraussetzungen gibt es nur zwischen Aufgaben derselben Aktivität; eine Aufgabe ist gesperrt, solange eine davon nicht erledigt ist.
+- Löschen einer Aufgabe schreibt keinen Logbucheintrag, das Logbuch gehört zu den Geräten.
+- Eine Kopie übernimmt die Zuständigen nicht.
 - Es entfallen Schwierigkeitsgrad, Werkstattzeitraum, Mangel, Material und Abnahme. Trophäen der Wartung gibt es für Event-Aufgaben nicht.
 - Alle Organisatoren sehen Änderungen live. Das neue Signal `tasks` geht nur an einen eigenen Kanal für Organisatoren, nicht an Mitglieder.
 
@@ -89,18 +96,19 @@ Sie gelten, bis der Verein etwas anderes entscheidet. Die ersten drei wirken auf
 
 ## Datenmodell
 
-Migrationen ab `V4.30` (nächste freie Nummer beim Start prüfen). Neue Tabellen bekommen `tenant_id` mit Fremdschlüssel und Index sowie Row Level Security in `db/vendor/postgresql` nach den Regeln in `CLAUDE.md`.
+Migrationen ab `V4.61`. Neue Tabellen bekommen `tenant_id` mit Fremdschlüssel und Index sowie Row Level Security in `db/vendor/postgresql` nach den Regeln in `CLAUDE.md`.
 
 | Tabelle | Änderung |
 |---|---|
 | `club_event` | `kind` (`MEETING`/`ACTIVITY`, Bestand `MEETING`), `type_id` (`SET NULL`), `cancelled_at`, `self_registration`, `registration_until` (Tag), `max_participants` |
 | `club_event_type` (neu) | Name (eindeutig je Verein ohne Groß-/Kleinschreibung), Position. Startwerte Fliegerlager, Fly-In, Fest per Migration für bestehende Vereine und in `new-club.sql` für neue |
 | `club_event_organizer` (neu) | Veranstaltung und Konto, eindeutig, beides `CASCADE` |
-| `club_event_registration` (neu) | Veranstaltung und Mitglied (eindeutig, beides `CASCADE`), Status, Begleitpersonen (0–20), eingetragen von, Zeitpunkt der Antwort |
+| `club_event_registration` (neu) | Veranstaltung und Mitglied (eindeutig, beides `CASCADE`), Status, Begleitpersonen (0–20), eingeladen am (leer = selbst angemeldet), Zeitpunkt der Antwort |
 | `club_event_setting` | `activity_retention_days` (leer = nie) |
-| `maintenance_task` | `event_id` (`CASCADE`), `area` (≤ 50); `aircraft_id` und `skill_level` werden optional |
+| `maintenance_task` | `event_id` (`CASCADE`); `aircraft_id` und `skill_level` werden optional |
 | `maintenance_task_assignee` (neu) | Aufgabe und Konto, wie `maintenance_defect_assignee` |
-| `maintenance_template` | `scope` (`EQUIPMENT`/`EVENT`, Bestand `EQUIPMENT`), `area`; `category` und `skill_level` werden optional |
+| `maintenance_task_category` | `scope` (`EQUIPMENT`/`EVENT`, Bestand `EQUIPMENT`), Name eindeutig je Verein und `scope` |
+| `maintenance_template` | `scope` (`EQUIPMENT`/`EVENT`, Bestand `EQUIPMENT`); `category` und `skill_level` werden optional |
 | `maintenance_template_event_type` (neu) | Typen, zu denen eine Event-Vorlage passt; ohne Eintrag zu allen |
 | `user_notification` | neue Typen im Check-Constraint, `task_id` (`CASCADE`) |
 
@@ -116,15 +124,15 @@ Anmeldungen stehen bewusst nicht in `club_event_attendee`: Dort hängen Stimmrec
 
 ### Backend
 
-- `TaskWorkflow` (neu, aus `MaintenanceTaskService` herausgelöst): Statuswechsel, Checkliste, Notizen, Verlauf, Dokumente und Duplizieren. Rechte und Trophäen gibt der Aufrufer vor.
+- `TaskWorkflow` (neu, aus `MaintenanceTaskService` herausgelöst): Statuswechsel, Checkliste, Notizen, Verlauf, Dokumente und Duplizieren. Rechte prüft der Aufrufer; Trophäen gibt es nur für Aufgaben an Geräten.
 - `MaintenanceTaskService` behält Flugzeug, Werkstatt, Mangel, Material und Abnahme.
-- `EventTaskService` ergänzt Zuständige, Bereich und die Rechte der Organisatoren. Er braucht das Modul `MAINTENANCE` nicht, nur `EVENTS`.
+- `EventTaskService` ergänzt Zuständige und die Rechte der Organisatoren. Er braucht das Modul `MAINTENANCE` nicht, nur `EVENTS`.
 - Die Vorlagen nutzen dieselbe Entität; jede Seite liest nur ihren `scope`.
 
 ### Oberfläche
 
 - `components/board/kanban.vue` (neu, aus `pages/maintenance/[id].vue`): Spalten, Karten, Drag & Drop. Filter und zusätzliche Angaben der Karte kommen von der Seite.
-- `task-detail.vue` und `task-form.vue` bekommen den API-Pfad und die verfügbaren Funktionen (Grad, Mangel, Material, Abnahme, Zuständige, Bereich) als Eigenschaften.
+- `task-detail.vue` und `task-form.vue` bekommen den API-Pfad und die verfügbaren Funktionen (Grad, Mangel, Material, Abnahme, Zuständige) als Eigenschaften.
 - `document-links.vue` wird unverändert genutzt.
 
 ### Trennung der Aufgaben
@@ -133,7 +141,7 @@ Anmeldungen stehen bewusst nicht in `club_event_attendee`: Dort hängen Stimmrec
 
 - Die Wartung liefert für Event-Aufgaben `404`, bei allen Lese- und Schreibwegen.
 - `/events/{eventId}/tasks/{id}` liefert `404` für Wartungsaufgaben und für Aufgaben einer anderen Veranstaltung.
-- Dasselbe gilt für Vorlagen. Der Import in ein Flugzeug nimmt keine Event-Vorlage an.
+- Dasselbe gilt für Vorlagen, Aufgabenbereiche und Voraussetzungen. Der Import in ein Flugzeug nimmt keine Event-Vorlage an.
 - Die Wartungsstatistik schließt Event-Aufgaben aus.
 
 ## API
@@ -151,7 +159,8 @@ Alles unter `/events`, Modul `EVENTS`.
 | `POST`/`PUT`/`DELETE /events/{id}/registrations[/{registrationId}]` | hinzufügen, korrigieren, entfernen |
 | `/events/{id}/tasks/**` | wie `/maintenance/tasks/**`, ohne Material und Abnahme |
 | `POST /events/{id}/import-templates` | gewählte Vorlagen übernehmen |
-| `/events/task-templates/**`, `GET`/`PUT /events/types` | Vorlagen und Typen |
+| `GET /events/{id}/task-templates` | Vorlagen, die zum Typ passen |
+| `/events/task-templates/**`, `/events/task-categories/**`, `GET`/`PUT /events/types` | Vorlagen, Aufgabenbereiche und Typen |
 
 Ein neues Feld der Veranstaltung muss auch in `eventInput` (`useEvents.ts`), sonst geht es beim Speichern der Versammlungsangaben verloren.
 
@@ -161,12 +170,12 @@ Ein neues Feld der Veranstaltung muss auch in `eventInput` (`useEvents.ts`), son
 - `pages/events/[id]/index.vue`: zeigt je nach Art die heutige Ansicht oder Beschreibung, Antwort und Teilnehmer.
 - `pages/events/[id]/manage.vue`: für Versammlungen unverändert; für Aktivitäten Details, Organisatoren und Teilnehmer. Die Middleware `event-admin` lässt künftig auch Organisatoren dieser Aktivität zu.
 - `pages/events/[id]/board.vue` (neu): das Board, geöffnete Aufgabe unter `?task=`.
-- `pages/events/templates.vue` (neu): Vorlagen für Veranstaltungs-Admins.
+- `pages/events/templates.vue` (neu): Vorlagen und Aufgabenbereiche für Veranstaltungs-Admins.
 - Einstellungen, Tab „Veranstaltungen“: Typen und Löschfrist für Aktivitäten.
 
 ## Phasen
 
-Jede Phase ist für sich lauffähig. Zu jeder gehören Übersetzungen, Hilfe in beiden Sprachen mit neuen Bildern, README und `CLAUDE.md`.
+Jede Phase ist für sich lauffähig. Zu jeder gehören Übersetzungen, Hilfe in beiden Sprachen mit neuen Bildern und `CLAUDE.md`. Das README beschreibt nur Start und Einrichtung und bleibt unverändert.
 
 ### Phase 1: Board herauslösen
 
@@ -192,7 +201,7 @@ Jede Phase ist für sich lauffähig. Zu jeder gehören Übersetzungen, Hilfe in 
 
 ### Phase 5: Vorlagen und Abnahme
 
-- Vorlagen mit Typ und Bereich, Import, Gesamttest mit zwei Geräten: anlegen, Organisator benennen, einladen, zusagen, Aufgabe zuweisen und erledigen, absagen.
+- Vorlagen mit Typ, Bereich und Reihenfolge, Import, Gesamttest mit zwei Geräten: anlegen, Organisator benennen, einladen, zusagen, Aufgabe zuweisen und erledigen, absagen.
 - **Fertig, wenn** der Gesamttest läuft. Danach folgt der Probelauf im Verein.
 
 ## Tests
@@ -208,4 +217,27 @@ Externe Gäste und öffentliche Seiten, Warteliste, E-Mails, Kosten und Zahlunge
 
 ## Änderungen am Plan
 
-Noch keine.
+### 2026-12-28: Abgleich mit dem Code vor Phase 1
+
+Seit dem Plan sind in der Wartung und bei den Benachrichtigungen Funktionen dazugekommen:
+
+- **Aufgabenbereiche** (`V4.30`): ersetzen das geplante Freitextfeld `area`. Eigene Liste je `scope`.
+- **Reihenfolge der Aufgaben und Vorlagen** (`V4.52`, `V4.54`): „wie in der Wartung“ schließt sie jetzt ein.
+- **WhatsApp** (`V4.58`): nahm Veranstaltungen bisher aus. Die Nachrichten der Aktivitäten richten sich an einzelne Personen und gehen mit.
+- **Logbuch bei gelöschten Aufgaben** (`V4.33`): nur für Geräte.
+- **Rollen auf der Startseite:** Organisator ist keine Rolle im Verein und wird dort nicht genannt.
+- **README** enthält keine Bedienung mehr, das übernimmt die Hilfe. „Erste Schritte“ wird mit angepasst.
+- **Migrationen** beginnen bei `V4.61` statt `V4.30`.
+- Ergänzt: Alle Mitglieder sehen, wer eine Aktivität organisiert, damit sie wissen, wen sie fragen können.
+
+### 2026-12-28: Abweichungen und Festlegungen bei der Umsetzung
+
+- **Organisatoren:** Zur Wahl steht nur, wer sich schon einmal angemeldet hat. Sonst könnte ein Konto benannt werden, das noch niemandem nachweislich gehört. Wer wegfällt, verliert auch seine Aufgaben auf dem Board.
+- **Teilnehmerliste:** `GET /events/{id}/registrations` antwortet ohne Recht auf die Namen mit `403`, die Anzahl steht in der Aktivität.
+- **Hinzufügen** geht nur als Zusage. Danach lässt sich die Antwort ändern.
+- **Einladen nach Status:** Organisatoren sehen dafür die Namen der Mitgliedsstatus, aber nicht, wer welchen hat.
+- **Höchstzahl:** Sie darf unter die Zahl der Zusagen gesenkt werden. Bestehende Zusagen bleiben, neue sind gesperrt.
+- **Typ löschen:** Vorlagen, die nur für diesen Typ galten, passen danach zu jeder Aktivität.
+- **Formular:** Beim Anlegen muss die Art gewählt werden, es ist keine vorausgewählt.
+- **Einstellungen:** Die Typen haben einen eigenen Bereich mit eigenem Speichern-Knopf, die Löschfrist steht bei „Datenschutz“.
+- **Oberfläche:** Auch die Liste der Vorlagen ist herausgelöst (`components/maintenance/template-list.vue`).

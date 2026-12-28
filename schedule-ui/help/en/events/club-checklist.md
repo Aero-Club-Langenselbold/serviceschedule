@@ -2,7 +2,7 @@
 title: Checklist for clubs
 summary: What your club should settle before holding meetings and votes with the application.
 section: events
-order: 4
+order: 8
 audience: events
 modules: EVENTS
 ---

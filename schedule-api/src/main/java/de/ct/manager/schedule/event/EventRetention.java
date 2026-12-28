@@ -11,6 +11,8 @@ import de.ct.manager.schedule.util.ClubClock;
  * How long events are kept. The time counts from the end; for events that never took place from their date or the last
  * change, whatever is later, so a planned one does not disappear before. A running event is kept until somebody ends it and
  * an ended one until its final minutes were saved or waived: decisions are never lost without anybody having decided so.
+ * Activities have a time of their own and are never started or ended, so for them it counts from the last day or the last
+ * change (also of the board) and they need no minutes.
  */
 @Component
 class EventRetention {
@@ -26,10 +28,11 @@ class EventRetention {
 
     /** The last day the event is kept; {@code null}: it is not deleted by itself. */
     LocalDate lastDay(ClubEvent event, ClubEventSetting setting) {
-        if (setting.getRetentionDays() == null || event.getStatus() == EventStatus.RUNNING) {
+        Integer days = event.isActivity() ? setting.getActivityRetentionDays() : setting.getRetentionDays();
+        if (days == null || event.getStatus() == EventStatus.RUNNING) {
             return null;
         }
-        return from(event).plusDays(setting.getRetentionDays());
+        return from(event).plusDays(days);
     }
 
     private LocalDate from(ClubEvent event) {

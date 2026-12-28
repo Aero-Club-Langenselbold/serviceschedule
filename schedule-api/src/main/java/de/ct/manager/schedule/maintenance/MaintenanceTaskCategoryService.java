@@ -20,8 +20,8 @@ import de.ct.manager.schedule.user.UserDetailsImpl;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Categories of maintenance tasks. Every member reads them (filter of the board), maintenance administrators keep the
- * list: names are unique ignoring case ({@code 409}), deleting one only removes it from tasks and templates.
+ * Categories of tasks, one list for the equipment and one for the events ({@link BoardScope}; a category of the other list is
+ * unknown). Every member reads them (filter of the board), the administrators of the area keep the list: names are unique ignoring case ({@code 409}), deleting one only removes it from tasks and templates.
  */
 @Service
 @Slf4j
@@ -34,44 +34,45 @@ public class MaintenanceTaskCategoryService {
     }
 
     @Transactional(readOnly = true)
-    public List<TaskCategoryResponse> getCategories() {
+    public List<TaskCategoryResponse> getCategories(BoardScope scope) {
         Map<String, Long> tasks = totals(categoryRepository.countTasks());
         Map<String, Long> templates = totals(categoryRepository.countTemplates());
-        return categoryRepository.findAllByOrderByPositionAscNameAsc().stream()
+        return categoryRepository.findAllByScopeOrderByPositionAscNameAsc(scope).stream()
                 .map(category -> new TaskCategoryResponse(category.getId(), category.getName(), category.getColor(), category.getPosition(),
                         tasks.getOrDefault(category.getId(), 0L), templates.getOrDefault(category.getId(), 0L)))
                 .toList();
     }
 
     @Transactional
-    public List<TaskCategoryResponse> create(String name, TaskCategoryColor color, UserDetailsImpl currentUser) {
-        List<MaintenanceTaskCategory> all = categoryRepository.findAllByOrderByPositionAscNameAsc();
+    public List<TaskCategoryResponse> create(BoardScope scope, String name, TaskCategoryColor color, UserDetailsImpl currentUser) {
+        List<MaintenanceTaskCategory> all = categoryRepository.findAllByScopeOrderByPositionAscNameAsc(scope);
         MaintenanceTaskCategory category = new MaintenanceTaskCategory();
+        category.setScope(scope);
         category.setName(requireUniqueName(all, name, null));
         category.setColor(color != null ? color : leastUsedColor(all));
         category.setPosition(all.stream().mapToInt(MaintenanceTaskCategory::getPosition).max().orElse(-1) + 1);
         categoryRepository.save(category);
         log.info("User {} created task category {}", currentUser.getUsername(), category.getName());
-        return getCategories();
+        return getCategories(scope);
     }
 
     @Transactional
     /** Name and colour; colour null keeps it. */
-    public List<TaskCategoryResponse> update(String id, String name, TaskCategoryColor color, UserDetailsImpl currentUser) {
-        MaintenanceTaskCategory category = find(id);
-        category.setName(requireUniqueName(categoryRepository.findAllByOrderByPositionAscNameAsc(), name, id));
+    public List<TaskCategoryResponse> update(BoardScope scope, String id, String name, TaskCategoryColor color, UserDetailsImpl currentUser) {
+        MaintenanceTaskCategory category = find(scope, id);
+        category.setName(requireUniqueName(categoryRepository.findAllByScopeOrderByPositionAscNameAsc(scope), name, id));
         if (color != null) {
             category.setColor(color);
         }
         categoryRepository.saveAndFlush(category);
         log.info("User {} changed task category {}", currentUser.getUsername(), category.getName());
-        return getCategories();
+        return getCategories(scope);
     }
 
     /** ids has to name every category exactly once. */
     @Transactional
-    public List<TaskCategoryResponse> reorder(List<String> ids, UserDetailsImpl currentUser) {
-        Map<String, MaintenanceTaskCategory> all = categoryRepository.findAllByOrderByPositionAscNameAsc().stream()
+    public List<TaskCategoryResponse> reorder(BoardScope scope, List<String> ids, UserDetailsImpl currentUser) {
+        Map<String, MaintenanceTaskCategory> all = categoryRepository.findAllByScopeOrderByPositionAscNameAsc(scope).stream()
                 .collect(Collectors.toMap(MaintenanceTaskCategory::getId, Function.identity()));
         if (ids.size() != all.size() || !new HashSet<>(ids).equals(all.keySet())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The order has to contain every category exactly once");
@@ -81,36 +82,36 @@ public class MaintenanceTaskCategoryService {
         }
         categoryRepository.saveAllAndFlush(all.values());
         log.info("User {} reordered the task categories", currentUser.getUsername());
-        return getCategories();
+        return getCategories(scope);
     }
 
     /** Tasks and templates of the category keep everything else and are without category afterwards. */
     @Transactional
-    public List<TaskCategoryResponse> delete(String id, UserDetailsImpl currentUser) {
-        MaintenanceTaskCategory category = find(id);
+    public List<TaskCategoryResponse> delete(BoardScope scope, String id, UserDetailsImpl currentUser) {
+        MaintenanceTaskCategory category = find(scope, id);
         categoryRepository.unlinkTasks(category);
         categoryRepository.unlinkTemplates(category);
         categoryRepository.delete(categoryRepository.findById(id).orElseThrow());
         categoryRepository.flush();
         log.info("User {} deleted task category {}", currentUser.getUsername(), category.getName());
-        return getCategories();
+        return getCategories(scope);
     }
 
     /** The category a task or template names: null or blank = none, an unknown one (also of another club) {@code 400}. */
-    public MaintenanceTaskCategory resolve(String id) {
+    public MaintenanceTaskCategory resolve(BoardScope scope, String id) {
         if (id == null || id.isBlank()) {
             return null;
         }
-        return categoryRepository.findById(id)
+        return categoryRepository.findByIdAndScope(id, scope)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown task category"));
     }
 
-    static TaskCategoryRef ref(MaintenanceTaskCategory category) {
+    public static TaskCategoryRef ref(MaintenanceTaskCategory category) {
         return category == null ? null : new TaskCategoryRef(category.getId(), category.getName(), category.getColor());
     }
 
-    private MaintenanceTaskCategory find(String id) {
-        return categoryRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Task category"));
+    private MaintenanceTaskCategory find(BoardScope scope, String id) {
+        return categoryRepository.findByIdAndScope(id, scope).orElseThrow(() -> MaintenanceAccess.notFound("Task category"));
     }
 
     private static String requireUniqueName(List<MaintenanceTaskCategory> all, String name, String ownId) {

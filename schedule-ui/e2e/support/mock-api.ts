@@ -146,7 +146,11 @@ function createState() {
         description: null, joinMode: 'LIST', joinCode: 'EFGH6789', quorumType: null, quorumValue: null, chairperson: null, minuteTaker: null, convocation: null, dulyConvened: false,
         agendaAnnounced: false, proceedings: null, startedAt: null, endedAt: null },
     ] as any[],
-    eventSettings: { votingStatuses: [], waitingMonths: 0, youthAge: null, youthVote: 'JOINT', retentionDays: 90, privacyUrl: null } as any,
+    eventSettings: { votingStatuses: [], waitingMonths: 0, youthAge: null, youthVote: 'JOINT', retentionDays: 90, activityRetentionDays: null, privacyUrl: null } as any,
+    // activities: types, and the board every activity shares areas and templates with
+    eventTypes: [{ id: 'et1', name: 'Fliegerlager' }, { id: 'et2', name: 'Fly-In' }, { id: 'et3', name: 'Fest' }] as { id: string, name: string }[],
+    eventTaskCategories: [] as any[],
+    eventTemplates: [] as any[],
     plans: [openPlan, publishedPlan, emptyPlan] as any[],
     availabilities: [] as any[],
     // Vereinsflieger sign in: the backend uses it as soon as an API key is set
@@ -415,6 +419,138 @@ export class MockApi {
       answer.token = withClub(answer.token.split('.')[0], this.state.currentClub)
     }
     return route.fulfill({ status: answer === null ? 204 : 200, headers, json: answer === null ? undefined : answer })
+  }
+
+  private organizes(event: any) {
+    return event.organizers.some((person: any) => `${person.id.slice(2)}@example.org` === this.caller)
+  }
+
+  private activitySummary(event: any) {
+    const { id, kind, name, startsAt, endsAt, location, status } = event
+    const own = this.ownRegistration(event)
+    return { id, kind, name, startsAt, endsAt, location, status, type: this.state.eventTypes.find(type => type.id === event.typeId) ?? null, cancelled: !!event.cancelledAt, ownStatus: own?.status ?? null, organizes: this.organizes(event) }
+  }
+
+  private ownRegistration(event: any) {
+    const member = this.state.participants.find(person => person.email === this.caller)
+    return event.registrations.find((registration: any) => registration.participantId === member?.id)
+  }
+
+  /** An activity: answers of the members, organizers and the board with its tasks. */
+  private activity(event: any, method: string, [action, id, step]: string[], query: URLSearchParams, body: any, manages: boolean): any {
+    const s = this.state
+    const now = () => new Date().toISOString()
+    const runs = manages || this.organizes(event)
+    const taking = (without?: any) => event.registrations.filter((other: any) => other !== without && other.status === 'ACCEPTED').reduce((sum: number, other: any) => sum + 1 + other.companions, 0)
+    const count = (status: string) => event.registrations.filter((registration: any) => registration.status === status).length
+    const detail = () => {
+      const own = this.ownRegistration(event)
+      const { id, kind, name, startsAt, endsAt, location, status } = event
+      return { id, kind, name, startsAt, endsAt, location, status, joinFromList: false, participation: null, management: null, activity: {
+        type: this.activitySummary(event).type, description: event.description, cancelledAt: event.cancelledAt, organizers: event.organizers, selfRegistration: event.selfRegistration, registrationUntil: event.registrationUntil,
+        maxParticipants: event.maxParticipants, accepted: count('ACCEPTED'), maybe: count('MAYBE'), companions: taking() - count('ACCEPTED'), registrationOpen: !event.cancelledAt && status !== 'ENDED',
+        namesVisible: runs || own?.status === 'ACCEPTED', own: own ? { status: own.status, companions: own.companions, invited: own.invited } : null,
+        management: runs ? { version: event.version, deletionDate: null, memberStatuses: s.memberStatuses.map(status => status.name) } : null } }
+    }
+    const set = (registration: any) => {
+      if (registration.status !== 'ACCEPTED' || !event.maxParticipants || taking(registration) + 1 + registration.companions <= event.maxParticipants) return true
+      return false
+    }
+    if (!action && method === 'GET') return detail()
+    if (action === 'registrations' && id === 'me') {
+      const own = this.ownRegistration(event)
+      if (event.cancelledAt) return new HttpError(409)
+      if (method === 'DELETE') {
+        event.registrations = event.registrations.filter((other: any) => other !== own)
+        return detail()
+      }
+      if (!own && !event.selfRegistration) return new HttpError(403)
+      const member = s.participants.find(person => person.email === this.caller)!
+      const changed = { id: own?.id ?? `reg${event.registrations.length + 1}`, participantId: member.id, name: `${member.lastname}, ${member.firstname}`, invited: !!own?.invited, reachable: true, ...body, answeredAt: now() }
+      if (!set(changed) && !(own && taking(own) + 1 + changed.companions <= event.maxParticipants)) return new HttpError(409)
+      event.registrations = [...event.registrations.filter((other: any) => other !== own), changed]
+      return detail()
+    }
+    const names = () => event.registrations.filter((registration: any) => runs || registration.status === 'ACCEPTED')
+      .map(({ participantId: _, ...registration }: any) => runs ? registration : { ...registration, invited: null, answeredAt: null, reachable: null })
+    if (action === 'registrations' && method === 'GET') return detail().activity.namesVisible ? names() : new HttpError(403)
+    if (!runs) return new HttpError(403)
+    const add = (participantId: string, values: any) => {
+      const member = s.participants.find(person => person.id === participantId)!
+      event.registrations.push({ id: `reg${event.registrations.length + 1}`, participantId, name: `${member.lastname}, ${member.firstname}`, companions: 0, invited: false, answeredAt: null, reachable: participantId !== 'p4', ...values })
+    }
+    const registered = (participantId: string) => event.registrations.some((registration: any) => registration.participantId === participantId)
+    if (action === 'invitations') {
+      const invited = s.participants.filter(person => !registered(person.id) && (body.everybody || body.participantIds?.includes(person.id) || body.memberStatuses?.includes(person.memberStatus)))
+      invited.forEach(person => add(person.id, { status: 'INVITED', invited: true }))
+      return { invited: invited.length, unreachable: invited.filter(person => person.id === 'p4').length }
+    }
+    if (action === 'registrations') {
+      if (method === 'POST') add(body.participantId, { status: 'ACCEPTED', companions: body.companions ?? 0, answeredAt: now() })
+      if (method === 'PUT') Object.assign(event.registrations.find((registration: any) => registration.id === id), body, { answeredAt: now() })
+      if (method === 'DELETE') event.registrations = event.registrations.filter((registration: any) => registration.id !== id)
+      return names()
+    }
+    if (action === 'members') {
+      const search = (query.get('search') ?? '').toLowerCase()
+      return s.participants.filter(person => person.fullname.toLowerCase().includes(search))
+        .map(person => ({ id: person.id, name: `${person.lastname}, ${person.firstname}`, memberStatus: manages ? person.memberStatus : null, present: registered(person.id) }))
+    }
+    const accounts = [{ id: 'u-ben', name: 'Becker, Ben' }, { id: 'u-user', name: 'User, Uta' }]
+    if (action === 'organizer-candidates') return manages ? accounts : new HttpError(403)
+    if (action === 'organizers') {
+      if (!manages) return new HttpError(403)
+      event.organizers = accounts.filter(person => body.userIds.includes(person.id))
+      return detail()
+    }
+    if (action === 'cancel') {
+      event.cancelledAt = now()
+      return detail()
+    }
+    if (action === 'task-templates') return s.eventTemplates.filter(template => !template.types.length || template.types.some((type: any) => type.id === event.typeId))
+    if (action === 'import-templates') {
+      for (const templateId of body.templateIds) {
+        const template = s.eventTemplates.find(candidate => candidate.id === templateId)
+        this.activity(event, 'POST', ['tasks'], query, { title: template.title, description: template.description, checklist: template.checklist, taskCategoryId: template.taskCategory?.id, assigneeIds: [] }, manages)
+        Object.assign(event.tasks.at(-1), { templateId, fromTemplate: true })
+      }
+      return { created: body.templateIds.length }
+    }
+    if (action === 'tasks') {
+      const actor = { id: `u-${this.caller.split('@')[0]}`, name: accounts.find(person => `${person.id.slice(2)}@example.org` === this.caller)?.name ?? this.caller }
+      const summary = ({ checklist, notes, history: _, ...task }: any) => ({ ...task, checklistTotal: checklist.length, checklistDone: checklist.filter((item: any) => item.done).length, noteCount: notes.length })
+      if (method === 'GET' && !id) return event.tasks.map(summary)
+      const fields = () => ({ title: body.title, description: body.description ?? null, durationMinutes: body.durationMinutes ?? null, deadline: body.deadline ?? null, documents: body.documents ?? [],
+        taskCategory: s.eventTaskCategories.find(category => category.id === body.taskCategoryId) ?? null, assignees: event.organizers.filter((person: any) => body.assigneeIds?.includes(person.id)),
+        prerequisites: event.tasks.filter((other: any) => body.prerequisiteIds?.includes(other.id)).map(({ id, title, status }: any) => ({ id, title, status })),
+        checklist: (body.checklist ?? []).map((text: string, position: number) => ({ id: `step${position}`, text, done: false })) })
+      if (method === 'POST' && !id) {
+        event.tasks.push({ id: `et-task${event.tasks.length + 1}`, aircraftId: null, aircraftLabel: null, workshopId: null, templateId: null, level: null, status: 'OPEN', fromTemplate: false, defect: null, doneBy: null, doneAt: null,
+          signedBy: null, signedAt: null, templateDocuments: [], materials: [], notes: [], history: [{ id: 'h1', action: 'CREATED', actor, createdAt: now() }], ...fields() })
+        return event.tasks.at(-1)
+      }
+      const task = event.tasks.find((candidate: any) => candidate.id === id)
+      if (!task) return new HttpError(404)
+      if (method === 'DELETE') {
+        event.tasks.splice(event.tasks.indexOf(task), 1)
+        return null
+      }
+      const status = step === 'status' ? body.status : ({ start: 'IN_PROGRESS', reset: 'OPEN', finish: 'DONE', reopen: 'IN_PROGRESS' } as Record<string, string>)[step!]
+      if (status) {
+        Object.assign(task, { status, doneBy: status === 'DONE' ? actor : null, doneAt: status === 'DONE' ? now() : null })
+        if (status === 'DONE') for (const item of task.checklist) item.done = true
+      }
+      else if (method === 'PUT') Object.assign(task, fields())
+      return task
+    }
+    if (method === 'DELETE') {
+      if (!manages) return new HttpError(403)
+      s.events.splice(s.events.indexOf(event), 1)
+      return null
+    }
+    if (body.version !== event.version) return new HttpError(409)
+    Object.assign(event, body, { version: event.version + 1 })
+    return detail()
   }
 
   /** The motions of an event; a file is a text kept as it was sent, under `file.data`. */
@@ -754,6 +890,12 @@ export class MockApi {
     // events: rules as in the backend, members see every one, but no management data
     if (path.startsWith('/events')) {
       const manages = (ROLES[this.caller] ?? []).includes('ROLE_ADMIN')
+      if (path === '/events/types') {
+        if (method === 'PUT') s.eventTypes = body.types.map((type: any, index: number) => ({ id: type.id ?? `et-new${index}`, name: type.name }))
+        return s.eventTypes
+      }
+      if (key === 'GET /events/task-categories') return s.eventTaskCategories
+      if (key === 'GET /events/task-templates') return s.eventTemplates
       if (path === '/events/settings') {
         if (!manages) return new HttpError(403)
         if (method === 'PUT') s.eventSettings = { ...body }
@@ -767,8 +909,8 @@ export class MockApi {
       const now = () => new Date().toISOString()
       const isHere = (attendee: any) => !attendee.leftAt
       const answer = ({ id, name, startsAt, endsAt, location, status, attendees = [], youthRepresentative, polls: _, ...management }: any, detail = true) => ({
-        id, name, startsAt, endsAt, location, status,
-        ...(detail && { joinFromList: management.joinMode === 'LIST', participation: attendees.filter((attendee: any) => attendee.name === this.caller).map((attendee: any) => ({
+        id, kind: 'MEETING', type: null, cancelled: false, ownStatus: null, organizes: false, name, startsAt, endsAt, location, status,
+        ...(detail && { activity: null, joinFromList: management.joinMode === 'LIST', participation: attendees.filter((attendee: any) => attendee.name === this.caller).map((attendee: any) => ({
           joinedAt: attendee.joinedAt, leftAt: attendee.leftAt, description: management.description, present: attendees.filter(isHere).length, votingReason: attendee.votingReason,
           eligibleFrom: null, youthVote: 'JOINT', youthRepresentative: youthRepresentative?.name ?? null, representsYouth: false }))[0] ?? null }),
         ...(detail && { management: manages ? { votes: 2, quorum: management.quorumType ? 1 : null,
@@ -776,7 +918,7 @@ export class MockApi {
           noVotingStatus: !s.eventSettings.votingStatuses.length, noPrivacyUrl: !s.eventSettings.privacyUrl } : null }),
       })
       const visible = s.events
-      if (key === 'GET /events') return visible.map(event => answer(event, false)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      if (key === 'GET /events') return visible.map(event => event.kind === 'ACTIVITY' ? this.activitySummary(event) : answer(event, false)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       const join = (event: any) => {
         if (event.status !== 'RUNNING') return new HttpError(409)
         event.attendees ??= []
@@ -789,7 +931,13 @@ export class MockApi {
         const found = s.events.find(event => event.joinCode === body.code.replace(/[\s-]/g, '').toUpperCase())
         return found ? join(found) : new HttpError(404)
       }
+      const activity = s.events.find(candidate => candidate.kind === 'ACTIVITY' && candidate.id === path.split('/')[2])
+      if (activity) return this.activity(activity, method, path.split('/').slice(3), query, body, manages)
       if (method !== 'GET' && !manages && !/\/(join|leave|vote)$/.test(path)) return new HttpError(403)
+      if (key === 'POST /events' && body.kind === 'ACTIVITY') {
+        s.events.push({ ...body, id: `ev${s.events.length + 1}`, version: 0, status: 'PLANNED', cancelledAt: null, organizers: [], registrations: [], tasks: [] })
+        return this.activity(s.events.at(-1), 'GET', [], query, null, manages)
+      }
       if (key === 'POST /events') {
         s.events.push({ ...body, joinCode: 'NEWC2345', id: `ev${s.events.length + 1}`, version: 0, status: 'PLANNED', startedAt: null, endedAt: null })
         return answer(s.events.at(-1))

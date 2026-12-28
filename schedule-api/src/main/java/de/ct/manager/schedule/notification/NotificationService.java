@@ -23,6 +23,7 @@ import de.ct.manager.schedule.event.ClubEventPoll;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess;
 import de.ct.manager.schedule.maintenance.MaintenanceAccess.Names;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
+import de.ct.manager.schedule.maintenance.MaintenanceTask;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
 import de.ct.manager.schedule.notification.NotificationDtos.ChecklistRef;
 import de.ct.manager.schedule.notification.NotificationDtos.DefectSummary;
@@ -30,6 +31,7 @@ import de.ct.manager.schedule.notification.NotificationDtos.EventRef;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.NotificationsResponse;
 import de.ct.manager.schedule.notification.NotificationDtos.RequestRef;
+import de.ct.manager.schedule.notification.NotificationDtos.TaskRef;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.plugins.whatsapp.WhatsAppNotifier;
 import de.ct.manager.schedule.request.Request;
@@ -67,7 +69,7 @@ public class NotificationService {
     }
 
     /**
-     * Every notification is stored here: shown in the header and, except the ones about events, sent by WhatsApp. They all are of
+     * Every notification is stored here: shown in the header and, except the ones about meetings, sent by WhatsApp. They all are of
      * the same kind and club.
      */
     private void send(List<UserNotification> notifications) {
@@ -237,9 +239,13 @@ public class NotificationService {
     /** {@code voters}: the e-mail addresses of the participants who can vote with their device. */
     @Transactional
     public void pollOpened(ClubEventPoll poll, Collection<String> voters, User actor) {
-        Set<String> addresses = voters.stream().map(address -> address.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
-        notifyAboutEvent(userRepository.findSignedInMembers().stream().filter(user -> addresses.contains(user.getUsername().toLowerCase(Locale.ROOT))).toList(),
-                NotificationType.EVENT_POLL_OPENED, poll.getEvent(), poll, actor);
+        notifyAboutEvent(signedIn(voters), NotificationType.EVENT_POLL_OPENED, poll.getEvent(), poll, actor);
+    }
+
+    /** The accounts of these e-mail addresses (ignoring case) that signed in before. */
+    private List<User> signedIn(Collection<String> emails) {
+        Set<String> addresses = emails.stream().filter(Objects::nonNull).map(address -> address.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        return userRepository.findSignedInMembers().stream().filter(user -> addresses.contains(user.getUsername().toLowerCase(Locale.ROOT))).toList();
     }
 
     /** Nobody can vote any more. Deliberately not done when somebody votes: it would tell when they did. */
@@ -259,6 +265,57 @@ public class NotificationService {
     @Transactional
     public void eventReminderDone(ClubEvent event) {
         notificationRepository.deleteUnreadByEvent(event, REMINDERS);
+    }
+
+    // --- activities
+
+    /** {@code emails}: of the members invited or entered. */
+    @Transactional
+    public void eventInvited(ClubEvent event, Collection<String> emails, User actor) {
+        notifyAboutEvent(signedIn(emails), NotificationType.EVENT_INVITED, event, null, actor);
+    }
+
+    @Transactional
+    public void eventInvitationWithdrawn(ClubEvent event, String email) {
+        signedIn(Arrays.asList(email)).forEach(user -> notificationRepository.deleteUnreadByEventAndUser(event, user, Set.of(NotificationType.EVENT_INVITED)));
+    }
+
+    @Transactional
+    public void eventOrganizerAdded(ClubEvent event, User organizer, User actor) {
+        notifyAboutEvent(List.of(organizer), NotificationType.EVENT_ORGANIZER_ADDED, event, null, actor);
+    }
+
+    /** Together with the tasks that were assigned to them there. */
+    @Transactional
+    public void eventOrganizerRemoved(ClubEvent event, User organizer) {
+        notificationRepository.deleteUnreadByEventAndUser(event, organizer, Set.of(NotificationType.EVENT_ORGANIZER_ADDED, NotificationType.EVENT_TASK_ASSIGNED));
+    }
+
+    /** Replaces unread invitations: nobody can answer them any more. */
+    @Transactional
+    public void eventCancelled(ClubEvent event, Collection<String> emails, User actor) {
+        notificationRepository.deleteUnreadByEvent(event, Set.of(NotificationType.EVENT_INVITED));
+        notifyAboutEvent(signedIn(emails), NotificationType.EVENT_CANCELLED, event, null, actor);
+    }
+
+    @Transactional
+    public void eventTaskAssigned(MaintenanceTask task, User assignee, User actor) {
+        if (actor != null && Objects.equals(actor.getId(), assignee.getId())) {
+            return;
+        }
+        UserNotification notification = new UserNotification();
+        notification.setUser(assignee);
+        notification.setType(NotificationType.EVENT_TASK_ASSIGNED);
+        notification.setTenantId(currentTenant.id());
+        notification.setEvent(task.getEvent());
+        notification.setTask(task);
+        notification.setActor(actor);
+        send(List.of(notification));
+    }
+
+    @Transactional
+    public void eventTaskUnassigned(MaintenanceTask task, User assignee) {
+        notificationRepository.deleteUnreadByTaskAndUser(task, assignee);
     }
 
     private void notifyAboutEvent(List<User> recipients, NotificationType type, ClubEvent event, ClubEventPoll poll, User actor) {
@@ -331,7 +388,8 @@ public class NotificationService {
                 notification.getRequestStatus() != null ? notification.getRequestStatus() : request.getStatus());
         ClubEvent event = notification.getEvent();
         EventRef eventRef = event == null ? null : new EventRef(event.getId(), event.getName(), event.getStartsAt(),
-                notification.getPoll() == null ? null : notification.getPoll().getQuestion());
+                notification.getPoll() == null ? null : notification.getPoll().getQuestion(),
+                notification.getTask() == null ? null : new TaskRef(notification.getTask().getId(), notification.getTask().getTitle()));
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getCreatedAt(), notification.getReadAt() != null,
                 actor(notification, names), summary, checklistRef, requestRef, eventRef);
     }

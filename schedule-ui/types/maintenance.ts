@@ -217,12 +217,15 @@ type TaskTemplate = {
     title: string
     description: string | null
     documents: DocumentLink[]
+    /** The templates of activities (/events/task-templates) have neither level nor category nor aircraftTypes, but types. */
     level: SkillLevel
     durationMinutes: number | null
     /** The template applies to aircraft/equipment of this category … */
     category: EquipmentCategory
     /** … and of these types of it, empty means every type of the category. */
     aircraftTypes: string[]
+    /** Only of activities: the types it is for, empty means every type. */
+    types?: { id: string, name: string }[]
     checklist: string[]
     /** Optional category, the tasks created from the template take it over. */
     taskCategory: TaskCategoryRef | null
@@ -230,20 +233,21 @@ type TaskTemplate = {
     prerequisites: { id: string, title: string }[]
 }
 
-type TaskTemplateInput = Omit<TaskTemplate, 'id' | 'taskCategory' | 'prerequisites'> & { taskCategoryId: string | null, prerequisiteIds: string[] }
+type TaskTemplateInput = Omit<TaskTemplate, 'id' | 'taskCategory' | 'prerequisites' | 'types'> & { taskCategoryId: string | null, prerequisiteIds: string[] }
 
 /** Another task a task waits for. */
 type TaskRef = { id: string, title: string, status: TaskStatus }
 
+/** Tasks of activities (/events/<id>/tasks) have no aircraft, visit, level, defect and sign-off (null), but assignees. */
 type TaskSummary = {
     id: string
-    aircraftId: string
+    aircraftId: string | null
     /** Workshop visit whose board shows the task, null for the board without period. */
     workshopId: string | null
     templateId: string | null
     title: string
     description: string | null
-    level: SkillLevel
+    level: SkillLevel | null
     status: TaskStatus
     durationMinutes: number | null
     deadline: string | null
@@ -259,6 +263,8 @@ type TaskSummary = {
     taskCategory: TaskCategoryRef | null
     /** What has to be done first; the task is blocked while one of them is not DONE (isTaskBlocked). */
     prerequisites: TaskRef[]
+    /** Only on the boards of activities: organizers who take care of it. */
+    assignees?: Person[]
 }
 
 type ChecklistItem = {
@@ -285,13 +291,13 @@ type TaskHistoryEntry = {
 }
 
 type TaskDetail = Omit<TaskSummary, 'templateId' | 'checklistTotal' | 'checklistDone' | 'noteCount'> & {
-    aircraftLabel: string
+    aircraftLabel: string | null
     /** Documents of the template as they are now, changed there only. */
     templateDocuments: DocumentLink[]
     /** Documents of the task itself. */
     documents: DocumentLink[]
-    aircraftType: string
-    aircraftCategory: EquipmentCategory
+    aircraftType: string | null
+    aircraftCategory: EquipmentCategory | null
     checklist: ChecklistItem[]
     notes: TaskNote[]
     materials: MaterialUsage[]

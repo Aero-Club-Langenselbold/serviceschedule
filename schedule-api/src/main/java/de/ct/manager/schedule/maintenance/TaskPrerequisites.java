@@ -2,6 +2,7 @@ package de.ct.manager.schedule.maintenance;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -21,7 +22,7 @@ import de.ct.manager.schedule.maintenance.MaintenanceDtos.TaskRef;
  * (start, tick a step, finish, sign off). Reopening a prerequisite blocks the tasks after it again, whatever their status.
  */
 @Component
-class TaskPrerequisites {
+public class TaskPrerequisites {
 
     private final MaintenanceTaskPrerequisiteRepository repository;
     private final MaintenanceTaskRepository taskRepository;
@@ -35,9 +36,9 @@ class TaskPrerequisites {
         return repository.findAllByTask(task).stream().map(TaskPrerequisites::ref).toList();
     }
 
-    /** By the id of the task; tasks without prerequisites are missing. */
-    Map<String, List<TaskRef>> of(MaintenanceAircraft aircraft) {
-        return repository.findAllByAircraft(aircraft).stream()
+    /** By the id of the task; tasks without prerequisites are missing. Never call it with an empty list. */
+    Map<String, List<TaskRef>> of(Collection<MaintenanceTask> tasks) {
+        return repository.findAllByTasks(tasks).stream()
                 .collect(Collectors.groupingBy(link -> link.getTask().getId(), Collectors.mapping(TaskPrerequisites::ref, Collectors.toList())));
     }
 
@@ -49,7 +50,7 @@ class TaskPrerequisites {
     }
 
     /**
-     * Replaces the prerequisites of a saved task, null keeps them. Only other tasks of the same aircraft, and none that has to
+     * Replaces the prerequisites of a saved task, null keeps them. Only other tasks of the same aircraft or event, and none that has to
      * wait for the task itself (also over several tasks): {@code 400}, nobody could ever start either of them.
      */
     void replace(MaintenanceTask task, Set<String> requestedIds) {
@@ -61,10 +62,10 @@ class TaskPrerequisites {
         if (prerequisites.size() != ids.size()) {
             throw badRequest("Unknown prerequisite");
         }
-        if (prerequisites.stream().anyMatch(other -> !other.getAircraft().getId().equals(task.getAircraft().getId()))) {
-            throw badRequest("Prerequisite belongs to another aircraft");
+        if (prerequisites.stream().anyMatch(other -> !isOnSameBoard(other, task))) {
+            throw badRequest("Prerequisite belongs to another aircraft or event");
         }
-        List<MaintenanceTaskPrerequisite> links = repository.findAllByAircraft(task.getAircraft());
+        List<MaintenanceTaskPrerequisite> links = linksOfBoard(task);
         if (waitsFor(ids, task.getId(), before(links))) {
             throw badRequest("Prerequisites wait for the task itself");
         }
@@ -86,16 +87,25 @@ class TaskPrerequisites {
         }
     }
 
+    private static boolean isOnSameBoard(MaintenanceTask one, MaintenanceTask other) {
+        return one.getAircraft() != null ? other.getAircraft() != null && one.getAircraft().getId().equals(other.getAircraft().getId())
+                : other.getEvent() != null && one.getEvent().getId().equals(other.getEvent().getId());
+    }
+
+    private List<MaintenanceTaskPrerequisite> linksOfBoard(MaintenanceTask task) {
+        return task.getAircraft() != null ? repository.findAllByAircraft(task.getAircraft()) : repository.findAllByEvent(task.getEvent());
+    }
+
     /** One task after another one. */
     record Order(MaintenanceTask task, MaintenanceTask prerequisite) {
     }
 
-    /** Adds to the order of tasks of the aircraft; what is there already or would run in a circle with it is left out. */
-    void add(MaintenanceAircraft aircraft, List<Order> orders) {
+    /** Adds to the order of tasks of one aircraft or event; what is there already or would run in a circle with it is left out. */
+    void add(List<Order> orders) {
         if (orders.isEmpty()) {
             return;
         }
-        Map<String, List<String>> before = before(repository.findAllByAircraft(aircraft));
+        Map<String, List<String>> before = before(linksOfBoard(orders.getFirst().task()));
         for (Order order : orders) {
             String taskId = order.task().getId();
             String prerequisiteId = order.prerequisite().getId();

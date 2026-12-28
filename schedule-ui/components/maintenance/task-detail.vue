@@ -1,7 +1,7 @@
 <template>
-  <UModal v-model:open="open" :title="task?.title ?? ''" :description="task?.aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="task?.title ?? ''" :description="task?.aircraftLabel ?? undefined" :ui="{ content: 'sm:max-w-2xl' }">
     <template #actions>
-      <HelpButton topic="maintenance/board#work" dialog />
+      <HelpButton :topic="eventId ? 'events/board#work' : 'maintenance/board#work'" dialog />
     </template>
     <template #body>
       <div v-if="!task" class="flex justify-center py-8">
@@ -10,7 +10,7 @@
       <div v-else class="space-y-5">
         <div class="flex flex-wrap items-center gap-2">
           <UBadge :color="statusColor(task.status)" variant="subtle">{{ statusLabel(task.status) }}</UBadge>
-          <UBadge :color="levelColor(task.level)" variant="outline">{{ levelLabel(task.level) }}</UBadge>
+          <UBadge v-if="task.level" :color="levelColor(task.level)" variant="outline">{{ levelLabel(task.level) }}</UBadge>
           <MaintenanceTaskCategoryBadge v-if="task.taskCategory" :category="task.taskCategory" size="md" data-detail-category />
           <UBadge v-if="task.fromTemplate" color="neutral" variant="outline" icon="i-lucide-copy">{{ $t('maintenance.task.fromTemplate') }}</UBadge>
           <div v-if="canManage" class="ml-auto flex gap-1">
@@ -41,6 +41,11 @@
             <dd class="font-medium text-warning">{{ formatDay(task.deadline) }}</dd>
           </div>
         </dl>
+
+        <p v-if="eventId" class="flex items-start gap-1.5 text-sm text-default" data-detail-assignees>
+          <UIcon name="i-lucide-user" class="mt-0.5 size-4 shrink-0 text-muted" />
+          {{ task.assignees?.length ? $t('events.board.assignedTo', { names: task.assignees.map(personName).join(' · ') }) : $t('events.board.assignedToNobody') }}
+        </p>
 
         <section v-if="task.prerequisites.length" class="space-y-2" data-prerequisites>
           <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.task.prerequisites') }}</h3>
@@ -110,7 +115,7 @@
 
         <UAlert v-if="locked" color="success" variant="subtle" icon="i-lucide-shield-check" :title="$t('maintenance.task.signedBy', { name: personName(task.signedBy), date: formatWhen(task.signedAt) })" :description="$t('maintenance.task.locked')" />
 
-        <MaintenanceMaterialUsage v-if="uses('INVENTORY')" :materials="task.materials" :aircraft-type="task.aircraftType" :aircraft-category="task.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
+        <MaintenanceMaterialUsage v-if="!eventId && uses('INVENTORY')" :materials="task.materials" :aircraft-type="task.aircraftType" :aircraft-category="task.aircraftCategory" :locked="locked" :busy="busy" :send="send" />
 
         <section class="space-y-3">
           <h3 class="text-sm font-semibold text-highlighted">{{ $t('maintenance.task.notes') }}</h3>
@@ -165,7 +170,7 @@
           </template>
           <template v-else>
             <UButton color="neutral" variant="outline" :label="$t('maintenance.task.reopen')" :loading="busy" @click="act('reopen')" />
-            <UButton v-if="canManage" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.task.sign')" :loading="busy" :disabled="blocked" @click="act('sign')" />
+            <UButton v-if="canManage && !eventId" color="success" icon="i-lucide-shield-check" :label="$t('maintenance.task.sign')" :loading="busy" :disabled="blocked" @click="act('sign')" />
           </template>
         </div>
       </div>
@@ -176,18 +181,22 @@
 <script lang="ts" setup>
 import type { Person, TaskDetail } from '~/types/maintenance'
 
-const props = defineProps<{ taskId: string | null }>()
+/** With eventId a task of the board of this activity: without level, defect, material and sign-off, with assignees. */
+const props = defineProps<{ taskId: string | null, eventId?: string }>()
 const emit = defineEmits<{ changed: [], deleted: [], edit: [task: TaskDetail], duplicated: [task: TaskDetail] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
-const { canManageMaintenance: canManage } = storeToRefs(useUserStore())
+const { canManageMaintenance } = storeToRefs(useUserStore())
 const { uses } = useClubsStore()
 const { levelLabel, statusLabel, levelColor, statusColor, defectStatusLabel, defectStatusColor, formatDuration, formatDay, formatWhen } = useMaintenance()
 
 const task = ref<TaskDetail | null>(null)
+const api = computed(() => props.eventId ? `/events/${props.eventId}/tasks` : '/maintenance/tasks')
+// only organizers get to the board of an activity, and they may do everything there
+const canManage = computed(() => !!props.eventId || canManageMaintenance.value)
 const busy = ref(false)
 const noteDraft = ref('')
 
@@ -201,7 +210,7 @@ const load = async () => {
   if (!props.taskId) {
     return
   }
-  const { data, error } = await useAPI<TaskDetail>(`/maintenance/tasks/${props.taskId}`, { method: 'GET' })
+  const { data, error } = await useAPI<TaskDetail>(`${api.value}/${props.taskId}`, { method: 'GET' })
   if (error.value) {
     toast.add({ title: t('maintenance.loadError'), icon: 'i-lucide-bomb', color: 'error' })
     open.value = false
@@ -224,7 +233,7 @@ const send = async (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: obje
     return false
   }
   busy.value = true
-  const { data, error } = await useAPI<TaskDetail>(`/maintenance/tasks/${task.value.id}${path}`, { method, body })
+  const { data, error } = await useAPI<TaskDetail>(`${api.value}/${task.value.id}${path}`, { method, body })
   busy.value = false
 
   if (error.value) {
@@ -262,7 +271,7 @@ const duplicate = async () => {
     return
   }
   duplicating.value = true
-  const { data, error } = await useAPI<TaskDetail>(`/maintenance/tasks/${task.value.id}/duplicate`,
+  const { data, error } = await useAPI<TaskDetail>(`${api.value}/${task.value.id}/duplicate`,
     { method: 'POST', body: { name: t('common.copyName', { name: task.value.title }).slice(0, 255) } })
   duplicating.value = false
   if (error.value || !data.value) {
@@ -277,7 +286,7 @@ const remove = async () => {
   if (!task.value) {
     return
   }
-  const { error } = await useAPI(`/maintenance/tasks/${task.value.id}`, { method: 'DELETE' })
+  const { error } = await useAPI(`${api.value}/${task.value.id}`, { method: 'DELETE' })
   if (error.value) {
     toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })
     return

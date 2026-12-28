@@ -3,6 +3,8 @@ package de.ct.manager.schedule.event;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.DynamicUpdate;
@@ -12,12 +14,15 @@ import org.hibernate.annotations.OptimisticLock;
 
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
+import de.ct.manager.schedule.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -43,10 +48,16 @@ public class ClubEvent extends AbstractTenantEntity {
     public static final int CONVOCATION_LENGTH = 500;
     public static final int PROCEEDINGS_LENGTH = 10000;
 
+    /** Never changes. */
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'MEETING'")
+    @Column(length = 10, nullable = false, updatable = false)
+    private EventKind kind = EventKind.MEETING;
+
     @Column(length = NAME_LENGTH, nullable = false)
     private String name;
 
-    /** E.g. the agenda; only for participants and event administrators. */
+    /** E.g. the agenda of a meeting, only for participants and event administrators; the one of an activity is for every member. */
     @Column(length = DESCRIPTION_LENGTH)
     private String description;
 
@@ -60,6 +71,7 @@ public class ClubEvent extends AbstractTenantEntity {
     @Column(length = LOCATION_LENGTH)
     private String location;
 
+    /** Of a meeting; the one of an activity follows its dates ({@link EventAccess#status}) and this stays PLANNED. */
     @Enumerated(EnumType.STRING)
     @ColumnDefault("'PLANNED'")
     @Column(length = 10, nullable = false)
@@ -90,6 +102,41 @@ public class ClubEvent extends AbstractTenantEntity {
 
     @Column(name = "quorum_value")
     private Integer quorumValue;
+
+    // --- activities only
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "type_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private ClubEventType type;
+
+    /** Final: registrations are closed, the board stays. */
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    /** Members register without invitation. */
+    @ColumnDefault("false")
+    @Column(name = "self_registration", nullable = false)
+    private boolean selfRegistration;
+
+    /** The last day members answer or register; {@code null}: until the start. */
+    @Column(name = "registration_until")
+    private LocalDate registrationUntil;
+
+    /** With the people they bring; {@code null}: no limit. */
+    @Column(name = "max_participants")
+    private Integer maxParticipants;
+
+    /** Accounts that manage this activity without the right to manage events. */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "club_event_organizer", joinColumns = @JoinColumn(name = "event_id"), inverseJoinColumns = @JoinColumn(name = "user_id"))
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @OptimisticLock(excluded = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<User> organizers = new HashSet<>();
 
     // --- for the minutes
 
@@ -154,4 +201,8 @@ public class ClubEvent extends AbstractTenantEntity {
     @OptimisticLock(excluded = true)
     @Column(name = "last_activity_at", nullable = false)
     private Instant lastActivityAt = Instant.now();
+
+    public boolean isActivity() {
+        return kind == EventKind.ACTIVITY;
+    }
 }

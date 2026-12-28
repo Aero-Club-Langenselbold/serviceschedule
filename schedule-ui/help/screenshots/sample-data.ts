@@ -26,6 +26,8 @@ const ENGLISH: [string, string][] = [
   ['Rumpf waschen und wachsen', 'Wash and wax the fuselage'], ['Batterie laden', 'Charge the battery'], 
   ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Rumpf', 'Fuselage'], ['Fahrwerk', 'Landing gear'], ['Leitwerk', 'Tail unit'], ['Bremsbeläge wechseln', 'Replace the brake pads'], ['Räder montieren', 'Fit the wheels'],
   ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
+  ['Fliegerlager', 'Camp'], ['Flugplatz Hinterwald', 'Hinterwald airfield'], ['Wir zelten am Platz. Frühstück gibt es um 8 Uhr.', 'We camp at the airfield. Breakfast is at 8 a.m.'],
+  ['Verpflegung', 'Catering'], ['Flugbetrieb', 'Flying'], ['Grillabend einkaufen', 'Shop for the barbecue'], ['Frühstück bestellen', 'Order breakfast'], ['Lepo anmelden', 'Register the towing vehicle'], ['Zeltwiese mähen', 'Mow the camping field'],
   ['Jahreshauptversammlung', 'Annual general meeting'], ['Vereinsheim', 'Clubhouse'], ['Sommerfest', 'Summer party'], ['1. Begrüßung', '1. Welcome'],
   ['2. Berichte', '2. Reports'], ['3. Entlastung', '3. Discharge'], ['4. Wahlen', '4. Elections'], ['Soll der Vorstand entlastet werden?', 'Shall the board be discharged?'],
   ['Wer wird Kassenwart?', 'Who becomes treasurer?'], ['Beitrag um 10 Euro erhöhen?', 'Raise the fee by 10 euros?'], ['Beitragserhöhung 2027', 'Fee increase 2027'], ['Vorstand', 'Board'], ['Der Beitrag deckt die Kosten der neuen Winde nicht mehr.', 'The fee no longer covers the costs of the new winch.'], ['beitragserhoehung.pdf', 'fee-increase.pdf'], ['datenschutz', 'privacy'],
@@ -131,6 +133,25 @@ function fillEvents(state: MockApi['state']) {
     motions: [
       { id: 'motion1', position: 0, version: 0, title: 'Beitragserhöhung 2027', description: 'Der Beitrag deckt die Kosten der neuen Winde nicht mehr.', url: null,
         file: { name: 'beitragserhoehung.pdf', contentType: 'application/pdf', size: 48_000, data: '%PDF' }, movers: [{ participantId: null, name: 'Vorstand' }] }
+    ]
+  })
+  const answer = (id: string, participantId: string, name: string, status: string, values: Record<string, unknown> = {}) => ({ id, participantId, name, status, companions: 0, invited: true,
+    answeredAt: status === 'INVITED' ? null : `${isoDay(-2)}T18:00:00Z`, reachable: true, ...values })
+  const areas = [{ id: 'ea1', color: 'EMERALD', name: 'Verpflegung', position: 0, taskCount: 2, templateCount: 0 }, { id: 'ea2', color: 'BLUE', name: 'Flugbetrieb', position: 1, taskCount: 1, templateCount: 0 }]
+  state.eventTaskCategories = areas
+  const chore = (id: string, title: string, values: Record<string, unknown>) => ({ ...task({ level: null, durationMinutes: null, fromTemplate: false }), aircraftId: null, workshopId: null, id, title, checklist: [], notes: [], history: [], assignees: [], ...values })
+  state.events.push({
+    id: 'ev3', kind: 'ACTIVITY', name: 'Fliegerlager', startsAt: `${isoDay(40)}T10:00:00`, endsAt: `${isoDay(47)}T16:00:00`, location: 'Flugplatz Hinterwald', status: 'PLANNED', version: 2, typeId: 'et1',
+    description: 'Wir zelten am Platz. Frühstück gibt es um 8 Uhr.', selfRegistration: true, registrationUntil: isoDay(25), maxParticipants: 20, cancelledAt: null, organizers: [ANNA, BEN],
+    registrations: [
+      answer('reg1', 'p1', 'Albers, Anna', 'ACCEPTED'), answer('reg2', 'p2', 'Becker, Ben', 'ACCEPTED', { companions: 2 }), answer('reg3', 'p3', 'Muster, Maria', 'ACCEPTED', { companions: 1 }),
+      answer('reg4', 'm0', 'Claasen, Clara', 'MAYBE', { invited: false }), answer('reg5', 'm1', 'Dorn, David', 'INVITED'), answer('reg6', 'm2', 'Ebert, Emil', 'INVITED', { reachable: false })
+    ],
+    tasks: [
+      chore('et1', 'Grillabend einkaufen', { taskCategory: areas[0], assignees: [ANNA], deadline: isoDay(41) }),
+      chore('et2', 'Frühstück bestellen', { taskCategory: areas[0], assignees: [ANNA, BEN], status: 'IN_PROGRESS', checklist: [{ id: 's1', text: '1', done: true }, { id: 's2', text: '2', done: false }] }),
+      chore('et3', 'Lepo anmelden', { taskCategory: areas[1], assignees: [BEN], status: 'DONE', doneBy: BEN, doneAt: `${isoDay(-1)}T15:00:00Z` }),
+      chore('et4', 'Zeltwiese mähen', {})
     ]
   })
   Object.assign(state.eventSettings, { votingStatuses: ['Aktiv'], waitingMonths: 6, youthAge: 18, privacyUrl: 'https://example.org/datenschutz' })

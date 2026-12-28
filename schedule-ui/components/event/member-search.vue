@@ -9,7 +9,7 @@
           <p class="font-medium text-highlighted wrap-anywhere">{{ member.name }}</p>
           <p v-if="member.memberStatus" class="text-muted">{{ member.memberStatus }}</p>
         </div>
-        <UBadge v-if="entering && member.present" color="success" variant="subtle">{{ $t('events.attendance.present') }}</UBadge>
+        <UBadge v-if="entering && member.present" color="success" variant="subtle">{{ $t(activity ? 'events.activity.onList' : 'events.attendance.present') }}</UBadge>
         <UButton
           v-else size="sm" variant="outline" :label="$t(entering ? 'events.attendance.enter' : 'events.attendance.choose')" :loading="busy === member.id" :disabled="!!busy"
           :aria-label="`${$t(entering ? 'events.attendance.enter' : 'events.attendance.choose')}: ${member.name}`" data-choose-candidate @click="emit('choose', member)"
@@ -22,8 +22,8 @@
 <script lang="ts" setup>
 import type { EventCandidate } from '~/types/event'
 
-/** Finds members by name; `entering`: who is present already cannot be chosen. `busy`: the member being saved. */
-const props = defineProps<{ eventId: string, entering?: boolean, busy?: string | null }>()
+/** Finds members by name; `entering`: who is present already (`activity`: on its list) cannot be chosen. `busy`: the member being saved. */
+const props = defineProps<{ eventId: string, entering?: boolean, activity?: boolean, busy?: string | null }>()
 const emit = defineEmits<{ choose: [member: EventCandidate] }>()
 
 const search = ref('')
@@ -37,7 +37,7 @@ const load = async () => {
     found.value = null
     return
   }
-  const { data, error } = await useAPI<EventCandidate[]>(`/events/${props.eventId}/candidates`, { method: 'GET', query: { search: wanted } })
+  const { data, error } = await useAPI<EventCandidate[]>(`/events/${props.eventId}/${props.activity ? 'members' : 'candidates'}`, { method: 'GET', query: { search: wanted } })
   // an answer for something typed in before
   if (wanted !== search.value.trim()) return
   failed.value = !!error.value

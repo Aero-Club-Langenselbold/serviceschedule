@@ -36,7 +36,7 @@ public class MaintenanceTemplateService {
     @Transactional(readOnly = true)
     public List<TemplateResponse> getTemplates() {
         Map<String, List<TemplateRef>> before = prerequisites.all();
-        return templateRepository.findAllByOrderByLevelAscTitleAsc().stream().map(template -> toResponse(template, before)).toList();
+        return templateRepository.findAllByScopeOrderByLevelAscTitleAscIdAsc(BoardScope.EQUIPMENT).stream().map(template -> toResponse(template, before)).toList();
     }
 
     @Transactional
@@ -63,29 +63,24 @@ public class MaintenanceTemplateService {
     @Transactional
     public void delete(String id, UserDetailsImpl currentUser) {
         MaintenanceTemplate template = find(id);
-        for (MaintenanceTask task : taskRepository.findAllByTemplate(template)) {
-            List<DocumentLink> documents = task.allDocuments().stream().map(link -> new DocumentLink(link.getTitle(), link.getUrl())).toList();
-            task.getDocuments().clear();
-            task.getDocuments().addAll(documents);
-            task.setTemplate(null);
-        }
+        taskRepository.findAllByTemplate(template).forEach(MaintenanceTask::leaveTemplate);
         prerequisites.removeAll(template);
         templateRepository.delete(template);
         log.info("User {} deleted template {}", currentUser.getUsername(), template.getTitle());
     }
 
     private MaintenanceTemplate find(String id) {
-        return templateRepository.findById(id).orElseThrow(() -> MaintenanceAccess.notFound("Template"));
+        return templateRepository.findByIdAndScope(id, BoardScope.EQUIPMENT).orElseThrow(() -> MaintenanceAccess.notFound("Template"));
     }
 
     private void apply(MaintenanceTemplate template, TemplateRequest request) {
         template.setTitle(request.title().strip());
-        template.setDescription(MaintenanceTaskService.blankToNull(request.description()));
-        MaintenanceTaskService.replaceDocuments(template.getDocuments(), request.documents());
+        template.setDescription(TaskWorkflow.blankToNull(request.description()));
+        TaskWorkflow.replaceDocuments(template.getDocuments(), request.documents());
         template.setLevel(request.level());
         template.setDurationMinutes(request.durationMinutes());
         template.setCategory(request.category());
-        template.setTaskCategory(categoryService.resolve(request.taskCategoryId()));
+        template.setTaskCategory(categoryService.resolve(BoardScope.EQUIPMENT, request.taskCategoryId()));
 
         Set<String> types = request.aircraftTypes() == null ? Set.of()
                 : request.aircraftTypes().stream().map(String::strip).collect(Collectors.toSet());
@@ -93,11 +88,11 @@ public class MaintenanceTemplateService {
         template.getAircraftTypes().addAll(new HashSet<>(types));
 
         template.getChecklist().clear();
-        template.getChecklist().addAll(MaintenanceTaskService.cleanChecklist(request.checklist()));
+        template.getChecklist().addAll(TaskWorkflow.cleanChecklist(request.checklist()));
     }
 
     private static TemplateResponse toResponse(MaintenanceTemplate template, Map<String, List<TemplateRef>> before) {
-        return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), MaintenanceTaskService.documents(template.getDocuments()), template.getLevel(),
+        return new TemplateResponse(template.getId(), template.getTitle(), template.getDescription(), TaskWorkflow.documents(template.getDocuments()), template.getLevel(),
                 template.getDurationMinutes(), template.getCategory(), template.getAircraftTypes().stream().sorted().toList(), new ArrayList<>(template.getChecklist()),
                 MaintenanceTaskCategoryService.ref(template.getTaskCategory()), before.getOrDefault(template.getId(), List.of()));
     }

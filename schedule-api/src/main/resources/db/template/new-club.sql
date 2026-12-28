@@ -24,6 +24,11 @@ INSERT INTO maintenance_defect_classification (id, version, name, priority, posi
     ('${uuid}', 0, 'Unklar', 'HIGH', 1),
     ('${uuid}', 0, 'Piloteninfos', 'NORMAL', 2);
 
+INSERT INTO club_event_type (id, version, name, position) VALUES
+    ('${uuid}', 0, 'Fliegerlager', 0),
+    ('${uuid}', 0, 'Fly-In', 1),
+    ('${uuid}', 0, 'Fest', 2);
+
 INSERT INTO winch_book_setting (id, version) VALUES ('${uuid}', 0);
 
 INSERT INTO operations_setting (id, version) VALUES ('${uuid}', 0);

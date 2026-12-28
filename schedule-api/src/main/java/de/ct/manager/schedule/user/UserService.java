@@ -25,6 +25,7 @@ import de.ct.manager.schedule.adminaccess.AdminInvitationRepository;
 import de.ct.manager.schedule.authentication.AccountClubs;
 import de.ct.manager.schedule.authentication.JwtResponse;
 import de.ct.manager.schedule.achievement.UserAchievementRepository;
+import de.ct.manager.schedule.event.ActivityService;
 import de.ct.manager.schedule.notification.UserNotificationRepository;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
@@ -57,11 +58,13 @@ public class UserService {
     private final CurrentTenant currentTenant;
     private final VFApiKeyStore vfApiKeyStore;
     private final MemberAccounts memberAccounts;
+    private final ActivityService activities;
 
     public UserService(UserRepository userRepository, MembershipService memberships, TenantMembershipRepository membershipRepository, ParticipantRepository participantRepository, JwtUtils jwtUtils,
             PasswordEncoder passwordEncoder, UserNotificationRepository notificationRepository, UserAchievementRepository achievementRepository, AchievementService achievements,
             AdminInvitationRepository invitationRepository, ModuleAccess modules, AccountClubs accountClubs, CurrentTenant currentTenant, VFApiKeyStore vfApiKeyStore,
-            MemberAccounts memberAccounts) {
+            MemberAccounts memberAccounts, ActivityService activities) {
+        this.activities = activities;
         this.memberAccounts = memberAccounts;
         this.userRepository = userRepository;
         this.memberships = memberships;
@@ -342,6 +345,7 @@ public class UserService {
         invitationRepository.deleteOpenOfUserIn(user, currentTenant.id());
         // trophies are personal; removing them keeps the rarity based on the users that are left
         achievementRepository.deleteAllOfUser(user);
+        activities.forget(user);
         memberships.end(membership);
         if (!keepAccount) {
             notificationRepository.deleteAllOfUserWithoutClub(user);

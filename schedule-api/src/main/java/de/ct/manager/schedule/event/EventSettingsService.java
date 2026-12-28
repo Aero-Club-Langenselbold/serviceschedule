@@ -49,7 +49,7 @@ public class EventSettingsService {
         VotingRights rights = new VotingRights(setting);
         LocalDate today = clock.today();
         List<Participant> members = participants.findAll();
-        return new EventSettings(statuses(setting), setting.getWaitingMonths(), setting.getYouthAge(), setting.getYouthVote(), setting.getRetentionDays(),
+        return new EventSettings(statuses(setting), setting.getWaitingMonths(), setting.getYouthAge(), setting.getYouthVote(), setting.getRetentionDays(), setting.getActivityRetentionDays(),
                 setting.getPrivacyUrl(), rights.votes(members, today), members.stream().filter(member -> rights.of(member, today).reason() == VotingRights.Reason.NO_ENTRY_DATE)
                         .map(Participant::getFullname).sorted(String.CASE_INSENSITIVE_ORDER).toList());
     }
@@ -71,6 +71,7 @@ public class EventSettingsService {
         setting.setYouthAge(request.youthAge());
         setting.setYouthVote(request.youthVote());
         setting.setRetentionDays(request.retentionDays());
+        setting.setActivityRetentionDays(request.activityRetentionDays());
         setting.setPrivacyUrl(WebAddress.check(request.privacyUrl()));
         // once each, ignoring case and spaces
         Set<String> names = Set.copyOf(request.votingStatuses().stream().collect(Collectors.toMap(MemberStatus::key, String::strip, (first, second) -> first)).values());

@@ -46,6 +46,8 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
     protected static final String POLL = "{\"question\":\"x\",\"type\":\"PUBLIC\",\"answerType\":\"YES_NO\",\"version\":0}";
     protected static final String MOTION = "{\"title\":\"x\",\"version\":0,\"movers\":[]}";
     protected static final String EVENT = "{\"name\":\"x\",\"startsAt\":\"2026-01-03T19:00:00\",\"version\":0}";
+    protected static final String EVENT_TASK = "{\"title\":\"x\",\"checklist\":[\"a\"]%s}";
+    protected static final String EVENT_TEMPLATE = "{\"title\":\"x\"%s}";
     protected static final String MATERIAL = "{\"itemId\":\"%s\",\"quantity\":1}";
 
     @Autowired
@@ -281,7 +283,34 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         create(admin, "POST", "operations/flight/today/releases", "{\"sectorId\":\"" + ids.get("sector") + "\",\"upper\":{\"value\":70,\"unit\":\"FL\"},\"contact\":\"Langen\"}");
         ids.put("flightGrant", id("flight_ops_event", tenantId, "type = 'SECTOR_GRANTED'"));
         ids.put("document", id("operations_document", tenantId));
+        activity(tenantId, p, ids, admin);
         return ids;
+    }
+
+    /** An activity of the events with organizer, registration, board and templates; the event above is a meeting. */
+    private void activity(String tenantId, String p, Map<String, String> ids, HttpHeaders admin) {
+        create(admin, "PUT", "events/types", "{\"types\":[{\"name\":\"Fest " + p + "\"}]}");
+        ids.put("eventType", id("club_event_type", tenantId));
+        create(admin, "POST", "events", "{\"name\":\"Party " + p + "\",\"startsAt\":\"2099-01-03T19:00:00\",\"kind\":\"ACTIVITY\",\"typeId\":\"" + ids.get("eventType") + "\"}");
+        String activity = id("club_event", tenantId, "kind = 'ACTIVITY'");
+        ids.put("activity", activity);
+        create(admin, "PUT", "events/" + activity + "/organizers", "{\"userIds\":[\"" + p + "-user\"]}");
+        create(admin, "POST", "events/" + activity + "/registrations", "{\"participantId\":\"" + p + "-student\",\"companions\":1}");
+        ids.put("registration", id("club_event_registration", tenantId));
+        create(admin, "POST", "events/task-categories", "{\"name\":\"Verpflegung\"}");
+        ids.put("eventTaskCategory", id("maintenance_task_category", tenantId, "scope = 'EVENT'"));
+        create(admin, "POST", "events/task-templates", EVENT_TEMPLATE.formatted(",\"typeIds\":[\"" + ids.get("eventType") + "\"],\"taskCategoryId\":\"" + ids.get("eventTaskCategory") + "\""));
+        ids.put("eventTemplate", id("maintenance_template", tenantId, "scope = 'EVENT'"));
+        create(admin, "POST", "events/task-templates", EVENT_TEMPLATE.formatted(",\"prerequisiteIds\":[\"" + ids.get("eventTemplate") + "\"]"));
+        ids.put("laterEventTemplate", id("maintenance_template", tenantId, "scope = 'EVENT' AND id <> '" + ids.get("eventTemplate") + "'"));
+        create(admin, "POST", "events/" + activity + "/tasks", EVENT_TASK.formatted(",\"assigneeIds\":[\"" + p + "-user\"]"));
+        String task = id("maintenance_task", tenantId, "event_id IS NOT NULL");
+        ids.put("eventTask", task);
+        ids.put("eventTaskStep", id("maintenance_task_checklist_item", tenantId, "task_id = '" + task + "'"));
+        create(admin, "POST", "events/" + activity + "/tasks/" + task + "/notes", "{\"content\":\"x\"}");
+        ids.put("eventTaskNote", id("maintenance_task_note", tenantId, "task_id = '" + task + "'"));
+        create(admin, "POST", "events/" + activity + "/tasks", EVENT_TASK.formatted(",\"prerequisiteIds\":[\"" + task + "\"]"));
+        ids.put("laterEventTask", id("maintenance_task", tenantId, "event_id IS NOT NULL AND id <> '" + task + "'"));
     }
 
     protected void create(HttpHeaders admin, String method, String path, String body) {

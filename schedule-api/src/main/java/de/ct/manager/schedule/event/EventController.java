@@ -9,7 +9,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -48,15 +47,13 @@ import de.ct.manager.schedule.event.PollDtos.OrderRequest;
 import de.ct.manager.schedule.event.PollDtos.PollList;
 import de.ct.manager.schedule.event.PollDtos.PollRequest;
 import de.ct.manager.schedule.event.PollDtos.VoteRequest;
-import de.ct.manager.schedule.security.AuthTokenFilter;
-import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
-/** Events of the club: every member reads them, event administrators manage them. Kiosk sessions do not get here. */
+/** Events of the club: every member reads them, event administrators manage them. Kiosk sessions do not get here. What only activities have: {@link ActivityController}. */
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/events")
@@ -69,18 +66,18 @@ public class EventController {
     private final AttendanceService attendance;
     private final PollService polls;
     private final EventChannels channels;
-    private final JwtUtils jwtUtils;
+    private final OwnSession ownSession;
     private final EventProtocol protocol;
     private final MotionService motions;
 
     public EventController(EventService events, EventSettingsService settings, AttendanceService attendance, PollService polls, EventChannels channels,
-            JwtUtils jwtUtils, EventProtocol protocol, MotionService motions) {
+            OwnSession ownSession, EventProtocol protocol, MotionService motions) {
         this.motions = motions;
         this.protocol = protocol;
         this.polls = polls;
         this.attendance = attendance;
         this.channels = channels;
-        this.jwtUtils = jwtUtils;
+        this.ownSession = ownSession;
         this.events = events;
         this.settings = settings;
     }
@@ -103,7 +100,9 @@ public class EventController {
         return events.create(request, currentUser);
     }
 
+    /** The organizers of an activity too, see {@link EventService#update}. */
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
     public EventDetail update(@PathVariable String id, @Valid @RequestBody EventRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
         return events.update(id, request, currentUser);
     }
@@ -160,30 +159,22 @@ public class EventController {
     @PostMapping("/join")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
     public EventDetail join(@Valid @RequestBody JoinRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        requireOwnSession(http);
+        ownSession.require(http);
         return attendance.join(request.code(), currentUser);
     }
 
     @PostMapping("/{id}/join")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
     public EventDetail joinFromList(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        requireOwnSession(http);
+        ownSession.require(http);
         return attendance.joinFromList(id, currentUser);
     }
 
     @PostMapping("/{id}/leave")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
     public EventDetail leave(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        requireOwnSession(http);
+        ownSession.require(http);
         return attendance.leave(id, currentUser);
-    }
-
-    /** Taking part and voting is personal (§ 38 BGB): nobody does it working as somebody else or as the club. */
-    private void requireOwnSession(HttpServletRequest http) {
-        String token = AuthTokenFilter.parseJwt(http);
-        if (jwtUtils.getImpersonatorFromJwtToken(token) != null || jwtUtils.getClubWork(token) != null) {
-            throw new AccessDeniedException("Not while working as another user");
-        }
     }
 
     /** Signals without content, see {@link EventChannels}. */
@@ -286,7 +277,7 @@ public class EventController {
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_EVENT_MANAGE')")
     public PollList vote(@PathVariable String id, @PathVariable String pollId, @Valid @RequestBody VoteRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser,
             HttpServletRequest http) {
-        requireOwnSession(http);
+        ownSession.require(http);
         return polls.vote(id, pollId, request, currentUser);
     }
 

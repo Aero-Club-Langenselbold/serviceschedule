@@ -1,17 +1,32 @@
+import type { Person } from '~/types/maintenance'
+
 /** Events of the club (backend: package event). Start and end are wall clock times of the club ("2027-03-05T19:00:00"). */
 type EventStatus = 'PLANNED' | 'RUNNING' | 'ENDED'
 type JoinMode = 'CODE' | 'LIST'
 type QuorumType = 'COUNT' | 'PERCENT'
 type YouthVote = 'JOINT' | 'NONE'
+/** MEETING: attendance, votes and minutes. ACTIVITY (camps, fly-ins, parties): organizers, registrations and a board. Never changes. */
+type EventKind = 'MEETING' | 'ACTIVITY'
+type RegistrationStatus = 'INVITED' | 'ACCEPTED' | 'MAYBE' | 'DECLINED'
+/** Kind of activity, kept by the club in the settings. */
+type EventTypeRef = { id: string, name: string }
 
 /** What every member may know. */
 type EventSummary = {
   id: string
+  kind: EventKind
   name: string
   startsAt: string
   endsAt: string | null
   location: string | null
+  /** of activities by their dates */
   status: EventStatus
+  /** the others only for activities */
+  type: EventTypeRef | null
+  cancelled: boolean
+  ownStatus: RegistrationStatus | null
+  /** the user is an organizer */
+  organizes: boolean
 }
 
 /** What only the minutes need. */
@@ -65,8 +80,45 @@ type Participation = {
   representsYouth: boolean
 }
 
-/** joinFromList: also without code. participation: only for participants, management: only for event administrators */
-type EventDetail = EventSummary & { joinFromList: boolean, participation: Participation | null, management: EventManagement | null }
+/** What every member sees of an activity; `management` only for its organizers and event administrators. */
+type ActivityDetail = {
+  type: EventTypeRef | null
+  description: string | null
+  cancelledAt: string | null
+  organizers: Person[]
+  /** members may register without invitation */
+  selfRegistration: boolean
+  /** last day to answer, null: until the start */
+  registrationUntil: string | null
+  /** with companions; null: no limit */
+  maxParticipants: number | null
+  accepted: number
+  maybe: number
+  /** of those who accepted */
+  companions: number
+  registrationOpen: boolean
+  namesVisible: boolean
+  own: { status: RegistrationStatus, companions: number, invited: boolean } | null
+  management: { version: number, deletionDate: string | null, memberStatuses: string[] } | null
+}
+
+/** invited, answeredAt and reachable (has signed in before, so gets messages) only for organizers. */
+type Registration = {
+  id: string
+  name: string
+  status: RegistrationStatus
+  companions: number
+  invited: boolean | null
+  answeredAt: string | null
+  reachable: boolean | null
+}
+
+/**
+ * joinFromList: also without code. participation: only for participants, management: only for event administrators; activity: null for
+ * meetings, the only one that is set for activities
+ */
+type EventDetail = Omit<EventSummary, 'type' | 'cancelled' | 'ownStatus' | 'organizes'>
+  & { joinFromList: boolean, participation: Participation | null, management: EventManagement | null, activity: ActivityDetail | null }
 
 type Attendee = {
   id: string
@@ -100,8 +152,9 @@ type Attendance = {
 /** A member to enter or to represent the youth. */
 type EventCandidate = { id: string, name: string, memberStatus: string | null, present: boolean }
 
-type EventInput = EventMinutes & Pick<EventSummary, 'name' | 'startsAt' | 'endsAt' | 'location'>
-  & Pick<EventManagement, 'description' | 'joinMode' | 'quorumType' | 'quorumValue'> & { version: number | null }
+type EventInput = EventMinutes & Pick<EventSummary, 'kind' | 'name' | 'startsAt' | 'endsAt' | 'location'>
+  & Pick<EventManagement, 'description' | 'quorumType' | 'quorumValue'> & Pick<ActivityDetail, 'selfRegistration' | 'registrationUntil' | 'maxParticipants'>
+  & { version: number | null, joinMode: JoinMode | null, typeId: string | null }
 
 type VotingStatus = { name: string, members: number, voting: boolean }
 
@@ -110,12 +163,14 @@ type EventSettings = {
   waitingMonths: number
   youthAge: number | null
   youthVote: YouthVote
+  /** of meetings */
   retentionDays: number | null
+  activityRetentionDays: number | null
   privacyUrl: string | null
   votes: number
   withoutEntryDate: string[]
 }
 
-type EventSettingsSection = 'voting' | 'eventData'
+type EventSettingsSection = 'voting' | 'eventTypes' | 'eventData'
 
-export type { EventStatus, JoinMode, QuorumType, YouthVote, EventSummary, EventMinutes, EventManagement, EventDetail, EventInput, VotingStatus, EventSettings, EventSettingsSection, VotingReason, Participation, Attendee, Attendance, EventCandidate }
+export type { EventKind, RegistrationStatus, Registration, EventTypeRef, ActivityDetail, EventStatus, JoinMode, QuorumType, YouthVote, EventSummary, EventMinutes, EventManagement, EventDetail, EventInput, VotingStatus, EventSettings, EventSettingsSection, VotingReason, Participation, Attendee, Attendance, EventCandidate }

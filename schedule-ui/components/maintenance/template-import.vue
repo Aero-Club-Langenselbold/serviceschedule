@@ -1,11 +1,11 @@
 <template>
   <UModal v-model:open="open" :title="$t('maintenance.board.importTemplates')" :description="boardLabel" :ui="{ content: 'sm:max-w-2xl' }">
     <template #actions>
-      <HelpButton topic="maintenance/board#templates" dialog />
+      <HelpButton :topic="eventId ? 'events/board#templates' : 'maintenance/board#templates'" dialog />
     </template>
     <template #body>
       <div v-if="loading" class="flex justify-center py-6"><UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted" /></div>
-      <p v-else-if="!templates.length" class="rounded-xl border border-dashed border-default p-6 text-center text-muted">{{ $t('maintenance.import.empty') }}</p>
+      <p v-else-if="!templates.length" class="rounded-xl border border-dashed border-default p-6 text-center text-muted">{{ $t(eventId ? 'events.board.noTemplates' : 'maintenance.import.empty') }}</p>
       <div v-else class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-sm text-muted">{{ $t('maintenance.import.hint') }}</p>
@@ -47,7 +47,7 @@
                 <span class="min-w-0 flex-1 space-y-1">
                   <span class="flex flex-wrap items-center gap-2">
                     <span class="font-medium text-highlighted">{{ template.title }}</span>
-                    <UBadge :color="levelColor(template.level)" variant="outline" size="sm">{{ levelLabel(template.level) }}</UBadge>
+                    <UBadge v-if="template.level" :color="levelColor(template.level)" variant="outline" size="sm">{{ levelLabel(template.level) }}</UBadge>
                   </span>
                   <span v-if="template.description" class="line-clamp-2 block text-sm text-muted">{{ template.description }}</span>
                   <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
@@ -80,11 +80,12 @@
 <script lang="ts" setup>
 import type { Aircraft, TaskTemplate } from '~/types/maintenance'
 
-/** Lets maintenance administrators choose which templates become tasks on the board of a workshop visit. */
+/** Lets administrators choose which templates become tasks on a board: of a workshop visit or, with eventId, of an activity. */
 const props = defineProps<{
-  aircraft: Aircraft
+  aircraft?: Aircraft
+  eventId?: string
   /** The visit whose board gets the tasks, null for the board without period. */
-  workshopId: string | null
+  workshopId?: string | null
   boardLabel: string
   /** Templates that already have a task on that board. */
   existing: string[]
@@ -101,9 +102,9 @@ const chosen = ref(new Set<string>())
 const loading = ref(false)
 const saving = ref(false)
 
-const applies = (template: TaskTemplate) => templateApplies(template, props.aircraft)
+const applies = (template: TaskTemplate) => !props.aircraft || templateApplies(template, props.aircraft)
 const isExisting = (template: TaskTemplate) => props.existing.includes(template.id)
-const { categories, load: loadCategories } = useTaskCategories()
+const { categories, load: loadCategories } = useTaskCategories(props.eventId ? 'events' : 'maintenance')
 const groups = computed(() => groupByTaskCategory(templates.value, categories.value))
 // without any category there is nothing to group
 const showGroups = computed(() => groups.value.some(group => group.category))
@@ -141,7 +142,7 @@ watch(open, async (isOpen) => {
   }
   chosen.value = new Set()
   loading.value = true
-  const [{ data, error }] = await Promise.all([useAPI<TaskTemplate[]>('/maintenance/templates', { method: 'GET' }), loadCategories()])
+  const [{ data, error }] = await Promise.all([useAPI<TaskTemplate[]>(props.eventId ? `/events/${props.eventId}/task-templates` : '/maintenance/templates', { method: 'GET' }), loadCategories()])
   loading.value = false
   if (error.value) {
     toast.add({ title: t('maintenance.loadError'), icon: 'i-lucide-bomb', color: 'error' })
@@ -154,8 +155,9 @@ const save = async () => {
     return
   }
   saving.value = true
-  const body = { workshopId: props.workshopId, templateIds: [...chosen.value] }
-  const { data, error } = await useAPI<{ created: number }>(`/maintenance/aircraft/${props.aircraft.id}/import-templates`, { method: 'POST', body })
+  const templateIds = [...chosen.value]
+  const body = props.eventId ? { templateIds } : { workshopId: props.workshopId, templateIds }
+  const { data, error } = await useAPI<{ created: number }>(`${props.eventId ? `/events/${props.eventId}` : `/maintenance/aircraft/${props.aircraft!.id}`}/import-templates`, { method: 'POST', body })
   saving.value = false
   if (error.value) {
     toast.add({ title: t('maintenance.saveError'), icon: 'i-lucide-bomb', color: 'error' })

@@ -1,5 +1,6 @@
 package de.ct.manager.schedule.maintenance;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +10,19 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask, String> {
 
+    /** A task of an aircraft; the ones of events are unknown to the maintenance. */
+    Optional<MaintenanceTask> findByIdAndAircraftIsNotNull(String id);
+
+    /** A task of this event only. */
+    Optional<MaintenanceTask> findByIdAndEventId(String id, String eventId);
+
+    /** The board of an activity. */
+    @EntityGraph(attributePaths = { "doneBy", "template", "taskCategory", "assignees" })
+    List<MaintenanceTask> findAllByEventIdOrderByTitleAscIdAsc(String eventId);
+
+    /** The tasks of events somebody takes care of. */
+    List<MaintenanceTask> findAllByAssigneesId(String userId);
+
     /** The board of a workshop visit. */
     @EntityGraph(attributePaths = { "doneBy", "signedBy", "defect", "template" })
     List<MaintenanceTask> findAllByWorkshopSlotOrderByLevelAscTitleAsc(MaintenanceWorkshopSlot workshopSlot);
@@ -16,6 +30,11 @@ public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask
     /** The board of an aircraft without workshop period. */
     @EntityGraph(attributePaths = { "doneBy", "signedBy", "defect", "template" })
     List<MaintenanceTask> findAllByAircraftAndWorkshopSlotIsNullOrderByLevelAscTitleAsc(MaintenanceAircraft aircraft);
+
+    /** The board of the visit, without one the board of the aircraft without period. */
+    default List<MaintenanceTask> findBoard(MaintenanceAircraft aircraft, MaintenanceWorkshopSlot slot) {
+        return slot == null ? findAllByAircraftAndWorkshopSlotIsNullOrderByLevelAscTitleAsc(aircraft) : findAllByWorkshopSlotOrderByLevelAscTitleAsc(slot);
+    }
 
     Optional<MaintenanceTask> findByDefect(MaintenanceDefect defect);
 
@@ -32,7 +51,7 @@ public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask
     List<MaintenanceTask> findAllByTemplate(MaintenanceTemplate template);
 
     /** Per aircraft: number of tasks without workshop period. */
-    @Query("SELECT t.aircraft.id AS aircraftId, COUNT(t) AS total FROM MaintenanceTask t WHERE t.workshopSlot IS NULL GROUP BY t.aircraft.id")
+    @Query("SELECT t.aircraft.id AS aircraftId, COUNT(t) AS total FROM MaintenanceTask t WHERE t.aircraft IS NOT NULL AND t.workshopSlot IS NULL GROUP BY t.aircraft.id")
     List<UnscheduledCounts> countUnscheduledByAircraft();
 
     interface UnscheduledCounts {
@@ -71,10 +90,10 @@ public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask
         long getDone();
     }
 
-    /** Checklist progress per task of an aircraft. */
+    /** Checklist progress per task; never call it with an empty list, as {@link #countNotes}. */
     @Query("SELECT c.task.id AS taskId, COUNT(c) AS total, SUM(CASE WHEN c.done = true THEN 1 ELSE 0 END) AS done "
-            + "FROM MaintenanceTaskChecklistItem c WHERE c.task.aircraft = :aircraft GROUP BY c.task.id")
-    List<ChecklistCounts> countChecklistByAircraft(MaintenanceAircraft aircraft);
+            + "FROM MaintenanceTaskChecklistItem c WHERE c.task IN :tasks GROUP BY c.task.id")
+    List<ChecklistCounts> countChecklist(Collection<MaintenanceTask> tasks);
 
     interface ChecklistCounts {
         String getTaskId();
@@ -82,8 +101,8 @@ public interface MaintenanceTaskRepository extends JpaRepository<MaintenanceTask
         long getDone();
     }
 
-    @Query("SELECT n.task.id AS taskId, COUNT(n) AS total FROM MaintenanceTaskNote n WHERE n.task.aircraft = :aircraft GROUP BY n.task.id")
-    List<NoteCounts> countNotesByAircraft(MaintenanceAircraft aircraft);
+    @Query("SELECT n.task.id AS taskId, COUNT(n) AS total FROM MaintenanceTaskNote n WHERE n.task IN :tasks GROUP BY n.task.id")
+    List<NoteCounts> countNotes(Collection<MaintenanceTask> tasks);
 
     interface NoteCounts {
         String getTaskId();

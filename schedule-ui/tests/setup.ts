@@ -737,7 +737,7 @@ mockNuxtImport('useAPI', () => {
         } else if (url === '/events/settings') {
             const settings = {
                 statuses: [{ name: 'Aktiv', members: 12, voting: true }, { name: 'Passiv', members: 3, voting: false }], waitingMonths: 3, youthAge: null, youthVote: 'JOINT',
-                retentionDays: 90, privacyUrl: null, votes: 11, withoutEntryDate: ['Becker, Ben']
+                retentionDays: 90, activityRetentionDays: null, privacyUrl: null, votes: 11, withoutEntryDate: ['Becker, Ben']
             }
             if (options.method === 'PUT') {
                 const { votingStatuses, ...changed } = options.body
@@ -757,6 +757,17 @@ mockNuxtImport('useAPI', () => {
             const [, , id, action] = url.split('/')
             const refused = (globalThis as any).__eventsStatus
             if (refused && options.method !== 'GET') return { data: { value: null }, error: { value: Object.assign(new Error('refused'), { statusCode: refused }) } }
+            // activities: every change is in globalThis.__activityCalls; __registrations, __eventTasks, __eventTemplates and __eventCategories are the lists
+            const own = globalThis as any
+            const call = () => { if (options.method !== 'GET') (own.__activityCalls ??= []).push({ method: options.method, url, body: options.body }) }
+            if (id === 'types') {
+                call()
+                return { data: { value: options.method === 'PUT' ? options.body.types.map((type: any, index: number) => ({ id: type.id ?? `type-${index}`, name: type.name })) : [{ id: 'type-camp', name: 'Camp' }, { id: 'type-party', name: 'Party' }] }, error: {} }
+            }
+            if (id === 'task-templates' || id === 'task-categories') {
+                call()
+                return { data: { value: (id === 'task-templates' ? own.__eventTemplates : own.__eventCategories) ?? [] }, error: {} }
+            }
             if (id === 'join') {
                 if (options.method === 'GET') return { data: { value: { privacyUrl: 'https://verein.de/datenschutz' } }, error: {} }
                 return { data: { value: { ...events[0], joinFromList: false, participation: participation(), management: null } }, error: {} }
@@ -770,7 +781,31 @@ mockNuxtImport('useAPI', () => {
             }
             const found = events.find((event: any) => event.id === id)
             if (!found) return { data: { value: null }, error: { value: Object.assign(new Error('not found'), { statusCode: 404 }) } }
-            const detail = { joinFromList: false, participation: null, ...found, management: found.management === null ? null : { ...management, ...found.management } }
+            const detail = { joinFromList: false, participation: null, activity: null, ...found, management: found.management === null || found.activity ? null : { ...management, ...found.management } }
+            if (found.activity) {
+                call()
+                const rest = url.split('/').slice(4)
+                if (action === 'registrations' && rest[0] === 'me') {
+                    const answer = options.method === 'PUT' ? { status: options.body.status, companions: options.body.companions, invited: !!found.activity.own?.invited } : null
+                    return { data: { value: { ...detail, activity: { ...found.activity, own: answer } } }, error: {} }
+                }
+                if (action === 'registrations') return { data: { value: own.__registrations ?? [] }, error: {} }
+                if (action === 'invitations') return { data: { value: { invited: 2, unreachable: 1 } }, error: {} }
+                if (action === 'members') return { data: { value: [{ id: 'p1', name: 'Albers, Anna', memberStatus: null, present: true }, { id: 'p2', name: 'Becker, Ben', memberStatus: null, present: false }] }, error: {} }
+                if (action === 'organizer-candidates') return { data: { value: [{ id: '1234', name: 'Albers, Anna' }, { id: 'u-ben', name: 'Becker, Ben' }] }, error: {} }
+                if (action === 'task-templates') return { data: { value: own.__eventTemplates ?? [] }, error: {} }
+                if (action === 'import-templates') return { data: { value: { created: options.body.templateIds.length } }, error: {} }
+                if (action === 'tasks') {
+                    const tasks: any[] = own.__eventTasks ?? []
+                    if (options.method === 'GET' && !rest.length) return { data: { value: tasks }, error: {} }
+                    const task = tasks.find(other => other.id === rest[0]) ?? { id: 'task-new', status: 'OPEN', prerequisites: [], assignees: [], ...options.body }
+                    return { data: { value: { templateDocuments: [], documents: [], checklist: [], notes: [], materials: [], history: [], aircraftLabel: null, ...task, ...(rest[1] === 'status' ? options.body : {}) } }, error: {} }
+                }
+                if (action === 'cancel') return { data: { value: { ...detail, activity: { ...found.activity, cancelledAt: '2027-03-01T10:00:00Z' } } }, error: {} }
+                if (action === 'organizers') return { data: { value: { ...detail, activity: { ...found.activity, organizers: options.body.userIds.map((id: string) => ({ id, name: `Name ${id}` })) } } }, error: {} }
+                if (options.method === 'PUT') return { data: { value: { ...detail, ...options.body } }, error: {} }
+                return { data: { value: detail }, error: {} }
+            }
             if (action?.startsWith('protocol')) {
                 // the calls are in globalThis.__protocolCalls; globalThis.__protocolStatus is the status of a failed download
                 ((globalThis as any).__protocolCalls ??= []).push(`${options.method} ${url}`)

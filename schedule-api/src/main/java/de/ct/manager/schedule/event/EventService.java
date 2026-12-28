@@ -2,11 +2,16 @@ package de.ct.manager.schedule.event;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,11 +26,12 @@ import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.participant.Participant;
 import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.user.UserDetailsImpl;
-import de.ct.manager.schedule.user.UserPermission;
 
 /**
  * The events of the club. Members see name, time and place of every one, participants also what belongs to the
  * meeting ({@link Participation}); event administrators manage them. An event is PLANNED once saved and goes on to RUNNING → ENDED; once ended it only can be deleted.
+ * Activities share the list and the details with them, see {@link EventKind}; what only they have is in {@link ActivityService},
+ * {@link RegistrationService} and {@link EventTaskService}.
  */
 @Service
 public class EventService {
@@ -39,10 +45,18 @@ public class EventService {
     private final PollClosing polls;
     private final EventRetention retention;
     private final NotificationService notifications;
+    private final EventAccess eventAccess;
+    private final ActivityViews activities;
+    private final EventTypeService types;
+    private final ClubEventRegistrationRepository registrations;
 
     public EventService(ClubEventRepository repository, EventSettingsService settings, ParticipantRepository participants, MaintenanceAccess access,
             ClubEventAttendeeRepository attendees, EventChannels channels, PollClosing polls, EventRetention retention,
-            NotificationService notifications) {
+            NotificationService notifications, EventAccess eventAccess, ActivityViews activities, EventTypeService types, ClubEventRegistrationRepository registrations) {
+        this.eventAccess = eventAccess;
+        this.activities = activities;
+        this.types = types;
+        this.registrations = registrations;
         this.notifications = notifications;
         this.retention = retention;
         this.polls = polls;
@@ -55,7 +69,7 @@ public class EventService {
     }
 
     boolean canManage(UserDetailsImpl user) {
-        return access.holds(user, UserPermission.PERMISSION_EVENT_MANAGE);
+        return eventAccess.canManage(user);
     }
 
     static ResponseStatusException notFound() {
@@ -68,8 +82,13 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public List<EventSummary> list(UserDetailsImpl user) {
+        Map<String, RegistrationStatus> own = participants.findFirstByEmailIgnoreCase(user.getUsername())
+                .map(member -> registrations.findByParticipantId(member.getId()).stream()
+                        .collect(Collectors.toMap(registration -> registration.getEvent().getId(), ClubEventRegistration::getStatus))).orElse(Map.of());
+        Set<String> organized = repository.findByOrganizer(user.getId()).stream().map(ClubEvent::getId).collect(Collectors.toSet());
         return repository.findAllByOrderByStartsAtAscNameAsc().stream()
-                .map(event -> new EventSummary(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus())).toList();
+                .map(event -> new EventSummary(event.getId(), event.getKind(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), eventAccess.status(event),
+                        ActivityViews.type(event), event.getCancelledAt() != null, own.get(event.getId()), organized.contains(event.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +100,9 @@ public class EventService {
     @Transactional(readOnly = true)
     public EventChannels.Viewer viewer(String id, UserDetailsImpl user) {
         ClubEvent event = event(id);
+        if (event.isActivity()) {
+            return eventAccess.canOrganize(event, user) ? EventChannels.Viewer.ORGANIZER : EventChannels.Viewer.MEMBER;
+        }
         return canManage(user) ? EventChannels.Viewer.MANAGER : attendee(event, user).isPresent() ? EventChannels.Viewer.ATTENDEE : EventChannels.Viewer.MEMBER;
     }
 
@@ -90,9 +112,13 @@ public class EventService {
 
     EventDetail detail(ClubEvent event, UserDetailsImpl user) {
         ClubEventSetting setting = settings.current();
-        return new EventDetail(event.getId(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus(),
+        if (event.isActivity()) {
+            return new EventDetail(event.getId(), event.getKind(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), eventAccess.status(event), false,
+                    null, null, activities.detail(event, setting, user));
+        }
+        return new EventDetail(event.getId(), event.getKind(), event.getName(), event.getStartsAt(), event.getEndsAt(), event.getLocation(), event.getStatus(),
                 event.getJoinMode() == JoinMode.LIST, attendee(event, user).map(attendee -> participation(event, attendee, setting)).orElse(null),
-                canManage(user) ? management(event, setting) : null);
+                canManage(user) ? management(event, setting) : null, null);
     }
 
     private Participation participation(ClubEvent event, ClubEventAttendee attendee, ClubEventSetting setting) {
@@ -129,7 +155,12 @@ public class EventService {
     @Transactional
     public EventDetail create(EventRequest request, UserDetailsImpl user) {
         ClubEvent event = new ClubEvent();
+        event.setKind(request.kind() == null ? EventKind.MEETING : request.kind());
         apply(event, request);
+        if (event.isActivity()) {
+            // nobody is told: members are invited
+            return detail(repository.saveAndFlush(event), user);
+        }
         event.setJoinCode(newCode());
         EventDetail detail = detail(repository.saveAndFlush(event), user);
         // members see it at once: there are no drafts
@@ -137,9 +168,16 @@ public class EventService {
         return detail;
     }
 
+    /** Meetings by event administrators, activities also by their organizers, whatever their status. */
     @Transactional
     public EventDetail update(String id, EventRequest request, UserDetailsImpl user) {
         ClubEvent event = event(id);
+        if (!canManage(user) && !eventAccess.canOrganize(event, user)) {
+            throw new AccessDeniedException("Event administrators and organizers only");
+        }
+        if (request.kind() != null && request.kind() != event.getKind()) {
+            throw badRequest("The kind of an event can not be changed");
+        }
         if (!Objects.equals(event.getVersion(), request.version())) {
             throw new ObjectOptimisticLockingFailureException(ClubEvent.class, id);
         }
@@ -151,12 +189,17 @@ public class EventService {
         return save(event, user);
     }
 
-    private static void apply(ClubEvent event, EventRequest request) {
+    private void apply(ClubEvent event, EventRequest request) {
         if (request.endsAt() != null && !request.endsAt().isAfter(request.startsAt())) {
             throw badRequest("The event has to end after its start");
         }
         if ((request.quorumType() == null) != (request.quorumValue() == null) || (request.quorumType() == QuorumType.PERCENT && request.quorumValue() > 100)) {
             throw badRequest("Invalid quorum");
+        }
+        if (event.isActivity()) {
+            applyActivity(event, request);
+        } else if (request.typeId() != null || request.selfRegistration() || request.registrationUntil() != null || request.maxParticipants() != null) {
+            throw badRequest("Only for activities");
         }
         event.setName(request.name().strip());
         event.setDescription(blankToNull(request.description()));
@@ -172,6 +215,20 @@ public class EventService {
         event.setDulyConvened(request.dulyConvened());
         event.setAgendaAnnounced(request.agendaAnnounced());
         event.setProceedings(blankToNull(request.proceedings()));
+    }
+
+    private void applyActivity(ClubEvent event, EventRequest request) {
+        if (request.quorumType() != null || Stream.of(request.chairperson(), request.minuteTaker(), request.convocation(), request.proceedings()).anyMatch(text -> blankToNull(text) != null)
+                || request.dulyConvened() || request.agendaAnnounced()) {
+            throw badRequest("Only for meetings");
+        }
+        if (request.registrationUntil() != null && request.registrationUntil().isAfter(request.startsAt().toLocalDate())) {
+            throw badRequest("The registration has to close before the start");
+        }
+        event.setType(types.resolve(request.typeId()));
+        event.setSelfRegistration(request.selfRegistration());
+        event.setRegistrationUntil(request.registrationUntil());
+        event.setMaxParticipants(request.maxParticipants());
     }
 
     /** Members can join from now on. */
@@ -206,6 +263,7 @@ public class EventService {
     @Transactional
     public EventDetail renewCode(String id, UserDetailsImpl user) {
         ClubEvent event = event(id);
+        EventAccess.requireMeeting(event);
         if (event.getStatus() == EventStatus.ENDED) {
             throw conflict("The event has ended");
         }
@@ -220,6 +278,7 @@ public class EventService {
 
     private ClubEvent step(String id, EventStatus from, EventStatus to) {
         ClubEvent event = event(id);
+        EventAccess.requireMeeting(event);
         if (event.getStatus() != from) {
             throw conflict("The event is " + event.getStatus());
         }
@@ -234,7 +293,7 @@ public class EventService {
         notifications.eventReminderDone(event);
     }
 
-    private EventDetail save(ClubEvent event, UserDetailsImpl user) {
+    EventDetail save(ClubEvent event, UserDetailsImpl user) {
         event.setLastActivityAt(Instant.now());
         repository.saveAndFlush(event);
         channels.changed(event.getId());
@@ -265,17 +324,18 @@ public class EventService {
 
     private ClubEvent ended(String id) {
         ClubEvent event = event(id);
+        EventAccess.requireMeeting(event);
         if (event.getStatus() != EventStatus.ENDED) {
             throw conflict("The event has not ended");
         }
         return event;
     }
 
-    /** A running event has to be ended first, so nobody loses it in the middle of a meeting. */
+    /** A running event has to be ended first (an activity to be over or cancelled), so nobody loses it in the middle of it. */
     @Transactional
     public void delete(String id) {
         ClubEvent event = event(id);
-        if (event.getStatus() == EventStatus.RUNNING) {
+        if (eventAccess.status(event) == EventStatus.RUNNING && event.getCancelledAt() == null) {
             throw conflict("The event is running");
         }
         repository.delete(event);

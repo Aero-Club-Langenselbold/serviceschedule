@@ -191,3 +191,19 @@ INSERT INTO maintenance_task_prerequisite (id, task_id, prerequisite_id) VALUES 
 -- V4.54: a template whose tasks wait for the ones of another template
 INSERT INTO maintenance_template (id, version, title, skill_level, category) VALUES ('tpl-after', 0, 'Rumpf polieren', 'BEGINNER', 'AIRCRAFT');
 INSERT INTO maintenance_template_prerequisite (id, template_id, prerequisite_id) VALUES ('tplpre-1', 'tpl-after', 'tpl-doc');
+
+-- V4.61: an activity with type, organizer and registration
+INSERT INTO club_event (id, version, name, starts_at, last_activity_at, kind, type_id, self_registration, registration_until, max_participants) VALUES
+    ('activity-1', 0, 'Sommerlager', '2026-07-01 10:00:00', now(), 'ACTIVITY', (SELECT min(id) FROM club_event_type), true, '2026-06-15', 40);
+INSERT INTO club_event_organizer (event_id, user_id) VALUES ('activity-1', 'u-admin');
+INSERT INTO club_event_registration (id, version, event_id, participant_id, status, companions, invited_at, answered_at) VALUES
+    ('reg-1', 0, 'activity-1', (SELECT min(id) FROM participant), 'ACCEPTED', 2, now(), now());
+
+-- V4.63: its board with an assignee, a template of its own and the notification
+INSERT INTO maintenance_task_category (id, version, name, position, color, scope) VALUES ('tcat-event', 0, 'Verpflegung', 0, 'EMERALD', 'EVENT');
+INSERT INTO maintenance_template (id, version, title, scope, category, task_category_id) VALUES ('tpl-event', 0, 'Zelt aufbauen', 'EVENT', NULL, 'tcat-event');
+INSERT INTO maintenance_template_event_type (template_id, type_id) VALUES ('tpl-event', (SELECT min(id) FROM club_event_type));
+INSERT INTO maintenance_task (id, version, event_id, template_id, title, status, created_at) VALUES ('task-event', 0, 'activity-1', 'tpl-event', 'Zelt aufbauen', 'OPEN', now());
+INSERT INTO maintenance_task_assignee (task_id, user_id) VALUES ('task-event', 'u-admin');
+INSERT INTO user_notification (id, version, tenant_id, user_id, type, event_id, task_id, created_at) VALUES
+    ('note-task', 0, current_setting('app.tenant_id'), 'u-admin', 'EVENT_TASK_ASSIGNED', 'activity-1', 'task-event', now());

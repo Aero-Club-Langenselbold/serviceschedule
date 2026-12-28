@@ -19,33 +19,31 @@ import de.ct.manager.schedule.maintenance.TaskPrerequisites.Order;
 
 /** The order of templates. It only shapes the tasks when they are created, their own order is in {@link TaskPrerequisites}. */
 @Component
-class TemplatePrerequisites {
+public class TemplatePrerequisites {
 
     private final MaintenanceTemplatePrerequisiteRepository repository;
     private final MaintenanceTemplateRepository templateRepository;
-    private final MaintenanceTaskRepository taskRepository;
     private final TaskPrerequisites taskPrerequisites;
 
     TemplatePrerequisites(MaintenanceTemplatePrerequisiteRepository repository, MaintenanceTemplateRepository templateRepository,
-            MaintenanceTaskRepository taskRepository, TaskPrerequisites taskPrerequisites) {
+            TaskPrerequisites taskPrerequisites) {
         this.repository = repository;
         this.templateRepository = templateRepository;
-        this.taskRepository = taskRepository;
         this.taskPrerequisites = taskPrerequisites;
     }
 
     /** By the id of the template; templates without prerequisites are missing. */
-    Map<String, List<TemplateRef>> all() {
+    public Map<String, List<TemplateRef>> all() {
         return repository.findAllOrdered().stream().collect(Collectors.groupingBy(link -> link.getTemplate().getId(),
                 Collectors.mapping(link -> new TemplateRef(link.getPrerequisite().getId(), link.getPrerequisite().getTitle()), Collectors.toList())));
     }
 
-    /** Replaces the prerequisites of a saved template, null keeps them. Unknown ones and a circle are {@code 400}. */
-    void replace(MaintenanceTemplate template, Set<String> requestedIds) {
+    /** Replaces the prerequisites of a saved template, null keeps them. Unknown ones (also those of the other scope) and a circle are {@code 400}. */
+    public void replace(MaintenanceTemplate template, Set<String> requestedIds) {
         if (requestedIds == null) {
             return;
         }
-        List<MaintenanceTemplate> prerequisites = templateRepository.findAllById(requestedIds);
+        List<MaintenanceTemplate> prerequisites = requestedIds.isEmpty() ? List.of() : templateRepository.findAllByIdInAndScope(requestedIds, template.getScope());
         if (prerequisites.size() != requestedIds.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown prerequisite");
         }
@@ -75,20 +73,17 @@ class TemplatePrerequisites {
     }
 
     /** Before the template is deleted. */
-    void removeAll(MaintenanceTemplate template) {
+    public void removeAll(MaintenanceTemplate template) {
         repository.deleteAll(repository.findAllOf(template));
         repository.flush();
     }
 
     /**
      * Gives tasks just created from templates the order of their templates, together with the tasks of templates that are on
-     * the board already. Of those only open ones start to wait for a new task: what has been started is not held afterwards.
+     * the board already ({@code tasks}: all of the board). Of those only open ones start to wait for a new task: what has been started is not held afterwards.
      */
-    void order(MaintenanceAircraft aircraft, MaintenanceWorkshopSlot slot, Set<String> createdIds) {
-        List<MaintenanceTask> board = (slot == null
-                ? taskRepository.findAllByAircraftAndWorkshopSlotIsNullOrderByLevelAscTitleAsc(aircraft)
-                : taskRepository.findAllByWorkshopSlotOrderByLevelAscTitleAsc(slot))
-                .stream().filter(task -> task.getTemplate() != null).toList();
+    public void order(List<MaintenanceTask> tasks, Set<String> createdIds) {
+        List<MaintenanceTask> board = tasks.stream().filter(task -> task.getTemplate() != null).toList();
         Map<String, List<MaintenanceTask>> byTemplate = board.stream().collect(Collectors.groupingBy(task -> task.getTemplate().getId()));
         Map<String, List<String>> before = before(repository.findAllOrdered());
 
@@ -103,7 +98,7 @@ class TemplatePrerequisites {
                         .forEach(other -> orders.add(new Order(task, other)));
             }
         }
-        taskPrerequisites.add(aircraft, orders);
+        taskPrerequisites.add(orders);
     }
 
     /** The closest prerequisites that are on the board: for one that is not there the ones before it count. */

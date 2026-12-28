@@ -2,15 +2,18 @@
   <AppPage :title="event?.name ?? $t('events.manageTitle')" :description="description" :error-message="errorMessage" width="md" back="/events" :back-label="$t('events.title')">
     <template v-if="event" #actions>
       <UButton :to="`/events/${event.id}`" color="neutral" variant="outline" icon="i-lucide-eye" :label="$t('events.memberView')" data-member-view />
-      <UButton v-if="event.status !== 'ENDED'" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('common.edit')" data-edit-event @click="formOpen = true" />
+      <UButton v-if="event.activity" :to="`/events/${event.id}/board`" icon="i-lucide-square-kanban" :label="$t('events.board.open')" data-open-board />
+      <UButton v-if="event.activity || event.status !== 'ENDED'" color="neutral" variant="outline" icon="i-lucide-pencil" :label="$t('common.edit')" data-edit-event @click="formOpen = true" />
       <ConfirmationDialog
-        v-if="event.status !== 'RUNNING'" variant="outline" color="error" icon="i-lucide-trash-2" :loading="deleting" :button-label="$t('common.delete')" button-class=""
-        :tooltip="$t('common.delete')" :modal-title="$t(`events.${deleteQuestion}`, { name: event.name })"
+        v-if="deletable" variant="outline" color="error" icon="i-lucide-trash-2" :loading="deleting" :button-label="$t('common.delete')" button-class=""
+        :tooltip="$t('common.delete')" :modal-title="$t(event.activity ? 'events.activity.deleteConfirm' : `events.${deleteQuestion}`, { name: event.name })"
         :confirm-label="$t('common.delete')" :abort-label="$t('common.cancel')" :on-confirm="remove"
       />
     </template>
 
-    <div v-if="event?.management" class="space-y-6">
+    <EventActivityManager v-if="event?.activity?.management" :event="event" @changed="event = $event" @reload="load" />
+
+    <div v-else-if="event?.management" class="space-y-6">
       <section class="rounded-xl border border-default bg-default p-4" data-event-progress>
         <ol class="flex flex-wrap items-center gap-2" :aria-label="$t('events.progress')">
           <li v-for="(status, index) in EVENT_STATUSES" :key="status" class="flex items-center gap-2" :aria-current="status === event.status ? 'step' : undefined">
@@ -100,11 +103,15 @@
 <script lang="ts" setup>
 import type { EventDetail } from '~/types/event'
 
-/** Management of one event: its way from planned to ended, code, attendance, details and what the minutes need. Follows the event live; for event administrators. */
+/**
+ * Management of one event, followed live. A meeting: its way from planned to ended, code, attendance, details and what the minutes
+ * need; for event administrators. An activity: organizers and registrations, also for its organizers.
+ */
 const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const { statusLabel, formatPeriod, formatInstant } = useEvents()
+const { canManageEvents } = storeToRefs(useUserStore())
 
 definePageMeta({
   help: 'events/manage',
@@ -114,6 +121,7 @@ definePageMeta({
 
 const path = `/events/${route.params.id}`
 const event = ref<EventDetail | null>(null)
+useHelpTopic(() => event.value?.activity ? 'events/activity-manage' : 'events/manage')
 const errorMessage = ref<string | null>(null)
 const formOpen = ref(false)
 const stepOpen = ref(false)
@@ -130,6 +138,9 @@ watch(() => polls.value.some(poll => poll.status !== 'DRAFT'), () => { attendanc
 
 const description = computed(() => event.value ? [formatPeriod(event.value), event.value.location].filter(Boolean).join(' · ') : undefined)
 
+// organizers do not delete; an activity that is taking place is cancelled first
+const deletable = computed(() => canManageEvents.value && (event.value?.status !== 'RUNNING' || !!event.value.activity?.cancelledAt))
+
 const deleteQuestion = computed(() => {
   if (event.value?.status !== 'ENDED') return 'deleteConfirm'
   const { protocolSavedAt, protocolWaivedAt } = event.value.management!
@@ -144,6 +155,7 @@ const quorum = computed(() => {
 
 /** What comes next; an ended event has nothing left. */
 const step = computed(() => {
+  if (event.value?.activity) return null
   switch (event.value?.status) {
     case 'PLANNED': return { action: 'start', icon: 'i-lucide-play' }
     case 'RUNNING': return { action: 'end', icon: 'i-lucide-square' }
@@ -209,23 +221,28 @@ let pending: ReturnType<typeof setTimeout> | undefined
 let eventToo = false
 let attendanceToo = false
 // the polls tell how many may vote, which changes with the attendance
-const refresh = (event: boolean, attendees = true) => {
-  eventToo ||= event
+const refresh = (details: boolean, attendees = true) => {
+  eventToo ||= details
   attendanceToo ||= attendees
   pending ??= setTimeout(() => {
     pending = undefined
+    if (event.value?.activity) {
+      eventToo = attendanceToo = false
+      load()
+      return
+    }
     loadPolls()
     if (attendanceToo) attendance.value?.load()
     if (eventToo) load()
     eventToo = attendanceToo = false
   }, 500)
 }
-const { delayed, open } = useLiveChannel(`${path}/stream`, { refresh: () => refresh(true), onSignal: name => refresh(name === 'event', name !== 'voted') })
+const { delayed, open } = useLiveChannel(`${path}/stream`, { refresh: () => refresh(true), onSignal: (name) => { if (name !== 'tasks') refresh(name === 'event', name !== 'voted') } })
 onBeforeUnmount(() => clearTimeout(pending))
 
 onMounted(async () => {
   await load()
-  if (event.value) await loadPolls()
-  if (event.value && event.value.status !== 'ENDED') open()
+  if (event.value?.management) await loadPolls()
+  if (event.value && (event.value.status !== 'ENDED' || event.value.activity)) open()
 })
 </script>

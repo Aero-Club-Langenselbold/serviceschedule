@@ -43,7 +43,7 @@ Nach {{t:settings.vf.remove}} gelten wieder lokale Passwörter. Mitglieder, die 
 
 ## Nachrichten per WhatsApp {#whatsapp}
 
-Ist hier ein Gateway hinterlegt, bekommen Mitglieder die [Benachrichtigungen](help:start/notifications) der Glocke auch per WhatsApp, mit einem Link zum Eintrag. Meldungen zu Veranstaltungen stehen nur in der Glocke. Die Nachricht geht an die {{t:participants.mobileNumber}} aus der [Mitgliederliste](help:members/list#phone). Wer keine hat, bekommt keine.
+Ist hier ein Gateway hinterlegt, bekommen Mitglieder die [Benachrichtigungen](help:start/notifications) der Glocke auch per WhatsApp, mit einem Link zum Eintrag. Meldungen zu Versammlungen und Erinnerungen an Veranstaltungs-Admins stehen nur in der Glocke. Die Nachricht geht an die {{t:participants.mobileNumber}} aus der [Mitgliederliste](help:members/list#phone). Wer keine hat, bekommt keine.
 
 1. Du brauchst ein WhatsApp-Gateway mit der Schnittstelle von wwebjs-api, das mit einem WhatsApp-Konto des Vereins verbunden ist.
 2. Trage unter {{t:settings.whatsapp.url}} die vollständige Adresse zum Senden ein und dazu den {{t:settings.whatsapp.apiKey}} des Gateways. Der Server der Anwendung muss die Adresse erreichen, nicht dein Browser.

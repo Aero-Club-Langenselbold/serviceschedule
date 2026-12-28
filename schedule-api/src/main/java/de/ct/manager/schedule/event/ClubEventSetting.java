@@ -34,9 +34,13 @@ public class ClubEventSetting extends AbstractTenantEntity {
 
     public static final int DEFAULT_RETENTION_DAYS = 90;
 
-    /** Days until an ended event is deleted; {@code null}: never. */
+    /** Days until an ended meeting is deleted; {@code null}: never. */
     @Column(name = "retention_days")
     private Integer retentionDays = DEFAULT_RETENTION_DAYS;
+
+    /** The same for activities, from their end or last change; {@code null}: never, so the board of last year is still there. */
+    @Column(name = "activity_retention_days")
+    private Integer activityRetentionDays;
 
     /** Months of membership until a member may vote. */
     @ColumnDefault("0")

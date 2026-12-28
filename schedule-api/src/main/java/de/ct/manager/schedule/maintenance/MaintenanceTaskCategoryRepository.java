@@ -1,6 +1,7 @@
 package de.ct.manager.schedule.maintenance;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -8,7 +9,9 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MaintenanceTaskCategoryRepository extends JpaRepository<MaintenanceTaskCategory, String> {
 
-    List<MaintenanceTaskCategory> findAllByOrderByPositionAscNameAsc();
+    List<MaintenanceTaskCategory> findAllByScopeOrderByPositionAscNameAsc(BoardScope scope);
+
+    Optional<MaintenanceTaskCategory> findByIdAndScope(String id, BoardScope scope);
 
     /** How many tasks and templates name each category. */
     @Query("SELECT t.taskCategory.id AS categoryId, COUNT(t) AS total FROM MaintenanceTask t WHERE t.taskCategory IS NOT NULL GROUP BY t.taskCategory.id")

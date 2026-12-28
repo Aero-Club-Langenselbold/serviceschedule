@@ -8,6 +8,7 @@ import org.hibernate.annotations.OnDeleteAction;
 import de.ct.manager.schedule.event.ClubEvent;
 import de.ct.manager.schedule.event.ClubEventPoll;
 import de.ct.manager.schedule.maintenance.MaintenanceDefect;
+import de.ct.manager.schedule.maintenance.MaintenanceTask;
 import de.ct.manager.schedule.operations.OperationsChecklist;
 import de.ct.manager.schedule.request.Request;
 import de.ct.manager.schedule.request.RequestStatus;
@@ -73,7 +74,7 @@ public class UserNotification extends AbstractPersistentEntity {
     @Column(name = "request_status", length = 15)
     private RequestStatus requestStatus;
 
-    /** Also set with a poll. */
+    /** Also set with a poll or a task. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "event_id")
     @OnDelete(action = OnDeleteAction.CASCADE)
@@ -87,6 +88,14 @@ public class UserNotification extends AbstractPersistentEntity {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private ClubEventPoll poll;
+
+    /** EVENT_TASK_ASSIGNED, together with its event. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "task_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private MaintenanceTask task;
 
     /** Who caused the notification, e.g. the administrator who assigned the defect. */
     @ManyToOne(fetch = FetchType.LAZY)

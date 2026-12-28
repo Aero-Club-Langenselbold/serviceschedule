@@ -12,6 +12,8 @@ modules: EVENTS
 
 Unter [{{t:nav.events}}](/events) stehen alle Veranstaltungen mit Name, Termin und Ort: zuerst die laufenden, dann die geplanten und unten die vergangenen. Tippe auf den Namen, um eine zu öffnen.
 
+Manche Einträge sind [Aktivitäten](help:events/activities) wie ein Fliegerlager. Dort sagst du zu oder ab, alles Weitere auf dieser Seite gilt für Versammlungen.
+
 ## Beitreten {#join}
 
 Beitreten kannst du, solange die Veranstaltung läuft:

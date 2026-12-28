@@ -20,7 +20,25 @@ export const useMotionsOf = (...motions: object[]) => { (globalThis as any).__mo
 export const motion = (id: string, more: object = {}): any => ({ id, position: 0, version: 1, title: `Motion ${id}`, description: null, url: null, file: null, movers: [], locked: false, ...more })
 export const resultOf = (yes: number, no: number, abstain: number, more: object = {}) => ({ entitled: 10, ballots: yes + no + abstain, percentBase: yes + no, externalBallots: null,
   options: [['yes', yes], ['no', no], ['abstain', abstain]].map(([optionId, votes]) => ({ optionId, votes, externalVotes: null })), establishedAt: '2027-03-05T18:15:00Z', correctedAt: null, ...more })
+/** An activity as an ordinary member sees it; `more` changes its details (`activity` in the answers). */
+export const activity = (id: string, more: any = {}, event: object = {}): any => ({
+  id, kind: 'ACTIVITY', name: `Activity ${id}`, startsAt: '2027-07-05T10:00:00', endsAt: null, location: null, status: 'PLANNED', type: null, cancelled: false, ownStatus: null, organizes: false,
+  ...event,
+  activity: { type: null, description: 'Bring a tent', cancelledAt: null, organizers: [], selfRegistration: true, registrationUntil: null, maxParticipants: null, accepted: 0, maybe: 0, companions: 0,
+    registrationOpen: true, namesVisible: false, own: null, management: null, ...more }
+})
+/** As its organizers see it. */
+export const organized = (id: string, more: any = {}, event: object = {}) =>
+  activity(id, { namesVisible: true, management: { version: 3, deletionDate: null, memberStatuses: ['Aktiv', 'Passiv'] }, ...more }, event)
+export const registration = (id: string, name: string, status: string, more: object = {}) => ({ id, name, status, companions: 0, invited: true, answeredAt: null, reachable: true, ...more })
+export const useRegistrations = (...registrations: object[]) => { (globalThis as any).__registrations = registrations }
+export const useEventTasks = (...tasks: object[]) => { (globalThis as any).__eventTasks = tasks }
+export const useEventTemplates = (...templates: object[]) => { (globalThis as any).__eventTemplates = templates }
+export const useEventCategories = (...categories: object[]) => { (globalThis as any).__eventCategories = categories }
+/** Every change of an activity so far. */
+export const activityCalls = (): { method: string, url: string, body: any }[] => (globalThis as any).__activityCalls ?? []
 export const forgetEvents = () => {
+  for (const key of ['__registrations', '__eventTasks', '__eventTemplates', '__eventCategories', '__activityCalls']) delete (globalThis as any)[key]
   for (const key of ['__polls', '__motions', '__pollCall', '__names', '__protocolCalls', '__protocolStatus']) delete (globalThis as any)[key]
   delete (globalThis as any).__attendance
   delete (globalThis as any).__attendanceCall

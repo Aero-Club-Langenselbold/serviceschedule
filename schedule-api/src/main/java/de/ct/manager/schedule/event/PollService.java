@@ -110,6 +110,7 @@ public class PollService {
 
     private ClubEvent visible(String eventId, UserDetailsImpl user) {
         ClubEvent event = events.findById(eventId).orElseThrow(EventService::notFound);
+        EventAccess.requireMeeting(event);
         if (!eventService.canManage(user) && eventService.attendee(event, user).isEmpty()) {
             throw new AccessDeniedException("Only for participants");
         }

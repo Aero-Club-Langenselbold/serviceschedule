@@ -64,14 +64,14 @@ public class DefectClassificationService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown classification");
             }
         }
-        // deleted first and the others renamed via a free name, so the unique names never get in the way
+        // deleted first and the others renamed via their id, so the unique names never get in the way
         existing.values().stream().filter(classification -> !kept.contains(classification.getId())).forEach(classification -> {
             repository.unlinkDefects(classification);
             repository.delete(classification);
         });
         repository.flush();
         existing.values().stream().filter(classification -> kept.contains(classification.getId())).forEach(classification -> {
-            classification.setName("\u0000" + classification.getId());
+            classification.setName(classification.getId());
             repository.save(classification);
         });
         repository.flush();

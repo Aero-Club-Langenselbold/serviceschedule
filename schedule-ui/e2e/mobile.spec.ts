@@ -76,6 +76,25 @@ test.describe('Darstellung', () => {
     await expect(page.locator('[data-code-large]')).toBeInViewport()
   })
 
+  test('eine Aktivität mit Teilnehmern und Board läuft mit langen Namen nicht über', async ({ page, api, loginAs }) => {
+    const name = 'Freifrau-von-Hohenstein-Wolkenburg, Maximiliane-Alexandra'
+    const registration = { name, companions: 12, invited: false, answeredAt: '2027-03-05T18:05:00Z', reachable: false }
+    const task = { aircraftId: null, aircraftLabel: null, workshopId: null, templateId: null, description: name, level: null, durationMinutes: 90, deadline: '2027-07-01', fromTemplate: false, defect: null, doneBy: null, doneAt: null,
+      signedBy: null, signedAt: null, taskCategory: null, prerequisites: [], assignees: [{ id: 'u-ben', name }, { id: 'u-user', name }], documents: [], templateDocuments: [], materials: [], checklist: [], notes: [], history: [] }
+    api.state.eventTemplates = [{ id: 'tpl1', title: `${name} abholen`, description: null, documents: [], durationMinutes: null, types: api.state.eventTypes, checklist: [], taskCategory: null, prerequisites: [] }]
+    api.state.events.push({ id: 'ev3', kind: 'ACTIVITY', name: `Fliegerlager mit ${name}`, startsAt: '2027-07-05T10:00:00', endsAt: '2027-07-12T10:00:00', location: name, status: 'PLANNED', version: 0, typeId: 'et1', description: name,
+      selfRegistration: true, registrationUntil: '2027-07-01', maxParticipants: 100, cancelledAt: null, organizers: [{ id: 'u-ben', name }, { id: 'u-user', name }],
+      registrations: ['ACCEPTED', 'MAYBE', 'INVITED', 'DECLINED'].map((status, index) => ({ ...registration, id: `r${index}`, participantId: `x${index}`, status })),
+      tasks: ['OPEN', 'IN_PROGRESS', 'DONE'].map((status, index) => ({ ...task, id: `k${index}`, title: `${name} abholen`, status })) })
+    await loginAs('admin')
+    for (const [path, shown] of [['/events', '[data-event="ev3"]'], ['/events/ev3', '[data-registration]'], ['/events/ev3/manage', '[data-registration]'], ['/events/ev3/board', '[data-task]'],
+      ['/events/templates', '[data-template-group]'], ['/settings?tab=events&section=eventTypes', '[data-event-types] input']]) {
+      await page.goto(path!)
+      await expect(page.locator(shown!).first()).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
+    }
+  })
+
   test('auch mit wenigen Modulen und als Verein läuft nichts über', async ({ page, api, loginAs }) => {
     api.state.modules = ['WINCH']
     await loginAs('super')

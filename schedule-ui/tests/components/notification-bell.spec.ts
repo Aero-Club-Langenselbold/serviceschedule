@@ -96,6 +96,24 @@ it ('Lists events and opens the page they are about', async () => {
   }
 })
 
+it ('Leads from an activity to its page, its administration or the task', async () => {
+  const item = (id: string, type: string, task: object | null = null) => ({ id, type, createdAt: '2026-11-10T11:00:00Z', read: true, actor: { id: 'u', name: 'Eva Muster' }, defect: null,
+    event: { id: 'ev1', name: 'Sommerlager', startsAt: '2027-07-05T10:00:00', question: null, task } })
+  ;(globalThis as any).__notifications = [item('a1', 'EVENT_INVITED'), item('a2', 'EVENT_ORGANIZER_ADDED'), item('a3', 'EVENT_CANCELLED'), item('a4', 'EVENT_TASK_ASSIGNED', { id: 't1', title: 'Essen bestellen' })]
+  for (const [id, line, target] of [
+    ['a1', '07/05/2027', '/events/ev1'], ['a2', 'Sommerlager', '/events/ev1/manage'], ['a3', 'Sommerlager', '/events/ev1'],
+    ['a4', 'SommerlagerEssen bestellen', { path: '/events/ev1/board', query: { task: 't1' } }]
+  ] as const) {
+    const wrapper = await mountBell()
+    await openList(wrapper)
+    const button = document.body.querySelector<HTMLButtonElement>(`[data-notification="${id}"]`)!
+    expect(button.querySelector('[data-notification-event]')!.textContent).toContain(line)
+    button.click()
+    await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenLastCalledWith(target))
+    wrapper.unmount()
+  }
+})
+
 it ('Lists new and changed bug reports and feature requests and opens them', async () => {
   const wrapper = await mountBell()
   await openList(wrapper)

@@ -44,6 +44,14 @@ public class NotificationTexts {
         if (notification.request() != null) {
             return "/request/list?request=" + encoded(notification.request().id());
         }
+        if (notification.event() != null) {
+            String event = "/events/" + encoded(notification.event().id());
+            return switch (notification.type()) {
+                case EVENT_ORGANIZER_ADDED -> event + "/manage";
+                case EVENT_TASK_ASSIGNED -> event + "/board?task=" + encoded(notification.event().task().id());
+                default -> event;
+            };
+        }
         return null;
     }
 
@@ -61,6 +69,10 @@ public class NotificationTexts {
         }
         if (notification.request() != null) {
             return texts.getString("type." + notification.request().type().name()) + " · " + notification.request().headline();
+        }
+        if (notification.event() != null) {
+            String event = notification.event().name() + " · " + DAY.format(notification.event().startsAt());
+            return notification.event().task() == null ? event : notification.event().task().title() + " · " + event;
         }
         return null;
     }

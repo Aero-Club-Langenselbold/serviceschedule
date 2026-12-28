@@ -40,31 +40,31 @@ public class MaintenanceTaskCategoryController {
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<TaskCategoryResponse>> getCategories() {
-        return ResponseEntity.ok(categoryService.getCategories());
+        return ResponseEntity.ok(categoryService.getCategories(BoardScope.EQUIPMENT));
     }
 
     @PostMapping
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<List<TaskCategoryResponse>> create(@Valid @RequestBody TaskCategoryRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(request.name(), request.color(), currentUser));
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(BoardScope.EQUIPMENT, request.name(), request.color(), currentUser));
     }
 
     @PutMapping("/order")
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<List<TaskCategoryResponse>> reorder(@Valid @RequestBody TaskCategoryOrderRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(categoryService.reorder(request.ids(), currentUser));
+        return ResponseEntity.ok(categoryService.reorder(BoardScope.EQUIPMENT, request.ids(), currentUser));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<List<TaskCategoryResponse>> update(@PathVariable String id, @Valid @RequestBody TaskCategoryRequest request,
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(categoryService.update(id, request.name(), request.color(), currentUser));
+        return ResponseEntity.ok(categoryService.update(BoardScope.EQUIPMENT, id, request.name(), request.color(), currentUser));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('PERMISSION_MAINTENANCE_MANAGE')")
     public ResponseEntity<List<TaskCategoryResponse>> delete(@PathVariable String id, @AuthenticationPrincipal UserDetailsImpl currentUser) {
-        return ResponseEntity.ok(categoryService.delete(id, currentUser));
+        return ResponseEntity.ok(categoryService.delete(BoardScope.EQUIPMENT, id, currentUser));
     }
 }

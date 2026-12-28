@@ -12,6 +12,8 @@ modules: EVENTS
 
 [{{t:nav.events}}](/events) lists every event with name, time and place: the running ones first, then the planned ones and the past ones at the bottom. Tap a name to open an event.
 
+Some entries are [activities](help:events/activities) like a camp. You accept or decline there, everything else on this page is about meetings.
+
 ## Joining {#join}
 
 You can join while the event is running:

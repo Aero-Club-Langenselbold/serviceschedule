@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
 /**
- * The order of two tasks of the same aircraft: the task can only be worked on once the prerequisite is done, e.g.
+ * The order of two tasks of the same aircraft or event: the task can only be worked on once the prerequisite is done, e.g.
  * "Sitzwanne einbauen" after "Sitzwanne ausbauen". The rules are in {@link TaskPrerequisites}.
  */
 @Entity

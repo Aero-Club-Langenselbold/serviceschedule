@@ -2,7 +2,7 @@
 title: Managing events
 summary: Creating and starting events, joining, attendance and votes, ending them and the details for the minutes.
 section: events
-order: 2
+order: 3
 audience: events
 modules: EVENTS
 ---
@@ -10,7 +10,7 @@ modules: EVENTS
 
 ## Creating {#create}
 
-Create an event under [{{t:nav.events}}](/events) with {{t:events.add}}. Only title and start are needed. As soon as you save it, it is planned: every member sees title, time and place, and whoever has signed in before gets a [notification](help:start/notifications). You can still change it.
+Create an event under [{{t:nav.events}}](/events) with {{t:events.add}} and choose {{t:events.kind.MEETING}}. For camps or parties there are [activities](help:events/activities#create). Only title and start are needed. As soon as you save it, it is planned: every member sees title, time and place, and whoever has signed in before gets a [notification](help:start/notifications). You can still change it.
 
 - {{t:events.form.description}}: room for the agenda. Other members only see name, time and place.
 - {{t:events.form.joinMode}}: with {{t:events.joinMode.CODE}} participants need the code shown on site. Choose {{t:events.joinMode.LIST}} for online meetings.

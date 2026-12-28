@@ -2,7 +2,7 @@
 title: Checkliste für Vereine
 summary: Was euer Verein klären sollte, bevor er Versammlungen und Abstimmungen mit der Anwendung durchführt.
 section: events
-order: 4
+order: 8
 audience: events
 modules: EVENTS
 ---

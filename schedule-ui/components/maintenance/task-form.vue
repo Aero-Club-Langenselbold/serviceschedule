@@ -1,18 +1,24 @@
 <template>
-  <UModal v-model:open="open" :title="task ? $t('maintenance.task.edit') : $t('maintenance.task.add')" :description="aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="task ? $t('maintenance.task.edit') : $t('maintenance.task.add')" :description="boardLabel ?? aircraftLabel" :ui="{ content: 'sm:max-w-2xl' }">
     <template #actions>
-      <HelpButton topic="maintenance/board#create" dialog />
+      <HelpButton :topic="eventId ? 'events/board#create' : 'maintenance/board#create'" dialog />
     </template>
     <template #body>
       <form id="task-form" class="space-y-5" @submit.prevent="save">
         <UFormField :label="$t('maintenance.task.title')" required>
           <UInput v-model="form.title" :placeholder="$t('maintenance.task.titlePlaceholder')" class="w-full" autofocus />
         </UFormField>
-        <UFormField v-if="workshops.length" :label="$t('maintenance.board.visit')">
+        <UFormField v-if="workshops?.length" :label="$t('maintenance.board.visit')">
           <USelect v-model="workshopId" :items="workshopItems" class="w-full" />
         </UFormField>
-        <UFormField :label="$t('maintenance.level.name')">
+        <UFormField v-if="!eventId" :label="$t('maintenance.level.name')">
           <URadioGroup v-model="form.level" orientation="horizontal" variant="table" :items="levelItems" />
+        </UFormField>
+        <UFormField v-if="eventId" :label="$t('events.board.assignees')" :help="$t('events.board.assigneesHint')">
+          <USelectMenu
+            v-model="assigneeIds" :items="assigneeItems" value-key="value" multiple class="w-full" :placeholder="$t('events.board.noAssignees')"
+            :search-input="{ placeholder: $t('events.board.searchAssignees') }" icon="i-lucide-user" data-testid="task-assignees"
+          />
         </UFormField>
         <UFormField v-if="taskCategories.length" :label="$t('maintenance.taskCategories.field')" class="sm:w-1/2 sm:pr-2">
           <USelect v-model="taskCategoryId" :items="taskCategoryItems" class="w-full" data-testid="task-category" />
@@ -59,21 +65,28 @@
 </template>
 
 <script lang="ts" setup>
-import type { Defect, TaskDetail, TaskInput, TaskSummary, WorkshopSlot } from '~/types/maintenance'
+import type { Defect, Person, TaskDetail, TaskInput, TaskSummary, WorkshopSlot } from '~/types/maintenance'
 import type { DocumentDraft } from '~/composables/useMaintenance'
 import { NO_SELECTION } from '~/composables/useMaintenance'
 
-/** Creates a task or (with task) edits one; with defect, prefilled from a defect/finding. */
+/**
+ * Creates a task or (with task) edits one; with defect, prefilled from a defect/finding. With eventId a task of the board of
+ * this activity: without level, visit and defect, its organizers can be made responsible.
+ */
 const props = defineProps<{
-  aircraftId: string
+  aircraftId?: string
   aircraftLabel?: string
+  eventId?: string
+  boardLabel?: string
+  /** Of the activity. */
+  organizers?: Person[]
   task?: TaskDetail | null
   defect?: Defect | null
-  defects: Defect[]
+  defects?: Defect[]
   /** Workshop visits of the aircraft; every visit has its own board. */
-  workshops: WorkshopSlot[]
+  workshops?: WorkshopSlot[]
   /** Visit of a new task: the board it was added on, null for the board without period. */
-  workshopId: string | null
+  workshopId?: string | null
 }>()
 const emit = defineEmits<{ saved: [task: TaskDetail] }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -81,15 +94,20 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const toast = useToast()
 const { durationItems, levelItems, formatPeriod } = useMaintenance()
-const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories()
+const { categories: taskCategories, items: taskCategoryItems } = useTaskCategories(props.eventId ? 'events' : 'maintenance')
+const api = computed(() => props.eventId ? `/events/${props.eventId}` : '/maintenance')
+/** Where the tasks of the board are listed and created. */
+const boardApi = computed(() => props.eventId ? `${api.value}/tasks` : `/maintenance/aircraft/${props.aircraftId}/tasks`)
 
-const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId, checklist: [], taskCategoryId: null, prerequisiteIds: [] })
+const empty = (): TaskInput => ({ title: '', description: null, documents: [], level: 'BEGINNER', durationMinutes: null, deadline: null, defectId: null, workshopId: props.workshopId ?? null, checklist: [], taskCategoryId: null, prerequisiteIds: [] })
 const form = ref<TaskInput>(empty())
 const description = ref('')
 const documents = ref<DocumentDraft[]>([])
 const documentsInvalid = computed(() => documents.value.some(isDocumentInvalid))
 const checklist = ref('')
 const deadline = ref('')
+const assigneeIds = ref<string[]>([])
+const assigneeItems = computed(() => (props.organizers ?? []).map(person => ({ label: person.name ?? t('common.unknownUser'), value: person.id })))
 const saving = ref(false)
 const defectId = computed({
   get: () => form.value.defectId ?? NO_SELECTION,
@@ -104,7 +122,7 @@ const workshopId = computed({
   set: (id: string) => { form.value.workshopId = id === NO_SELECTION ? null : id }
 })
 const workshopItems = computed(() => [
-  ...[...props.workshops].reverse().map(slot => ({ label: [formatPeriod(slot.startDate, slot.endDate), slot.note].filter(Boolean).join(' · '), value: slot.id })),
+  ...[...(props.workshops ?? [])].reverse().map(slot => ({ label: [formatPeriod(slot.startDate, slot.endDate), slot.note].filter(Boolean).join(' · '), value: slot.id })),
   { label: t('maintenance.board.unscheduled'), value: NO_SELECTION }
 ])
 const duration = computed({
@@ -118,7 +136,7 @@ watch(open, (isOpen) => {
   }
   const task = props.task
   if (task) {
-    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level, durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [], taskCategoryId: task.taskCategory?.id ?? null, prerequisiteIds: task.prerequisites.map(other => other.id) }
+    form.value = { title: task.title, description: task.description, documents: task.documents, level: task.level ?? 'BEGINNER', durationMinutes: task.durationMinutes, deadline: task.deadline, defectId: task.defect?.id ?? null, workshopId: task.workshopId, checklist: [], taskCategoryId: task.taskCategory?.id ?? null, prerequisiteIds: task.prerequisites.map(other => other.id) }
   } else if (props.defect) {
     form.value = { ...empty(), title: props.defect.title, level: 'EXPERIENCED', defectId: props.defect.id }
   } else {
@@ -128,6 +146,7 @@ watch(open, (isOpen) => {
   documents.value = toDocumentDrafts(task?.documents)
   checklist.value = (task?.checklist ?? []).map(item => item.text).join('\n')
   deadline.value = task?.deadline ?? ''
+  assigneeIds.value = (task?.assignees ?? []).map(person => person.id)
 }, { immediate: true })
 
 // --- order: the tasks of the chosen board that may come first, not the ones that wait for this task themselves
@@ -140,7 +159,7 @@ watch([open, () => form.value.workshopId], async ([isOpen, workshopId]) => {
   if (!isOpen) {
     return
   }
-  const { data, error } = await useAPI<TaskSummary[]>(`/maintenance/aircraft/${props.aircraftId}/tasks`, { method: 'GET', query: workshopId ? { workshopId } : {} })
+  const { data, error } = await useAPI<TaskSummary[]>(boardApi.value, { method: 'GET', query: workshopId ? { workshopId } : {} })
   if (request !== boardRequest) {
     return
   }
@@ -163,7 +182,7 @@ const prerequisiteItems = computed(() => {
 // Open defects without a task, plus the one this task already resolves.
 const defectItems = computed(() => [
   { label: t('maintenance.task.noDefect'), value: NO_SELECTION },
-  ...props.defects
+  ...(props.defects ?? [])
     .filter(defect => defect.id === form.value.defectId || ((defect.status === 'OPEN' || defect.status === 'IN_PROGRESS') && !defect.signedAt && !defect.task))
     .map(defect => ({ label: defect.title, value: defect.id }))
 ])
@@ -173,10 +192,12 @@ const save = async () => {
     return
   }
   saving.value = true
-  const body = { ...form.value, description: description.value, documents: documentsToSave(documents.value), deadline: deadline.value || null, checklist: splitLines(checklist.value) }
+  const fields = { ...form.value, description: description.value, documents: documentsToSave(documents.value), deadline: deadline.value || null, checklist: splitLines(checklist.value) }
+  const { level: _level, defectId: _defect, workshopId: _workshop, ...ofEvent } = fields
+  const body = props.eventId ? { ...ofEvent, assigneeIds: assigneeIds.value } : fields
   const { data, error } = props.task
-    ? await useAPI<TaskDetail>(`/maintenance/tasks/${props.task.id}`, { method: 'PUT', body })
-    : await useAPI<TaskDetail>(`/maintenance/aircraft/${props.aircraftId}/tasks`, { method: 'POST', body })
+    ? await useAPI<TaskDetail>(`${api.value}/tasks/${props.task.id}`, { method: 'PUT', body })
+    : await useAPI<TaskDetail>(boardApi.value, { method: 'POST', body })
   saving.value = false
 
   if (error.value) {

@@ -92,7 +92,9 @@ describe('help', () => {
 
   it('knows the topic and section of every "?"', () => {
     const targets = Object.values(components).flatMap(source => [
-      ...[...source.matchAll(/<HelpButton[^>]*?\btopic="([^"]+)"/g)].map(match => match[1]!),
+      ...[...source.matchAll(/<HelpButton[^>]*? topic="([^"]+)"/g)].map(match => match[1]!),
+      // chosen by what the component is used for
+      ...[...source.matchAll(/<HelpButton[^>]*? :topic="([^"]+)"/g)].flatMap(match => [...match[1]!.matchAll(/'([a-z-]+\/[^']+)'/g)].map(target => target[1]!)),
       ...[...source.matchAll(/useHelpTopic\((.+)\)/g)].flatMap(match => [...match[1]!.matchAll(/'([a-z-]+\/[^']+)'/g)].map(target => target[1]!))
     ])
     expect(targets.length).toBeGreaterThan(30)

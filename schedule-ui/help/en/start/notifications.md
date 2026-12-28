@@ -10,7 +10,9 @@ audience: member
 - A [defect](help:maintenance/defects) was assigned to you.
 - For maintenance administrators and administrators: somebody reported a new [defect](help:maintenance/defects) that is assigned to nobody.
 - The status of your entry under {{t:nav.requests}} has changed.
-- The club created an [event](help:events/overview).
+- The club created a [meeting](help:events/overview).
+- You are invited to an [activity](help:events/activities), or an activity you have not declined is cancelled.
+- You [organize](help:events/activity-manage) an activity or are responsible for a [task](help:events/board) on its board.
 - A [vote](help:events/overview#vote) is open in an event you take part in, and you may vote. Once it is closed, the unread notification disappears.
 - For flight instructors, operations administrators and administrators: a [checklist](help:operations/checklist-admin#approve) is waiting for approval. If it is [assigned to a flight instructor](help:operations/checklists#instructor), only they get the notification.
 - For event administrators and administrators: an event [will be deleted soon](help:events/manage#delete), its minutes are not saved yet or it was never ended.
@@ -22,6 +24,6 @@ The number on the bell shows how many notifications are unread. Tapping one open
 
 ## By WhatsApp {#whatsapp}
 
-If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get new notifications there, except the ones about events, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
+If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get new notifications there, except the ones about meetings and the reminders to event administrators, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
 
 The application does not send e-mails. There is no bell on the kiosk tablet.

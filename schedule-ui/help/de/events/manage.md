@@ -2,7 +2,7 @@
 title: Veranstaltungen verwalten
 summary: Anlegen, starten, Beitritt, Anwesenheit und Abstimmungen, beenden und die Angaben fürs Protokoll.
 section: events
-order: 2
+order: 3
 audience: events
 modules: EVENTS
 ---
@@ -10,7 +10,7 @@ modules: EVENTS
 
 ## Anlegen {#create}
 
-Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an. Nötig sind nur Name und Beginn. Sobald du speicherst, ist sie geplant: Alle Mitglieder sehen Name, Termin und Ort, und wer sich schon einmal angemeldet hat, bekommt eine [Benachrichtigung](help:start/notifications). Ändern kannst du sie weiterhin.
+Lege sie unter [{{t:nav.events}}](/events) mit {{t:events.add}} an und wähle {{t:events.kind.MEETING}}. Für Fliegerlager oder Feste gibt es [Aktivitäten](help:events/activities#create). Nötig sind nur Name und Beginn. Sobald du speicherst, ist sie geplant: Alle Mitglieder sehen Name, Termin und Ort, und wer sich schon einmal angemeldet hat, bekommt eine [Benachrichtigung](help:start/notifications). Ändern kannst du sie weiterhin.
 
 - {{t:events.form.description}}: Platz für die Tagesordnung. Andere Mitglieder sehen nur Name, Termin und Ort.
 - {{t:events.form.joinMode}}: Bei {{t:events.joinMode.CODE}} muss man den Code vor Ort kennen. Wähle {{t:events.joinMode.LIST}} für Online-Versammlungen.

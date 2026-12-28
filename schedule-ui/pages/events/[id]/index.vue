@@ -1,11 +1,14 @@
 <template>
   <AppPage :title="event?.name ?? $t('events.single')" :description="description" :error-message="errorMessage" width="md" back="/events" :back-label="$t('events.title')">
     <template v-if="event" #actions>
-      <UBadge :color="statusColor(event.status)" variant="subtle" size="lg" data-event-status>{{ statusLabel(event.status) }}</UBadge>
-      <UButton v-if="canManageEvents" :to="`/events/${event.id}/manage`" color="neutral" variant="outline" icon="i-lucide-settings-2" :label="$t('events.manage')" data-manage-event />
+      <UBadge v-if="event.activity?.cancelledAt" color="error" variant="subtle" size="lg" data-event-cancelled>{{ $t('events.activity.cancelled') }}</UBadge>
+      <UBadge v-else :color="statusColor(event.status)" variant="subtle" size="lg" data-event-status>{{ statusLabel(event.status) }}</UBadge>
+      <UButton v-if="canManageEvents || event.activity?.management" :to="`/events/${event.id}/manage`" color="neutral" variant="outline" icon="i-lucide-settings-2" :label="$t('events.manage')" data-manage-event />
     </template>
 
-    <div v-if="event" class="space-y-6">
+    <EventActivity v-if="event?.activity" :event="event" :own-session="own" @changed="event = $event" @reload="load" />
+
+    <div v-else-if="event" class="space-y-6">
       <section v-if="part" class="rounded-xl border border-default bg-default p-4" data-participation>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div role="status">
@@ -61,7 +64,7 @@
 <script lang="ts" setup>
 import type { EventDetail } from '~/types/event'
 
-/** One event for every member: joining while it runs, then what participants see. Follows the event live. */
+/** One event for every member: a meeting is joined while it runs, then participants see more; an activity is answered. Follows the event live. */
 const { t, locale } = useI18n()
 const route = useRoute()
 const toast = useToast()
@@ -76,6 +79,7 @@ definePageMeta({
 
 const path = `/events/${route.params.id}`
 const event = ref<EventDetail | null>(null)
+useHelpTopic(() => event.value?.activity ? 'events/activities' : 'events/overview')
 const errorMessage = ref<string | null>(null)
 const leaveOpen = ref(false)
 const leaving = ref(false)
@@ -161,6 +165,7 @@ const leave = async () => {
 
 onMounted(async () => {
   await load()
-  if (event.value && event.value.status !== 'ENDED') open()
+  // registrations of an activity may still be corrected afterwards
+  if (event.value && (event.value.status !== 'ENDED' || event.value.activity)) open()
 })
 </script>

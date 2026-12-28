@@ -42,14 +42,17 @@ export const groupByTaskCategory = <T extends { taskCategory: TaskCategoryRef | 
   return [...groups.values()].sort((a, b) => order(a.category) - order(b.category) || (a.category?.name ?? '').localeCompare(b.category?.name ?? ''))
 }
 
-/** The categories of maintenance tasks of the club (e.g. Rumpf, Tragflächen), shared by the board, the forms and the templates page. */
-export const useTaskCategories = () => {
+/** The two lists of categories: of the maintenance (e.g. Rumpf, Tragflächen) and of the activities (e.g. Verpflegung). */
+export type TaskCategoryScope = 'maintenance' | 'events'
+
+/** The categories of tasks of the club, shared by the board, the forms and the templates page. */
+export const useTaskCategories = (scope: TaskCategoryScope = 'maintenance') => {
   const { t } = useI18n()
-  const categories = useState<TaskCategory[]>('maintenance.taskCategories', () => [])
+  const categories = useState<TaskCategory[]>(`${scope}.taskCategories`, () => [])
 
   /** Loads the list anew; false when it could not be loaded. */
   const load = async () => {
-    const { data, error } = await useAPI<TaskCategory[]>('/maintenance/task-categories', { method: 'GET' })
+    const { data, error } = await useAPI<TaskCategory[]>(`/${scope}/task-categories`, { method: 'GET' })
     if (data.value) {
       categories.value = data.value
     }
@@ -63,4 +66,28 @@ export const useTaskCategories = () => {
   ])
 
   return { categories, load, items }
+}
+
+/** Filter of a board by category, in the URL (?category=<id>|none), all without it. */
+export const useTaskCategoryFilter = (categories: Ref<TaskCategory[]>) => {
+  const ALL_CATEGORIES = 'ALL'
+  const { t } = useI18n()
+  const route = useRoute()
+  const router = useRouter()
+  const categoryFilter = computed({
+    get: () => {
+      const chosen = route.query.category
+      return typeof chosen === 'string' && (chosen === NO_SELECTION || categories.value.some(category => category.id === chosen)) ? chosen : ALL_CATEGORIES
+    },
+    set: (value: string) => { router.replace({ query: { ...route.query, category: value === ALL_CATEGORIES ? undefined : value } }) }
+  })
+  const categoryFilterItems = computed(() => [
+    { label: t('maintenance.taskCategories.all'), value: ALL_CATEGORIES },
+    ...categories.value.map(category => ({ label: category.name, value: category.id })),
+    { label: t('maintenance.taskCategories.without'), value: NO_SELECTION }
+  ])
+  const matchesCategory = (task: { taskCategory: TaskCategoryRef | null }) => categoryFilter.value === ALL_CATEGORIES
+    || (categoryFilter.value === NO_SELECTION ? !task.taskCategory : task.taskCategory?.id === categoryFilter.value)
+
+  return { categoryFilter, categoryFilterItems, matchesCategory }
 }

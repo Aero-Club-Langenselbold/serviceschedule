@@ -74,6 +74,17 @@
           </UFormField>
         </section>
         <section class="rounded-xl border border-default bg-default p-4">
+          <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.events.activityRetention') }}</h2>
+          <p class="mt-1 text-sm text-muted">{{ $t('settings.events.activityRetentionHint') }}</p>
+          <USwitch v-model="form.deletesActivities" class="mt-4" :label="$t('settings.events.deletesActivities')" data-activity-deletes />
+          <UFormField
+            v-if="form.deletesActivities" :label="$t('settings.events.activityRetentionDays')" class="mt-4 sm:max-w-xs"
+            :error="invalid.activityRetentionDays ? $t('settings.events.range', { min: 1, max: 3650 }) : undefined"
+          >
+            <UInput v-model="form.activityRetentionDays" type="number" min="1" max="3650" class="w-full" data-activity-retention-days />
+          </UFormField>
+        </section>
+        <section class="rounded-xl border border-default bg-default p-4">
           <h2 class="text-lg font-semibold text-highlighted">{{ $t('settings.events.privacy') }}</h2>
           <p class="mt-1 text-sm text-muted">{{ $t('settings.events.privacyHint') }}</p>
           <UFormField :label="$t('settings.events.privacyUrl')" class="mt-4" :error="invalid.privacyUrl ? $t('settings.events.privacyInvalid') : undefined">
@@ -105,7 +116,7 @@ const successMessage = ref<string | null>(null)
 const saving = ref(false)
 const form = ref({
   votingStatuses: [] as string[], waitingMonths: 0 as string | number, youth: false, youthAge: 18 as string | number, youthVote: 'JOINT' as YouthVote, deletes: true,
-  retentionDays: 90 as string | number, privacyUrl: ''
+  retentionDays: 90 as string | number, deletesActivities: false, activityRetentionDays: 730 as string | number, privacyUrl: ''
 })
 const youthVotes = computed(() => (['JOINT', 'NONE'] as const).map(value => ({ value, label: t(`settings.events.youthVotes.${value}`) })))
 
@@ -114,6 +125,7 @@ const invalid = computed(() => ({
   waitingMonths: outside(form.value.waitingMonths, 0, 120),
   youthAge: form.value.youth && outside(form.value.youthAge, 1, 99),
   retentionDays: form.value.deletes && outside(form.value.retentionDays, 1, 3650),
+  activityRetentionDays: form.value.deletesActivities && outside(form.value.activityRetentionDays, 1, 3650),
   privacyUrl: !!form.value.privacyUrl.trim() && !isWebsite(form.value.privacyUrl.trim())
 }))
 
@@ -131,6 +143,8 @@ const show = (loaded: EventSettings) => {
     youthVote: loaded.youthVote,
     deletes: loaded.retentionDays !== null,
     retentionDays: loaded.retentionDays ?? 90,
+    deletesActivities: !!loaded.activityRetentionDays,
+    activityRetentionDays: loaded.activityRetentionDays ?? 730,
     privacyUrl: loaded.privacyUrl ?? ''
   }
 }
@@ -140,12 +154,12 @@ const save = async () => {
   errorMessage.value = null
   successMessage.value = null
   saving.value = true
-  const { votingStatuses, waitingMonths, youth, youthAge, youthVote, deletes, retentionDays, privacyUrl } = form.value
+  const { votingStatuses, waitingMonths, youth, youthAge, youthVote, deletes, retentionDays, deletesActivities, activityRetentionDays, privacyUrl } = form.value
   const { data, error } = await useAPI<EventSettings>('/events/settings', {
     method: 'PUT',
     body: {
       votingStatuses, waitingMonths: Number(waitingMonths), youthAge: youth ? Number(youthAge) : null, youthVote,
-      retentionDays: deletes ? Number(retentionDays) : null, privacyUrl: privacyUrl.trim() || null
+      retentionDays: deletes ? Number(retentionDays) : null, activityRetentionDays: deletesActivities ? Number(activityRetentionDays) : null, privacyUrl: privacyUrl.trim() || null
     }
   })
   saving.value = false

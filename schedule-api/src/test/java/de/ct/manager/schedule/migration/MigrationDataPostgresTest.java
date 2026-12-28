@@ -237,6 +237,52 @@ class MigrationDataPostgresTest {
         Assertions.assertThatThrownBy(() -> execute("UPDATE maintenance_defect SET priority = 'VERY_LOW' WHERE id = 'd-1'")).isInstanceOf(SQLException.class);
     }
 
+    @Test
+    void testV4_61_eventsStayMeetingsAndEveryClubGetsTheTypes() throws Exception {
+        migrateWithData("4.60");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO club_event (id, version, name, starts_at, last_activity_at, join_code, quorum_type, quorum_value) VALUES ('ev', 0, 'x', now(), now(), 'ABCD2345', 'COUNT', 5)",
+                club + "INSERT INTO club_event_setting (id, version, waiting_months, retention_days) VALUES ('evs', 0, 0, 30)");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT kind || ':' || join_code || ':' || self_registration FROM club_event")).containsExactly("MEETING:ABCD2345:false");
+        Assertions.assertThat(query("SELECT retention_days || ':' || COALESCE(activity_retention_days::text, 'never') FROM club_event_setting")).containsExactly("30:never");
+        Assertions.assertThat(query("SELECT tenant_id || ':' || name FROM club_event_type ORDER BY position"))
+                .containsExactly(TestTenant.ID + ":Fliegerlager", TestTenant.ID + ":Fly-In", TestTenant.ID + ":Fest");
+        // meetings have no registrations, activities no votes
+        String activity = club + "INSERT INTO club_event (id, version, name, starts_at, last_activity_at, kind, %s) VALUES ('no', 0, 'x', now(), now(), %s)";
+        for (String[] invalid : new String[][] { { "max_participants", "'MEETING', 5" }, { "cancelled_at", "'MEETING', now()" }, { "self_registration", "'MEETING', true" },
+                { "join_code", "'ACTIVITY', 'X'" }, { "status", "'ACTIVITY', 'RUNNING'" }, { "max_participants", "'ACTIVITY', 0" } }) {
+            Assertions.assertThatThrownBy(() -> execute(activity.formatted(invalid[0], invalid[1]))).as(String.join(" ", invalid)).isInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
+    void testV4_63_tasksTemplatesAndCategoriesStayTheOnesOfTheMaintenance() throws Exception {
+        migrateWithData("4.62");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO maintenance_aircraft (id, version, aircraft_type, registration) VALUES ('plane', 0, 'ASK 21', 'D-9')",
+                club + "INSERT INTO maintenance_task (id, version, aircraft_id, title, skill_level, status, created_at) VALUES ('t', 0, 'plane', 'x', 'BEGINNER', 'OPEN', now())",
+                club + "INSERT INTO maintenance_template (id, version, title, skill_level, category) VALUES ('tpl', 0, 'x', 'BEGINNER', 'AIRCRAFT')",
+                club + "INSERT INTO maintenance_task_category (id, version, name, position, color) VALUES ('c', 0, 'Rumpf', 0, 'BLUE')",
+                club + "INSERT INTO club_event (id, version, name, starts_at, last_activity_at, kind) VALUES ('party', 0, 'x', now(), now(), 'ACTIVITY')");
+        flyway(null).migrate();
+        Assertions.assertThat(query("SELECT scope FROM maintenance_template WHERE id = 'tpl' UNION ALL SELECT scope FROM maintenance_task_category WHERE id = 'c'"))
+                .containsExactly("EQUIPMENT", "EQUIPMENT");
+        // the same name once per list
+        execute(club + "INSERT INTO maintenance_task_category (id, version, name, position, color, scope) VALUES ('c2', 0, 'Rumpf', 0, 'BLUE', 'EVENT')");
+        execute(club + "INSERT INTO maintenance_task (id, version, event_id, title, status, created_at) VALUES ('t2', 0, 'party', 'x', 'OPEN', now())");
+        for (String invalid : List.of("INSERT INTO maintenance_task_category (id, version, name, position, color, scope) VALUES ('c3', 0, 'Rumpf', 0, 'BLUE', 'EVENT')",
+                "UPDATE maintenance_task SET event_id = 'party' WHERE id = 't'", "UPDATE maintenance_task SET skill_level = NULL WHERE id = 't'",
+                "UPDATE maintenance_task SET event_id = NULL WHERE id = 't2'", "UPDATE maintenance_task SET skill_level = 'BEGINNER' WHERE id = 't2'",
+                "UPDATE maintenance_task SET signed_at = now() WHERE id = 't2'", "UPDATE maintenance_template SET category = NULL WHERE id = 'tpl'",
+                "UPDATE maintenance_template SET scope = 'EVENT' WHERE id = 'tpl'")) {
+            Assertions.assertThatThrownBy(() -> execute(club + invalid)).as(invalid).isInstanceOf(SQLException.class);
+        }
+        // the board goes with its activity, the maintenance stays
+        execute("DELETE FROM club_event WHERE id = 'party'");
+        Assertions.assertThat(query("SELECT id FROM maintenance_task WHERE id IN ('t', 't2')")).containsExactly("t");
+    }
+
     /** No foreign key between the tables of a club may keep its deletion from working, and no row may be left. */
     @Test
     void testV4_57_ropesBelongWhereTheyLieInTheFirstDirection() throws Exception {

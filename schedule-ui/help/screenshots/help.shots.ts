@@ -60,6 +60,9 @@ const SHOTS: Shot[] = [
   // the member is the participant "Muster, Maria" there
   { name: 'event-vote', path: '/events/ev1', role: 'user', height: 900, data: (api) => { api.state.events[0].attendees[0].name = 'user@example.org' } },
   { name: 'event-manage', path: '/events/ev1/manage', role: 'admin', height: 1000, width: 1280 },
+  { name: 'activity', path: '/events/ev3', role: 'user', height: 760 },
+  { name: 'activity-manage', path: '/events/ev3/manage', role: 'admin', height: 1000, width: 1280 },
+  { name: 'activity-board', path: '/events/ev3/board', role: 'admin', height: 620, width: 1280 },
   { name: 'settings-events', path: '/settings?tab=events', role: 'admin', height: 760 },
   { name: 'settings-club', path: '/settings?tab=club', role: 'admin', height: 680 },
   { name: 'settings-schedule', path: '/settings?tab=schedule', role: 'schedule', height: 640 },

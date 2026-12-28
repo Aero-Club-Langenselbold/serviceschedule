@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import EventForm from '~/components/event/event-form.vue'
-import { event, forgetEvents, refuse, useEventsOf } from '../support-events'
+import { activityCalls, event, forgetEvents, organized, refuse, useEventsOf } from '../support-events'
 
 beforeEach(async () => { await useUserStore().login({ username: 'testeventadmin', password: 'x' }) })
 afterEach(() => {
@@ -9,8 +9,16 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+const choose = async (kind: 'MEETING' | 'ACTIVITY') => {
+  await vi.waitFor(() => expect(document.querySelector('[data-event-kind]')).not.toBeNull())
+  expect(document.querySelector('[data-event-name]')).toBeNull()
+  document.querySelector<HTMLElement>(`[data-event-kind] [value="${kind}"]`)!.click()
+  await nextTick()
+}
 const open = async (props: object = {}) => {
   const form = await mountSuspended(EventForm, { props: { open: true, ...props } })
+  // a new one asks for the kind first
+  if (!('event' in props)) await choose('MEETING')
   await vi.waitFor(() => expect(document.querySelector('[data-event-name]')).not.toBeNull())
   return form
 }
@@ -61,4 +69,38 @@ it('keeps the minutes when the details change and stays open after a conflict', 
   submit()
   await vi.waitFor(() => expect(form.emitted('saved')).toHaveLength(1))
   expect((form.emitted('saved')![0] as any)[0].management).toMatchObject({ quorumType: 'COUNT', quorumValue: 30, chairperson: 'Anna Albers', dulyConvened: true })
+})
+
+it('asks for what an activity needs instead of quorum and code', async () => {
+  const form = await mountSuspended(EventForm, { props: { open: true } })
+  await choose('ACTIVITY')
+  await vi.waitFor(() => expect(document.querySelector('[data-event-type]')).not.toBeNull())
+  expect(document.querySelector('[data-event-join-mode]')).toBeNull()
+  expect(document.querySelector('[data-event-quorum-type]')).toBeNull()
+  expect(get('[data-event-add-hint]').textContent).toContain('Nobody is notified yet')
+  const save = get<HTMLButtonElement>('[data-save-event]')
+  await type('[data-event-name]', 'Camp')
+  await type('[data-event-starts]', '2027-07-05T10:00')
+  await type('[data-registration-until]', '2027-07-06')
+  expect(save.disabled).toBe(true)
+  await type('[data-registration-until]', '2027-07-05')
+  await type('[data-max-participants]', '0')
+  expect(save.disabled).toBe(true)
+  await type('[data-max-participants]', '20')
+  submit()
+  await vi.waitFor(() => expect(form.emitted('saved')).toHaveLength(1))
+  // nothing of a meeting: the backend refuses it
+  expect((form.emitted('saved')![0] as any)[0]).toMatchObject({ kind: 'ACTIVITY', name: 'Camp', typeId: null, selfRegistration: true, registrationUntil: '2027-07-05', maxParticipants: 20,
+    joinMode: null, quorumType: null, quorumValue: null, chairperson: null, dulyConvened: false })
+})
+
+it('keeps every field of an activity that is changed', async () => {
+  const stored = organized('a1', { type: { id: 'type-camp', name: 'Camp' }, selfRegistration: false, registrationUntil: '2027-07-01', maxParticipants: 12 })
+  useEventsOf(stored)
+  const form = await open({ event: stored })
+  expect(document.querySelector('[data-event-kind]')).toBeNull()
+  submit()
+  await vi.waitFor(() => expect(form.emitted('saved')).toHaveLength(1))
+  expect(activityCalls()[0]).toMatchObject({ method: 'PUT', url: '/events/a1', body: { version: 3, kind: 'ACTIVITY', name: 'Activity a1', startsAt: '2027-07-05T10:00', description: 'Bring a tent', typeId: 'type-camp',
+    selfRegistration: false, registrationUntil: '2027-07-01', maxParticipants: 12, joinMode: null } })
 })

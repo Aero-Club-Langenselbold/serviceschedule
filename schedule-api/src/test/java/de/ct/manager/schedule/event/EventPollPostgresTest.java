@@ -96,7 +96,8 @@ class EventPollPostgresTest extends EventPollIntegrationTest {
         jdbcTemplate.update("INSERT INTO club_event_motion_file (id, version, motion_id, data) VALUES ('file', 0, ?, ?)", motion, new byte[] { 1 });
         jdbcTemplate.update("UPDATE club_event_poll SET motion_id = ?", motion);
         List<String> tables = strings("SELECT table_name FROM information_schema.columns WHERE column_name = 'tenant_id' AND table_name LIKE 'club_event%'").stream()
-                .filter(table -> !table.equals("club_event_setting") && !table.equals("club_event_voting_status")).toList();
+                // the settings stay, activities have their own test
+                .filter(table -> !List.of("club_event_setting", "club_event_voting_status", "club_event_type", "club_event_organizer", "club_event_registration").contains(table)).toList();
         Assertions.assertThat(tables).hasSize(11);
         Assertions.assertThat(tables).allSatisfy(table -> Assertions.assertThat(rows(table)).as(table).isPositive());
         // of publishing and of the polls, also once it was read

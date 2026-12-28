@@ -90,6 +90,7 @@ Set the [password of the alarm system](help:settings/administration#common) and 
 2. Choose in the [settings of the events](help:events/settings#voting) which member statuses may vote according to your bylaws, otherwise nobody has the right to vote. Also enter the address of your privacy notice there.
 3. Give the right {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}} to everybody who chairs or prepares meetings.
 4. Do a [trial run](help:events/club-checklist#trial) without binding resolutions.
+5. For camps and parties: adapt the [types of activities](help:events/settings#types). This also works without the points before.
 
 ### Ready to use {#nothing-to-do}
 
