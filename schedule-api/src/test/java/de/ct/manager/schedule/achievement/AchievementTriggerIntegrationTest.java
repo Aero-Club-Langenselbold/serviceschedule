@@ -48,6 +48,7 @@ import de.ct.manager.schedule.operations.ChecklistItemResult;
 import de.ct.manager.schedule.operations.ChecklistKind;
 import de.ct.manager.schedule.operations.OperationsChecklistService;
 import de.ct.manager.schedule.operations.OperationsDtos.ItemRequest;
+import de.ct.manager.schedule.tenant.TestTenant;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import de.ct.manager.schedule.user.UserRepository;
 import de.ct.manager.schedule.user.UserRole;
@@ -164,7 +165,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
-        Assertions.assertThat(Achievements.ALL).hasSize(24);
+        Assertions.assertThat(Achievements.ALL).hasSize(25);
         Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
                 Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
     }
@@ -427,6 +428,21 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
                     .isEqualTo(HttpStatus.NO_CONTENT);
         }
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.PRIVACY_POLICY_OPENED);
+    }
+
+    @Test
+    void testCalculatingAWindTriangleInAClubWithTheFlightPreparation() {
+        HttpHeaders member = createHeadersWithToken(UserRole.ROLE_USER);
+        Assertions.assertThat(call(HttpMethod.POST, "achievements/wind-triangle", member, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(achievementsOf(MEMBER_ID)).isEmpty();
+
+        jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, 'FLIGHT_PREPARATION')", TestTenant.ID);
+        try {
+            Assertions.assertThat(call(HttpMethod.POST, "achievements/wind-triangle", member, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.WIND_TRIANGLE_CALCULATED);
+        } finally {
+            jdbcTemplate.update("DELETE FROM tenant_module WHERE module = 'FLIGHT_PREPARATION'");
+        }
     }
 
     @Test

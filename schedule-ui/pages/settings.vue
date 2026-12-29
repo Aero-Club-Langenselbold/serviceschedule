@@ -109,7 +109,8 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
   voting: 'i-lucide-vote',
   eventTypes: 'i-lucide-tent',
   eventData: 'i-lucide-shield',
-  aviationData: 'i-lucide-plane',
+  aviationData: 'i-lucide-tower-control',
+  aircraft: 'i-lucide-plane',
   weather: 'i-lucide-cloud-sun',
   maps: 'i-lucide-map'
 }
@@ -126,7 +127,7 @@ const sections = computed<SettingsSection[]>(() => {
     case 'events':
       return ['voting', 'eventTypes', 'eventData']
     case 'flightPreparation':
-      return ['aviationData', 'weather', 'maps']
+      return ['aviationData', 'aircraft', 'weather', 'maps']
     default:
       return []
   }

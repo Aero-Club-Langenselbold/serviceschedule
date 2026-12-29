@@ -2,6 +2,7 @@
   <AppPage :title="$t('flightPrep.title')" :description="$t('flightPrep.description')" width="full" :error-message="errorMessage">
     <template #actions>
       <UButton to="/flight-preparation/privacy" color="neutral" variant="outline" icon="i-lucide-shield" :label="$t('flightPrep.privacy.link')" data-privacy-link />
+      <UButton to="/flight-preparation/calculation" color="neutral" variant="outline" icon="i-lucide-calculator" :label="$t('flightPrep.sheet.title')" data-calculation-link />
       <UButton v-if="canManageFlightPreparation" to="/settings?tab=flightPreparation" color="neutral" variant="outline" icon="i-lucide-settings" :label="$t('nav.settings')" data-flight-prep-settings />
     </template>
 
@@ -24,21 +25,25 @@
         </div>
       </UCard>
       <template v-else>
-        <div class="flex items-start gap-2">
-          <FlightPrepSearch v-if="info.aviation.enabled" class="max-w-xl flex-1" @choose="goTo" />
+        <div class="flex flex-wrap items-start gap-2">
+          <FlightPrepSearch v-if="info.aviation.enabled" class="min-w-48 max-w-xl flex-1" @choose="goTo" />
           <UButton class="lg:hidden" size="lg" color="neutral" variant="outline" icon="i-lucide-layers" :label="$t('flightPrep.layers.title')" :aria-expanded="layersOpen" data-toggle-layers @click="layersOpen = !layersOpen" />
+          <UButton size="lg" :color="planning ? 'primary' : 'neutral'" :variant="planning ? 'solid' : 'outline'" icon="i-lucide-map-pin-plus" :label="$t('flightPrep.route.plan')" :aria-pressed="planning" data-plan-route @click="togglePlanning" />
+          <UButton v-if="content.points.some(hasPosition)" size="lg" color="neutral" variant="outline" icon="i-lucide-maximize" :label="$t('flightPrep.route.show')" data-show-route @click="map?.showRoute()" />
         </div>
+        <p v-if="planning" class="text-sm text-muted" role="status" data-planning-hint>{{ $t('flightPrep.route.planHint') }}</p>
         <div class="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
           <FlightPrepLayers v-model="layers" :class="{ 'max-lg:hidden': !layersOpen }" :aviation="info.aviation.enabled" :relief="!!info.terrain" />
           <!-- leaves room beside the map to scroll the page with a finger -->
-          <FlightPrepMap ref="map" :info="info" :layers="layers" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value">
+          <FlightPrepMap ref="map" :info="info" :layers="layers" :route="content.points" :planning="planning" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value" @add="placeNext" @move="placePoint">
             <FlightPrepSelection
               v-if="selection" :selection="selection" class="absolute inset-x-2 bottom-2 z-10 max-h-[60%] sm:inset-x-auto sm:right-14 sm:top-2 sm:bottom-auto sm:max-h-[calc(100%-3.5rem)] sm:w-80"
-              @close="selection = null"
+              @close="selection = null" @airfield="addAirfield"
             />
           </FlightPrepMap>
         </div>
       </template>
+      <FlightPrepRoutePanel v-if="given || !blank" :aviation="info.aviation.enabled && !!info.aviation.loadedAt" />
       <p v-if="info.aviation.enabled && info.aviation.loadedAt" class="text-sm text-muted" data-aviation-loaded>
         {{ $t('flightPrep.loadedAt', { time: formatTimes(info.aviation.loadedAt, $t('app.dateLocale')) }) }}
         <ULink to="https://www.openaip.net" target="_blank" rel="noopener noreferrer" class="underline">openAIP</ULink> (CC BY-NC 4.0)
@@ -48,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { MapInfo, MapSelection, Place } from '~/types/flight-preparation'
+import type { MapInfo, MapSelection, Place, PlacedAirfield } from '~/types/flight-preparation'
 
 /** The map of the flight preparation. The maps come from their providers directly, so they are only loaded after agreeing. */
 const { t } = useI18n()
@@ -66,7 +71,15 @@ const { hosts, given, agree } = useMapConsent(info)
 const layers = useMapLayers()
 const layersOpen = ref(false)
 const selection = ref<MapSelection | null>(null)
-const map = useTemplateRef<{ goTo: (place: Place) => void }>('map')
+const map = useTemplateRef<{ goTo: (place: Place) => void, showRoute: () => void }>('map')
+
+const { content, blank, placeNext, placePoint } = useRoutePlan()
+/** While planning a touch sets the next place instead of showing what is there. */
+const planning = ref(false)
+const togglePlanning = () => {
+  planning.value = !planning.value
+  selection.value = null
+}
 
 const dataWarning = computed(() => {
   const aviation = info.value?.aviation
@@ -76,6 +89,11 @@ const dataWarning = computed(() => {
 const goTo = (place: Place) => {
   selection.value = null
   map.value?.goTo(place)
+}
+
+const addAirfield = ({ name, elevationMetres, lon, lat }: PlacedAirfield) => {
+  placeNext({ name: name.slice(0, 100), lon, lat, elevation: elevationMetres })
+  selection.value = null
 }
 
 const { data, error } = await useAPI<MapInfo>('/flight-preparation/map', { method: 'GET' })

@@ -15,6 +15,7 @@
         </p>
         <p v-if="airfield.ppr">{{ $t('flightPrep.selection.ppr') }}</p>
         <p v-if="airfield.winchOnly">{{ $t('flightPrep.selection.winchOnly') }}</p>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-route" :label="$t('flightPrep.selection.addToRoute')" data-add-to-route @click="emit('airfield', airfield)" />
       </article>
       <article v-for="point in selection.reportingPoints" :key="point.id" class="space-y-1" :data-reporting-point="point.id">
         <h3 class="font-medium text-highlighted">{{ point.name }}</h3>
@@ -48,11 +49,11 @@
 </template>
 
 <script lang="ts" setup>
-import type { MapSelection } from '~/types/flight-preparation'
+import type { MapSelection, PlacedAirfield } from '~/types/flight-preparation'
 
 /** What lies where the map was touched: airfields, reporting points and every shown airspace from the lowest one up. */
 const props = defineProps<{ selection: MapSelection }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], airfield: [airfield: PlacedAirfield] }>()
 
 const { t } = useI18n()
 const locale = computed(() => t('app.dateLocale'))

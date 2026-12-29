@@ -65,6 +65,14 @@ public class AchievementController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The browser calculates the wind triangle, so the UI reports the first one with values the member entered. */
+    @PostMapping("/wind-triangle")
+    @RequiresModule(ClubModule.FLIGHT_PREPARATION)
+    public ResponseEntity<Void> windTriangleCalculated(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        achievementService.award(currentUser, Achievements.WIND_TRIANGLE_CALCULATED);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/leaderboard")
     public ResponseEntity<Leaderboard> getLeaderboard(@AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(achievementService.getLeaderboard(currentUser));

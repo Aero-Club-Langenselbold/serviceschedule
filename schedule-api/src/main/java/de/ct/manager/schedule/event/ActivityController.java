@@ -27,6 +27,7 @@ import de.ct.manager.schedule.event.EventDtos.OrganizersRequest;
 import de.ct.manager.schedule.event.EventDtos.RegistrationRequest;
 import de.ct.manager.schedule.event.EventDtos.RegistrationResponse;
 import de.ct.manager.schedule.maintenance.MaintenanceDtos.Person;
+import de.ct.manager.schedule.security.OwnSession;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;

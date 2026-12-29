@@ -47,6 +47,7 @@ import de.ct.manager.schedule.event.PollDtos.OrderRequest;
 import de.ct.manager.schedule.event.PollDtos.PollList;
 import de.ct.manager.schedule.event.PollDtos.PollRequest;
 import de.ct.manager.schedule.event.PollDtos.VoteRequest;
+import de.ct.manager.schedule.security.OwnSession;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;

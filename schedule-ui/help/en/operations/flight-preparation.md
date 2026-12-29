@@ -37,6 +37,10 @@ The {{t:flightPrep.layers.below}} hides airspaces that only begin above the chos
 
 > Check the height filter and the layers before you rely on the map. What is hidden is also missing when you tap.
 
+## Planning a route {#route}
+
+{{t:flightPrep.route.plan}} lets you set waypoints on the map. [Planning routes](help:operations/flight-planning) explains the rest. Wind triangle and compass heading are in the [course calculation](help:operations/course-calculation), which works without the map, too.
+
 ## Searching {#search}
 
 Enter at least two characters of an airfield, an ICAO code or a reporting point. A result takes you to the place.

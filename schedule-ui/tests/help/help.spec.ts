@@ -14,8 +14,8 @@ const sources = import.meta.glob<string>('../../help/{de,en}/**/*.md', { query: 
 /** Pages without a topic of their own. */
 const WITHOUT_HELP = [
   'help/index.vue', 'help/[...topic].vue',
-  // the print view of the QR code has no header, the other one only redirects
-  'operations/print/[aircraftId]/[kind].vue', 'maintenance/winch/settings.vue'
+  // the print views have no header, the last one only redirects
+  'operations/print/[aircraftId]/[kind].vue', 'flight-preparation/print.vue', 'maintenance/winch/settings.vue'
 ]
 
 const inlines = (parts: HelpInline[]): HelpInline[] => parts.flatMap(part => [part, ...('children' in part ? inlines(part.children) : [])])

@@ -28,6 +28,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 
 import de.ct.manager.schedule.event.ActivityService;
+import de.ct.manager.schedule.flightprep.planning.FlightRouteService;
 import de.ct.manager.schedule.achievement.AchievementService;
 import de.ct.manager.schedule.achievement.UserAchievementRepository;
 import de.ct.manager.schedule.adminaccess.AdminInvitationRepository;
@@ -44,6 +45,9 @@ public class UserControllerUnitTest extends AbstractControllerUnitTest {
 
     @MockitoBean
     private ActivityService activityService;
+
+    @MockitoBean
+    private FlightRouteService flightRouteService;
 
     @MockitoBean
     private UserNotificationRepository notificationRepository;

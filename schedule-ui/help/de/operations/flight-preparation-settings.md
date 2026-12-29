@@ -2,7 +2,7 @@
 title: Flugvorbereitung einrichten
 summary: API-Key für Lufträume hinterlegen, Adressen der Schnittstellen ändern und prüfen.
 section: operations
-order: 9
+order: 11
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -23,6 +23,16 @@ Mit {{t:flightPrep.settings.loadNow}} holst du die Daten außer der Reihe. Schl�
 > Die Daten von openAIP dürfen nur nicht kommerziell genutzt werden (CC BY-NC 4.0). Beachte die Bedingungen des Anbieters.
 
 Unter {{t:flightPrep.settings.kinds.AIP_LINK.name}} steht die Adresse, zu der der Link über der Karte führt.
+
+## Flugzeuge {#aircraft}
+
+Unter {{t:settings.sections.aircraft}} pflegst du die Flugzeuge, die Mitglieder in der [Kursberechnung](help:operations/course-calculation) auswählen. Trage Leistungsdaten aus dem Flughandbuch und die Deviationstabelle ein. Mit {{t:flightPrep.aircraft.takeOver}} übernimmst du Muster und Kennzeichen vorhandener Flugzeuge.
+
+![Formular mit Leistungsdaten und Deviationstabelle](settings-flight-aircraft.png)
+
+Die Deviation ist der missweisende Steuerkurs minus Kompasskurs. Steht auf dem Schild am Kompass „für 090° steuere 088°“, trage bei 090° also +2 ein. {{t:flightPrep.aircraft.everyThirty}} legt die üblichen zwölf Zeilen an. Zeilen ohne Wert werden nicht gespeichert, dazwischen wird gemittelt.
+
+> Prüfe die Tabelle nach jeder Kompensierung. Gespeicherte Strecken behalten die Werte, mit denen sie geplant wurden.
 
 ## Wetter {#weather}
 

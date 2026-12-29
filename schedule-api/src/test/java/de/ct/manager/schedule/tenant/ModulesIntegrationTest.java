@@ -57,7 +57,7 @@ class ModulesIntegrationTest extends AbstractIntegrationTest {
             Map.entry(ClubModule.CHECKLISTS, List.of("operations/overview", "statistics/checklists")),
             Map.entry(ClubModule.WINCH, List.of("maintenance/winch/days/today", "maintenance/winch/access", "winch-training", "statistics/winch")),
             Map.entry(ClubModule.EVENTS, List.of("events", "events/settings")),
-            Map.entry(ClubModule.FLIGHT_PREPARATION, List.of("flight-preparation/map", "flight-preparation/airspaces", "flight-preparation/settings")),
+            Map.entry(ClubModule.FLIGHT_PREPARATION, List.of("flight-preparation/map", "flight-preparation/routes", "flight-preparation/aircraft", "flight-preparation/airspaces", "flight-preparation/settings")),
             Map.entry(ClubModule.ALARM, List.of("alarm/page", "statistics/alarm")),
             Map.entry(ClubModule.ACHIEVEMENTS, List.of("achievements", "achievements/unseen", "achievements/leaderboard", "achievements/users/" + MEMBER)),
             Map.entry(ClubModule.STATISTICS, List.of("statistics/winch", "statistics/defects", "statistics/schedule"))));

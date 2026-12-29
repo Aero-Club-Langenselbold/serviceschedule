@@ -948,6 +948,18 @@ mockNuxtImport('useAPI', () => {
             const state = ((globalThis as any).__flightPrep ??= {})
             if (options.method !== 'GET' && state.status) return { data: { value: null }, error: { value: { statusCode: state.status } } }
             if (state.layerStatus && /airspaces|airfields|points/.test(url)) return { data: { value: null }, error: { value: { statusCode: state.layerStatus } } }
+            // routes: details, aircraft: list, check: answer of the airspace check
+            const [, , kind, id] = url.split('/')
+            if (kind === 'aircraft' || kind === 'routes' || kind === 'airspace-check') {
+                const route = state.routes?.find((item: any) => item.route.id === id)
+                const answer = kind === 'aircraft' ? state.aircraft ?? []
+                    : kind === 'airspace-check' ? state.check ?? { available: true, loadedAt: '2026-12-01T03:20:00Z', legs: options.body.legs.map(() => ({ crossings: [], truncated: false })) }
+                    : options.method === 'GET' ? (id ? route : (state.routes ?? []).map((item: any) => item.route))
+                    : options.method === 'DELETE' ? null
+                    : { version: (options.body.version ?? -1) + 1, content: options.body.content, route: { id: id ?? 'new', name: options.body.name, shared: options.body.shared, mine: true, deletable: true, owner: null, updatedAt: '2026-12-01T10:00:00Z', points: [] } }
+                if (id && !route && kind === 'routes') return { data: { value: null }, error: { value: { statusCode: 404 } } }
+                return { data: { value: JSON.parse(JSON.stringify(answer ?? null)) }, error: {} }
+            }
             const value = url === '/flight-preparation/map'
                 ? state.map ?? { baseMap: 'https://maps.example.org/style', terrain: 'https://relief.example.org/tiles.json', aipLink: 'https://ais.example.org/', aviation: { enabled: true, loadedAt: '2026-12-01T03:20:00Z', outdated: false } }
                 : url === '/flight-preparation/search' ? state.places ?? []

@@ -11,19 +11,21 @@
 </template>
 
 <script lang="ts" setup>
-import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl'
+import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl'
 // bundled as .js: not every web server delivers .mjs as script
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AIRSPACE_GROUPS } from '~/types/flight-preparation'
-import type { Airfield, Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, Place, ReportingPoint } from '~/types/flight-preparation'
+import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, Place, PlacedAirfield, ReportingPoint, RoutePoint } from '~/types/flight-preparation'
 
 /**
  * The map with airspaces, airfields and reporting points. Only render it once the member agreed to load the maps
  * (useMapConsent): the browser asks their providers directly. What lies on it comes from the own server.
  */
-const props = defineProps<{ info: MapInfo, layers: MapLayers }>()
-const emit = defineEmits<{ select: [selection: MapSelection] }>()
+const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean }>()
+const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint] }>()
+
+type PlacedPoint = RoutePoint & { lon: number, lat: number }
 
 const { t, locale } = useI18n()
 
@@ -44,7 +46,7 @@ const hint = computed(() => failed.value ? t('flightPrep.map.loadError') : zoome
 let map: MapLibreMap | undefined
 let gone = false
 // by id, MapLibre turns nested properties into texts
-const known = { airspaces: new Map<string, Airspace>(), airfields: new Map<string, Airfield>(), 'reporting-points': new Map<string, ReportingPoint>() }
+const known = { airspaces: new Map<string, Airspace>(), airfields: new Map<string, PlacedAirfield>(), 'reporting-points': new Map<string, ReportingPoint>() }
 
 /** MapLibre does not know the colour space of the Tailwind colours, so the browser translates them. */
 const color = (name: string) => {
@@ -117,6 +119,48 @@ const addLayers = (target: MapLibreMap, style: StyleSpecification) => {
     layout: { 'text-font': font, 'text-size': 11, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, 0.7] } })
 }
 
+/** The route lies above everything else; its places are elements of the page, so they can be dragged. */
+const addRoute = (target: MapLibreMap) => {
+  target.addSource('route', { type: 'geojson', data: EMPTY })
+  target.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color('--color-white'), 'line-width': 7 } })
+  target.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color('--color-stone-900'), 'line-width': 3 } })
+}
+let createMarker: ((element: HTMLElement) => Marker) | undefined
+let markers: Marker[] = []
+let dragged: { index: number, lon: number, lat: number } | null = null
+const drawLine = () => {
+  const places = props.route.map((point, index) => dragged?.index === index ? { ...point, ...dragged } : point)
+  const lines = places.slice(1).flatMap((to, index) => hasPosition(places[index]!) && hasPosition(to) ? [pathBetween(places[index], to)] : [])
+  map?.getSource<GeoJSONSource>('route')?.setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } })
+}
+const drawRoute = () => {
+  if (!map || !createMarker) return
+  markers.forEach(marker => marker.remove())
+  markers = props.route.flatMap((point, index) => {
+    if (!hasPosition(point)) return []
+    const element = document.createElement('div')
+    element.className = `flex h-7 min-w-7 px-1 items-center justify-center rounded-full border-2 border-white bg-primary text-xs font-semibold text-inverted shadow ${props.planning ? 'cursor-grab' : 'pointer-events-none'}`
+    // back at the start: the later marker lies on the earlier one and names both
+    element.textContent = props.route.slice(0, index + 1).flatMap((other, number) => other.lon === point.lon && other.lat === point.lat ? [number + 1] : []).join('·')
+    element.dataset.routePoint = String(index)
+    const marker = createMarker!(element).setLngLat([point.lon, point.lat]).setDraggable(props.planning).addTo(map!)
+    const position = () => {
+      const { lng, lat } = marker.getLngLat()
+      return { lon: Number(lng.toFixed(6)), lat: Number(lat.toFixed(6)) }
+    }
+    marker.on('drag', () => {
+      dragged = { index, ...position() }
+      drawLine()
+    })
+    marker.on('dragend', () => {
+      dragged = null
+      emit('move', index, { ...point, ...position(), elevation: null })
+    })
+    return [marker]
+  })
+  drawLine()
+}
+
 const label = ({ airspaceClass, name, lower, upper }: Airspace) =>
   `${airspaceClass.length === 1 ? `${airspaceClass} · ` : ''}${name} · ${formatLimit(lower)} – ${formatLimit(upper)}`
 
@@ -149,7 +193,10 @@ const load = async (name: LayerName, box: Box) => {
 
 const show = (name: LayerName, { features }: Pick<FeatureCollection<any>, 'features'>) => {
   known[name].clear()
-  features.forEach(({ properties }) => known[name].set(properties.id, properties))
+  features.forEach(({ properties, geometry }) => {
+    const [lon, lat] = geometry.type === 'Point' ? geometry.coordinates : []
+    known[name].set(properties.id, { ...properties, lon, lat })
+  })
   map?.getSource<GeoJSONSource>(name)?.setData({ type: 'FeatureCollection',
     features: name === 'airspaces' ? features.map(feature => ({ ...feature, properties: { ...feature.properties, label: label(feature.properties) } })) : features } as any)
 }
@@ -178,6 +225,18 @@ const refresh = async (anew: readonly LayerName[] = []) => {
   truncated.value = [...loaded.values()].some(layer => layer.truncated)
 }
 
+/** A new place of the route; close to an airfield or a reporting point it is that one. */
+const addAt = (target: MapLibreMap, { x, y }: { x: number, y: number }) => {
+  const reach = window.matchMedia('(pointer: coarse)').matches ? 16 : 8
+  const [near] = target.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: ['airfields', 'reporting-points'] })
+  if (near?.geometry.type === 'Point') {
+    const [lon, lat] = near.geometry.coordinates as [number, number]
+    return emit('add', { name: String(near.properties.name).slice(0, 100), lon, lat, elevation: known.airfields.get(near.properties.id)?.elevationMetres ?? null })
+  }
+  const { lng, lat } = target.unproject([x, y]).wrap()
+  emit('add', { name: '', lon: Number(lng.toFixed(6)), lat: Number(lat.toFixed(6)), elevation: null })
+}
+
 const selectAt = (target: MapLibreMap, { x, y }: { x: number, y: number }) => {
   const ids = (layer: LayerName, reach: number) => [...new Set(target.queryRenderedFeatures(reach ? [[x - reach, y - reach], [x + reach, y + reach]] : [x, y], { layers: [layer] })
     .map(feature => feature.properties.id as string))]
@@ -192,7 +251,7 @@ const selectAt = (target: MapLibreMap, { x, y }: { x: number, y: number }) => {
 }
 
 onMounted(async () => {
-  const [{ Map: Library, NavigationControl, ScaleControl, setWorkerUrl }, style] = await Promise.all([import('maplibre-gl'), baseStyle()])
+  const [{ Map: Library, Marker: Point, NavigationControl, ScaleControl, setWorkerUrl }, style] = await Promise.all([import('maplibre-gl'), baseStyle()])
   if (gone || !container.value) return
   setWorkerUrl(workerUrl)
   try {
@@ -213,6 +272,9 @@ onMounted(async () => {
   target.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
   target.on('load', () => {
     addLayers(target, style)
+    addRoute(target)
+    createMarker = element => new Point({ element })
+    drawRoute()
     refresh()
   })
   target.on('moveend', () => {
@@ -220,12 +282,13 @@ onMounted(async () => {
     storePosition({ center: [lng, lat], zoom: target.getZoom() })
     if (target.getSource('airspaces')) refresh()
   })
-  target.on('click', event => { if (target.getLayer('airspaces')) selectAt(target, event.point) })
+  target.on('click', event => { if (target.getLayer('airspaces')) (props.planning ? addAt : selectAt)(target, event.point) })
 })
 
 watch(() => [props.layers.groups.join(), props.layers.below], () => refresh(['airspaces']))
 watch(() => [props.layers.airfields, props.layers.reportingPoints], () => refresh())
 watch(() => props.layers.relief, relief => { if (map?.getLayer('relief')) map.setLayoutProperty('relief', 'visibility', relief ? 'visible' : 'none') })
+watch(() => [props.planning, props.route], drawRoute, { deep: true })
 // the names on the map hold no texts of the application, only the labels of the buttons do; they follow with the next visit
 watch(locale, () => container.value?.querySelector('canvas')?.setAttribute('aria-label', t('flightPrep.map.label')))
 
@@ -236,6 +299,13 @@ onBeforeUnmount(() => {
 
 defineExpose({
   /** Moves to a place found by the search. */
-  goTo: ({ lon, lat }: Place) => map?.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11) })
+  goTo: ({ lon, lat }: Place) => map?.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11) }),
+  /** Shows the whole route. */
+  showRoute: () => {
+    const places = props.route.filter(hasPosition)
+    if (!map || !places.length) return
+    const [lons, lats] = [places.map(point => point.lon), places.map(point => point.lat)]
+    map.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 60, maxZoom: 11 })
+  }
 })
 </script>

@@ -106,6 +106,9 @@ const flightPrepState = () => {
     airfields: [{ type: 'Feature', id: 'field', geometry: { type: 'Point', coordinates: [9, 51.1] }, properties: { id: 'field', name: 'Hinterwald', icao: 'EDXX', country: 'DE', type: 'GLIDER_SITE',
       elevationMetres: 120, frequency: '122.200 Hinterwald Info', runways: [{ designators: '07/25', lengthMetres: 950, surface: 'GRASS' }], ppr: false, winchOnly: false } }],
     reportingPoints: [{ type: 'Feature', id: 'point', geometry: { type: 'Point', coordinates: [9.8, 50.6] }, properties: { id: 'point', name: 'WHISKEY', country: 'DE', compulsory: true, airfields: 'Musterstadt' } }],
+    aircraft: [{ id: 'ls4', version: 0, type: 'LS 4', registration: 'D-4711', glideRatio: 40, glideSpeed: 100, minSink: 0.6, minSinkSpeed: 80, climb: null, climbSpeed: null, cruiseSpeed: 110,
+      deviations: [{ heading: 0, deviation: 2 }, { heading: 90, deviation: -2 }, { heading: 180, deviation: 0 }, { heading: 270, deviation: 1 }] }] as any[],
+    routes: [] as { id: string, owner: string, ownerName: string, name: string, shared: boolean, version: number, content: any }[],
   }
 }
 
@@ -401,6 +404,7 @@ export class MockApi {
 
   private flightPreparation(key: string, query: URLSearchParams, body: any): any {
     const prep = this.state.flightPrep
+    const mayManage = !!ROLES[this.caller]?.includes('ROLE_ADMIN')
     const of = (kind: string) => prep.interfaces.find(item => item.kind === kind)!
     const addressOf = (kind: string) => of(kind).enabled ? of(kind).address : null
     const layer = (features: any[]) => ({ type: 'FeatureCollection', features: of('OPENAIP').enabled ? features : [], truncated: false })
@@ -415,6 +419,43 @@ export class MockApi {
       return [...prep.airfields.map(item => ({ kind: 'AIRFIELD', item, detail: item.properties.icao })), ...prep.reportingPoints.map(item => ({ kind: 'REPORTING_POINT', item, detail: item.properties.airfields }))]
         .filter(({ item, detail }) => `${item.properties.name} ${detail}`.toLowerCase().includes(wanted))
         .map(({ kind, item, detail }) => ({ kind, id: item.id, name: item.properties.name, detail, country: 'DE', lon: item.geometry.coordinates[0], lat: item.geometry.coordinates[1] }))
+    }
+    if (key === 'POST /flight-preparation/airspace-check') {
+      // every leg meets the control zone in its second half, with an altitude it passes the one above
+      const [tma, ctr] = [prep.airspaces[0]!.properties, prep.airspaces[1]!.properties]
+      return { available: of('OPENAIP').enabled, loadedAt: of('OPENAIP').dataLoadedAt, legs: body.legs.map(({ altitude }: any) => ({ truncated: false, crossings: [
+        { airspace: ctr, relation: altitude === null ? 'UNKNOWN' : altitude > 1100 ? 'ABOVE' : 'INSIDE', sections: [{ from: 0.5, to: 1 }], distanceKm: 0 },
+        { airspace: tma, relation: altitude === null ? 'UNKNOWN' : 'BELOW', sections: [{ from: 0, to: 1 }], distanceKm: 0 }] })) }
+    }
+    const record = key.match(/^(GET|PUT|DELETE|POST) \/flight-preparation\/(aircraft|routes)(?:\/([^/]+))?$/)
+    if (record?.[2] === 'aircraft') {
+      const [, method, , id] = record
+      if (method !== 'GET' && !mayManage) return new HttpError(403)
+      if (method === 'POST') prep.aircraft.push({ ...body, id: `f${prep.aircraft.length + 1}`, version: 0 })
+      if (method === 'PUT') Object.assign(prep.aircraft.find(item => item.id === id), body, { version: body.version + 1 })
+      if (method === 'DELETE') prep.aircraft = prep.aircraft.filter(item => item.id !== id)
+      return prep.aircraft
+    }
+    if (record) {
+      const [, method, , id] = record
+      const detail = (route: typeof prep.routes[number]) => ({ version: route.version, content: route.content, route: summary(route) })
+      const summary = (route: typeof prep.routes[number]) => ({ id: route.id, name: route.name, shared: route.shared, mine: route.owner === this.caller, deletable: route.owner === this.caller || (route.shared && mayManage),
+        owner: route.owner === this.caller ? null : route.ownerName, updatedAt: '2026-12-01T10:00:00Z', points: route.content.points.map((point: any) => point.name) })
+      const visible = prep.routes.filter(route => route.shared || route.owner === this.caller)
+      if (method === 'GET' && !id) return visible.map(summary)
+      if (method === 'POST') {
+        const route = { id: `route${prep.routes.length + 1}`, owner: this.caller, ownerName: '', name: body.name, shared: body.shared, version: 0, content: body.content }
+        prep.routes.push(route)
+        return detail(route)
+      }
+      const route = visible.find(item => item.id === id)
+      if (!route) return new HttpError(404)
+      if (method === 'PUT') {
+        if (body.version !== route.version) return new HttpError(409)
+        Object.assign(route, { name: body.name, shared: body.shared, content: body.content, version: route.version + 1 })
+      }
+      if (method === 'DELETE') prep.routes = prep.routes.filter(item => item !== route)
+      return method === 'DELETE' ? null : detail(route)
     }
     const settings = { interfaces: prep.interfaces, encryptionAvailable: true }
     if (key === 'GET /flight-preparation/settings') return settings

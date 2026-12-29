@@ -2,7 +2,7 @@
 title: Setting up the flight preparation
 summary: Store the API key for airspaces, change and check the addresses of the interfaces.
 section: operations
-order: 9
+order: 11
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -23,6 +23,16 @@ Without an API key the map stays empty. Set it up like this:
 > The data of openAIP may only be used non-commercially (CC BY-NC 4.0). Mind the terms of the provider.
 
 {{t:flightPrep.settings.kinds.AIP_LINK.name}} holds the address the link above the map leads to.
+
+## Aircraft {#aircraft}
+
+Under {{t:settings.sections.aircraft}} you keep the aircraft members choose in the [course calculation](help:operations/course-calculation). Enter the performance from the flight manual and the deviation table. {{t:flightPrep.aircraft.takeOver}} takes over type and registration of existing aircraft.
+
+![Form with performance and deviation table](settings-flight-aircraft.png)
+
+The deviation is the magnetic heading minus the compass heading. If the card at the compass says “for 090° steer 088°”, enter +2 at 090°. {{t:flightPrep.aircraft.everyThirty}} creates the usual twelve rows. Rows without a value are not saved, between the entries the value is averaged.
+
+> Check the table after every compass swing. Stored routes keep the values they were planned with.
 
 ## Weather {#weather}
 

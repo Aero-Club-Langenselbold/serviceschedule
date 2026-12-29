@@ -147,6 +147,11 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("INSERT INTO flight_prep_airfield (tenant_id, id, name, country, airfield_type, lon, lat, runways, ppr, winch_only) "
                 + "VALUES (?, ?, 'Two-Clubs', 'DE', 'GLIDER_SITE', 9, 50, '[]', false, false)", tenantId, p + "-airfield");
         jdbcTemplate.update("INSERT INTO flight_prep_reporting_point (tenant_id, id, name, country, lon, lat, compulsory) VALUES (?, ?, 'Two-Clubs W', 'DE', 9, 50, true)", tenantId, p + "-point");
+        jdbcTemplate.update("INSERT INTO flight_prep_aircraft (id, version, tenant_id, aircraft_type, registration, deviations) VALUES (?, 0, ?, 'ASK 21', ?, '[]')", p + "-glider", tenantId, "D-" + p);
+        ids.put("flightPrepAircraft", p + "-glider");
+        jdbcTemplate.update("INSERT INTO flight_prep_route (id, version, tenant_id, user_id, name, shared, updated_at, content) VALUES (?, 0, ?, '5678', 'Two-Clubs', true, CURRENT_TIMESTAMP, ?)", p + "-route",
+                tenantId, "{\"points\":[{\"name\":\"A\"},{\"name\":\"B\"}],\"legs\":[{}],\"aircraft\":{\"deviations\":[]}}");
+        ids.put("route", p + "-route");
 
         jdbcTemplate.update("INSERT INTO plan_entry (id, version, tenant_id, plan_id, service_id, participant_id, start_time, end_time) "
                 + "VALUES (?, 0, ?, ?, ?, ?, '2026-01-03 09:00:00', '2026-01-03 12:00:00')", p + "-entry", tenantId, p + "-plan", p + "-service", p + "-student");

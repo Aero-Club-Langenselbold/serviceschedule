@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Index from '~/pages/flight-preparation/index.vue'
 import Privacy from '~/pages/flight-preparation/privacy.vue'
@@ -6,8 +7,21 @@ import FlightMap from '~/components/flight-prep/map.vue'
 import Selection from '~/components/flight-prep/selection.vue'
 
 // the map itself is drawn by WebGL, see e2e/flight-preparation.spec.ts; here is what the page tells it
-const { maps, FakeMap } = vi.hoisted(() => {
+const { maps, markers, FakeMap, FakeMarker } = vi.hoisted(() => {
   const maps: any[] = []
+  const markers = new Set<any>()
+  class FakeMarker {
+    handlers: Record<string, () => void> = {}
+    place: any
+    draggable = false
+    constructor(readonly options: any) {}
+    setLngLat([lng, lat]: number[]) { this.place = { lng, lat }; return this }
+    getLngLat() { return this.place }
+    setDraggable(draggable: boolean) { this.draggable = draggable; return this }
+    addTo() { markers.add(this); return this }
+    on(name: string, handler: any) { this.handlers[name] = handler }
+    remove() { markers.delete(this) }
+  }
   class FakeMap {
     handlers: Record<string, (event?: any) => void> = {}
     sources: Record<string, any> = {}
@@ -27,13 +41,15 @@ const { maps, FakeMap } = vi.hoisted(() => {
     getZoom() { return this.zoom }
     getCenter() { return { lng: 9, lat: 50 } }
     getBounds() { return { getWest: () => 8.9, getSouth: () => 49.9, getEast: () => 9.1, getNorth: () => 50.1 } }
-    queryRenderedFeatures(_: any, { layers }: any) { return (this.hits[layers[0]] ?? []).map(id => ({ properties: { id } })) }
+    queryRenderedFeatures(_: any, { layers }: any) { return (this.hits[layers[0]] ?? []).map(id => ({ properties: { id, name: 'Hinterwald' }, geometry: { type: 'Point', coordinates: [9.5, 50.5] } })) }
+    unproject([lng, lat]: number[]) { return { wrap: () => ({ lng, lat }) } }
+    fitBounds = vi.fn()
     flyTo = vi.fn()
     remove = vi.fn()
   }
-  return { maps, FakeMap }
+  return { maps, markers, FakeMap, FakeMarker }
 })
-vi.mock('maplibre-gl', () => ({ Map: FakeMap, NavigationControl: class {}, ScaleControl: class {}, setWorkerUrl: () => {} }))
+vi.mock('maplibre-gl', () => ({ Map: FakeMap, Marker: FakeMarker, NavigationControl: class {}, ScaleControl: class {}, setWorkerUrl: () => {} }))
 
 const airspace = (id: string, lower: number) => ({ type: 'Feature', id, geometry: { type: 'Polygon', coordinates: [] }, properties: {
   id, name: `Space ${id}`, country: 'DE', type: 'CTR', airspaceClass: 'D', group: 'CONTROLLED', lower: { value: lower, unit: 'FL', datum: 'STD' }, upper: { value: 100, unit: 'FL', datum: 'STD' },
@@ -50,18 +66,23 @@ const fetched = vi.fn()
 beforeEach(async () => {
   localStorage.clear()
   maps.length = 0
+  markers.clear()
   calls().length = 0
   ;(globalThis as any).__flightPrep = { features: { airspaces: [airspace('high', 65), airspace('low', 0)] }, places: [place] }
   fetched.mockReset().mockResolvedValue({ ok: true, status: 200, json: async () => ({ version: 8, sources: {}, glyphs: 'x', layers: [{ id: 'names', type: 'symbol', layout: { 'text-font': ['Noto Sans Regular'] } }] }) })
   vi.stubGlobal('fetch', fetched)
   await useUserStore().login({ username: 'testuser', password: 'x' })
 })
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals()
   delete (globalThis as any).__flightPrep
+  clearNuxtState('flightPreparationRoute')
+  await nextTick()
 })
+// hooks run in reverse order: first the page goes, then its state
+enableAutoUnmount(afterEach)
 
-const open = () => mountSuspended(Index, { route: '/flight-preparation' })
+const open = () => mountSuspended(Index, { route: '/flight-preparation', global: { stubs: { ConfirmationDialog: true } } })
 const agreed = async () => {
   localStorage.setItem('flightPreparation.mapHosts', '["maps.example.org","relief.example.org"]')
   const page = await open()
@@ -103,7 +124,7 @@ it.each([[{ outdated: true }, 'out of date'], [{ loadedAt: null }, 'No aviation 
 
 it('draws the relief below the names and loads the section with some room around it', async () => {
   await agreed()
-  expect(maps[0].layers.map((layer: any) => layer.id)).toEqual(['relief', 'airspaces', 'airspace-lines', 'reporting-points', 'airfields', 'airspace-names', 'airfield-names', 'reporting-point-names'])
+  expect(maps[0].layers.map((layer: any) => layer.id)).toEqual(['relief', 'airspaces', 'airspace-lines', 'reporting-points', 'airfields', 'airspace-names', 'airfield-names', 'reporting-point-names', 'route-edge', 'route'])
   expect(maps[0].sources.airspaces.attribution).toContain('https://www.openaip.net')
   expect(asked('airspaces')).toEqual([{ bbox: '8.8000,49.8000,9.2000,50.2000', groups: 'CONTROLLED,RESTRICTED,ZONE,GLIDING,OTHER' }])
   // still inside of what is there
@@ -176,7 +197,7 @@ it('shows airspaces without the base map when it cannot be reached', async () =>
 
 it('shows what is known about an airfield', async () => {
   const selection = await mountSuspended(Selection, { props: { selection: { airspaces: [], reportingPoints: [{ id: 'p', name: 'WHISKEY', country: 'DE', compulsory: true, airfields: 'Musterstadt' }],
-    airfields: [{ id: 'f1', name: 'Hinterwald', icao: 'EDXX', country: 'DE', type: 'GLIDER_SITE', elevationMetres: 120, frequency: '122.200', runways: [{ designators: '07/25', lengthMetres: 950, surface: 'GRASS' }], ppr: true, winchOnly: false }] } } })
+    airfields: [{ lon: 9.5, lat: 50.5, id: 'f1', name: 'Hinterwald', icao: 'EDXX', country: 'DE', type: 'GLIDER_SITE', elevationMetres: 120, frequency: '122.200', runways: [{ designators: '07/25', lengthMetres: 950, surface: 'GRASS' }], ppr: true, winchOnly: false }] } } })
   const text = selection.text()
   for (const part of ['Hinterwald (EDXX)', 'Gliding site', '120 m MSL (400 ft)', 'Runway 07/25: 950 m, grass', 'Prior permission', 'WHISKEY', 'Compulsory reporting point · Musterstadt']) expect(text).toContain(part)
   expect(text).not.toContain('Winch launch only')
@@ -191,4 +212,49 @@ it('names the providers on the privacy page and takes the consent back', async (
   expect(localStorage.getItem('flightPreparation.mapHosts')).toBeNull()
   expect(page.find('[data-withdraw]').exists()).toBe(false)
   expect(page.text()).toContain('agreed anew')
+})
+
+it('plans a route on the map', async () => {
+  const page = await agreed()
+  expect(page.find('[data-no-points]').exists()).toBe(true)
+  // without planning a touch shows what is there
+  maps[0].handlers.click({ point: { x: 9, y: 50 } })
+  await nextTick()
+  expect(page.find('[data-map-selection]').exists()).toBe(true)
+  await page.find('[data-plan-route]').trigger('click')
+  expect(page.find('[data-map-selection]').exists()).toBe(false)
+  maps[0].handlers.click({ point: { x: 9, y: 50 } })
+  maps[0].hits.airfields = ['f1']
+  maps[0].handlers.click({ point: { x: 9.4, y: 50.4 } })
+  await vi.waitFor(() => expect(page.findAll('[data-point]')).toHaveLength(2))
+
+  // the second one is the airfield close by
+  expect(page.findAll('[data-point] input').map(input => (input.element as HTMLInputElement).value)).toEqual(['', 'Hinterwald'])
+  expect(page.find('[data-point="1"]').text()).toContain('50° 30.0′ N, 9° 30.0′ E')
+  expect(page.find('[data-leg-line="0"]').text()).toMatch(/^course 033° · 66\.\d km · variation \+[45]\.\d°$/)
+  expect(markers.size).toBe(2)
+  expect(maps[0].sources.route.data.geometry.coordinates).toHaveLength(1)
+
+  // dragged: the name stays, the route follows
+  const marker = [...markers][1]
+  expect(marker.draggable).toBe(true)
+  marker.setLngLat([9, 51])
+  marker.handlers.drag()
+  expect(maps[0].sources.route.data.geometry.coordinates[0].at(-1)).toEqual([9, 51])
+  marker.handlers.dragend()
+  await vi.waitFor(() => expect(page.find('[data-leg-line="0"]').text()).toContain('course 000° · 111.2 km'))
+
+  await page.find('[data-show-route]').trigger('click')
+  expect(maps[0].fitBounds).toHaveBeenCalledWith([9, 50, 9, 51], expect.anything())
+  await page.find('[data-plan-route]').trigger('click')
+  expect([...markers].every(item => !item.draggable)).toBe(true)
+  // nothing was sent but the positions for the check
+  await vi.waitFor(() => expect(calls().filter(call => call.options.method === 'POST' && call.url.startsWith('/flight')).map(call => call.url)).toContain('/flight-preparation/airspace-check'))
+  expect(calls().some(call => call.url === '/flight-preparation/routes')).toBe(false)
+})
+
+it('adds an airfield it shows to the route', async () => {
+  const selection = await mountSuspended(Selection, { props: { selection: { airspaces: [], reportingPoints: [], airfields: [{ id: 'f1', lon: 9.5, lat: 50.5, name: 'Hinterwald', icao: null, country: 'DE', type: 'GLIDER_SITE', elevationMetres: 120, frequency: null, runways: [], ppr: false, winchOnly: false }] } } })
+  await selection.find('[data-add-to-route]').trigger('click')
+  expect(selection.emitted('airfield')![0]).toMatchObject([{ name: 'Hinterwald', lon: 9.5, lat: 50.5 }])
 })

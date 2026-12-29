@@ -56,7 +56,9 @@ public class ClubExport {
      */
     static final Set<String> WITHHELD_TABLES = Set.of("tenant_invitation", "user_notification", "request", "club_event_ballot", "club_event_poll_participation",
             // copies of openAIP, not data of the club
-            "flight_prep_airspace", "flight_prep_airfield", "flight_prep_reporting_point");
+            "flight_prep_airspace", "flight_prep_airfield", "flight_prep_reporting_point",
+            // most of them are private, not even administrators see them
+            "flight_prep_route");
 
     /** Whatever opens something. The raw messages of the alarm system would undo the masking of its keys. */
     static final Set<String> WITHHELD_COLUMNS = Set.of("tenant_membership.password", "tenant_membership.kiosk_pin", "participant.registration_key",

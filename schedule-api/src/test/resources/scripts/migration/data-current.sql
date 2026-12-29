@@ -218,3 +218,8 @@ INSERT INTO flight_prep_airspace (id, name, country, airspace_type, airspace_cla
 INSERT INTO flight_prep_airfield (id, name, country, airfield_type, lon, lat, runways, ppr, winch_only) VALUES
     ('fpf-1', 'Musterstadt', 'DE', 'GLIDER_SITE', 9, 50, '[]', false, false);
 INSERT INTO flight_prep_reporting_point (id, name, country, lon, lat, compulsory) VALUES ('fpp-1', 'WHISKEY', 'DE', 9.05, 50.05, true);
+
+-- V4.67: an aircraft and a route of the flight preparation
+INSERT INTO flight_prep_aircraft (id, version, aircraft_type, registration, glide_ratio, deviations) VALUES ('fpac-1', 0, 'ASK 21', 'D-0021', 34.0, '[{"heading":0,"deviation":-2}]');
+INSERT INTO flight_prep_route (id, version, user_id, name, updated_at, content) VALUES
+    ('fpr-1', 0, 'u-admin', 'Dreieck', now(), '{"points":[{"name":"A"},{"name":"B"}],"legs":[{}],"aircraft":{"deviations":[]}}');

@@ -72,6 +72,115 @@ test.describe('Flugvorbereitung', () => {
     }).toPass()
   })
 
+  test('plant eine Strecke auf der Karte, speichert und exportiert sie', async ({ page, api, loginAs }) => {
+    await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation')
+    const loaded = page.waitForResponse(/flight-preparation\/airspaces/)
+    await page.locator('[data-load-map]').click()
+    await loaded
+    const canvas = page.locator('[data-flight-map] canvas')
+    await expect(canvas).toBeVisible()
+    await page.locator('[data-plan-route]').click()
+    const { position } = await middle(page)
+    await expect(async () => {
+      await canvas.click({ position })
+      await expect(page.locator('[data-point]')).toHaveCount(1, { timeout: 1000 })
+    }).toPass()
+    await canvas.click({ position: { x: position.x + 70, y: position.y } })
+    await expect(page.locator('[data-point]')).toHaveCount(2)
+    await expect(page.locator('[data-leg-line="0"]')).toContainText('Kurs 090°')
+    await expect(page.locator('[data-crossing="ctr"]')).toContainText('Höhe prüfen')
+
+    // drag the second place down: the course turns south
+    const marker = page.locator('[data-route-point="1"]')
+    await marker.scrollIntoViewIfNeeded()
+    const box = (await marker.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 70, { steps: 5 })
+    await page.mouse.up()
+    await expect(page.locator('[data-leg-line="0"]')).toContainText('Kurs 135°')
+    await expect(page.locator('[data-point]')).toHaveCount(2)
+
+    await page.locator('[data-point="0"] input').fill('Start')
+    await page.locator('[data-point="1"] input').fill('Ziel')
+    await page.locator('[data-save-route]').click()
+    await page.getByRole('switch', { name: 'Mit dem Verein teilen' }).click()
+    await page.locator('[data-confirm-save]').click()
+    await expect(page.locator('[data-route-message]')).toHaveText('Gespeichert.')
+    expect(api.state.flightPrep.routes).toMatchObject([{ name: 'Start – Ziel', shared: true, content: { points: [{ name: 'Start' }, { name: 'Ziel' }] } }])
+
+    await page.locator('[data-route-files]').click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Als CUP exportieren' }).click()
+    expect((await download).suggestedFilename()).toBe('Start-Ziel.cup')
+
+    // still there after loading the page anew, and gone after clearing
+    await page.reload()
+    await expect(page.locator('[data-point]')).toHaveCount(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  test('berechnet den Kurs ohne Karte und druckt das Formblatt', async ({ page, loginAs }) => {
+    const asked = await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation/calculation')
+    const field = (name: string) => page.locator(`[data-field="${name}"] input`)
+    for (const [name, value] of Object.entries({ course: '322', distance: '36', tas: '70', windFrom: '300', windSpeed: '10.8', variation: '3', deviation: '-2' })) await field(name).fill(value)
+    await expect(page.locator('[data-result="compassHeading"]')).toHaveText('315°')
+    await expect(page.locator('[data-result="duration"]')).toHaveText('42 min')
+    await expect(page.locator('[data-wind-triangle] svg')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    await page.locator('[data-print-sheet]').click()
+    await expect(page.locator('[data-cell="magneticHeading-0"]')).toHaveText('313°')
+    await expect(page.locator('[data-print-drawing]')).toHaveCount(1)
+    await page.goBack()
+    await field('windSpeed').fill('90')
+    await expect(page.locator('[data-impossible]')).toContainText('Nicht fliegbar')
+    expect(asked).toEqual([])
+  })
+
+  test('importiert eine Aufgabe und öffnet geteilte Strecken als Kopie', async ({ page, api, loginAs }) => {
+    await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation/calculation')
+    await page.locator('[data-route-files]').click()
+    await page.getByRole('menuitem', { name: 'CUP-Datei importieren' }).click()
+    await page.locator('[data-cup-file]').setInputFiles({ name: 'a.cup', mimeType: 'text/plain',
+      buffer: Buffer.from('name,lat,lon\r\nPlatz,5000.000N,00900.000E\r\nWende,5100.000N,00900.000E\r\n-----Related Tasks-----\r\nTag 1,Platz,Wende,Platz\r\n') })
+    await page.locator('[data-use-task]').click()
+    await expect(page.locator('[data-leg]')).toHaveCount(2)
+    await expect(page.locator('[data-leg="1"] [data-field="course"] input')).toHaveAttribute('placeholder', '180')
+
+    const content = { points: [{ name: 'A', lon: 9, lat: 50, elevation: null }, { name: 'B', lon: 10, lat: 50, elevation: null }], legs: [{ altitude: 900, windFrom: null, windSpeed: null, course: null, distance: null, variation: null, deviation: null, tas: null, climb: null, qnh: null, notes: null }],
+      aircraft: { type: null, registration: null, glideRatio: null, glideSpeed: null, minSink: null, minSinkSpeed: null, climb: null, climbSpeed: null, cruiseSpeed: null, deviations: [] }, weather: null, remarks: null }
+    api.state.flightPrep.routes.push({ id: 'theirs', owner: 'ben@example.org', ownerName: 'Becker, Ben', name: 'Bens Runde', shared: true, version: 0, content })
+    await page.locator('[data-open-library]').click()
+    await expect(page.locator('[data-route="theirs"]')).toContainText('Becker, Ben')
+    await page.locator('[data-route="theirs"] [data-choose-route]').click()
+    await expect(page.locator('[data-route-message]')).toContainText('Als Kopie geöffnet')
+    await expect(page.locator('[data-leg]')).toHaveCount(1)
+    await page.locator('[data-save-route]').click()
+    await page.locator('[data-confirm-save]').click()
+    await expect(page.locator('[data-route-message]')).toHaveText('Gespeichert.')
+    expect(api.state.flightPrep.routes.map(route => route.owner)).toEqual(['ben@example.org', 'user@example.org'])
+  })
+
+  test('mit dem Recht lassen sich Flugzeuge pflegen', async ({ page, api, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/settings?tab=flightPreparation&section=aircraft')
+    await page.locator('[data-take-over]').click()
+    await page.getByRole('menuitem', { name: 'D-1234 · ASK 21' }).click()
+    await page.locator('[data-form-field="cruiseSpeed"] input').fill('90')
+    await page.locator('[data-every-thirty]').click()
+    await page.locator('[data-deviation="3"] input').nth(1).fill('2')
+    await page.locator('[data-save-flight-aircraft]').click()
+    await expect(page.locator('[data-aircraft]')).toHaveCount(2)
+    expect(api.state.flightPrep.aircraft[1]).toMatchObject({ registration: 'D-1234', type: 'ASK 21', cruiseSpeed: 90, deviations: [{ heading: 90, deviation: 2 }] })
+  })
+
   test('ohne das Recht bleiben die Einstellungen zu', async ({ page, loginAs }) => {
     await loginAs('user')
     await page.goto('/settings?tab=flightPreparation')

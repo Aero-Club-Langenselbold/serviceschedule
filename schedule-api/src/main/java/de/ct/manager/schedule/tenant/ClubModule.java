@@ -20,7 +20,7 @@ public enum ClubModule {
     WINCH,
     /** Events of the club: attendance and votes. */
     EVENTS,
-    /** Map with airspaces and airfields to prepare flights with. */
+    /** Map with airspaces and airfields, routes and the course calculation to prepare flights with. */
     FLIGHT_PREPARATION,
     ALARM,
     ACHIEVEMENTS,

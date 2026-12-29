@@ -18,7 +18,7 @@ Baut das Modul mit einem Java-Backend und einer Vue-Oberfläche, ausschließlich
 
 **Größtes technisches Risiko, in Phase 0 ausgeräumt:** Java liest die DWD-Dateien auf dem Dreiecksgitter mit netCDF-Java (siehe [Ergebnis Phase 0](#ergebnis-phase-0)).
 
-**Stand:** Phase 0 und 1 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1)), Phase 2 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
+**Stand:** Phase 0 bis 2 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1) und [Ergebnis Phase 2](#ergebnis-phase-2)), Phase 3 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
 
 ## Wetterschnittstellen
 
@@ -352,6 +352,18 @@ Vor dem Einsatz offen:
 1. Import mit einem echten openAIP-Schlüssel. Bisher ist er nur mit nachgebildeten Antworten getestet.
 2. Prüfung der Datenschutzseite durch den Betreiber.
 
+## Ergebnis Phase 2
+
+Umgesetzt am 29.12.2026: Strecken auf der Karte, Kursberechnung nach dem Formblatt mit Zeichnung und Ausdruck, Luftraumprüfung, gespeicherte und geteilte Strecken, CUP und GPX, Flugzeuge des Vereins, Trophäe und Hilfe. Einzelheiten stehen in der `CLAUDE.md` unter „Flight preparation“.
+
+- **Kurs eines Schenkels** ist der Kurs in seiner Mitte, wie man ihn auf der Karte misst. Missweisung und Kurs gelten damit für denselben Punkt.
+- **Missweisung:** World Magnetic Model 2025, gegen alle amtlichen Testwerte geprüft. Es gilt bis Ende 2029, danach verlangt der Rechner eine Eingabe, bis das neue Modell eingebaut ist.
+- **Luftraumprüfung** mit 2 km Abstand zur Seite und 300 m in der Höhe, bei gleichbleibender Flughöhe. Klasse E, Informationsgebiete und alles darüber oder darunter blendet ein Schalter ein.
+- **Private Strecken** sieht nur das Mitglied: nicht die Administratoren, nicht beim Arbeiten als Verein, nicht im Datenexport. Endet die Mitgliedschaft, werden sie gelöscht, geteilte bleiben.
+- **Dateien** (CUP, GPX) verarbeitet nur der Browser.
+- **Flugzeuge** haben eine eigene Liste, weil das Modul auch ohne die Wartung funktioniert. Muster und Kennzeichen lassen sich von dort übernehmen. Strecken speichern eine Kopie der Werte.
+- **Ausdruck** über den Druckdialog des Browsers. Eine Linie von 5 cm zeigt, ob der Maßstab stimmt.
+
 ## Entscheidungen
 
 Getroffen am 29.12.2026. Die Nummern sind die der ursprünglichen Fragenliste.
@@ -365,6 +377,8 @@ Getroffen am 29.12.2026. Die Nummern sind die der ursprünglichen Fragenliste.
 | 5 | Welches Gebiet? | Deutschland und angrenzende Länder, im Rahmen von ICON-D2 (Vorschlag, mit Phase 1 umgesetzt) |
 | 6 | Darf der Browser Karten direkt bei OpenFreeMap und Mapterhorn laden? | Ja, mit einer Datenschutzerklärung auf der Seite des Moduls |
 | 7 | Soll das Modul auch am Kiosk-Tablet laufen? | Vorerst nein (Vorschlag, mit Phase 1 umgesetzt) |
+| 8 | Sehen andere Mitglieder gespeicherte Strecken? | Privat, einzeln für den Verein freigebbar |
+| 9 | Woher kommen Deviationstabelle, Geschwindigkeiten und Gleitzahl? | Vom Flugvorbereitungsadmin je Flugzeug gepflegt, im Rechner überschreibbar |
 
 **Vor der ersten Freischaltung für einen zweiten Verein** sind mindestens openAIP (CC BY-NC 4.0) und Open-Meteo (kostenlos nur nichtkommerziell) zu klären, dazu die Bedingungen der Kacheln von Mapterhorn.
 
@@ -374,8 +388,6 @@ Ohne andere Ansage gilt der Vorschlag.
 
 | Nr. | Frage | Vorschlag | Nötig vor |
 | --- | --- | --- | --- |
-| 8 | Sehen andere Mitglieder gespeicherte Strecken? | Privat, einzeln für den Verein freigebbar | Phase 2 |
-| 9 | Woher kommen Deviationstabelle, Geschwindigkeiten und Gleitzahl? | Vom Flugvorbereitungsadmin je Flugzeug gepflegt, im Rechner überschreibbar | Phase 2 |
 | 10 | Darf der Server etwa 4 GB am Tag laden, und wie viel Platz ist frei? | 10 GB Platz einplanen, bei Bedarf weniger Läufe laden | Phase 4 |
 | 11 | Wer liefert IGC-Flüge von mindestens 10 Flugtagen? | Streckenflieger des Vereins, mit Einwilligung | Phase 4 |
 

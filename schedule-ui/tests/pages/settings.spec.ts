@@ -65,7 +65,7 @@ it ('Shows flight preparation administrators only the interfaces', async () => {
   const page = await mountAs('testflightprepadmin', '/settings?tab=admin')
   expect(tabs(page)).toEqual(['Flight preparation'])
   await vi.waitFor(() => expect(page.find('[data-flight-preparation-settings] h2').exists()).toBe(true))
-  expect(page.findAll('[data-settings-section]').map(button => button.text())).toEqual(['Aviation data', 'Weather', 'Maps'])
+  expect(page.findAll('[data-settings-section]').map(button => button.text())).toEqual(['Aviation data', 'Aircraft', 'Weather', 'Maps'])
 })
 
 it ('Lets operations administrators choose the services of flight directors and flight instructors', async () => {

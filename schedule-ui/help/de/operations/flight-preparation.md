@@ -37,6 +37,10 @@ Der {{t:flightPrep.layers.below}} blendet Lufträume aus, die erst über der gew
 
 > Prüfe Höhenfilter und Ebenen, bevor du dich auf die Karte verlässt. Was ausgeblendet ist, fehlt auch beim Antippen.
 
+## Strecke planen {#route}
+
+Mit {{t:flightPrep.route.plan}} setzt du Wegpunkte auf der Karte. Wie es weitergeht, steht unter [Strecken planen](help:operations/flight-planning). Winddreieck und Kompasskurs berechnest du in der [Kursberechnung](help:operations/course-calculation), auch ohne Karte.
+
 ## Suchen {#search}
 
 Gib mindestens zwei Zeichen eines Flugplatzes, ICAO-Codes oder Meldepunkts ein. Ein Treffer bringt dich an die Stelle.

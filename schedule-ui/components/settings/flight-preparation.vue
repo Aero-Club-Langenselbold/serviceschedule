@@ -6,7 +6,7 @@
       <div class="space-y-1">
         <div class="flex items-center gap-1">
           <h2 class="text-lg font-semibold text-highlighted">{{ $t(`settings.sections.${section}`) }}</h2>
-          <HelpButton :topic="section === 'weather' ? 'operations/flight-preparation-settings#weather' : section === 'maps' ? 'operations/flight-preparation-settings#maps' : 'operations/flight-preparation-settings#openaip'" />
+          <HelpButton :topic="section === 'weather' ? 'operations/flight-preparation-settings#weather' : section === 'maps' ? 'operations/flight-preparation-settings#maps' : section === 'aircraft' ? 'operations/flight-preparation-settings#aircraft' : 'operations/flight-preparation-settings#openaip'" />
         </div>
         <p class="text-sm text-muted">{{ $t(`flightPrep.settings.intro.${section}`) }}</p>
         <ULink v-if="section === 'maps'" to="/flight-preparation/privacy" class="text-sm underline">{{ $t('flightPrep.privacy.link') }}</ULink>
@@ -15,6 +15,7 @@
       <FlightPrepInterfaceCard
         v-for="item in status.interfaces" v-show="SECTION_OF[item.kind] === section" :key="item.kind" :status="item" :encryption-available="status.encryptionAvailable" @changed="value => status = value"
       />
+      <SettingsFlightAircraft v-show="section === 'aircraft'" />
     </template>
   </div>
 </template>

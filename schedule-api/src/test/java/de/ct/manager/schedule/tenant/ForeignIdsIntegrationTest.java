@@ -86,6 +86,13 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("PUT /winch-training/members/{participantId}/roles", "{\"instructor\":false,\"student\":true}", "student");
         path("PUT /winch-training/students/{participantId}/totals", "{\"launches\":5,\"days\":1}", "student");
 
+        String route = "{\"name\":\"x\",\"shared\":true,\"version\":0,\"content\":{\"points\":[{\"name\":\"A\"},{\"name\":\"B\"}],\"legs\":[{}],\"aircraft\":{\"deviations\":[]}}}";
+        path("GET /flight-preparation/routes/{id}", null, "route");
+        path("PUT /flight-preparation/routes/{id}", route, "route");
+        path("DELETE /flight-preparation/routes/{id}", null, "route");
+        path("PUT /flight-preparation/aircraft/{id}", "{\"type\":\"ASK 21\",\"registration\":\"D-0021\",\"deviations\":[],\"version\":0}", "flightPrepAircraft");
+        path("DELETE /flight-preparation/aircraft/{id}", null, "flightPrepAircraft");
+
         path("GET /participant/fetch/{id}", null, "student");
         path("DELETE /participant/delete/{id}", null, "student");
         path("GET /service/fetch/{id}", null, "service");

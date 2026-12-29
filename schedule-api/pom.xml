@@ -91,6 +91,12 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- where a planned route crosses the airspaces (flight preparation) -->
+		<dependency>
+			<groupId>org.locationtech.jts</groupId>
+			<artifactId>jts-core</artifactId>
+			<version>1.20.0</version>
+		</dependency>
 		<!-- native decoder of the CCSDS compression the DWD uses (Linux, macOS and Windows, x86-64 and aarch64) -->
 		<dependency>
 			<groupId>edu.ucar</groupId>

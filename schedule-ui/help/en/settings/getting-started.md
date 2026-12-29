@@ -95,7 +95,8 @@ Set the [password of the alarm system](help:settings/administration#common) and 
 ### {{t:settings.club.moduleNames.FLIGHT_PREPARATION}} {#flight-preparation}
 
 1. Store an API key of openAIP in the [settings of the flight preparation](help:operations/flight-preparation-settings#openaip), otherwise the map shows no airspaces.
-2. Read the [privacy page](/flight-preparation/privacy) of the module before the members start.
+2. Enter the [aircraft with their deviation tables](help:operations/flight-preparation-settings#aircraft) there. Without them the members enter the values themselves.
+3. Read the [privacy page](/flight-preparation/privacy) of the module before the members start.
 
 ### Ready to use {#nothing-to-do}
 
