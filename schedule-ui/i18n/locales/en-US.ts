@@ -71,6 +71,7 @@ export default defineI18nLocale(async locale => {
           maintenance: 'Maintenance',
           operations: 'Operations',
           events: 'Events',
+          flightPreparation: 'for flight preparation admins',
           alarm: 'Alarm system',
           statistics: 'Statistics',
           settings: 'Settings'
@@ -375,7 +376,8 @@ export default defineI18nLocale(async locale => {
           archive: 'Checklist archive',
           winch: 'Winch book',
           training: 'Winch training',
-          flight: 'Flight operations'
+          flight: 'Flight operations',
+          flightPreparation: 'Flight preparation'
         },
         events: 'Events',
         alarms: {
@@ -401,6 +403,7 @@ export default defineI18nLocale(async locale => {
           maintenance: 'Maintenance admin',
           operations: 'Operations admin',
           events: 'Event admin',
+          flightPreparation: 'Flight preparation admin',
           alarm: 'Alarm system admin',
           flightDirector: 'Flight director',
           flightInstructor: 'Flight instructor',
@@ -761,14 +764,18 @@ export default defineI18nLocale(async locale => {
           directions: 'Directions and sectors',
           contacts: 'Contacts',
           documents: 'Documents',
-          ropePositions: 'Rope positions'
+          ropePositions: 'Rope positions',
+          aviationData: 'Aviation data',
+          weather: 'Weather',
+          maps: 'Maps'
         },
         tabs: {
           club: 'Club',
           schedule: 'Service plan administration',
           winch: 'Winch book',
           operations: 'Operations',
-          events: 'Events'
+          events: 'Events',
+          flightPreparation: 'Flight preparation'
         },
         operations: {
           roles: 'Flight directors and flight instructors',
@@ -937,7 +944,7 @@ export default defineI18nLocale(async locale => {
           modulesHint: 'What your club uses. Everything else is hidden. Only super administrators can change it.',
           moduleNames: {
             SCHEDULE: 'Service plans', MAINTENANCE: 'Maintenance', DEFECTS: 'Defect book', LOGBOOK: 'Logbook', INVENTORY: 'Inventory', CHECKLISTS: 'Checklists',
-            WINCH: 'Winch book', EVENTS: 'Events', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
+            WINCH: 'Winch book', EVENTS: 'Events', FLIGHT_PREPARATION: 'Flight preparation', ALARM: 'Alarm system', STATISTICS: 'Statistics', ACHIEVEMENTS: 'Trophies'
           }
         },
         clubExport: {
@@ -2568,6 +2575,175 @@ export default defineI18nLocale(async locale => {
           AUTO_ENDED: 'Flight operations ended automatically at the end of the day'
         }
       },
+      flightPrep: {
+        title: 'Flight preparation',
+        description: 'Airspaces, airfields and reporting points in Germany and its neighbouring countries.',
+        loadError: 'The flight preparation could not be loaded.',
+        disclaimer: 'Only an aid for planning. It replaces neither the official briefing nor AIP and NOTAM. Temporary restrictions published by NOTAM are not included here.',
+        aipLink: 'To AIP and NOTAM',
+        loadedAt: 'Aviation data loaded on {time}, source:',
+        noAviation: 'The aviation data is switched off. The map shows no airspaces.',
+        neverLoaded: 'No aviation data has been loaded yet. The map shows no airspaces.',
+        outdated: 'The aviation data is out of date, loading new data has failed for days.',
+        consent: {
+          title: 'Load the map?',
+          text: 'Your browser loads the map images directly from the providers of the maps. They learn your IP address and which section you look at. This device remembers that you agreed. Providers:',
+          load: 'Load map'
+        },
+        map: {
+          label: 'Map of the flight preparation',
+          unsupported: 'This browser cannot show the map, it lacks WebGL.',
+          noBaseMap: 'The base map cannot be reached. Airspaces and airfields are shown without it.',
+          loadError: 'Some of the data could not be loaded. The map is incomplete.',
+          zoomIn: 'Zoom in to see airspaces.',
+          truncated: 'There is too much here for one view, some of it is missing. Zoom in.',
+          zoomInButton: 'Zoom in',
+          zoomOutButton: 'Zoom out'
+        },
+        search: {
+          label: 'Find an airfield or reporting point',
+          placeholder: 'Airfield, ICAO code or reporting point',
+          none: 'Nothing found.',
+          error: 'The search has failed.',
+          kinds: { AIRFIELD: 'Airfield', REPORTING_POINT: 'Reporting point' }
+        },
+        layers: {
+          title: 'Layers',
+          airspaces: 'Airspaces',
+          below: 'Height filter',
+          belowHint: 'Hides airspaces that only begin above it. Lower limits above ground count from sea level.',
+          allHeights: 'All heights',
+          upTo: 'Beginning up to {height}',
+          more: 'More layers',
+          airfields: 'Airfields',
+          reportingPoints: 'Reporting points',
+          relief: 'Hill shading'
+        },
+        groups: {
+          CONTROLLED: 'Clearance needed (CTR, class A–D)',
+          RESTRICTED: 'Restricted and danger areas',
+          ZONE: 'TMZ, RMZ and ATZ',
+          GLIDING: 'Gliding sectors and air sports',
+          CLASS_E: 'Class E',
+          INFORMATION: 'Information regions (FIR, FIS)',
+          OTHER: 'Others'
+        },
+        groupHints: { CLASS_E: 'Lies nearly everywhere.', INFORMATION: 'Whole regions, no clearance needed.' },
+        types: {
+          OTHER: 'Airspace', RESTRICTED: 'Restricted area (R)', DANGER: 'Danger area (D)', PROHIBITED: 'Prohibited area (P)', CTR: 'Control zone (CTR)',
+          TMZ: 'Transponder mandatory zone (TMZ)', RMZ: 'Radio mandatory zone (RMZ)', TMA: 'Terminal control area (TMA)', TRA: 'Temporary reserved area (TRA)', TSA: 'Temporary segregated area (TSA)',
+          FIR: 'Flight information region (FIR)', UIR: 'Upper flight information region (UIR)', ADIZ: 'Air defence identification zone (ADIZ)', ATZ: 'Aerodrome traffic zone (ATZ)', MATZ: 'Military aerodrome traffic zone (MATZ)',
+          AIRWAY: 'Airway', MTR: 'Military training route (MTR)', ALERT: 'Alert area', WARNING: 'Warning area', PROTECTED: 'Protected area', HTZ: 'Helicopter traffic zone (HTZ)',
+          GLIDING_SECTOR: 'Gliding sector', TRP: 'Transponder setting (TRP)', TIZ: 'Traffic information zone (TIZ)', TIA: 'Traffic information area (TIA)', MTA: 'Military training area (MTA)',
+          CTA: 'Control area (CTA)', ACC: 'Area control sector (ACC)', AERIAL_SPORT: 'Air sports area', LOW_OVERFLIGHT: 'Low overflight restriction', MRT: 'Military route (MRT)',
+          TFR: 'Temporary flight restriction (TFR)', VFR_SECTOR: 'VFR sector', FIS: 'Flight information service sector (FIS)', LTA: 'Lower traffic area (LTA)', UTA: 'Upper traffic area (UTA)',
+          MCTR: 'Military control zone (MCTR)'
+        },
+        airfieldTypes: {
+          AIRPORT: 'Airport', GLIDER_SITE: 'Gliding site', AIRFIELD: 'Airfield', INTERNATIONAL_AIRPORT: 'International airport', MILITARY_HELIPORT: 'Military heliport',
+          MILITARY_AERODROME: 'Military airfield', ULTRALIGHT_SITE: 'Ultralight site', HELIPORT: 'Heliport', CLOSED: 'Closed', IFR_AIRFIELD: 'Airfield with instrument flight',
+          WATER_AIRFIELD: 'Water airfield', LANDING_STRIP: 'Landing strip', AGRICULTURAL_STRIP: 'Agricultural strip', ALTIPORT: 'Mountain airfield'
+        },
+        surfaces: { PAVED: 'paved', GRASS: 'grass', OTHER: 'other surface', UNKNOWN: 'surface unknown' },
+        selection: {
+          title: 'At this place',
+          nothing: 'Nothing the map shows at the moment lies here. Check the hidden layers and the height filter as well.',
+          airspaces: '{count} airspace | {count} airspaces',
+          airspaceClass: 'Class {name}',
+          noClass: 'without class',
+          upper: 'Upper limit',
+          lower: 'Lower limit',
+          legend: 'MSL: above sea level, AGL: above ground, FL: flight level at standard pressure, GND: ground. Only the airspaces shown at the moment.',
+          frequency: 'Frequency: {frequency}',
+          elevation: 'Elevation: {height}',
+          runway: 'Runway {designators}',
+          ppr: 'Prior permission required (PPR)',
+          winchOnly: 'Winch launch only',
+          compulsory: 'Compulsory reporting point',
+          onRequestPoint: 'Reporting point on request',
+          byNotam: 'Activated by NOTAM',
+          onDemand: 'Only active on demand',
+          onRequest: 'Active on request'
+        },
+        privacy: {
+          link: 'Privacy of the flight preparation',
+          general: 'Privacy policy',
+          title: 'Privacy of the flight preparation',
+          description: 'What the flight preparation processes in addition to the rest of the application.',
+          noMaps: 'All external maps are switched off at the moment. Your browser loads nothing from other servers.',
+          withdraw: 'Withdraw consent',
+          withdrawn: 'This device only loads the maps again after you have agreed anew.',
+          controller: { title: 'Who is responsible', text: 'The operator of the application is responsible. Name, contact and everything that applies to the whole application is here:' },
+          maps: {
+            title: 'Maps of external providers',
+            text: 'Your browser loads the base map and the hill shading directly from the providers. For technical reasons they learn your IP address, details about your browser, the address of this application and the section of the map you look at. They do not learn your name or your account. Nothing is loaded before you have agreed on the map; that is the legal basis (Art. 6 (1) (a) GDPR). Configured are:',
+            more: 'The map style of the provider may load fonts and map images from further servers. How long the providers store requests is stated in their privacy policies.'
+          },
+          server: {
+            title: 'Airspaces and weather',
+            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. The same will apply to weather data as soon as it is available here. Their providers, e.g. openAIP, learn nothing about you. We do not store with your account which section or search text was requested.'
+          },
+          device: {
+            title: 'What stays on your device',
+            text: 'Your browser remembers that you agreed, the layers you chose and the last section of the map. This is not sent to us. It is gone once you delete the website data of the browser.'
+          },
+          routes: { title: 'Planned routes', text: 'You cannot plan routes here yet, so none are stored. This page will be extended before that changes.' },
+          rights: { title: 'Your rights', text: 'You can withdraw your consent at any time with effect for the future. You also have the rights of access, rectification, erasure, restriction, objection and data portability, and you may complain to a data protection authority. The general privacy policy has the contact.' }
+        },
+        settings: {
+          intro: {
+            aviationData: 'Where airspaces, airfields and reporting points come from. The server loads them every night.',
+            weather: 'Sources for later stages. Apart from checking the connection nothing is fetched from here yet.',
+            maps: 'The browsers of the members load these maps directly. Every provider sees their IP addresses, the privacy page names it automatically.'
+          },
+          kinds: {
+            OPENAIP: { name: 'openAIP', hint: 'Airspaces, airfields and reporting points. Create the free API key in your account on openaip.net.' },
+            AIP_LINK: { name: 'AIP and NOTAM', hint: 'Where the link on the map leads. Nothing is fetched from there.' },
+            DWD: { name: 'German weather service (DWD)', hint: 'Model data ICON-D2 for thermal maps.' },
+            OPEN_METEO: { name: 'Open-Meteo', hint: 'Wind and point forecast. Only paying customers need a key.' },
+            AVIATION_WEATHER: { name: 'Aviation Weather Center', hint: 'METAR and TAF.' },
+            BASE_MAP: { name: 'Base map', hint: 'Address of a MapLibre map style.' },
+            TERRAIN: { name: 'Hill shading', hint: 'Address of a TileJSON file with elevation data in the Terrarium format.' }
+          },
+          enabled: 'Switched on',
+          address: 'Address',
+          defaultAddress: 'Default: {address}',
+          key: 'API key',
+          newKey: 'New API key',
+          keySet: 'stored',
+          keyMissing: 'not stored',
+          keyRequired: 'Without a key no data is loaded. It is stored encrypted and never shown again.',
+          keyOptional: 'Only needed if the provider gave you one. It is stored encrypted and never shown again.',
+          keyStays: 'Leave empty to keep the stored key.',
+          keyAgain: 'A new address needs the key entered again, so that it does not go somewhere else unnoticed.',
+          unreadable: 'The stored key can no longer be decrypted. Enter it again.',
+          lastSuccess: 'Last successful request',
+          dataLoaded: 'Data loaded',
+          lastError: 'Failed on {time}:',
+          never: 'never',
+          loading: 'The data is being loaded, this takes some minutes.',
+          check: 'Check connection',
+          open: 'Open',
+          loadNow: 'Load now',
+          reset: 'Reset to default',
+          removeKey: 'Remove key',
+          removeKeyConfirm: 'Remove the key? Data already loaded stays, no new data is added.',
+          saved: 'Saved.',
+          resetDone: 'The default applies again.',
+          keyRemoved: 'The key is removed.',
+          loadStarted: 'Loading has started.',
+          works: 'The connection works.',
+          invalid: 'This is not possible. Only public https addresses with a name and without credentials are allowed, and a key without spaces.',
+          notPossible: 'This is not possible right now. Check that the interface is switched on, its key is stored and nothing is being loaded.',
+          errors: {
+            NOT_ALLOWED: 'The address does not lead to the public internet, so it is not requested.',
+            REFUSED: 'The provider refuses access. Check the key.',
+            RATE_LIMITED: 'Too many requests, the provider asks for a break.',
+            UNREACHABLE: 'The provider cannot be reached.',
+            INVALID: 'The answer is not what is expected here. Check the address.'
+          }
+        }
+      },
       winch: {
         title: 'Winch book',
         description: '',
@@ -3040,6 +3216,7 @@ export default defineI18nLocale(async locale => {
             CHECKLISTS: 'Lists for the start and end of operations',
             WINCH: 'Launches, incidents and winch training',
             EVENTS: 'Meetings, attendance and votes',
+            FLIGHT_PREPARATION: 'Map with airspaces, airfields and reporting points',
             ALARM: 'Events of the alarm system',
             STATISTICS: 'Evaluations of the areas in use',
             ACHIEVEMENTS: 'Awards for members'
@@ -3224,7 +3401,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_MAINTENANCE_MANAGE: 'Manage maintenance',
           PERMISSION_OPERATIONS_MANAGE: 'Operations admin',
           PERMISSION_MEMBER_MANAGE: 'Member admin',
-          PERMISSION_EVENT_MANAGE: 'Event admin'
+          PERMISSION_EVENT_MANAGE: 'Event admin',
+          PERMISSION_FLIGHT_PREPARATION_MANAGE: 'Flight preparation admin'
         }
       },
       statistics: {

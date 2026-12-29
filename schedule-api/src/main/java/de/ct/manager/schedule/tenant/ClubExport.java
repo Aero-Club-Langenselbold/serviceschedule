@@ -54,11 +54,13 @@ public class ClubExport {
      * One-time links, what single members have not read yet, the bug list, which belongs to the platform, and the ballots of
      * anonymous polls with who cast one: several exports during a poll would tell who chose what.
      */
-    static final Set<String> WITHHELD_TABLES = Set.of("tenant_invitation", "user_notification", "request", "club_event_ballot", "club_event_poll_participation");
+    static final Set<String> WITHHELD_TABLES = Set.of("tenant_invitation", "user_notification", "request", "club_event_ballot", "club_event_poll_participation",
+            // copies of openAIP, not data of the club
+            "flight_prep_airspace", "flight_prep_airfield", "flight_prep_reporting_point");
 
     /** Whatever opens something. The raw messages of the alarm system would undo the masking of its keys. */
     static final Set<String> WITHHELD_COLUMNS = Set.of("tenant_membership.password", "tenant_membership.kiosk_pin", "participant.registration_key",
-            "participant_aud.registration_key", "alarm.raw_data", "club_event.join_code",
+            "participant_aud.registration_key", "alarm.raw_data", "club_event.join_code", "flight_prep_interface.api_key",
             // an account of the platform, the name is enough
             "platform_audit_log.actor_user_id");
 

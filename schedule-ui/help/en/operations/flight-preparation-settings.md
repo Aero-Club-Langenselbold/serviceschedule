@@ -1,0 +1,42 @@
+---
+title: Setting up the flight preparation
+summary: Store the API key for airspaces, change and check the addresses of the interfaces.
+section: operations
+order: 9
+audience: flightPreparation
+modules: FLIGHT_PREPARATION
+---
+Flight preparation admins decide where maps and data come from under {{t:nav.settings}} in the tab {{t:settings.tabs.flightPreparation}}. [Administrators grant](help:members/users#permissions) the right {{t:users.permissionNames.PERMISSION_FLIGHT_PREPARATION_MANAGE}}.
+
+![Settings of the aviation data with address, key and age](settings-flight-preparation.png)
+
+## Airspaces from openAIP {#openaip}
+
+Without an API key the map stays empty. Set it up like this:
+
+1. Create a free account on openaip.net and an API key there.
+2. Enter it under {{t:settings.sections.aviationData}} and save. The first loading starts at once and takes some minutes.
+3. Check {{t:flightPrep.settings.dataLoaded}}. From then on the server loads the data anew every night.
+
+{{t:flightPrep.settings.loadNow}} fetches the data in between. If loading fails, the former data stays and the reason is shown here.
+
+> The data of openAIP may only be used non-commercially (CC BY-NC 4.0). Mind the terms of the provider.
+
+{{t:flightPrep.settings.kinds.AIP_LINK.name}} holds the address the link above the map leads to.
+
+## Weather {#weather}
+
+These interfaces are prepared for later stages. You can check them, nothing else is fetched yet.
+
+## Maps {#maps}
+
+The browsers of the members load {{t:flightPrep.settings.kinds.BASE_MAP.name}} and {{t:flightPrep.settings.kinds.TERRAIN.name}} directly from the provider. If you enter another one, the privacy page names it by itself and every member has to agree again. If you switch both off, nothing goes to other servers and the airspaces lie on an empty area.
+
+## Addresses and keys {#addresses}
+
+The defaults usually fit. You only need another address for a mirror or a server of your own that answers in the same way.
+
+- Only public https addresses are allowed.
+- {{t:flightPrep.settings.check}} tests the stored address, so save first.
+- {{t:flightPrep.settings.reset}} restores the original address. A key that belonged to the other address is removed.
+- A key is stored encrypted and never shown again. When you change the address, you have to enter it again.

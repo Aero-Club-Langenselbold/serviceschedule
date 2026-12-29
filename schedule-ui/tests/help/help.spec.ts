@@ -80,7 +80,7 @@ describe('help', () => {
       const target = meta.match(/\bhelp: '([^'#]+)/)?.[1]
       // the target of the QR code checks the module itself, it may lead to another club first
       if (!target || path.endsWith('/events/join.vue')) continue
-      const modules = [...(meta.match(/\bmodules: \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([A-Z]+)'/g)].map(match => match[1]!)
+      const modules = [...(meta.match(/\bmodules: \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([A-Z_]+)'/g)].map(match => match[1]!)
       const before = wanted.get(target)
       wanted.set(target, !modules.length || before === null ? null : new Set([...before ?? [], ...modules]))
     }

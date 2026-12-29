@@ -539,6 +539,8 @@ mockNuxtImport('useAPI', () => {
                             ? ['PERMISSION_MEMBER_MANAGE']
                             : options.body.username === 'testeventadmin'
                             ? ['PERMISSION_EVENT_MANAGE']
+                            : options.body.username === 'testflightprepadmin'
+                            ? ['PERMISSION_FLIGHT_PREPARATION_MANAGE']
                             : [],
                         token: 'testtoken',
                         type: 'Bearer'
@@ -705,7 +707,7 @@ mockNuxtImport('useAPI', () => {
             const [path, query] = url.split('?')
             return { data: { value: statistics(path!.split('/')[2]!, new URLSearchParams(query)) }, error: {} }
         } else if (url === '/user/permissions') {
-            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE'] }, error: {} }
+            return { data: { value: ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE', 'PERMISSION_FLIGHT_PREPARATION_MANAGE'] }, error: {} }
         } else if (/^\/user\/[^/]+\/permissions$/.test(url)) {
             return { data: { value: { permissions: options.body } }, error: {} }
         } else if (/^\/request\/[^/]+\/comments$/.test(url)) {
@@ -941,6 +943,18 @@ mockNuxtImport('useAPI', () => {
             const state = ((globalThis as any).__vfApiKey ??= { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Lieblingsfarbe?', securityAnswer: 'Blau' })
             Object.assign(state, { securityQuestion: options.body.question, securityAnswer: options.body.answer })
             return { data: { value: { ...state } }, error: {} }
+        } else if (url.startsWith('/flight-preparation/')) {
+            // globalThis.__flightPrep: { map, settings, features, places, status (of a refused change), layerStatus, checkError }
+            const state = ((globalThis as any).__flightPrep ??= {})
+            if (options.method !== 'GET' && state.status) return { data: { value: null }, error: { value: { statusCode: state.status } } }
+            if (state.layerStatus && /airspaces|airfields|points/.test(url)) return { data: { value: null }, error: { value: { statusCode: state.layerStatus } } }
+            const value = url === '/flight-preparation/map'
+                ? state.map ?? { baseMap: 'https://maps.example.org/style', terrain: 'https://relief.example.org/tiles.json', aipLink: 'https://ais.example.org/', aviation: { enabled: true, loadedAt: '2026-12-01T03:20:00Z', outdated: false } }
+                : url === '/flight-preparation/search' ? state.places ?? []
+                : url.endsWith('/check') ? { error: state.checkError ?? null }
+                : url.startsWith('/flight-preparation/settings') ? state.settings ?? { interfaces: [], encryptionAvailable: true }
+                : { type: 'FeatureCollection', features: state.features?.[url.split('/').pop()!] ?? [], truncated: false }
+            return { data: { value: structuredClone(value) }, error: {} }
         } else if (url === '/settings/whatsapp') {
             const state = ((globalThis as any).__whatsapp ??= { url: null, appUrl: null, keySet: false, encryptionAvailable: true, unreadable: false })
             if (options.method === 'PUT') {

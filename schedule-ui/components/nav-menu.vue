@@ -119,6 +119,7 @@ const menu = computed(() => {
     ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
     // flight directors and operations administrators run the flight operations; the minutes are linked from the logbook
     ...(canRunFlightOperations.value ? [{ label: t('nav.operations.flight'), icon: 'i-lucide-plane', to: '/operations/flight' }] : []),
+    ...(uses('FLIGHT_PREPARATION') ? [{ label: t('nav.operations.flightPreparation'), icon: 'i-lucide-map', to: '/flight-preparation' }] : []),
     // operations administrators do not necessarily see the members menu, so the training is listed here too
     ...(canManageWinchTraining.value && !canManageMembers.value
       ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]

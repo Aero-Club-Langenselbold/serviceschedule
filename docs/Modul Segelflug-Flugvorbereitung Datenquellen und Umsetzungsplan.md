@@ -18,7 +18,7 @@ Baut das Modul mit einem Java-Backend und einer Vue-Oberfläche, ausschließlich
 
 **Größtes technisches Risiko, in Phase 0 ausgeräumt:** Java liest die DWD-Dateien auf dem Dreiecksgitter mit netCDF-Java (siehe [Ergebnis Phase 0](#ergebnis-phase-0)).
 
-**Stand:** Phase 0 ist abgeschlossen, Phase 1 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
+**Stand:** Phase 0 und 1 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1)), Phase 2 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
 
 ## Wetterschnittstellen
 
@@ -182,8 +182,6 @@ Gib dem Agenten dieses ganze Dokument und lass ihn eine Phase nach der anderen a
 
 **Modul:** `FLIGHT_PREPARATION` („Flugvorbereitung“) verhält sich wie jedes andere Modul. Super-Admins schalten es je Verein ein und aus, anfangs ist es überall aus. Ohne Modul sind Menü, Kacheln, Seiten, Einstellungen und Hilfe verborgen, die Endpunkte antworten mit `404`, und für den Verein wird nichts abgerufen. Ausschalten löscht keine Daten.
 
-**Sperre für zahlende Vereine:** Bis die Lizenzen geklärt sind, bleibt das Modul bei zahlenden Vereinen aus. Die Anwendung weiß bisher nicht, welcher Verein zahlt. Deshalb verlangt das Einschalten auf der Plattform, auch beim Anlegen eines Vereins, die Bestätigung, dass der Verein nicht zahlt. Sie wird im Protokoll der Plattform festgehalten. Wird ein Verein später zahlend, schaltet ein Super-Admin das Modul vorher aus.
-
 **Datenschutzerklärung:** Die Seite des Moduls hat eine eigene, in beiden Sprachen und vor dem ersten Laden der Karte sichtbar verlinkt. Sie nennt, dass der Browser Karten direkt bei den eingestellten Anbietern lädt (Vorgabe OpenFreeMap und Mapterhorn) und diese dabei IP-Adresse und Kartenausschnitt sehen, dass Wetter- und Luftfahrtdaten über den eigenen Server laufen und wie lange Strecken gespeichert bleiben. Den Text prüft der Betreiber.
 
 **Rolle:** `PERMISSION_FLIGHT_PREPARATION_MANAGE` („Flugvorbereitungsadmin“). Administratoren vergeben sie auf der Benutzerseite, solange das Modul an ist; sie haben die Rechte auch selbst. Das Modul benutzen dürfen alle Mitglieder.
@@ -236,12 +234,12 @@ Beide gehören zum Modul und zur Kategorie Betrieb. Berechnung und Ansicht laufe
 
 ### Phase 1: Modul, Einstellungen und Karte
 
-1. Modul, Rolle „Flugvorbereitungsadmin“ und Reiter in den Einstellungen mit allen Schnittstellen, Sperre für zahlende Vereine, Hilfe-Thema in beiden Sprachen.
+1. Modul, Rolle „Flugvorbereitungsadmin“ und Reiter in den Einstellungen mit allen Schnittstellen, Hilfe-Thema in beiden Sprachen.
 2. Kartenseite mit MapLibre, OpenFreeMap, Schummerung, Quellenvermerken und der Datenschutzerklärung des Moduls.
 3. Täglicher openAIP-Import im Backend: Lufträume, Flugplätze, Meldepunkte.
 4. REST-Endpunkte für GeoJSON, Ebenen, Höhenfilter, Suche, Smartphone-Bedienung.
 
-**Abnahme:** Das Modul lässt sich je Verein schalten, aber nicht ohne die Bestätigung, dass der Verein nicht zahlt. Die Datenschutzerklärung ist auf der Seite des Moduls erreichbar. Adressen und Schlüssel lassen sich nur mit der Rolle ändern. Lufträume zeigen Klasse, Unter- und Obergrenze und Datenstand.
+**Abnahme:** Das Modul lässt sich je Verein schalten. Die Datenschutzerklärung ist auf der Seite des Moduls erreichbar. Adressen und Schlüssel lassen sich nur mit der Rolle ändern. Lufträume zeigen Klasse, Unter- und Obergrenze und Datenstand.
 
 ### Phase 2: Streckenplanung und Winddreieck
 
@@ -339,18 +337,36 @@ Die Grenzen von Open-Meteo gelten je IP-Adresse und Anwendung, also für alle Ve
 
 **Datenmenge, geschätzt:** etwa 300 MB je ICON-D2-Lauf und 350 MB je ICON-EU-Lauf, wenn nur die Stunden von 5 bis 19 UTC geladen werden. Mit allen nutzbaren Läufen sind das rund 4 GB Download am Tag. Dauerhaft bleiben nur die umgerechneten Raster der letzten Läufe.
 
+## Ergebnis Phase 1
+
+Umgesetzt am 29.12.2026: Modul, Recht, Einstellungen, Karte, Datenschutzseite, openAIP-Import, Suche, Ebenen und Hilfe. Einzelheiten stehen in der `CLAUDE.md` unter „Flight preparation“.
+
+- **Zustimmung vor der Karte:** Die Seite lädt erst nach einem Klick auf „Karte laden“ etwas von OpenFreeMap und Mapterhorn. Das Gerät merkt sich die Zustimmung je Anbieter, auf der Datenschutzseite lässt sie sich zurücknehmen.
+- **Import:** täglich um 04:20 Uhr und sofort nach dem Speichern eines Schlüssels. Schlägt eine Seite fehl, bleiben die alten Daten vollständig stehen. Nach sieben Tagen ohne neue Daten warnt die Karte.
+- **Anfangs ausgeblendet** sind Klasse E und Informationsgebiete (FIR, FIS), weil sie fast überall liegen.
+- **Wetterschnittstellen** lassen sich schon eintragen und prüfen, abgerufen wird dort noch nichts.
+- **Datenexport:** Die Luftfahrtdaten sind nicht enthalten, sie lassen sich jederzeit neu laden.
+
+Vor dem Einsatz offen:
+
+1. Import mit einem echten openAIP-Schlüssel. Bisher ist er nur mit nachgebildeten Antworten getestet.
+2. Prüfung der Datenschutzseite durch den Betreiber.
+
 ## Entscheidungen
 
 Getroffen am 29.12.2026. Die Nummern sind die der ursprünglichen Fragenliste.
 
 | Nr. | Frage | Entscheidung |
 | --- | --- | --- |
-| 1 | Zahlen Vereine für die Anwendung? | Derzeit nein, perspektivisch ja. Gebaut wird für die nichtkommerzielle Nutzung. **Das Modul darf bei zahlenden Vereinen nicht freigeschaltet werden, bis die Lizenzen geklärt sind** |
+| 1 | Zahlen Vereine für die Anwendung? | Derzeit nein, perspektivisch ja. Gebaut wird für die nichtkommerzielle Nutzung. |
 | 2 | Wer legt das openAIP-Konto an? | Ein Konto je Verein, den Schlüssel trägt der Flugvorbereitungsadmin ein |
+| 3 | Gelten Adressen und Schlüssel je Verein? | Ja, wie alle Einstellungen; DWD-Daten werden trotzdem nur einmal geladen (Vorschlag, mit Phase 1 umgesetzt) |
 | 4 | Dürfen interne Adressen eingetragen werden? | Nein, nur öffentliche Adressen mit `https` |
+| 5 | Welches Gebiet? | Deutschland und angrenzende Länder, im Rahmen von ICON-D2 (Vorschlag, mit Phase 1 umgesetzt) |
 | 6 | Darf der Browser Karten direkt bei OpenFreeMap und Mapterhorn laden? | Ja, mit einer Datenschutzerklärung auf der Seite des Moduls |
+| 7 | Soll das Modul auch am Kiosk-Tablet laufen? | Vorerst nein (Vorschlag, mit Phase 1 umgesetzt) |
 
-**Vor der ersten Freischaltung für einen zahlenden Verein** sind mindestens openAIP (CC BY-NC 4.0) und Open-Meteo (kostenlos nur nichtkommerziell) zu klären, dazu die Bedingungen der Kacheln von Mapterhorn.
+**Vor der ersten Freischaltung für einen zweiten Verein** sind mindestens openAIP (CC BY-NC 4.0) und Open-Meteo (kostenlos nur nichtkommerziell) zu klären, dazu die Bedingungen der Kacheln von Mapterhorn.
 
 ## Offene Entscheidungen
 
@@ -358,9 +374,6 @@ Ohne andere Ansage gilt der Vorschlag.
 
 | Nr. | Frage | Vorschlag | Nötig vor |
 | --- | --- | --- | --- |
-| 3 | Gelten Adressen und Schlüssel je Verein? | Ja, wie alle Einstellungen; DWD-Daten werden trotzdem nur einmal geladen | Phase 1 |
-| 5 | Welches Gebiet? | Deutschland und angrenzende Länder, im Rahmen von ICON-D2 | Phase 1 |
-| 7 | Soll das Modul auch am Kiosk-Tablet laufen? | Vorerst nein | Phase 1 |
 | 8 | Sehen andere Mitglieder gespeicherte Strecken? | Privat, einzeln für den Verein freigebbar | Phase 2 |
 | 9 | Woher kommen Deviationstabelle, Geschwindigkeiten und Gleitzahl? | Vom Flugvorbereitungsadmin je Flugzeug gepflegt, im Rechner überschreibbar | Phase 2 |
 | 10 | Darf der Server etwa 4 GB am Tag laden, und wie viel Platz ist frei? | 10 GB Platz einplanen, bei Bedarf weniger Läufe laden | Phase 4 |

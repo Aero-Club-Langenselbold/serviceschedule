@@ -65,6 +65,8 @@ class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             "/maintenance/defects?aircraftId=<aircraft>", "/maintenance/workshop?aircraftId=<aircraft>",
             "/operations/checklists?search=D-9999", "/operations/checklists?from=2020-01-01&to=2030-12-31",
             "/events/<event>/candidates?search=person",
+            "/flight-preparation/airspaces?bbox=8,49,10,51&below=3000&groups=CONTROLLED", "/flight-preparation/airfields?bbox=8,49,10,51",
+            "/flight-preparation/reporting-points?bbox=8,49,10,51", "/flight-preparation/search?query=two-clubs",
             "/alarm/page?rfidId=KEY", "/alarm/page?from=2020-01-01T00:00:00&to=2030-12-31T00:00:00",
             "/tenant/current/audit-log?requests=true",
             "/statistics/winch?from=2025-01-01&to=2030-12-31", "/statistics/checklists?from=2025-01-01&to=2030-12-31",

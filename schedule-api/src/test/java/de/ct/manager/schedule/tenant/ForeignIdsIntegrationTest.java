@@ -60,6 +60,9 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
             // the own clubs of an account, ClubSignInIntegrationTest
             "POST /auth/switch-tenant/{id}", "GET /public/tenants/{slug}/branding", "GET /public/tenants/{slug}/branding/logo",
             "GET /public/tenants/{slug}/branding/favicon",
+            // kinds of interfaces, the same for every club
+            "PUT /flight-preparation/settings/{kind}", "DELETE /flight-preparation/settings/{kind}", "DELETE /flight-preparation/settings/{kind}/key",
+            "POST /flight-preparation/settings/{kind}/check",
             "GET /request/fetch/{id}", "DELETE /request/delete/{id}", "PUT /request/{id}/status",
             "GET /request/{requestId}/comments", "POST /request/{requestId}/comments");
 

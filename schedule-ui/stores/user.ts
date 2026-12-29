@@ -114,9 +114,10 @@ export const useUserStore = defineStore('user', () => {
         && (holds('PERMISSION_OPERATIONS_MANAGE') || holds('PERMISSION_MEMBER_MANAGE')))
     // "Veranstaltungs-Admin": the events with their attendance and votes, never in kiosk sessions
     const canManageEvents = computed(() => !isKiosk.value && uses('EVENTS') && holds('PERMISSION_EVENT_MANAGE'))
-    // The settings page has a tab for administrators, one for the service plans, one for the winch book and one for
-    // the events (never in kiosk sessions).
-    const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value || canManageOperations.value || canManageEvents.value))
+    // "Flugvorbereitungs-Admin": where the maps and data of the flight preparation come from, never in kiosk sessions
+    const canManageFlightPreparation = computed(() => !isKiosk.value && uses('FLIGHT_PREPARATION') && holds('PERMISSION_FLIGHT_PREPARATION_MANAGE'))
+    // The settings page has a tab for administrators and one per area with settings (never in kiosk sessions).
+    const canSeeSettings = computed(() => !isKiosk.value && (isAdmin.value || canManageSchedule.value || canManageWinch.value || canManageOperations.value || canManageEvents.value || canManageFlightPreparation.value))
     // The statistics page is for the administrators of any area (never for kiosk sessions, see middleware/kiosk.global.ts).
     // The evaluations (tabs) follow the rights of the backend and the modules they are about.
     const statisticsAreas = computed(() => isKiosk.value || !uses('STATISTICS') ? [] : STATISTICS_AREAS.filter(area => ({
@@ -332,5 +333,5 @@ export const useUserStore = defineStore('user', () => {
         operationsAccess.value = null
     }
 
-    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canRunFlightOperations, canApproveChecklists, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canManageEvents, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, winchRoles, canUseWinch, refreshWinchAccess, operationsAccess, refreshOperationsAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
+    return { user, session, isLoggedIn, isImpersonating, isKiosk, isAsClub, isAdmin, isSuperAdmin, isPlatformOnly, canManageSchedule, canManageServices, canManageMembers, canManageAlarm, canManageMaintenance, canManageOperations, canRunFlightOperations, canApproveChecklists, canManageChecklists, canManageAircraft, canManageWinch, canManageWinchTraining, canManageEvents, canManageFlightPreparation, canSeeSettings, canSeeStatistics, statisticsAreas, winchAccess, winchRoles, canUseWinch, refreshWinchAccess, operationsAccess, refreshOperationsAccess, hasRole, hasPermission, login, switchClub, loginKiosk, loginAdmin, setupAdminAccess, impersonate, stopImpersonation, enterClub, leaveClub, logout, validate }
 })

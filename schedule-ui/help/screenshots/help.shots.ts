@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { sessionFor, type MockApi, type Role } from '../../e2e/support/mock-api'
+import { mockMaps } from '../../e2e/support/mock-maps'
 import type { HelpLanguage } from '../../types/help'
 import { installSampleData } from './sample-data'
 
@@ -63,6 +64,17 @@ const SHOTS: Shot[] = [
   { name: 'activity', path: '/events/ev3', role: 'user', height: 760 },
   { name: 'activity-manage', path: '/events/ev3/manage', role: 'admin', height: 1000, width: 1280 },
   { name: 'activity-board', path: '/events/ev3/board', role: 'admin', height: 620, width: 1280 },
+  { name: 'flight-preparation', path: '/flight-preparation', role: 'user', height: 1000, width: 1280, prepare: async (page) => {
+    const airspaces = page.waitForResponse(/flight-preparation\/airspaces/)
+    await page.locator('[data-load-map]').click()
+    await airspaces
+    await page.waitForTimeout(1500)
+    // the control zone in the middle of the map
+    const box = (await page.locator('[data-flight-map]').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.locator('[data-map-selection]').waitFor()
+  } },
+  { name: 'settings-flight-preparation', path: '/settings?tab=flightPreparation', role: 'admin', height: 760 },
   { name: 'settings-events', path: '/settings?tab=events', role: 'admin', height: 760 },
   { name: 'settings-club', path: '/settings?tab=club', role: 'admin', height: 680 },
   { name: 'settings-schedule', path: '/settings?tab=schedule', role: 'schedule', height: 640 },
@@ -100,6 +112,7 @@ for (const language of ['de', 'en'] satisfies HelpLanguage[]) {
             localStorage.setItem('session', JSON.stringify(session.session))
           }
         }, { session: shot.role ? sessionFor(shot.role) : null, language })
+        await mockMaps(page)
         await page.goto(shot.path)
         await page.waitForLoadState('networkidle')
         await shot.prepare?.(page)

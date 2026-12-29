@@ -99,6 +99,7 @@ public class WebSecurityConfig {
             ROLE_ADMIN > PERMISSION_OPERATIONS_MANAGE
             ROLE_ADMIN > PERMISSION_MEMBER_MANAGE
             ROLE_ADMIN > PERMISSION_EVENT_MANAGE
+            ROLE_ADMIN > PERMISSION_FLIGHT_PREPARATION_MANAGE
             """);
     }
 

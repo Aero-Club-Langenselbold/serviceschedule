@@ -13,7 +13,7 @@ const tabs = (page: Awaited<ReturnType<typeof mountAs>>) => page.findAll('[role=
 
 it ('Shows administrators every tab and starts with the club', async () => {
   const page = await mountAs('testadmin')
-  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book', 'Operations', 'Events'])
+  expect(tabs(page)).toEqual(['Club', 'Service plan administration', 'Winch book', 'Operations', 'Events', 'Flight preparation'])
   expect(page.find('[data-club-settings]').exists()).toBe(true)
   await vi.waitFor(() => expect(page.find('[data-admin-settings]').exists()).toBe(true))
   expect(page.find('[data-winch-settings]').exists()).toBe(false)
@@ -59,6 +59,13 @@ it ('Shows schedule administrators only the service plan administration', async 
   await vi.waitFor(() => expect(page.find('[data-schedule-settings]').exists()).toBe(true))
   expect(page.find('[data-admin-settings]').exists()).toBe(false)
   expect(page.find('[data-winch-settings]').exists()).toBe(false)
+})
+
+it ('Shows flight preparation administrators only the interfaces', async () => {
+  const page = await mountAs('testflightprepadmin', '/settings?tab=admin')
+  expect(tabs(page)).toEqual(['Flight preparation'])
+  await vi.waitFor(() => expect(page.find('[data-flight-preparation-settings] h2').exists()).toBe(true))
+  expect(page.findAll('[data-settings-section]').map(button => button.text())).toEqual(['Aviation data', 'Weather', 'Maps'])
 })
 
 it ('Lets operations administrators choose the services of flight directors and flight instructors', async () => {

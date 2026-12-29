@@ -5,6 +5,7 @@ const ROLE_OF_PERMISSION: Record<string, string> = {
   PERMISSION_MAINTENANCE_MANAGE: 'maintenance',
   PERMISSION_OPERATIONS_MANAGE: 'operations',
   PERMISSION_EVENT_MANAGE: 'events',
+  PERMISSION_FLIGHT_PREPARATION_MANAGE: 'flightPreparation',
   PERMISSION_ALARM_MANAGE: 'alarm'
 }
 

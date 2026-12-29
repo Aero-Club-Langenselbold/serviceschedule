@@ -26,6 +26,7 @@ const ENGLISH: [string, string][] = [
   ['Rumpf waschen und wachsen', 'Wash and wax the fuselage'], ['Batterie laden', 'Charge the battery'], 
   ['Höhenruder-Anschlüsse schmieren', 'Grease the elevator fittings'], ['Haube polieren', 'Polish the canopy'], ['Rumpf', 'Fuselage'], ['Fahrwerk', 'Landing gear'], ['Leitwerk', 'Tail unit'], ['Bremsbeläge wechseln', 'Replace the brake pads'], ['Räder montieren', 'Fit the wheels'],
   ['Reifen Hauptrad gewechselt', 'Replaced the main wheel tyre'], ['Seilführung gefettet', 'Greased the rope guide'],
+  ['Musterstadt Turm', 'Sampletown Tower'], ['Musterstadt', 'Sampletown'],
   ['Fliegerlager', 'Camp'], ['Flugplatz Hinterwald', 'Hinterwald airfield'], ['Wir zelten am Platz. Frühstück gibt es um 8 Uhr.', 'We camp at the airfield. Breakfast is at 8 a.m.'],
   ['Verpflegung', 'Catering'], ['Flugbetrieb', 'Flying'], ['Grillabend einkaufen', 'Shop for the barbecue'], ['Frühstück bestellen', 'Order breakfast'], ['Lepo anmelden', 'Register the towing vehicle'], ['Zeltwiese mähen', 'Mow the camping field'],
   ['Jahreshauptversammlung', 'Annual general meeting'], ['Vereinsheim', 'Clubhouse'], ['Sommerfest', 'Summer party'], ['1. Begrüßung', '1. Welcome'],

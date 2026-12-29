@@ -20,7 +20,9 @@ public enum UserPermission {
     /** "Mitglieder-Admin": the member list, adding and importing members (schedule administrators may do the same). No module, every club has members. */
     PERMISSION_MEMBER_MANAGE,
     /** "Veranstaltungs-Admin": manages every event of the club with its attendance and votes. */
-    PERMISSION_EVENT_MANAGE(ClubModule.EVENTS);
+    PERMISSION_EVENT_MANAGE(ClubModule.EVENTS),
+    /** "Flugvorbereitungsadmin": the interfaces the flight preparation gets its maps and data from. */
+    PERMISSION_FLIGHT_PREPARATION_MANAGE(ClubModule.FLIGHT_PREPARATION);
 
     private final Set<ClubModule> modules;
 

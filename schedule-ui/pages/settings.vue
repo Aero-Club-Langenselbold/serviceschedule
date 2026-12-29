@@ -35,6 +35,7 @@
           <SettingsEvents v-show="section !== 'eventTypes'" :section="section" />
           <SettingsEventTypes v-show="section === 'eventTypes'" />
         </template>
+        <SettingsFlightPreparation v-else-if="tab === 'flightPreparation'" :section="section as FlightPreparationSettingsSection" />
         <SettingsWinch v-else-if="tab === 'winch'" :section="section" />
         <SettingsOperations v-else-if="tab === 'operations'" :section="section as OperationsSettingsSection" />
       </div>
@@ -44,30 +45,32 @@
 
 <script lang="ts" setup>
 import type { EventSettingsSection } from '~/types/event'
+import type { FlightPreparationSettingsSection } from '~/types/flight-preparation'
 import type { OperationsSettingsSection } from '~/types/flight-operations'
 import type { WinchSettingsSection } from '~/types/winch'
 
 /**
  * Settings, one tab per area the user administers (the backend checks the same rights): the club for its
  * administrators, the service plans for schedule administrators, the winch book for maintenance and operations
- * administrators, the events for event administrators. Every tab is divided into sections, one is shown at a time. Both live in the URL (?tab=&section=, the
+ * administrators, the events for event administrators, the interfaces of the flight preparation for its administrators. Every tab is divided into sections, one is shown at a time. Both live in the URL (?tab=&section=, the
  * first section without).
  */
-type SettingsTab = 'club' | 'schedule' | 'winch' | 'operations' | 'events'
-type SettingsSection = 'general' | 'signIn' | 'whatsapp' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | OperationsSettingsSection | EventSettingsSection
+type SettingsTab = 'club' | 'schedule' | 'winch' | 'operations' | 'events' | 'flightPreparation'
+type SettingsSection = 'general' | 'signIn' | 'whatsapp' | 'admins' | 'alarm' | 'statuses' | 'export' | 'log' | 'plans' | WinchSettingsSection | OperationsSettingsSection | EventSettingsSection | FlightPreparationSettingsSection
 
 const { t } = useI18n()
 const { uses } = useClubsStore()
 const route = useRoute()
 const router = useRouter()
-const { isAdmin, canManageSchedule, canManageWinch, canManageOperations, canManageEvents } = storeToRefs(useUserStore())
+const { isAdmin, canManageSchedule, canManageWinch, canManageOperations, canManageEvents, canManageFlightPreparation } = storeToRefs(useUserStore())
 
 const tabs = computed<SettingsTab[]>(() => [
   ...(isAdmin.value ? ['club' as const] : []),
   ...(canManageSchedule.value ? ['schedule' as const] : []),
   ...(canManageWinch.value ? ['winch' as const] : []),
   ...(canManageOperations.value ? ['operations' as const] : []),
-  ...(canManageEvents.value ? ['events' as const] : [])
+  ...(canManageEvents.value ? ['events' as const] : []),
+  ...(canManageFlightPreparation.value ? ['flightPreparation' as const] : [])
 ])
 
 const TAB_ICONS: Record<SettingsTab, string> = {
@@ -75,7 +78,8 @@ const TAB_ICONS: Record<SettingsTab, string> = {
   schedule: 'i-lucide-calendar-days',
   winch: 'i-lucide-truck',
   operations: 'i-lucide-plane-takeoff',
-  events: 'i-lucide-vote'
+  events: 'i-lucide-vote',
+  flightPreparation: 'i-lucide-map'
 }
 const tabItems = computed(() => tabs.value.map(value => ({ label: t(`settings.tabs.${value}`), value, icon: TAB_ICONS[value] })))
 
@@ -104,7 +108,10 @@ const SECTION_ICONS: Record<SettingsSection, string> = {
   ropePositions: 'i-lucide-cable',
   voting: 'i-lucide-vote',
   eventTypes: 'i-lucide-tent',
-  eventData: 'i-lucide-shield'
+  eventData: 'i-lucide-shield',
+  aviationData: 'i-lucide-plane',
+  weather: 'i-lucide-cloud-sun',
+  maps: 'i-lucide-map'
 }
 const sections = computed<SettingsSection[]>(() => {
   switch (tab.value) {
@@ -118,6 +125,8 @@ const sections = computed<SettingsSection[]>(() => {
       return ['roles', 'directions', 'contacts', 'documents', 'ropePositions']
     case 'events':
       return ['voting', 'eventTypes', 'eventData']
+    case 'flightPreparation':
+      return ['aviationData', 'weather', 'maps']
     default:
       return []
   }
@@ -136,7 +145,7 @@ watch(tab, (value) => {
 })
 
 // the help of the tab shown
-useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'operations' ? 'operations/operations-settings' : tab.value === 'events' ? 'events/settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')
+useHelpTopic(() => tab.value === 'winch' ? 'operations/winch-settings' : tab.value === 'operations' ? 'operations/operations-settings' : tab.value === 'events' ? 'events/settings' : tab.value === 'flightPreparation' ? 'operations/flight-preparation-settings' : tab.value === 'schedule' ? 'settings/schedule' : 'settings/administration')
 
 definePageMeta({
   help: 'settings/administration',

@@ -71,6 +71,7 @@ export default defineI18nLocale(async locale => {
           maintenance: 'Wartung',
           operations: 'Betrieb',
           events: 'Veranstaltungen',
+          flightPreparation: 'für Flugvorbereitungs-Admins',
           alarm: 'Alarmanlage',
           statistics: 'Statistik',
           settings: 'Einstellungen'
@@ -375,7 +376,8 @@ export default defineI18nLocale(async locale => {
           archive: 'Checklisten-Archiv',
           winch: 'Windenbuch',
           training: 'Windenausbildung',
-          flight: 'Flugbetrieb'
+          flight: 'Flugbetrieb',
+          flightPreparation: 'Flugvorbereitung'
         },
         events: 'Veranstaltungen',
         alarms: {
@@ -401,6 +403,7 @@ export default defineI18nLocale(async locale => {
           maintenance: 'Wartungs-Admin',
           operations: 'Betriebsadmin',
           events: 'Veranstaltungs-Admin',
+          flightPreparation: 'Flugvorbereitungs-Admin',
           alarm: 'Alarmanlagen-Admin',
           flightDirector: 'Betriebsleiter',
           flightInstructor: 'Fluglehrer',
@@ -761,14 +764,18 @@ export default defineI18nLocale(async locale => {
           directions: 'Richtungen und Sektoren',
           contacts: 'Kontakte',
           documents: 'Dokumente',
-          ropePositions: 'Seilpositionen'
+          ropePositions: 'Seilpositionen',
+          aviationData: 'Luftfahrtdaten',
+          weather: 'Wetter',
+          maps: 'Karten'
         },
         tabs: {
           club: 'Verein',
           schedule: 'Dienstplan-Administration',
           winch: 'Windenbuch',
           operations: 'Betrieb',
-          events: 'Veranstaltungen'
+          events: 'Veranstaltungen',
+          flightPreparation: 'Flugvorbereitung'
         },
         operations: {
           roles: 'Betriebsleiter und Fluglehrer',
@@ -937,7 +944,7 @@ export default defineI18nLocale(async locale => {
           modulesHint: 'Das nutzt dein Verein. Alles andere ist ausgeblendet. Ändern können es nur die Super-Admins.',
           moduleNames: {
             SCHEDULE: 'Dienstpläne', MAINTENANCE: 'Wartung', DEFECTS: 'Mängelbuch', LOGBOOK: 'Logbuch', INVENTORY: 'Inventar', CHECKLISTS: 'Checklisten',
-            WINCH: 'Windenbuch', EVENTS: 'Veranstaltungen', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
+            WINCH: 'Windenbuch', EVENTS: 'Veranstaltungen', FLIGHT_PREPARATION: 'Flugvorbereitung', ALARM: 'Alarmanlage', STATISTICS: 'Statistik', ACHIEVEMENTS: 'Trophäen'
           }
         },
         clubExport: {
@@ -2568,6 +2575,175 @@ export default defineI18nLocale(async locale => {
           AUTO_ENDED: 'Flugbetrieb am Tagesende automatisch beendet'
         }
       },
+      flightPrep: {
+        title: 'Flugvorbereitung',
+        description: 'Lufträume, Flugplätze und Meldepunkte in Deutschland und den Nachbarländern.',
+        loadError: 'Die Flugvorbereitung konnte nicht geladen werden.',
+        disclaimer: 'Nur eine Planungshilfe. Sie ersetzt weder das offizielle Briefing noch AIP und NOTAM. Zeitweilige Sperrungen aus NOTAM sind hier nicht enthalten.',
+        aipLink: 'Zu AIP und NOTAM',
+        loadedAt: 'Luftfahrtdaten geladen am {time}, Quelle:',
+        noAviation: 'Die Luftfahrtdaten sind ausgeschaltet. Die Karte zeigt keine Lufträume.',
+        neverLoaded: 'Es sind noch keine Luftfahrtdaten geladen. Die Karte zeigt keine Lufträume.',
+        outdated: 'Die Luftfahrtdaten sind veraltet, seit Tagen konnten keine neuen geladen werden.',
+        consent: {
+          title: 'Karte laden?',
+          text: 'Die Kartenbilder lädt dein Browser direkt bei den Anbietern der Karten. Sie erfahren dabei deine IP-Adresse und welchen Ausschnitt du ansiehst. Deine Zustimmung merkt sich dieses Gerät. Anbieter:',
+          load: 'Karte laden'
+        },
+        map: {
+          label: 'Karte der Flugvorbereitung',
+          unsupported: 'Dieser Browser kann die Karte nicht anzeigen, ihm fehlt WebGL.',
+          noBaseMap: 'Die Grundkarte ist nicht erreichbar. Lufträume und Flugplätze werden ohne sie gezeigt.',
+          loadError: 'Ein Teil der Daten konnte nicht geladen werden. Die Karte ist unvollständig.',
+          zoomIn: 'Vergrößere die Karte, um Lufträume zu sehen.',
+          truncated: 'Hier liegt zu viel für eine Ansicht, es fehlt ein Teil. Vergrößere die Karte.',
+          zoomInButton: 'Vergrößern',
+          zoomOutButton: 'Verkleinern'
+        },
+        search: {
+          label: 'Flugplatz oder Meldepunkt suchen',
+          placeholder: 'Flugplatz, ICAO-Code oder Meldepunkt',
+          none: 'Nichts gefunden.',
+          error: 'Die Suche ist fehlgeschlagen.',
+          kinds: { AIRFIELD: 'Flugplatz', REPORTING_POINT: 'Meldepunkt' }
+        },
+        layers: {
+          title: 'Ebenen',
+          airspaces: 'Lufträume',
+          below: 'Höhenfilter',
+          belowHint: 'Blendet Lufträume aus, die erst darüber beginnen. Untergrenzen über Grund zählen ab Meereshöhe.',
+          allHeights: 'Alle Höhen',
+          upTo: 'Beginn bis {height}',
+          more: 'Weitere Ebenen',
+          airfields: 'Flugplätze',
+          reportingPoints: 'Meldepunkte',
+          relief: 'Geländeschummerung'
+        },
+        groups: {
+          CONTROLLED: 'Freigabepflichtig (CTR, Klasse A–D)',
+          RESTRICTED: 'Beschränkungs- und Gefahrengebiete',
+          ZONE: 'TMZ, RMZ, ATZ',
+          GLIDING: 'Segelflugsektoren und Luftsport',
+          CLASS_E: 'Klasse E',
+          INFORMATION: 'Informationsgebiete (FIR, FIS)',
+          OTHER: 'Sonstige'
+        },
+        groupHints: { CLASS_E: 'Liegt fast überall.', INFORMATION: 'Ganze Regionen ohne Freigabepflicht.' },
+        types: {
+          OTHER: 'Luftraum', RESTRICTED: 'Beschränkungsgebiet (ED-R)', DANGER: 'Gefahrengebiet (ED-D)', PROHIBITED: 'Verbotsgebiet (ED-P)', CTR: 'Kontrollzone (CTR)',
+          TMZ: 'Transponderpflicht (TMZ)', RMZ: 'Funkpflicht (RMZ)', TMA: 'Nahverkehrsbereich (TMA)', TRA: 'Zeitweilig reserviert (TRA)', TSA: 'Zeitweilig abgesondert (TSA)',
+          FIR: 'Fluginformationsgebiet (FIR)', UIR: 'Oberes Fluginformationsgebiet (UIR)', ADIZ: 'Flugüberwachungszone (ADIZ)', ATZ: 'Platzverkehrszone (ATZ)', MATZ: 'Militärische Platzverkehrszone (MATZ)',
+          AIRWAY: 'Luftstraße', MTR: 'Militärische Tiefflugstrecke (MTR)', ALERT: 'Achtungsgebiet', WARNING: 'Warngebiet', PROTECTED: 'Schutzgebiet', HTZ: 'Hubschrauberzone (HTZ)',
+          GLIDING_SECTOR: 'Segelflugsektor', TRP: 'Transponder-Einstellung (TRP)', TIZ: 'Verkehrsinformationszone (TIZ)', TIA: 'Verkehrsinformationsgebiet (TIA)', MTA: 'Militärisches Übungsgebiet (MTA)',
+          CTA: 'Kontrollbezirk (CTA)', ACC: 'Sektor der Bezirkskontrolle (ACC)', AERIAL_SPORT: 'Luftsportgebiet', LOW_OVERFLIGHT: 'Tiefflugbeschränkung', MRT: 'Militärische Strecke (MRT)',
+          TFR: 'Zeitweilige Flugbeschränkung (TFR)', VFR_SECTOR: 'VFR-Sektor', FIS: 'Sektor des Fluginformationsdienstes (FIS)', LTA: 'Unterer Kontrollbezirk (LTA)', UTA: 'Oberer Kontrollbezirk (UTA)',
+          MCTR: 'Militärische Kontrollzone (MCTR)'
+        },
+        airfieldTypes: {
+          AIRPORT: 'Flughafen', GLIDER_SITE: 'Segelfluggelände', AIRFIELD: 'Flugplatz', INTERNATIONAL_AIRPORT: 'Internationaler Flughafen', MILITARY_HELIPORT: 'Militärischer Hubschrauberlandeplatz',
+          MILITARY_AERODROME: 'Militärflugplatz', ULTRALIGHT_SITE: 'Ultraleichtgelände', HELIPORT: 'Hubschrauberlandeplatz', CLOSED: 'Geschlossen', IFR_AIRFIELD: 'Flugplatz mit Instrumentenflug',
+          WATER_AIRFIELD: 'Wasserflugplatz', LANDING_STRIP: 'Landestreifen', AGRICULTURAL_STRIP: 'Agrarflugplatz', ALTIPORT: 'Gebirgsflugplatz'
+        },
+        surfaces: { PAVED: 'befestigt', GRASS: 'Gras', OTHER: 'anderer Belag', UNKNOWN: 'Belag unbekannt' },
+        selection: {
+          title: 'An dieser Stelle',
+          nothing: 'Hier liegt nichts, was die Karte gerade zeigt. Prüfe auch ausgeblendete Ebenen und den Höhenfilter.',
+          airspaces: '{count} Luftraum | {count} Lufträume',
+          airspaceClass: 'Klasse {name}',
+          noClass: 'ohne Klasse',
+          upper: 'Obergrenze',
+          lower: 'Untergrenze',
+          legend: 'MSL: über Meereshöhe, AGL: über Grund, FL: Flugfläche bei Standarddruck, GND: Boden. Nur die gerade eingeblendeten Lufträume.',
+          frequency: 'Frequenz: {frequency}',
+          elevation: 'Platzhöhe: {height}',
+          runway: 'Bahn {designators}',
+          ppr: 'Vorherige Genehmigung nötig (PPR)',
+          winchOnly: 'Nur Windenstart',
+          compulsory: 'Pflichtmeldepunkt',
+          onRequestPoint: 'Bedarfsmeldepunkt',
+          byNotam: 'Wird durch NOTAM aktiviert',
+          onDemand: 'Nur bei Bedarf aktiv',
+          onRequest: 'Aktiv auf Anfrage'
+        },
+        privacy: {
+          link: 'Datenschutz der Flugvorbereitung',
+          general: 'Datenschutz',
+          title: 'Datenschutz der Flugvorbereitung',
+          description: 'Was die Flugvorbereitung zusätzlich zur übrigen Anwendung verarbeitet.',
+          noMaps: 'Zurzeit sind alle externen Karten ausgeschaltet. Dein Browser lädt nichts von fremden Servern.',
+          withdraw: 'Zustimmung zurücknehmen',
+          withdrawn: 'Dieses Gerät lädt die Karten erst wieder, wenn du neu zustimmst.',
+          controller: { title: 'Wer verantwortlich ist', text: 'Verantwortlich ist der Betreiber der Anwendung. Name, Kontakt und alles, was für die ganze Anwendung gilt, steht hier:' },
+          maps: {
+            title: 'Karten von externen Anbietern',
+            text: 'Die Grundkarte und die Geländeschummerung lädt dein Browser direkt bei den Anbietern. Technisch unvermeidbar erfahren sie dabei deine IP-Adresse, Angaben zu deinem Browser, die Adresse dieser Anwendung und den Kartenausschnitt, den du ansiehst. Deinen Namen und dein Konto erfahren sie nicht. Geladen wird erst, wenn du auf der Karte zugestimmt hast; das ist die Rechtsgrundlage (Art. 6 Abs. 1 lit. a DSGVO). Eingestellt sind:',
+            more: 'Der Kartenstil des Anbieters kann Schriften und Kartenbilder von weiteren Servern nachladen. Wie lange die Anbieter Zugriffe speichern, steht in deren Datenschutzerklärungen.'
+          },
+          server: {
+            title: 'Lufträume und Wetter',
+            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Dasselbe gilt für Wetterdaten, sobald es sie hier gibt. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Welcher Ausschnitt und welcher Suchbegriff angefragt werden, speichern wir nicht bei deinem Konto.'
+          },
+          device: {
+            title: 'Was auf deinem Gerät bleibt',
+            text: 'Dein Browser merkt sich deine Zustimmung, die gewählten Ebenen und den letzten Kartenausschnitt. Das wird nicht an uns gesendet. Löschst du die Websitedaten des Browsers, ist es weg.'
+          },
+          routes: { title: 'Geplante Strecken', text: 'Strecken kannst du hier noch nicht planen, deshalb werden auch keine gespeichert. Diese Seite wird ergänzt, bevor sich das ändert.' },
+          rights: { title: 'Deine Rechte', text: 'Deine Zustimmung kannst du jederzeit mit Wirkung für die Zukunft zurücknehmen. Außerdem hast du die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit und kannst dich bei einer Datenschutzaufsicht beschweren. Den Kontakt findest du in der allgemeinen Datenschutzerklärung.' }
+        },
+        settings: {
+          intro: {
+            aviationData: 'Woher Lufträume, Flugplätze und Meldepunkte kommen. Der Server lädt sie jede Nacht.',
+            weather: 'Quellen für spätere Ausbaustufen. Außer beim Prüfen der Verbindung wird hier noch nichts abgerufen.',
+            maps: 'Diese Karten lädt der Browser der Mitglieder direkt. Jeder Anbieter sieht deren IP-Adressen, der Datenschutz nennt ihn automatisch.'
+          },
+          kinds: {
+            OPENAIP: { name: 'openAIP', hint: 'Lufträume, Flugplätze und Meldepunkte. Den kostenlosen API-Key erzeugst du in deinem Konto auf openaip.net.' },
+            AIP_LINK: { name: 'AIP und NOTAM', hint: 'Dorthin führt der Link auf der Karte. Abgerufen wird davon nichts.' },
+            DWD: { name: 'Deutscher Wetterdienst', hint: 'Modelldaten ICON-D2 für Thermikkarten.' },
+            OPEN_METEO: { name: 'Open-Meteo', hint: 'Wind und Punktvorhersage. Einen Key brauchen nur zahlende Kunden.' },
+            AVIATION_WEATHER: { name: 'Aviation Weather Center', hint: 'METAR und TAF.' },
+            BASE_MAP: { name: 'Grundkarte', hint: 'Adresse eines MapLibre-Kartenstils.' },
+            TERRAIN: { name: 'Geländeschummerung', hint: 'Adresse einer TileJSON-Datei mit Höhendaten im Format Terrarium.' }
+          },
+          enabled: 'Eingeschaltet',
+          address: 'Adresse',
+          defaultAddress: 'Vorgabe: {address}',
+          key: 'API-Key',
+          newKey: 'Neuer API-Key',
+          keySet: 'hinterlegt',
+          keyMissing: 'nicht hinterlegt',
+          keyRequired: 'Ohne Key werden keine Daten geladen. Er wird verschlüsselt gespeichert und nie wieder angezeigt.',
+          keyOptional: 'Nur nötig, wenn der Anbieter dir einen gegeben hat. Er wird verschlüsselt gespeichert und nie wieder angezeigt.',
+          keyStays: 'Leer lassen, um den hinterlegten Key zu behalten.',
+          keyAgain: 'Zu einer neuen Adresse musst du den Key neu eingeben, damit er nicht unbemerkt woandershin geht.',
+          unreadable: 'Der hinterlegte Key lässt sich nicht mehr entschlüsseln. Gib ihn neu ein.',
+          lastSuccess: 'Letzter erfolgreicher Abruf',
+          dataLoaded: 'Stand der Daten',
+          lastError: 'Fehlgeschlagen am {time}:',
+          never: 'noch nie',
+          loading: 'Die Daten werden geladen, das dauert einige Minuten.',
+          check: 'Verbindung prüfen',
+          open: 'Öffnen',
+          loadNow: 'Jetzt laden',
+          reset: 'Auf Vorgabe zurücksetzen',
+          removeKey: 'Key entfernen',
+          removeKeyConfirm: 'Key entfernen? Bereits geladene Daten bleiben, neue kommen nicht mehr dazu.',
+          saved: 'Gespeichert.',
+          resetDone: 'Die Vorgabe gilt wieder.',
+          keyRemoved: 'Der Key ist entfernt.',
+          loadStarted: 'Das Laden hat begonnen.',
+          works: 'Die Verbindung funktioniert.',
+          invalid: 'Das geht nicht. Erlaubt sind nur öffentliche https-Adressen mit einem Namen, ohne Zugangsdaten, und ein Key ohne Leerzeichen.',
+          notPossible: 'Das geht gerade nicht. Prüfe, ob die Schnittstelle eingeschaltet, der Key hinterlegt und kein Laden im Gang ist.',
+          errors: {
+            NOT_ALLOWED: 'Die Adresse führt nicht ins öffentliche Internet und wird deshalb nicht abgerufen.',
+            REFUSED: 'Der Anbieter lehnt den Zugriff ab. Prüfe den Key.',
+            RATE_LIMITED: 'Zu viele Anfragen, der Anbieter bittet um eine Pause.',
+            UNREACHABLE: 'Der Anbieter ist nicht erreichbar.',
+            INVALID: 'Die Antwort ist nicht das, was hier erwartet wird. Prüfe die Adresse.'
+          }
+        }
+      },
       winch: {
         title: 'Windenbuch',
         description: '',
@@ -3040,6 +3216,7 @@ export default defineI18nLocale(async locale => {
             CHECKLISTS: 'Listen für Beginn und Ende des Betriebs',
             WINCH: 'Starts, Vorfälle und Windenausbildung',
             EVENTS: 'Versammlungen, Anwesenheit und Abstimmungen',
+            FLIGHT_PREPARATION: 'Karte mit Lufträumen, Flugplätzen und Meldepunkten',
             ALARM: 'Ereignisse der Alarmanlage',
             STATISTICS: 'Auswertungen der genutzten Bereiche',
             ACHIEVEMENTS: 'Auszeichnungen für Mitglieder'
@@ -3224,7 +3401,8 @@ export default defineI18nLocale(async locale => {
           PERMISSION_MAINTENANCE_MANAGE: 'Wartung verwalten',
           PERMISSION_OPERATIONS_MANAGE: 'Betriebsadmin',
           PERMISSION_MEMBER_MANAGE: 'Mitglieder-Admin',
-          PERMISSION_EVENT_MANAGE: 'Veranstaltungs-Admin'
+          PERMISSION_EVENT_MANAGE: 'Veranstaltungs-Admin',
+          PERMISSION_FLIGHT_PREPARATION_MANAGE: 'Flugvorbereitungs-Admin'
         }
       },
       statistics: {

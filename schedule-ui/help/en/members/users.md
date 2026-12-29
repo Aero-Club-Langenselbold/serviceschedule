@@ -29,6 +29,7 @@ All changes apply immediately. {{t:users.roleNames.ROLE_ADMIN}} may do everythin
 - {{t:users.permissionNames.PERMISSION_MAINTENANCE_MANAGE}}: aircraft, tasks, templates, sign-offs, inventory and winch book
 - {{t:users.permissionNames.PERMISSION_OPERATIONS_MANAGE}}: approving checklists, archive, winch book and winch training
 - {{t:users.permissionNames.PERMISSION_EVENT_MANAGE}}: the events of the club and their settings
+- {{t:users.permissionNames.PERMISSION_FLIGHT_PREPARATION_MANAGE}}: addresses and keys of the flight preparation
 - {{t:users.permissionNames.PERMISSION_ALARM_MANAGE}}: event log of the alarm system
 
 You cannot take the administrator role away from yourself.

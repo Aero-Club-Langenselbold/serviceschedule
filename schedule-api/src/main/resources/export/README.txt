@@ -14,7 +14,8 @@ files/      Fotos, Handbücher der Geräte, Anträge von Veranstaltungen, Logo u
 - Dateien mit "_aud" enthalten frühere Stände, "changed_at" nennt den Zeitpunkt der Änderung.
 
 Nicht enthalten sind Zugangsdaten (Passwörter, PINs, Registrierungsschlüssel, API-Key,
-Sicherheitsfrage), die vollständigen Nummern der Alarmschlüssel, Benachrichtigungen und die Bugliste.
+Sicherheitsfrage), die vollständigen Nummern der Alarmschlüssel, Benachrichtigungen, die Bugliste
+und die von openAIP geladenen Lufträume, Flugplätze und Meldepunkte.
 
 Die Datei enthält personenbezogene Daten. Bewahre sie sicher auf und lösche sie, wenn du sie
 nicht mehr brauchst.
@@ -36,6 +37,7 @@ files/      photos, manuals of the equipment, motions of events, logo and favico
 - Files with "_aud" contain former states, "changed_at" is the time of the change.
 
 Not included are credentials (passwords, PINs, registration keys, API key, security question),
-the complete numbers of the alarm keys, notifications and the bug list.
+the complete numbers of the alarm keys, notifications, the bug list and
+the airspaces, airfields and reporting points loaded from openAIP.
 
 The file contains personal data. Keep it safe and delete it when you no longer need it.

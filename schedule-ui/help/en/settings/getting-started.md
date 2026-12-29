@@ -92,6 +92,11 @@ Set the [password of the alarm system](help:settings/administration#common) and 
 4. Do a [trial run](help:events/club-checklist#trial) without binding resolutions.
 5. For camps and parties: adapt the [types of activities](help:events/settings#types). This also works without the points before.
 
+### {{t:settings.club.moduleNames.FLIGHT_PREPARATION}} {#flight-preparation}
+
+1. Store an API key of openAIP in the [settings of the flight preparation](help:operations/flight-preparation-settings#openaip), otherwise the map shows no airspaces.
+2. Read the [privacy page](/flight-preparation/privacy) of the module before the members start.
+
 ### Ready to use {#nothing-to-do}
 
 Defect book, logbook, statistics and trophies need no further settings. The defect book comes with three [classifications](help:maintenance/defects#classification) for paint damage, unclear defects and pilot information; adapt them if needed. So that defects can be marked on a drawing, create a [schema](help:maintenance/overview#schema) for every aircraft.

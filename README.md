@@ -68,7 +68,10 @@ Scheduled jobs (Spring cron expressions, `-` switches a job off):
 | `schedule.user-cleanup.cron` | 03:30 | Deletes users who are no longer in the member list |
 | `schedule.event-deletion.cron` | 03:45 | Deletes events after the retention period and sends the reminders |
 | `schedule.club-deletion.cron` | 04:00 | Deletes clubs whose grace period is over |
+| `schedule.aviation-import.cron` | 04:20 | Loads the airspaces, airfields and reporting points of openAIP for clubs with the module **Flight preparation** and an API key |
 | `schedule.event-polls.cron` | every 5 seconds | Closes polls whose time is up |
+
+**Outgoing connections:** the module **Flight preparation** needs outgoing HTTPS from the API to the addresses in **Settings › Flight preparation** (by default `api.core.openaip.net`; internal addresses are refused, a proxy is not supported). The browsers of the members load the maps themselves (by default `tiles.openfreemap.org` and `tiles.mapterhorn.com`); a `Content-Security-Policy` in front of the UI has to allow them.
 
 The UI takes the address of the API from `API_URL` in `schedule-ui/.env` (development) or `schedule-ui/.env.production`, at build time. The links to the legal notice, privacy policy and contact in the footer are in [schedule-ui/legal-links.ts](schedule-ui/legal-links.ts); whoever runs the application for somebody else changes them there and builds the UI anew.
 

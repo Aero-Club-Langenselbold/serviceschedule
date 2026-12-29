@@ -64,6 +64,7 @@ export function useHelpAudience() {
       case 'winchBook': return store.canManageWinch
       case 'training': return store.canManageWinchTraining
       case 'events': return store.canManageEvents
+      case 'flightPreparation': return store.canManageFlightPreparation
       case 'alarm': return store.canManageAlarm
       case 'statistics': return store.canSeeStatistics
       case 'admin': return store.isAdmin

@@ -92,6 +92,11 @@ Lege das [Passwort der Alarmanlage](help:settings/administration#common) fest un
 4. Macht einen [Probelauf](help:events/club-checklist#trial) ohne bindende Beschlüsse.
 5. Für Fliegerlager und Feste: Passe die [Typen von Aktivitäten](help:events/settings#types) an. Das geht auch ohne die Punkte davor.
 
+### {{t:settings.club.moduleNames.FLIGHT_PREPARATION}} {#flight-preparation}
+
+1. Hinterlege in den [Einstellungen der Flugvorbereitung](help:operations/flight-preparation-settings#openaip) einen API-Key von openAIP, sonst zeigt die Karte keine Lufträume.
+2. Lies die [Datenschutzseite](/flight-preparation/privacy) des Moduls, bevor die Mitglieder loslegen.
+
 ### Läuft von selbst {#nothing-to-do}
 
 Mängelbuch, Logbuch, Statistik und Trophäen brauchen keine weiteren Einstellungen. Das Mängelbuch bringt die [Klassifizierungen](help:maintenance/defects#classification) Lackschäden, Unklar und Piloteninfos mit; passt sie bei Bedarf an. Damit Mängel auf einer Zeichnung markiert werden können, legt bei jedem Flugzeug ein [Schema](help:maintenance/overview#schema) an.

@@ -31,7 +31,7 @@ const LOGBOOK_TEXTS = [
   { key: 'ROPE_RETIRED_COMMENT', template: 'Grund: {comment}', required: ['comment'], optional: [], numbers: [] },
 ]
 
-const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
+const CLUB_MODULES = ['SCHEDULE', 'MAINTENANCE', 'DEFECTS', 'INVENTORY', 'CHECKLISTS', 'WINCH', 'EVENTS', 'FLIGHT_PREPARATION', 'ALARM', 'STATISTICS', 'ACHIEVEMENTS']
 
 export type RecordedRequest = { method: string, path: string, query: URLSearchParams, body: any }
 
@@ -78,6 +78,35 @@ const time = (date: string, hhmm: string) => `${date}T${hhmm}:00.000+00:00`
 const setting = {
   rangeFrom: '01-01', rangeTo: '11-30', mandatoryAssignees: 2,
   saturdays: true, sundays: true, publicHolidays: false, startTime: '09:00', endTime: '17:00',
+}
+
+/** The interfaces and the data of the flight preparation; the maps themselves are answered by the tests that load them. */
+const flightPrepState = () => {
+  const item = (kind: string, defaultAddress: string, fetchedBy: string, keyUse = 'NONE') => ({
+    kind, address: defaultAddress, defaultAddress, enabled: true, fetchedBy, keyUse, keySet: kind === 'OPENAIP', unreadable: false,
+    lastSuccessAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, lastError: null, lastErrorAt: null, dataLoadedAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, loading: false,
+  })
+  const airspace = (id: string, name: string, type: string, airspaceClass: string, group: string, lower: any, upper: any, corners: number[][]) => ({
+    type: 'Feature', id, geometry: { type: 'Polygon', coordinates: [[...corners, corners[0]!]] },
+    properties: { id, name, country: 'DE', type, airspaceClass, group, lower, upper, onDemand: false, onRequest: false, byNotam: false, frequency: id === 'ctr' ? '118.500 Musterstadt Turm' : null },
+  })
+  return {
+    interfaces: [
+      item('DWD', 'https://opendata.dwd.de/weather/nwp/v1/m/', 'SERVER'), item('OPEN_METEO', 'https://api.open-meteo.com/v1/', 'SERVER', 'OPTIONAL'),
+      item('AVIATION_WEATHER', 'https://aviationweather.gov/api/data/', 'SERVER'), item('OPENAIP', 'https://api.core.openaip.net/api/', 'SERVER', 'REQUIRED'),
+      item('BASE_MAP', 'https://tiles.openfreemap.org/styles/liberty', 'BROWSER'), item('TERRAIN', 'https://tiles.mapterhorn.com/tilejson.json', 'BROWSER'),
+      item('AIP_LINK', 'https://ais.dfs.de/', 'LINK'),
+    ],
+    outdated: false,
+    airspaces: [
+      airspace('tma', 'Musterstadt', 'TMA', 'C', 'CONTROLLED', { value: 65, unit: 'FL', datum: 'STD' }, { value: 100, unit: 'FL', datum: 'STD' }, [[9.2, 50], [11, 50.1], [11.1, 51.2], [9.4, 51.1]]),
+      airspace('ctr', 'Musterstadt', 'CTR', 'D', 'CONTROLLED', { value: 0, unit: 'FT', datum: 'GND' }, { value: 2500, unit: 'FT', datum: 'MSL' }, [[9.8, 50.4], [10.6, 50.4], [10.6, 50.8], [9.8, 50.8]]),
+      airspace('edr', 'ED-R 999', 'RESTRICTED', 'UNCLASSIFIED', 'RESTRICTED', { value: 1000, unit: 'FT', datum: 'GND' }, { value: 5000, unit: 'FT', datum: 'MSL' }, [[8.2, 50.3], [8.9, 50.2], [8.8, 50.9]]),
+    ],
+    airfields: [{ type: 'Feature', id: 'field', geometry: { type: 'Point', coordinates: [9, 51.1] }, properties: { id: 'field', name: 'Hinterwald', icao: 'EDXX', country: 'DE', type: 'GLIDER_SITE',
+      elevationMetres: 120, frequency: '122.200 Hinterwald Info', runways: [{ designators: '07/25', lengthMetres: 950, surface: 'GRASS' }], ppr: false, winchOnly: false } }],
+    reportingPoints: [{ type: 'Feature', id: 'point', geometry: { type: 'Point', coordinates: [9.8, 50.6] }, properties: { id: 'point', name: 'WHISKEY', country: 'DE', compulsory: true, airfields: 'Musterstadt' } }],
+  }
 }
 
 function createState() {
@@ -181,6 +210,8 @@ function createState() {
       { id: 'l1', createdAt: time('2026-11-20', '10:00'), action: 'SUPER_ADMIN_GRANTED', actor: 'super@example.org', clubName: null, details: 'ben@example.org' },
     ] as any[],
     adminAccess: false,
+    // the flight preparation: two airspaces above each other, an airfield and a reporting point; openAIP has a key
+    flightPrep: flightPrepState(),
     whatsapp: { url: null, appUrl: null, keySet: false, encryptionAvailable: true, unreadable: false } as Record<string, unknown>,
     vfApiKey: { source: 'NONE', encryptionAvailable: true, unreadable: false, securityQuestion: 'Wie heißt dein Haustier?', securityAnswer: 'Bello' } as
       { source: string, encryptionAvailable: boolean, unreadable: boolean, securityQuestion: string | null, securityAnswer: string | null },
@@ -366,6 +397,39 @@ export class MockApi {
 
   async install(page: Page) {
     await page.route(/\/api\/v1\//, route => this.handle(route))
+  }
+
+  private flightPreparation(key: string, query: URLSearchParams, body: any): any {
+    const prep = this.state.flightPrep
+    const of = (kind: string) => prep.interfaces.find(item => item.kind === kind)!
+    const addressOf = (kind: string) => of(kind).enabled ? of(kind).address : null
+    const layer = (features: any[]) => ({ type: 'FeatureCollection', features: of('OPENAIP').enabled ? features : [], truncated: false })
+    if (key === 'GET /flight-preparation/map') {
+      return { baseMap: addressOf('BASE_MAP'), terrain: addressOf('TERRAIN'), aipLink: addressOf('AIP_LINK'), aviation: { enabled: of('OPENAIP').enabled, loadedAt: of('OPENAIP').dataLoadedAt, outdated: prep.outdated } }
+    }
+    if (key === 'GET /flight-preparation/airspaces') return layer(prep.airspaces.filter(item => query.get('groups')?.split(',').includes(item.properties.group)))
+    if (key === 'GET /flight-preparation/airfields') return layer(prep.airfields)
+    if (key === 'GET /flight-preparation/reporting-points') return layer(prep.reportingPoints)
+    if (key === 'GET /flight-preparation/search') {
+      const wanted = query.get('query')!.toLowerCase()
+      return [...prep.airfields.map(item => ({ kind: 'AIRFIELD', item, detail: item.properties.icao })), ...prep.reportingPoints.map(item => ({ kind: 'REPORTING_POINT', item, detail: item.properties.airfields }))]
+        .filter(({ item, detail }) => `${item.properties.name} ${detail}`.toLowerCase().includes(wanted))
+        .map(({ kind, item, detail }) => ({ kind, id: item.id, name: item.properties.name, detail, country: 'DE', lon: item.geometry.coordinates[0], lat: item.geometry.coordinates[1] }))
+    }
+    const settings = { interfaces: prep.interfaces, encryptionAvailable: true }
+    if (key === 'GET /flight-preparation/settings') return settings
+    const match = key.match(/^(PUT|DELETE|POST) \/flight-preparation\/settings\/([A-Z_]+)(\/key|\/check)?$/)
+    if (!match) return new HttpError(key === 'POST /flight-preparation/settings/aviation-data' ? 409 : 404)
+    const item = of(match[2]!)
+    if (match[3] === '/check') return { error: null }
+    if (match[3] === '/key') item.keySet = false
+    else if (match[1] === 'DELETE') Object.assign(item, { address: item.defaultAddress, enabled: true })
+    else {
+      if (!/^https:/.test(body.address)) return new HttpError(400)
+      if (item.keySet && !body.apiKey && body.address !== item.address) return new HttpError(428)
+      Object.assign(item, { address: body.address, enabled: body.enabled, keySet: item.keySet || !!body.apiKey })
+    }
+    return settings
   }
 
   private async handle(route: Route) {
@@ -752,6 +816,7 @@ export class MockApi {
       const role = this.caller.split('@')[0] as Role
       return { ...sessionFor(role).user, ...sessionFor(role).session }
     }
+    if (path.startsWith('/flight-preparation/')) return this.flightPreparation(key, query, body)
     // write only like the backend: the test sign in fails for the password 'wrong'; without security question 428
     if (key === 'GET /settings/whatsapp') return s.whatsapp
     if (key === 'PUT /settings/whatsapp') {
@@ -1165,7 +1230,7 @@ export class MockApi {
       s.users.push(added)
       return added
     }
-    if (key === 'GET /user/permissions') return ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE']
+    if (key === 'GET /user/permissions') return ['PERMISSION_SCHEDULE_MANAGE', 'PERMISSION_ALARM_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE', 'PERMISSION_MEMBER_MANAGE', 'PERMISSION_EVENT_MANAGE', 'PERMISSION_FLIGHT_PREPARATION_MANAGE']
     if (key === 'GET /user/page') {
       const search = (query.get('search') ?? '').toLowerCase()
       return page_(s.users.filter(u => `${u.username} ${u.fullname}`.toLowerCase().includes(search)), query)

@@ -207,3 +207,14 @@ INSERT INTO maintenance_task (id, version, event_id, template_id, title, status,
 INSERT INTO maintenance_task_assignee (task_id, user_id) VALUES ('task-event', 'u-admin');
 INSERT INTO user_notification (id, version, tenant_id, user_id, type, event_id, task_id, created_at) VALUES
     ('note-task', 0, current_setting('app.tenant_id'), 'u-admin', 'EVENT_TASK_ASSIGNED', 'activity-1', 'task-event', now());
+
+-- V4.65: the interfaces and aviation data of the flight preparation
+INSERT INTO flight_prep_interface (id, version, kind, address, enabled, last_error, last_error_at, data_loaded_at) VALUES
+    ('fpi-1', 0, 'OPENAIP', NULL, true, 'UNREACHABLE', now(), now());
+INSERT INTO flight_prep_airspace (id, name, country, airspace_type, airspace_class, airspace_group, lower_value, lower_unit, lower_datum, upper_value, upper_unit, upper_datum,
+    lower_metres, on_demand, on_request, by_notam, min_lon, min_lat, max_lon, max_lat, geometry) VALUES
+    ('fpa-1', 'Musterstadt', 'DE', 'CTR', 'D', 'CONTROLLED', 0, 'FT', 'GND', 2500, 'FT', 'MSL', 0, false, false, false, 9, 50, 9.1, 50.1,
+     '{"type":"Polygon","coordinates":[[[9,50],[9.1,50],[9.1,50.1],[9,50]]]}');
+INSERT INTO flight_prep_airfield (id, name, country, airfield_type, lon, lat, runways, ppr, winch_only) VALUES
+    ('fpf-1', 'Musterstadt', 'DE', 'GLIDER_SITE', 9, 50, '[]', false, false);
+INSERT INTO flight_prep_reporting_point (id, name, country, lon, lat, compulsory) VALUES ('fpp-1', 'WHISKEY', 'DE', 9.05, 50.05, true);
