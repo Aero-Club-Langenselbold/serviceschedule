@@ -35,15 +35,69 @@
 		<itext.version>9.8.1</itext.version>
 		<archunit.version>1.4.2</archunit.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
+		<netcdf.version>5.11.1</netcdf.version>
+		<libaec.version>5.9.1</libaec.version>
 
-		<!-- surefire: tests tagged "postgres" need a container runtime, see the profile postgres -->
+		<!-- surefire: tests tagged "postgres" need a container runtime, tests tagged "dwd" the internet, see the profiles -->
 		<tests.groups></tests.groups>
-		<tests.excludedGroups>postgres</tests.excludedGroups>
+		<tests.excludedGroups>postgres,dwd</tests.excludedGroups>
 		<!-- time zone of the JVM running the tests: far away from the club, so that nothing depends on the one of the
 		     server unnoticed; another one: -Dtests.timezone=Pacific/Honolulu -->
 		<tests.timezone>Pacific/Kiritimati</tests.timezone>
 	</properties>
+	<!-- netCDF-Java is not in Maven Central -->
+	<repositories>
+		<repository>
+			<id>unidata</id>
+			<url>https://artifacts.unidata.ucar.edu/repository/unidata-all/</url>
+			<snapshots>
+				<enabled>false</enabled>
+			</snapshots>
+		</repository>
+	</repositories>
 	<dependencies>
+		<!-- GRIB2 files of the DWD (flight preparation); without the parts for remote access, JPEG 2000 and the command line -->
+		<dependency>
+			<groupId>edu.ucar</groupId>
+			<artifactId>cdm-core</artifactId>
+			<version>${netcdf.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>edu.ucar</groupId>
+					<artifactId>httpservices</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.beust</groupId>
+					<artifactId>jcommander</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>edu.ucar</groupId>
+			<artifactId>grib</artifactId>
+			<version>${netcdf.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>edu.ucar</groupId>
+					<artifactId>httpservices</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>edu.ucar</groupId>
+					<artifactId>jj2000</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>com.beust</groupId>
+					<artifactId>jcommander</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- native decoder of the CCSDS compression the DWD uses (Linux, macOS and Windows, x86-64 and aarch64) -->
+		<dependency>
+			<groupId>edu.ucar</groupId>
+			<artifactId>libaec-native</artifactId>
+			<version>${libaec.version}</version>
+			<scope>runtime</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
@@ -253,6 +307,14 @@
 				<tests.excludedGroups></tests.excludedGroups>
 				<!-- as in production: the migration reads the old timestamps in the time zone of the JVM -->
 				<tests.timezone>UTC</tests.timezone>
+			</properties>
+		</profile>
+		<!-- Tests against the open data server of the DWD (names, paths and format of its files): ./mvnw test -Pdwd -->
+		<profile>
+			<id>dwd</id>
+			<properties>
+				<tests.groups>dwd</tests.groups>
+				<tests.excludedGroups></tests.excludedGroups>
 			</properties>
 		</profile>
 		<!-- The IDE's background compiler (m2e, used by the VS Code Java extension) must not share

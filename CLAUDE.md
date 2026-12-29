@@ -25,6 +25,7 @@ cd schedule-api
 ./mvnw -Dtests.timezone=Pacific/Honolulu test   # JVM time zone of the tests, default Pacific/Kiritimati
 # tests tagged "postgres" (Testcontainers, e.g. the migrations), with Podman:
 DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock TESTCONTAINERS_RYUK_DISABLED=true ./mvnw test -Ppostgres
+./mvnw test -Pdwd                # tests tagged "dwd": files of the DWD open data server (flight preparation), needs the internet
 
 cd schedule-ui
 pnpm install
