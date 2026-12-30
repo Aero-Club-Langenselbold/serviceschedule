@@ -140,6 +140,10 @@ abstract class AbstractTwoClubsIntegrationTest extends AbstractIntegrationTest {
         ids.put("notification", p + "-note");
         jdbcTemplate.update("INSERT INTO flight_prep_interface (id, version, tenant_id, kind, address, enabled, data_loaded_at) VALUES (?, 0, ?, 'OPENAIP', ?, true, CURRENT_TIMESTAMP)",
                 p + "-openaip", tenantId, "https://" + p + ".example.com/api/");
+        // no test may ask the real ones
+        for (String kind : List.of("OPEN_METEO", "AVIATION_WEATHER")) {
+            jdbcTemplate.update("INSERT INTO flight_prep_interface (id, version, tenant_id, kind, enabled) VALUES (?, 0, ?, ?, false)", p + "-" + kind, tenantId, kind);
+        }
         jdbcTemplate.update("INSERT INTO flight_prep_airspace (tenant_id, id, name, country, airspace_type, airspace_class, airspace_group, lower_value, lower_unit, lower_datum, "
                 + "upper_value, upper_unit, upper_datum, lower_metres, on_demand, on_request, by_notam, min_lon, min_lat, max_lon, max_lat, geometry) "
                 + "VALUES (?, ?, 'Two-Clubs', 'DE', 'CTR', 'D', 'CONTROLLED', 0, 'FT', 'GND', 2500, 'FT', 'MSL', 0, false, false, false, 9, 50, 9.1, 50.1, ?)",

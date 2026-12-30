@@ -98,6 +98,8 @@ const flightPrepState = () => {
       item('AIP_LINK', 'https://ais.dfs.de/', 'LINK'),
     ],
     outdated: false,
+    /** of the weather, else the real time */
+    now: null as number | null,
     airspaces: [
       airspace('tma', 'Musterstadt', 'TMA', 'C', 'CONTROLLED', { value: 65, unit: 'FL', datum: 'STD' }, { value: 100, unit: 'FL', datum: 'STD' }, [[9.2, 50], [11, 50.1], [11.1, 51.2], [9.4, 51.1]]),
       airspace('ctr', 'Musterstadt', 'CTR', 'D', 'CONTROLLED', { value: 0, unit: 'FT', datum: 'GND' }, { value: 2500, unit: 'FT', datum: 'MSL' }, [[9.8, 50.4], [10.6, 50.4], [10.6, 50.8], [9.8, 50.8]]),
@@ -402,6 +404,62 @@ export class MockApi {
     await page.route(/\/api\/v1\//, route => this.handle(route))
   }
 
+  /** Invented weather: the wind turns from southwest to west and gets stronger with the height and through the day. */
+  private flightWeather(key: string, query: URLSearchParams, body: any): any {
+    const on = (kind: string) => this.state.flightPrep.interfaces.find(item => item.kind === kind)!.enabled
+    const HOUR = 3_600_000
+    const now = Math.floor((this.state.flightPrep.now ?? Date.now()) / HOUR) * HOUR
+    const iso = (time: number) => new Date(time).toISOString().replace('.000Z', 'Z')
+    const heights = [0, 1000, 1500, 2000, 3000]
+    const infos = { ICON_D2: { model: 'ICON_D2', run: iso(now - 3 * HOUR), outdated: false }, ICON_EU: { model: 'ICON_EU', run: iso(now - 6 * HOUR), outdated: false } }
+    const choice = query.get('model') ?? body?.model ?? 'AUTO'
+    const steps = Array.from({ length: 73 }, (_, index) => index).filter(index => choice === 'ICON_D2' ? index <= 45 : index <= 45 || choice === 'ICON_EU' || (index + 6) <= 78)
+      .map(index => ({ at: iso(now + index * HOUR), model: choice === 'ICON_EU' || index > 45 ? 'ICON_EU' as const : 'ICON_D2' as const }))
+    const windAt = (at: string, height: number, lon = 9) => {
+      const hour = (Date.parse(at) - now) / HOUR
+      return { from: Math.round(225 + height / 100 + lon + hour % 24), speed: Math.round((6 + height / 150 + hour % 24 / 4) * 10) / 10 }
+    }
+    const used = (models: ('ICON_D2' | 'ICON_EU')[]) => [...new Set(models)].map(model => infos[model])
+    switch (key) {
+      case 'GET /flight-preparation/forecast':
+        return on('OPEN_METEO') ? { problem: null, runs: choice === 'AUTO' ? [infos.ICON_D2, infos.ICON_EU] : [infos[choice as 'ICON_D2']], steps, heights } : { problem: 'OFF', runs: [], steps: [], heights }
+      case 'GET /flight-preparation/forecast/wind': {
+        const at = query.get('at')!
+        const model = steps.find(step => step.at === at)?.model ?? 'ICON_EU'
+        const [west, south, east, north] = query.get('bbox')!.split(',').map(Number) as [number, number, number, number]
+        const points = []
+        for (let lat = Math.ceil(south * 2) / 2; lat <= north; lat += 0.5) {
+          for (let lon = Math.ceil(west / 0.75) * 0.75; lon <= east; lon += 0.75) points.push({ lon, lat, model, winds: heights.map(height => windAt(at, height, lon)) })
+        }
+        return { problem: null, at, runs: used([model]), points, incomplete: false }
+      }
+      case 'GET /flight-preparation/forecast/point': {
+        const hours = steps.map(({ at, model }) => {
+          const warm = Math.max(0, Math.sin((new Date(at).getUTCHours() - 6) / 12 * Math.PI)) * 8
+          const profile = [360, 580, 800, 1030, 1500, 1980, 3030, 4220, 5580].map(height => ({ height, temperature: Math.round((8 + warm - height * 0.007) * 10) / 10, dewPoint: Math.round((6 - height * 0.009) * 10) / 10, wind: windAt(at, height) }))
+          return { at, model, temperature: 8 + Math.round(warm * 10) / 10, dewPoint: 6, cloudBase: Math.round((2 + warm) * 12.5) * 10, wind: windAt(at, 0), gusts: 14, clouds: 40, lowClouds: 30, midClouds: 10, highClouds: 0, precipitation: 0, cape: 50,
+            winds: heights.map(height => windAt(at, height)), profile }
+        })
+        return { problem: null, lon: Number(query.get('lon')), lat: Number(query.get('lat')), elevation: 240, runs: used(steps.map(step => step.model)), hours }
+      }
+      case 'POST /flight-preparation/forecast/route': {
+        const legs = body.legs.map(({ altitude, at }: any) => {
+          const step = steps.reduce((best, other) => Math.abs(Date.parse(other.at) - Date.parse(at)) < Math.abs(Date.parse(best.at) - Date.parse(at)) ? other : best)
+          return altitude === null ? { wind: null, reason: 'NO_ALTITUDE', model: null, at: null } : { wind: windAt(step.at, altitude), reason: null, model: step.model, at: step.at }
+        })
+        return { problem: null, runs: used(legs.filter((leg: any) => leg.wind).map((leg: any) => leg.model)), legs }
+      }
+      case 'GET /flight-preparation/airport-weather': {
+        const observed = now - 10 * 60_000
+        const stamp = (time: number) => `${new Date(time).toISOString().slice(8, 10)}${new Date(time).toISOString().slice(11, 13)}`
+        return on('AVIATION_WEATHER') ? { problem: null, loadedAt: iso(now), airports: [{ icao: 'EDYY', name: 'Musterstadt', distanceKm: 34,
+          metar: { report: `METAR EDYY ${stamp(observed)}50Z 24008KT 9999 SCT035 14/06 Q1018`, observedAt: iso(observed), qnh: 1018, outdated: false },
+          taf: { report: `TAF EDYY ${stamp(now)}00Z ${stamp(now + HOUR)}/${stamp(now + 25 * HOUR)} 24010KT 9999 SCT040`, validFrom: iso(now + HOUR), validUntil: iso(now + 25 * HOUR) } }] } : { problem: 'OFF', loadedAt: null, airports: [] }
+      }
+    }
+    return null
+  }
+
   private flightPreparation(key: string, query: URLSearchParams, body: any): any {
     const prep = this.state.flightPrep
     const mayManage = !!ROLES[this.caller]?.includes('ROLE_ADMIN')
@@ -427,6 +485,8 @@ export class MockApi {
         { airspace: ctr, relation: altitude === null ? 'UNKNOWN' : altitude > 1100 ? 'ABOVE' : 'INSIDE', sections: [{ from: 0.5, to: 1 }], distanceKm: 0 },
         { airspace: tma, relation: altitude === null ? 'UNKNOWN' : 'BELOW', sections: [{ from: 0, to: 1 }], distanceKm: 0 }] })) }
     }
+    const weather = this.flightWeather(key, query, body)
+    if (weather) return weather
     const record = key.match(/^(GET|PUT|DELETE|POST) \/flight-preparation\/(aircraft|routes)(?:\/([^/]+))?$/)
     if (record?.[2] === 'aircraft') {
       const [, method, , id] = record

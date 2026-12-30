@@ -41,6 +41,10 @@ The {{t:flightPrep.layers.below}} hides airspaces that only begin above the chos
 
 {{t:flightPrep.route.plan}} lets you set waypoints on the map. [Planning routes](help:operations/flight-planning) explains the rest. Wind triangle and compass heading are in the [course calculation](help:operations/course-calculation), which works without the map, too.
 
+## Weather {#weather}
+
+Above the map you choose the hour of the forecast and show wind barbs. When you tap a place, {{t:flightPrep.weather.show}} shows temperature, cloud base, METAR and TAF. More under [Weather for the flight](help:operations/flight-weather).
+
 ## Searching {#search}
 
 Enter at least two characters of an airfield, an ICAO code or a reporting point. A result takes you to the place.

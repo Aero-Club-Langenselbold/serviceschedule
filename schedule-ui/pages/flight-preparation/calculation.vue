@@ -8,9 +8,10 @@
       <FlightPrepRouteActions />
       <FlightPrepAircraftHead v-model="content.aircraft" :choices="aircraft" @choose="chooseAircraft" />
       <UAlert v-if="outdatedModel" color="warning" variant="subtle" icon="i-lucide-compass" :description="$t('flightPrep.sheet.outdatedModel')" data-outdated-model />
+      <FlightPrepRouteForecast />
       <div class="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         <FlightPrepLegCard
-          v-for="(_, index) in content.legs" :key="index" v-model="content.legs[index]!" :index="index" :from="content.points[index]!" :to="content.points[index + 1]!" :measured="measured[index]!" :result="results[index]!"
+          v-for="(_, index) in content.legs" :key="index" v-model="content.legs[index]!" :index="index" :from="content.points[index]!" :to="content.points[index + 1]!" :measured="measured[index]!" :result="results[index]!" :effective="effective[index]!" :forecast="forecasts[index]!"
           :several="content.legs.length > 1" @edited="edited(index)" @apply-to-all="applyToAll(index)"
         />
       </div>
@@ -43,7 +44,7 @@ definePageMeta({
   middleware: ['authenticated']
 })
 
-const { content, measured, results, total, addPoint, removePoint, startForm, applyToAll, chooseAircraft } = useRoutePlan()
+const { content, measured, results, effective, forecasts, total, addPoint, removePoint, startForm, applyToAll, chooseAircraft } = useRoutePlan()
 startForm()
 // cleared or emptied: the form always has a leg
 watch(() => content.value.points.length, startForm)

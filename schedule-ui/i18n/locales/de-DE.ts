@@ -2747,6 +2747,78 @@ export default defineI18nLocale(async locale => {
           beside: '{distance} km daneben',
           relations: { INSIDE: 'Durchflug', NEAR: 'knapp', UNKNOWN: 'Höhe prüfen', BELOW: 'darunter', ABOVE: 'darüber' }
         },
+        weather: {
+          title: 'Wettervorhersage',
+          barbs: 'Windfahnen',
+          height: 'Höhe des Windes',
+          ground: 'Boden (10 m über Grund)',
+          model: 'Modell',
+          auto: 'Automatisch (D2, dann EU)',
+          day: 'Tag',
+          time: 'Zeit',
+          earlier: 'Früher',
+          later: 'Später',
+          valid: 'Gültig {time}, {model}',
+          run: '{model}, Modelllauf vom {time}',
+          unknownRun: '{model}, Modelllauf unbekannt',
+          outdated: 'veraltet',
+          source: 'Deutscher Wetterdienst über',
+          changed: ', von uns zwischen den Höhen umgerechnet.',
+          off: 'Diese Wetterdaten sind in den Einstellungen ausgeschaltet.',
+          problems: {
+            NOT_ALLOWED: 'Die Wetterquelle ist falsch eingerichtet. Sag deinem Flugvorbereitungs-Admin Bescheid.',
+            REFUSED: 'Die Wetterquelle lehnt den Zugriff ab. Sag deinem Flugvorbereitungs-Admin Bescheid.',
+            RATE_LIMITED: 'Zurzeit sind zu viele Abfragen unterwegs. Versuch es später noch einmal.',
+            UNREACHABLE: 'Die Wetterquelle ist nicht erreichbar.',
+            INVALID: 'Die Wetterquelle antwortet nicht wie erwartet.'
+          },
+          loadError: 'Die Wetterdaten konnten nicht geladen werden.',
+          loading: 'Wetterdaten werden geladen …',
+          incomplete: 'An einigen Stellen fehlt der Wind.',
+          noWind: 'Für diesen Ausschnitt gibt es keinen Wind.',
+          show: 'Wetter an dieser Stelle',
+          at: 'Wetter bei {name}',
+          here: 'Wetter an dieser Stelle',
+          elevation: 'Geländehöhe {height}',
+          noForecast: 'Für diese Stelle und Zeit gibt es keine Vorhersage.',
+          temperature: 'Temperatur',
+          dewPoint: 'Taupunkt',
+          cloudBase: 'Basishöhe',
+          aboveGround: '{height} m AGL',
+          baseHint: 'Basishöhe nach der Faustformel (Temperatur minus Taupunkt) mal 125 m. Sie gilt nur, wenn Quellwolken entstehen. Temperatur und Taupunkt in 2 m, Wind in 10 m über Grund.',
+          groundWind: 'Bodenwind',
+          wind: 'Wind',
+          gusts: 'Böen',
+          cloudLayers: 'Wolken tief / mittel / hoch',
+          precipitation: 'Niederschlag',
+          profile: 'Temperatur über der Höhe',
+          profileAxes: 'Höhe in m MSL, Temperatur in °C',
+          heightMsl: 'Höhe (MSL)',
+          course: 'Tagesverlauf {day}',
+          airports: 'METAR und TAF in der Nähe',
+          noReports: 'Im Umkreis von 120 km meldet kein Flugplatz.',
+          distance: '{distance} km',
+          observed: 'Beobachtet {time}',
+          tafUntil: 'TAF gültig bis {time}',
+          reportsLoaded: 'Geladen {time}, Quelle:'
+        },
+        routeWeather: {
+          title: 'Wind aus der Vorhersage',
+          hint: 'Wähle den Abflug. Dann füllt die Vorhersage den Wind in deiner Flughöhe aus, und das QNH kommt aus dem nächsten METAR, wenn du bald fliegst. Was du selbst einträgst, geht vor.',
+          day: 'Abflugtag',
+          time: 'Abflugzeit',
+          none: 'Nicht gewählt',
+          noPlaces: 'Dafür brauchen die Schenkel Wegpunkte von der Karte.',
+          windFrom: 'Wind {wind}: {model}, Modelllauf vom {run}, gültig {time}.',
+          replaced: 'Die Vorhersage sagt {wind}. Es gilt dein eingetragener Wind.',
+          qnhFrom: 'QNH {qnh} hPa: METAR {airport}, beobachtet {time}.',
+          reasons: {
+            NO_ALTITUDE: 'Ohne Flughöhe gibt es keinen Wind aus der Vorhersage.',
+            OUT_OF_TIME: 'So weit reicht die Vorhersage nicht. Trage den Wind selbst ein.',
+            BELOW_GROUND: 'Die Flughöhe liegt unterwegs unter dem Gelände.',
+            NO_DATA: 'Für diesen Schenkel gibt es keinen Wind aus der Vorhersage. Trage ihn selbst ein.'
+          }
+        },
         sheet: {
           title: 'Kursberechnung',
           description: 'Winddreieck, Kompasskurs und Flugzeit für jeden Schenkel. Geht auch ohne Karte.',
@@ -2861,11 +2933,11 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Lufträume und Wetter',
-            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Dasselbe gilt für Wetterdaten, sobald es sie hier gibt. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Welcher Ausschnitt und welcher Suchbegriff angefragt werden, speichern wir nicht bei deinem Konto.'
+            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Das Wetter fragt ebenfalls unser Server ab, nicht dein Browser. An Open-Meteo sendet er dafür Koordinaten: für Windfahnen ein festes Raster, für das Wetter an einer Stelle den auf etwa 2 km gerundeten Ort und für den Wind deiner Strecke einige auf etwa 5 km gerundete Punkte. Dein Name, dein Konto und deine IP-Adresse gehen nicht mit. METAR und TAF holt er vom Aviation Weather Center (USA) immer für das ganze Gebiet, ohne deinen Ort. Die Antworten liegen kurz im Arbeitsspeicher. Welchen Ausschnitt, welchen Ort und welchen Suchbegriff du anfragst, speichern wir nicht bei deinem Konto.'
           },
           device: {
             title: 'Was auf deinem Gerät bleibt',
-            text: 'Dein Browser merkt sich deine Zustimmung, die gewählten Ebenen, den letzten Kartenausschnitt und die Strecke, an der du gerade arbeitest. Importierte und exportierte CUP- und GPX-Dateien verarbeitet nur dein Browser. Das alles wird nicht an uns gesendet, solange du die Strecke nicht speicherst. Löschst du die Websitedaten des Browsers, ist es weg.'
+            text: 'Dein Browser merkt sich deine Zustimmung, die gewählten Ebenen, den letzten Kartenausschnitt, die Einstellung der Wettervorhersage und die Strecke, an der du gerade arbeitest, samt Abflugzeit und Wind. Importierte und exportierte CUP- und GPX-Dateien verarbeitet nur dein Browser. Wir speichern davon nichts, solange du die Strecke nicht speicherst. Um Lufträume und Wind für die Strecke zu ermitteln, bekommt unser Server ihre Wegpunkte, Höhen und die Abflugzeit und vergisst sie nach der Antwort. Löschst du die Websitedaten des Browsers, ist es weg.'
           },
           routes: { title: 'Geplante Strecken', text: 'Speicherst du eine Strecke, legen wir sie mit Namen, Wegpunkten, Flugzeug, Wind, Notizen und Änderungszeit bei deinem Konto ab. Das ist nötig, um dir die Funktion bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Private Strecken siehst nur du, auch Vereinsadministratoren sehen sie in der Anwendung nicht. Teilst du eine, sehen alle Mitglieder des Vereins sie mit deinem Namen. Du kannst jede Strecke selbst löschen. Endet deine Mitgliedschaft, werden private Strecken gelöscht, geteilte bleiben, bis der Verein sie löscht. Für die Luftraumprüfung sendet dein Browser Positionen und Flughöhen an unseren Server, der sie danach nicht speichert.' },
           rights: { title: 'Deine Rechte', text: 'Deine Zustimmung kannst du jederzeit mit Wirkung für die Zukunft zurücknehmen. Außerdem hast du die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit und kannst dich bei einer Datenschutzaufsicht beschweren. Den Kontakt findest du in der allgemeinen Datenschutzerklärung.' }
@@ -2874,7 +2946,7 @@ export default defineI18nLocale(async locale => {
           intro: {
             aviationData: 'Woher Lufträume, Flugplätze und Meldepunkte kommen. Der Server lädt sie jede Nacht.',
             aircraft: 'Diese Flugzeuge wählen die Mitglieder in der Kursberechnung. Leistungsdaten und Deviation werden dabei übernommen.',
-            weather: 'Quellen für spätere Ausbaustufen. Außer beim Prüfen der Verbindung wird hier noch nichts abgerufen.',
+            weather: 'Woher Vorhersage, METAR und TAF kommen. Der Server fragt sie ab, wenn Mitglieder sie ansehen, und hebt die Antworten kurz auf. Die Thermikkarten vom Deutschen Wetterdienst folgen später.',
             maps: 'Diese Karten lädt der Browser der Mitglieder direkt. Jeder Anbieter sieht deren IP-Adressen, der Datenschutz nennt ihn automatisch.'
           },
           kinds: {

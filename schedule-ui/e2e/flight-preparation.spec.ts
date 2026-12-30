@@ -168,6 +168,71 @@ test.describe('Flugvorbereitung', () => {
     expect(api.state.flightPrep.routes.map(route => route.owner)).toEqual(['ben@example.org', 'user@example.org'])
   })
 
+  test('zeigt Windfahnen über die Zeit und das Wetter an einer Stelle', async ({ page, loginAs }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation')
+    await page.locator('[data-load-map]').click()
+    const bar = page.locator('[data-forecast-bar]')
+    // source, model and run stand beside the time
+    await expect(bar.locator('[data-forecast-time]')).toContainText(/Gültig .* UTC\), ICON-D2/)
+    await expect(bar.locator('[data-run="ICON_D2"]')).toContainText('ICON-D2, Modelllauf vom')
+    await expect(bar).toContainText('Deutscher Wetterdienst über Open-Meteo')
+
+    const wind = page.waitForResponse(/forecast\/wind/)
+    await bar.getByRole('switch', { name: 'Windfahnen' }).click()
+    const first = new URL((await wind).url()).searchParams.get('at')
+    const next = page.waitForResponse(/forecast\/wind/)
+    await bar.locator('[data-later]').click()
+    expect(Date.parse(new URL((await next).url()).searchParams.get('at')!) - Date.parse(first!)).toBe(3_600_000)
+
+    await expect(async () => {
+      await page.locator('[data-flight-map] canvas').click(await middle(page))
+      await page.locator('[data-show-weather]').click({ timeout: 1000 })
+    }).toPass()
+    const panel = page.locator('[data-weather-panel]')
+    await expect(panel.locator('[data-fact="cloudBase"]')).toContainText('m AGL')
+    await expect(panel.locator('[data-weather-hour]')).toContainText('ICON-D2')
+    await expect(panel.locator('[data-airport="EDYY"]')).toContainText('METAR EDYY')
+    await expect(panel.locator('[data-reports-source]')).toContainText('Aviation Weather Center (NOAA)')
+    // the last day is the one of the coarser model
+    await bar.locator('[data-forecast-day]').last().click()
+    await expect(panel.locator('[data-weather-hour]')).toContainText('ICON-EU')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  test('füllt den Wind der Schenkel aus der Vorhersage, Eingetragenes geht vor', async ({ page, loginAs }) => {
+    await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation/calculation')
+    await page.locator('[data-route-files]').click()
+    await page.getByRole('menuitem', { name: 'CUP-Datei importieren' }).click()
+    await page.locator('[data-cup-file]').setInputFiles({ name: 'a.cup', mimeType: 'text/plain',
+      buffer: Buffer.from('name,lat,lon\r\nPlatz,5000.000N,00900.000E\r\nWende,5030.000N,00900.000E\r\n-----Related Tasks-----\r\nTag 1,Platz,Wende\r\n') })
+    await page.locator('[data-use-task]').click()
+    const leg = page.locator('[data-leg="0"]')
+    const field = (name: string) => leg.locator(`[data-field="${name}"] input`)
+    await field('altitude').fill('1500')
+    await field('tas').fill('100')
+    await page.locator('[data-departure-day]').click()
+    await page.getByRole('option').nth(1).click()
+    await expect(leg.locator('[data-leg-wind-source]')).toContainText(/ICON-(D2|EU), Modelllauf vom .* UTC\), gültig/)
+    await expect(field('windSpeed')).toHaveAttribute('placeholder', /\d+/)
+    await expect(leg.locator('[data-result="groundSpeed"]')).not.toHaveText('–')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    await field('windFrom').fill('90')
+    await field('windSpeed').fill('5')
+    await expect(leg.locator('[data-leg-wind-replaced]')).toContainText('Es gilt dein eingetragener Wind.')
+    await field('windFrom').fill('')
+    await field('windSpeed').fill('')
+    await expect(leg.locator('[data-leg-wind-source]')).toBeVisible()
+    await page.locator('[data-print-sheet]').click()
+    await expect(page.locator('[data-cell="wind-0"]')).toContainText('kt')
+    await expect(page.locator('[data-print-sources]')).toContainText('Modelllauf vom')
+  })
+
   test('mit dem Recht lassen sich Flugzeuge pflegen', async ({ page, api, loginAs }) => {
     await loginAs('admin')
     await page.goto('/settings?tab=flightPreparation&section=aircraft')

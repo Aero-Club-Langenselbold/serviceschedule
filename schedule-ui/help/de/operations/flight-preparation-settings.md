@@ -2,7 +2,7 @@
 title: Flugvorbereitung einrichten
 summary: API-Key für Lufträume hinterlegen, Adressen der Schnittstellen ändern und prüfen.
 section: operations
-order: 11
+order: 12
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -36,7 +36,13 @@ Die Deviation ist der missweisende Steuerkurs minus Kompasskurs. Steht auf dem S
 
 ## Wetter {#weather}
 
-Diese Schnittstellen sind für spätere Ausbaustufen vorbereitet. Du kannst sie prüfen, mehr wird noch nicht abgerufen.
+Das [Wetter](help:operations/flight-weather) läuft ohne Key und ohne weitere Einrichtung.
+
+- **{{t:flightPrep.settings.kinds.OPEN_METEO.name}}:** Wind und Vorhersage. Ausgeschaltet verschwinden Zeitleiste und Windfahnen, und den Wind tragen die Mitglieder selbst ein.
+- **{{t:flightPrep.settings.kinds.AVIATION_WEATHER.name}}:** METAR und TAF.
+- **{{t:flightPrep.settings.kinds.DWD.name}}:** für die Thermikkarten vorbereitet, wird noch nicht abgerufen.
+
+> Open-Meteo ist nur ohne Gewinnabsicht kostenlos und auf 10.000 Abfragen am Tag begrenzt. Der Server hält sich daran. Mit einem bezahlten Zugang trägst du dessen Adresse und Key ein.
 
 ## Karten {#maps}
 

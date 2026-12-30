@@ -31,6 +31,7 @@
           <UButton to="/flight-preparation/calculation" icon="i-lucide-calculator" :label="$t('flightPrep.sheet.title')" data-to-calculation />
         </div>
       </div>
+      <FlightPrepRouteForecast v-if="placed" />
       <FlightPrepRouteAirspaces v-if="aviation && placed" :points="content.points" :altitudes="content.legs.map(leg => leg.altitude)" :distances="results.map(leg => leg.distance)" class="border-t border-default pt-4" />
     </template>
   </section>

@@ -2747,6 +2747,78 @@ export default defineI18nLocale(async locale => {
           beside: '{distance} km beside it',
           relations: { INSIDE: 'inside', NEAR: 'close', UNKNOWN: 'check height', BELOW: 'below it', ABOVE: 'above it' }
         },
+        weather: {
+          title: 'Weather forecast',
+          barbs: 'Wind barbs',
+          height: 'Height of the wind',
+          ground: 'Ground (10 m above it)',
+          model: 'Model',
+          auto: 'Automatic (D2, then EU)',
+          day: 'Day',
+          time: 'Time',
+          earlier: 'Earlier',
+          later: 'Later',
+          valid: 'Valid {time}, {model}',
+          run: '{model}, model run of {time}',
+          unknownRun: '{model}, model run unknown',
+          outdated: 'out of date',
+          source: 'German Weather Service (DWD) through',
+          changed: ', converted between the heights by us.',
+          off: 'This weather data is switched off in the settings.',
+          problems: {
+            NOT_ALLOWED: 'The weather source is set up wrongly. Tell your flight preparation admin.',
+            REFUSED: 'The weather source refuses access. Tell your flight preparation admin.',
+            RATE_LIMITED: 'There are too many requests right now. Try again later.',
+            UNREACHABLE: 'The weather source cannot be reached.',
+            INVALID: 'The weather source does not answer as expected.'
+          },
+          loadError: 'The weather data could not be loaded.',
+          loading: 'Loading weather data …',
+          incomplete: 'The wind is missing in some places.',
+          noWind: 'There is no wind for this section.',
+          show: 'Weather at this place',
+          at: 'Weather at {name}',
+          here: 'Weather at this place',
+          elevation: 'Terrain height {height}',
+          noForecast: 'There is no forecast for this place and time.',
+          temperature: 'Temperature',
+          dewPoint: 'Dew point',
+          cloudBase: 'Cloud base',
+          aboveGround: '{height} m AGL',
+          baseHint: 'Cloud base by the rule of thumb (temperature minus dew point) times 125 m. It only holds when cumulus clouds form. Temperature and dew point at 2 m, wind at 10 m above ground.',
+          groundWind: 'Surface wind',
+          wind: 'Wind',
+          gusts: 'Gusts',
+          cloudLayers: 'Clouds low / medium / high',
+          precipitation: 'Precipitation',
+          profile: 'Temperature by height',
+          profileAxes: 'Height in m MSL, temperature in °C',
+          heightMsl: 'Height (MSL)',
+          course: 'Course of the day {day}',
+          airports: 'METAR and TAF nearby',
+          noReports: 'No airport within 120 km reports.',
+          distance: '{distance} km',
+          observed: 'Observed {time}',
+          tafUntil: 'TAF valid until {time}',
+          reportsLoaded: 'Loaded {time}, source:'
+        },
+        routeWeather: {
+          title: 'Wind from the forecast',
+          hint: 'Choose the departure. The forecast then fills in the wind at your altitude, and the QNH comes from the nearest METAR if you fly soon. What you enter yourself takes precedence.',
+          day: 'Day of departure',
+          time: 'Time of departure',
+          none: 'Not chosen',
+          noPlaces: 'The legs need waypoints from the map for this.',
+          windFrom: 'Wind {wind}: {model}, model run of {run}, valid {time}.',
+          replaced: 'The forecast says {wind}. The wind you entered applies.',
+          qnhFrom: 'QNH {qnh} hPa: METAR {airport}, observed {time}.',
+          reasons: {
+            NO_ALTITUDE: 'Without an altitude there is no wind from the forecast.',
+            OUT_OF_TIME: 'The forecast does not reach that far. Enter the wind yourself.',
+            BELOW_GROUND: 'The altitude lies below the terrain on the way.',
+            NO_DATA: 'There is no wind from the forecast for this leg. Enter it yourself.'
+          }
+        },
         sheet: {
           title: 'Course calculation',
           description: 'Wind triangle, compass heading and flight time for every leg. Works without the map, too.',
@@ -2861,11 +2933,11 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Airspaces and weather',
-            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. The same will apply to weather data as soon as it is available here. Their providers, e.g. openAIP, learn nothing about you. We do not store with your account which section or search text was requested.'
+            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. Their providers, e.g. openAIP, learn nothing about you. The weather is also requested by our server, not by your browser. For it the server sends coordinates to Open-Meteo: a fixed grid for wind barbs, the place rounded to about 2 km for the weather at a place, and some points rounded to about 5 km for the wind along your route. Your name, your account and your IP address are not passed on. It always fetches METAR and TAF from the Aviation Weather Center (USA) for the whole area, without your place. The answers stay in memory for a short time. We do not store with your account which section, place or search text you requested.'
           },
           device: {
             title: 'What stays on your device',
-            text: 'Your browser remembers that you agreed, the layers you chose, the last section of the map and the route you are working on. CUP and GPX files you import or export are only processed by your browser. None of this is sent to us as long as you do not save the route. It is gone once you delete the website data of the browser.'
+            text: 'Your browser remembers that you agreed, the layers you chose, the last section of the map, the settings of the weather forecast and the route you are working on, with time of departure and wind. CUP and GPX files you import or export are only processed by your browser. We store none of this as long as you do not save the route. To find airspaces and wind for the route, our server receives its waypoints, altitudes and the time of departure and forgets them after answering. It is gone once you delete the website data of the browser.'
           },
           routes: { title: 'Planned routes', text: 'When you save a route, we store it with its name, waypoints, aircraft, wind, notes and time of change with your account. This is necessary to provide the function to you (Art. 6 (1) (b) GDPR). Only you see private routes, administrators of the club do not see them in the application either. If you share one, all members of the club see it with your name. You can delete every route yourself. When your membership ends, private routes are deleted, shared ones stay until the club deletes them. For the airspace check your browser sends positions and altitudes to our server, which does not store them.' },
           rights: { title: 'Your rights', text: 'You can withdraw your consent at any time with effect for the future. You also have the rights of access, rectification, erasure, restriction, objection and data portability, and you may complain to a data protection authority. The general privacy policy has the contact.' }
@@ -2874,7 +2946,7 @@ export default defineI18nLocale(async locale => {
           intro: {
             aviationData: 'Where airspaces, airfields and reporting points come from. The server loads them every night.',
             aircraft: 'The members choose these aircraft in the course calculation, which takes over their performance and deviation.',
-            weather: 'Sources for later stages. Apart from checking the connection nothing is fetched from here yet.',
+            weather: 'Where forecast, METAR and TAF come from. The server asks for them when members look at them and keeps the answers for a short time. The thermal maps of the German Weather Service follow later.',
             maps: 'The browsers of the members load these maps directly. Every provider sees their IP addresses, the privacy page names it automatically.'
           },
           kinds: {

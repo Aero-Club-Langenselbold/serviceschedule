@@ -41,6 +41,10 @@ Der {{t:flightPrep.layers.below}} blendet Lufträume aus, die erst über der gew
 
 Mit {{t:flightPrep.route.plan}} setzt du Wegpunkte auf der Karte. Wie es weitergeht, steht unter [Strecken planen](help:operations/flight-planning). Winddreieck und Kompasskurs berechnest du in der [Kursberechnung](help:operations/course-calculation), auch ohne Karte.
 
+## Wetter {#weather}
+
+Über der Karte wählst du die Stunde der Vorhersage und blendest Windfahnen ein. Tippst du auf eine Stelle, zeigt {{t:flightPrep.weather.show}} Temperatur, Basishöhe, METAR und TAF. Mehr unter [Wetter für den Flug](help:operations/flight-weather).
+
 ## Suchen {#search}
 
 Gib mindestens zwei Zeichen eines Flugplatzes, ICAO-Codes oder Meldepunkts ein. Ein Treffer bringt dich an die Stelle.

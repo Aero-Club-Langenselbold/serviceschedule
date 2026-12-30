@@ -35,6 +35,9 @@ const planRoute = (page: Page) => page.evaluate(async () => {
   localStorage.setItem('flightPreparation.position', JSON.stringify({ center: [9.6, 50.75], zoom: 7.6 }))
 }).then(() => page.reload())
 
+/** The forecast starts at noon, whenever the pictures are taken. */
+const midday = (api: MockApi) => { api.state.flightPrep.now = new Date().setHours(12, 0, 0, 0) }
+
 const SHOTS: Shot[] = [
   { name: 'login', path: '/login', data: api => { api.state.vfLogin = true }, area: page => page.locator('main form').locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]') },
   { name: 'login-kiosk', path: '/login', prepare: page => page.locator('[data-login-mode] [role="tab"]').nth(1).click(),
@@ -85,6 +88,28 @@ const SHOTS: Shot[] = [
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await page.locator('[data-map-selection]').waitFor()
   } },
+  { name: 'flight-weather-map', path: '/flight-preparation', role: 'user', width: 1280, height: 860, data: midday, prepare: async (page) => {
+    await page.evaluate(() => {
+      localStorage.setItem('flightPreparation.forecast', JSON.stringify({ wind: true, height: 1500, model: 'AUTO' }))
+      localStorage.setItem('flightPreparation.position', JSON.stringify({ center: [9.3, 50.4], zoom: 7.2 }))
+    })
+    await page.reload()
+    const wind = page.waitForResponse(/forecast\/wind/)
+    await page.locator('[data-load-map]').click()
+    await wind
+    await page.addStyleTag({ content: '[data-flight-map] { height: 460px !important }' })
+    await page.waitForTimeout(1500)
+  }, marks: page => [page.locator('[data-forecast-bar]')] },
+  { name: 'flight-weather-place', path: '/flight-preparation', role: 'user', width: 1100, height: 1560, data: midday, prepare: async (page) => {
+    await page.setViewportSize({ width: 1100, height: 3000 })
+    await page.addStyleTag({ content: '[data-flight-map] { height: 460px !important }' })
+    await page.locator('[data-load-map]').click()
+    await page.waitForTimeout(1500)
+    const box = (await page.locator('[data-flight-map]').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.locator('[data-show-weather]').click()
+    await page.locator('[data-airport]').waitFor()
+  }, area: page => page.locator('[data-weather-panel]') },
   { name: 'flight-route', path: '/flight-preparation', role: 'user', height: 1700, width: 1280, prepare: async (page) => {
     await page.setViewportSize({ width: 1280, height: 1800 })
     await planRoute(page)

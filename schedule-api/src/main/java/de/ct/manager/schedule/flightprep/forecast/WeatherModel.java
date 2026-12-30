@@ -1,0 +1,28 @@
+package de.ct.manager.schedule.flightprep.forecast;
+
+import java.time.Duration;
+import java.time.Instant;
+
+/** The weather models of the DWD the forecast comes from. */
+public enum WeatherModel {
+    /** Fine (about 2 km), Central Europe, two days. */
+    ICON_D2(48, 48),
+    /** Coarser (about 7 km), five days; every three hours after hour 78, what lies between would only be interpolated. */
+    ICON_EU(120, 78);
+
+    private static final int STEP_LATER = 3;
+
+    private final int hours;
+    private final int hourlyUntil;
+
+    WeatherModel(int hours, int hourlyUntil) {
+        this.hours = hours;
+        this.hourlyUntil = hourlyUntil;
+    }
+
+    /** Whether a run of this model calculates that hour. */
+    boolean covers(Instant run, Instant hour) {
+        long lead = Duration.between(run, hour).toHours();
+        return lead >= 0 && lead <= hours && (lead <= hourlyUntil || lead % STEP_LATER == 0);
+    }
+}

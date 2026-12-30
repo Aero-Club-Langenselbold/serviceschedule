@@ -43,6 +43,9 @@ const { maps, markers, FakeMap, FakeMarker } = vi.hoisted(() => {
     getBounds() { return { getWest: () => 8.9, getSouth: () => 49.9, getEast: () => 9.1, getNorth: () => 50.1 } }
     queryRenderedFeatures(_: any, { layers }: any) { return (this.hits[layers[0]] ?? []).map(id => ({ properties: { id, name: 'Hinterwald' }, geometry: { type: 'Point', coordinates: [9.5, 50.5] } })) }
     unproject([lng, lat]: number[]) { return { wrap: () => ({ lng, lat }) } }
+    images = new Set<string>()
+    hasImage(name: string) { return this.images.has(name) }
+    addImage(name: string) { this.images.add(name) }
     fitBounds = vi.fn()
     flyTo = vi.fn()
     remove = vi.fn()
@@ -124,7 +127,7 @@ it.each([[{ outdated: true }, 'out of date'], [{ loadedAt: null }, 'No aviation 
 
 it('draws the relief below the names and loads the section with some room around it', async () => {
   await agreed()
-  expect(maps[0].layers.map((layer: any) => layer.id)).toEqual(['relief', 'airspaces', 'airspace-lines', 'reporting-points', 'airfields', 'airspace-names', 'airfield-names', 'reporting-point-names', 'route-edge', 'route'])
+  expect(maps[0].layers.map((layer: any) => layer.id)).toEqual(['relief', 'airspaces', 'airspace-lines', 'reporting-points', 'airfields', 'airspace-names', 'airfield-names', 'reporting-point-names', 'wind', 'route-edge', 'route'])
   expect(maps[0].sources.airspaces.attribution).toContain('https://www.openaip.net')
   expect(asked('airspaces')).toEqual([{ bbox: '8.8000,49.8000,9.2000,50.2000', groups: 'CONTROLLED,RESTRICTED,ZONE,GLIDING,OTHER' }])
   // still inside of what is there
@@ -191,8 +194,8 @@ it('shows airspaces without the base map when it cannot be reached', async () =>
   fetched.mockRejectedValue(new Error('offline'))
   const page = await agreed()
   expect(page.find('[data-map-no-base]').exists()).toBe(true)
-  // no fonts, so no names
-  expect(maps[0].layers.some((layer: any) => layer.type === 'symbol')).toBe(false)
+  // no fonts, so no names; the signs of the wind need none
+  expect(maps[0].layers.filter((layer: any) => layer.type === 'symbol').map((layer: any) => layer.id)).toEqual(['wind'])
 })
 
 it('shows what is known about an airfield', async () => {

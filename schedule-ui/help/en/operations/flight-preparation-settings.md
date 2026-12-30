@@ -2,7 +2,7 @@
 title: Setting up the flight preparation
 summary: Store the API key for airspaces, change and check the addresses of the interfaces.
 section: operations
-order: 11
+order: 12
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -36,7 +36,13 @@ The deviation is the magnetic heading minus the compass heading. If the card at 
 
 ## Weather {#weather}
 
-These interfaces are prepared for later stages. You can check them, nothing else is fetched yet.
+The [weather](help:operations/flight-weather) works without a key and without further setup.
+
+- **{{t:flightPrep.settings.kinds.OPEN_METEO.name}}:** wind and forecast. When it is switched off, timeline and wind barbs disappear and the members enter the wind themselves.
+- **{{t:flightPrep.settings.kinds.AVIATION_WEATHER.name}}:** METAR and TAF.
+- **{{t:flightPrep.settings.kinds.DWD.name}}:** prepared for the thermal maps, not used yet.
+
+> Open-Meteo is only free for non-commercial use and limited to 10,000 requests a day. The server keeps to that. With a paid plan, enter its address and key.
 
 ## Maps {#maps}
 

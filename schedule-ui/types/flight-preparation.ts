@@ -46,7 +46,7 @@ export type FeatureCollection<T> = {
 /** What lies at a point of the map. */
 /** An airfield with its place on the map. */
 export type PlacedAirfield = Airfield & { lon: number, lat: number }
-export type MapSelection = { airspaces: Airspace[], airfields: PlacedAirfield[], reportingPoints: ReportingPoint[] }
+export type MapSelection = { lon: number, lat: number, airspaces: Airspace[], airfields: PlacedAirfield[], reportingPoints: ReportingPoint[] }
 
 export type Place = { kind: 'AIRFIELD' | 'REPORTING_POINT', id: string, name: string, detail: string | null, country: string, lon: number, lat: number }
 
@@ -112,6 +112,69 @@ export type AirspaceRelation = 'INSIDE' | 'NEAR' | 'UNKNOWN' | 'BELOW' | 'ABOVE'
 /** sections: parts of the leg from 0 to 1, empty when it only passes beside the airspace. */
 export type AirspaceCrossing = { airspace: Airspace, relation: AirspaceRelation, sections: { from: number, to: number }[], distanceKm: number }
 export type AirspaceCheck = { available: boolean, loadedAt: string | null, legs: { crossings: AirspaceCrossing[], truncated: boolean }[] }
+
+// --- weather (backend: flightprep.forecast.ForecastDtos); winds in knots, heights in m MSL, temperatures in °C
+
+export type WeatherModel = 'ICON_D2' | 'ICON_EU'
+export type ModelChoice = 'AUTO' | WeatherModel
+/** Why there is nothing (new): switched off, or how reading the source failed. */
+export type WeatherProblem = 'OFF' | InterfaceError
+/** run null: unknown. */
+export type RunInfo = { model: WeatherModel, run: string | null, outdated: boolean }
+export type ForecastStep = { at: string, model: WeatherModel }
+/** heights: of the wind on the map, 0 = 10 m above the ground. */
+export type Timeline = { problem: WeatherProblem | null, runs: RunInfo[], steps: ForecastStep[], heights: number[] }
+
+export type Wind = { from: number, speed: number }
+/** winds: one per height of the timeline. */
+export type WindPoint = { lon: number, lat: number, model: WeatherModel, winds: (Wind | null)[] }
+export type WindMap = { problem: WeatherProblem | null, at: string, runs: RunInfo[], points: WindPoint[], incomplete: boolean }
+
+export type ProfileLevel = { height: number, temperature: number | null, dewPoint: number | null, wind: Wind | null }
+export type PointHour = {
+  at: string
+  model: WeatherModel
+  temperature: number | null
+  dewPoint: number | null
+  /** m above the ground, by the rule of thumb */
+  cloudBase: number | null
+  wind: Wind | null
+  gusts: number | null
+  clouds: number | null
+  lowClouds: number | null
+  midClouds: number | null
+  highClouds: number | null
+  precipitation: number | null
+  cape: number | null
+  winds: (Wind | null)[]
+  profile: ProfileLevel[]
+}
+export type PointForecast = { problem: WeatherProblem | null, lon: number, lat: number, elevation: number | null, runs: RunInfo[], hours: PointHour[] }
+
+export type NoWind = 'NO_ALTITUDE' | 'OUT_OF_TIME' | 'BELOW_GROUND' | 'NO_DATA'
+export type LegWind = { wind: Wind | null, reason: NoWind | null, model: WeatherModel | null, at: string | null }
+export type RouteWind = { problem: WeatherProblem | null, runs: RunInfo[], legs: LegWind[] }
+
+export type AirportReports = {
+  icao: string
+  name: string
+  distanceKm: number
+  metar: { report: string, observedAt: string, qnh: number | null, outdated: boolean } | null
+  taf: { report: string, validFrom: string | null, validUntil: string } | null
+}
+export type NearbyReports = { problem: WeatherProblem | null, loadedAt: string | null, airports: AirportReports[] }
+
+/** What the weather says about a leg; key: the leg it was asked for, any other makes it worthless. */
+export type LegForecast = {
+  key: string
+  wind: Wind | null
+  reason: NoWind | null
+  run: RunInfo | null
+  at: string | null
+  qnh: { value: number, airport: string, observedAt: string } | null
+}
+
+export type WeatherPlace = { lon: number, lat: number, name: string | null }
 
 // --- settings
 

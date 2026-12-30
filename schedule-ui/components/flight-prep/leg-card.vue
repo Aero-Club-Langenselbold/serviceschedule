@@ -13,6 +13,8 @@
       <FlightPrepNumberField v-for="field in FIELDS" :key="field.key" v-model="leg[field.key]" v-bind="field.limits" :label="$t(`flightPrep.sheet.${field.key}`)" :help="helpOf(field.key)" :placeholder="placeholderOf(field.key)" :data-field="field.key" @update:model-value="emit('edited')" />
     </div>
 
+    <FlightPrepLegForecast :leg="leg" :forecast="forecast" />
+
     <UAlert v-if="result.impossible" color="error" variant="subtle" icon="i-lucide-circle-x" :title="$t('flightPrep.sheet.impossible')" :description="$t('flightPrep.sheet.impossibleHint')" data-impossible />
     <template v-else>
       <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-elevated p-3 text-sm tabular-nums" data-results>
@@ -23,7 +25,7 @@
       </dl>
       <p v-if="missing" class="text-sm text-muted" data-missing>{{ missing }}</p>
       <UAlert v-if="result.duration !== null && result.duration > LONG_LEG_MINUTES" color="warning" variant="subtle" icon="i-lucide-clock-alert" :description="$t('flightPrep.sheet.longLeg')" data-long-leg />
-      <FlightPrepWindTriangle v-if="result.heading !== null" :result="result" :tas="leg.tas!" :wind-from="leg.windFrom ?? 0" :wind-speed="leg.windSpeed! * UNIT_FACTORS.kmhPerKt" />
+      <FlightPrepWindTriangle v-if="result.heading !== null" :result="result" :tas="leg.tas!" :wind-from="effective.windFrom ?? 0" :wind-speed="effective.windSpeed! * UNIT_FACTORS.kmhPerKt" />
     </template>
 
     <UFormField :label="$t('flightPrep.sheet.notes')" :help="$t('flightPrep.sheet.notesHint')">
@@ -34,11 +36,11 @@
 
 <script lang="ts" setup>
 import type { LegMeasure, LegResult } from '~/composables/useNavigation'
-import type { Leg, RoutePoint } from '~/types/flight-preparation'
+import type { Leg, LegForecast, RoutePoint } from '~/types/flight-preparation'
 
-/** One column of the form "Kursberechnung": what is entered, and what is calculated from it. */
+/** One column of the form "Kursberechnung": what is entered, and what is calculated from it. `effective`: with the forecast where nothing is entered. */
 const leg = defineModel<Leg>({ required: true })
-const props = defineProps<{ index: number, from: RoutePoint, to: RoutePoint, measured: LegMeasure | null, result: LegResult, several: boolean }>()
+const props = defineProps<{ index: number, from: RoutePoint, to: RoutePoint, measured: LegMeasure | null, result: LegResult, effective: Leg, forecast: LegForecast | null, several: boolean }>()
 const emit = defineEmits<{ edited: [], applyToAll: [] }>()
 
 const { t } = useI18n()
@@ -60,11 +62,11 @@ const FIELDS: { key: Field, limits: { max: number, min?: number, unit: string, w
 
 /** What applies while the field is empty. */
 const placeholderOf = (key: Field) => {
-  const value = key === 'course' ? props.measured?.course : key === 'distance' ? props.measured?.distance : key === 'variation' ? props.measured?.variation : key === 'deviation' && leg.value.deviation === null ? props.result.deviation : null
-  return value === null || value === undefined ? undefined : value.toLocaleString(locale.value, { maximumFractionDigits: 1 })
+  const value = leg.value[key] === null && (key === 'windFrom' || key === 'windSpeed' || key === 'qnh') ? props.effective[key] : key === 'course' ? props.measured?.course : key === 'distance' ? props.measured?.distance : key === 'variation' ? props.measured?.variation : key === 'deviation' && leg.value.deviation === null ? props.result.deviation : null
+  return value === null || value === undefined ? undefined : value.toLocaleString(locale.value, { maximumFractionDigits: 1, useGrouping: key !== 'qnh' })
 }
 const helpOf = (key: Field) => {
-  if (key === 'windSpeed' && leg.value.windSpeed) return `= ${formatNumber(leg.value.windSpeed * UNIT_FACTORS.kmhPerKt, locale.value, 1, 'km/h')}`
+  if (key === 'windSpeed' && props.effective.windSpeed) return `= ${formatNumber(props.effective.windSpeed * UNIT_FACTORS.kmhPerKt, locale.value, 1, 'km/h')}`
   if (key === 'tas' && leg.value.tas) return `= ${formatNumber(leg.value.tas / UNIT_FACTORS.kmhPerKt, locale.value, 1, 'kt')}`
   return undefined
 }
@@ -72,8 +74,8 @@ const helpOf = (key: Field) => {
 const missing = computed(() => {
   if (props.result.groundSpeed === null) {
     const names = [
-      props.result.course === null ? 'course' : null, leg.value.windSpeed === null ? 'windSpeed' : null,
-      leg.value.windFrom === null && leg.value.windSpeed !== 0 ? 'windFrom' : null, !leg.value.tas ? 'tas' : null
+      props.result.course === null ? 'course' : null, props.effective.windSpeed === null ? 'windSpeed' : null,
+      props.effective.windFrom === null && props.effective.windSpeed !== 0 ? 'windFrom' : null, !leg.value.tas ? 'tas' : null
     ].filter(key => key !== null)
     return t('flightPrep.sheet.missing', { fields: names.map(key => t(`flightPrep.sheet.${key}`)).join(', ') })
   }

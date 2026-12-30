@@ -1,4 +1,4 @@
-import type { Leg, PrepAircraft, RouteAircraft, RouteContent, RouteDetail, RoutePoint } from '~/types/flight-preparation'
+import type { Leg, LegForecast, ModelChoice, PrepAircraft, RouteAircraft, RouteContent, RouteDetail, RoutePoint } from '~/types/flight-preparation'
 
 /** The route being planned. id null: not stored yet, or a copy of somebody else's. */
 export type RoutePlan = { id: string | null, version: number | null, name: string, shared: boolean, content: RouteContent }
@@ -13,14 +13,24 @@ const emptyPlan = (): RoutePlan => ({ id: null, version: null, name: '', shared:
 /** What belongs to one leg only; the rest is usually the same on all of them. */
 const OWN_OF_A_LEG = { course: null, distance: null, variation: null, deviation: null, notes: null } as const
 
+/** When it is flown (null = not chosen, then no forecast is asked for), with which model, and what the forecast says about each leg. */
+type RouteForecast = { departure: string | null, model: ModelChoice, legs: (LegForecast | null)[] }
+const noForecast = (): RouteForecast => ({ departure: null, model: 'AUTO', legs: [] })
+/** A departure further back is one of a former flight. */
+const PAST_MS = 60 * 60 * 1000
+
+type Draft = { plan: RoutePlan, saved: string, forecast: RouteForecast }
+
 const fingerprint = ({ name, shared, content }: RoutePlan) => JSON.stringify([name, shared, content])
 
 /** The draft on this device; the one of somebody else who used it before is not shown. */
-const storedDraft = (username: string | undefined): { plan: RoutePlan, saved: string } | null => {
+const storedDraft = (username: string | undefined): Draft | null => {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')
     const content = draft?.plan?.content
-    return draft?.username === username && Array.isArray(content?.points) && Array.isArray(content?.legs) && content.legs.length === Math.max(0, content.points.length - 1) ? draft : null
+    if (draft?.username !== username || !Array.isArray(content?.points) || !Array.isArray(content?.legs) || content.legs.length !== Math.max(0, content.points.length - 1)) return null
+    const forecast = Array.isArray(draft.forecast?.legs) && Date.parse(draft.forecast.departure) > Date.now() - PAST_MS ? draft.forecast : noForecast()
+    return { plan: draft.plan, saved: draft.saved, forecast }
   } catch {
     return null
   }
@@ -34,10 +44,10 @@ export function useRoutePlan() {
   const { user } = storeToRefs(useUserStore())
   const username = user.value?.username
   // another member may sign in without loading the application anew
-  const draft = useState<{ username?: string, plan: RoutePlan, saved: string }>('flightPreparationRoute')
+  const draft = useState<Draft & { username?: string }>('flightPreparationRoute')
   if (!draft.value || draft.value.username !== username) {
     const plan = emptyPlan()
-    draft.value = { username, ...(storedDraft(username) ?? { plan, saved: fingerprint(plan) }) }
+    draft.value = { username, ...(storedDraft(username) ?? { plan, saved: fingerprint(plan), forecast: noForecast() }) }
   }
   watch(draft, value => localStorage.setItem(DRAFT_KEY, JSON.stringify(value)), { deep: true })
 
@@ -55,7 +65,39 @@ export function useRoutePlan() {
     const measure = measureLeg(from, to)
     return measure && { ...measure, variation: isMagneticModelValid(year) ? magneticVariation(middleOf(from, to), year) : null }
   }))
-  const results = computed(() => content.value.legs.map((leg, index) => calculateLeg(leg, measured.value[index]!, content.value.aircraft)))
+
+  const forecast = computed(() => draft.value.forecast)
+  /** About when the middle of each leg is flown: without the wind, which is only asked for with it. null without a departure. */
+  const legTimes = computed<(string | null)[]>(() => {
+    if (!forecast.value.departure) return content.value.legs.map(() => null)
+    let time = Date.parse(forecast.value.departure)
+    return content.value.legs.map((leg, index) => {
+      const distance = leg.distance ?? measured.value[index]?.distance ?? 0
+      const duration = leg.tas ? distance / leg.tas * 3_600_000 : 0
+      const middle = new Date(time + duration / 2).toISOString()
+      time += duration
+      return middle
+    })
+  })
+  const forecastKeys = computed(() => content.value.legs.map((leg, index) => {
+    const [from, to] = [content.value.points[index]!, content.value.points[index + 1]!]
+    return JSON.stringify([from.lon, from.lat, to.lon, to.lat, leg.altitude, legTimes.value[index], forecast.value.model])
+  }))
+  /** What the forecast says about each leg as it is now; null: nothing asked for or not answered yet. */
+  const forecasts = computed(() => forecastKeys.value.map((key, index) => {
+    const found = forecast.value.legs[index]
+    return forecast.value.departure && found?.key === key ? found : null
+  }))
+  /**
+   * What is calculated with: the forecast fills what is not entered. Direction and speed belong together, so entering one
+   * of them replaces both.
+   */
+  const effective = computed<Leg[]>(() => content.value.legs.map((leg, index) => {
+    const found = forecasts.value[index]
+    const wind = leg.windFrom === null && leg.windSpeed === null ? found?.wind : null
+    return { ...leg, ...(wind ? { windFrom: wind.from, windSpeed: wind.speed } : {}), qnh: leg.qnh ?? found?.qnh?.value ?? null }
+  }))
+  const results = computed(() => effective.value.map((leg, index) => calculateLeg(leg, measured.value[index]!, content.value.aircraft)))
   const total = computed(() => ({ distance: totalOf(results.value.map(leg => leg.distance)), duration: totalOf(results.value.map(leg => leg.duration)) }))
 
   const nextLeg = (): Leg => {
@@ -136,13 +178,17 @@ export function useRoutePlan() {
     draft.value.plan = next
     draft.value.saved = fingerprint(next)
   }
-  const clear = () => replace(emptyPlan())
+  const clear = () => {
+    replace(emptyPlan())
+    draft.value.forecast = noForecast()
+  }
   /** What was stored; a route of somebody else becomes a copy of the own. */
   const open = ({ route, version, content: stored }: RouteDetail) =>
     replace({ id: route.mine ? route.id : null, version: route.mine ? version : null, name: route.name, shared: route.mine && route.shared, content: structuredClone(toRaw(stored)) })
 
   return {
     plan, content, changed, blank, measured, results, total,
+    forecast, legTimes, forecastKeys, forecasts, effective,
     addPoint, startForm, placePoint, placeNext, removePoint, swapPoints, reverse, setPoints, applyToAll, chooseAircraft, clear, open
   }
 }

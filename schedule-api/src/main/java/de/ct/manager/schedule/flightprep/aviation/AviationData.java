@@ -1,6 +1,9 @@
 package de.ct.manager.schedule.flightprep.aviation;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 /** What is loaded from openAIP, ready to be stored. */
 public record AviationData(List<Airspace> airspaces, List<Airfield> airfields, List<ReportingPoint> reportingPoints) {
@@ -13,11 +16,23 @@ public record AviationData(List<Airspace> airspaces, List<Airfield> airfields, L
          */
         public static final Box AREA = new Box(-3.95, 43.15, 20.35, 58.1);
 
+        private static final Pattern NUMBER = Pattern.compile("-?\\d{1,3}(\\.\\d{1,20})?");
+
+        /** "west,south,east,north" in degrees, empty when it is something else. */
+        public static Optional<Box> of(String text) {
+            String[] parts = text.split(",", -1);
+            if (parts.length != 4 || !Arrays.stream(parts).allMatch(part -> NUMBER.matcher(part).matches())) {
+                return Optional.empty();
+            }
+            Box box = new Box(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
+            return box.west <= box.east && box.south <= box.north ? Optional.of(box) : Optional.empty();
+        }
+
         boolean overlaps(Box other) {
             return west <= other.east && other.west <= east && south <= other.north && other.south <= north;
         }
 
-        boolean contains(double lon, double lat) {
+        public boolean contains(double lon, double lat) {
             return lon >= west && lon <= east && lat >= south && lat <= north;
         }
     }

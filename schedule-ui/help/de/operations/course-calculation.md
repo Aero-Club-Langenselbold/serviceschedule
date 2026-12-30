@@ -2,7 +2,7 @@
 title: Kursberechnung
 summary: Winddreieck, Kompasskurs und Flugzeit berechnen und das Formblatt drucken.
 section: operations
-order: 10
+order: 11
 audience: member
 modules: FLIGHT_PREPARATION
 ---
@@ -18,7 +18,9 @@ Die Kursberechnung rechnet für jeden Schenkel aus, welchen Kurs du am Kompass s
 
 {{t:flightPrep.sheet.applyToAll}} kopiert Höhe, Wind, Geschwindigkeiten und QNH auf die anderen Schenkel.
 
-> Den Wind trägst du von Hand ein. Nimm ihn aus der Wetterberatung für deine Flughöhe.
+Wählst du unter {{t:flightPrep.routeWeather.title}} einen Abflug, füllt die [Vorhersage](help:operations/flight-weather#route) den Wind aus. Unter den Feldern steht, aus welchem Modell und Modelllauf er kommt. Sonst trägst du ihn von Hand ein.
+
+> Vergleiche den Wind mit der Wetterberatung für deine Flughöhe.
 
 ## So wird gerechnet {#formula}
 

@@ -16,14 +16,17 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } fr
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AIRSPACE_GROUPS } from '~/types/flight-preparation'
-import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, Place, PlacedAirfield, ReportingPoint, RoutePoint } from '~/types/flight-preparation'
+import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, ModelChoice, Place, PlacedAirfield, ReportingPoint, RoutePoint, WindMap } from '~/types/flight-preparation'
 
 /**
  * The map with airspaces, airfields and reporting points. Only render it once the member agreed to load the maps
  * (useMapConsent): the browser asks their providers directly. What lies on it comes from the own server.
  */
-const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean }>()
-const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint] }>()
+const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean, wind: WindView | null }>()
+const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint], wind: [map: WindMap | null, failed: boolean] }>()
+
+/** The wind to draw: valid time, model and which of the heights of the timeline. */
+type WindView = { at: string, model: ModelChoice, height: number }
 
 type PlacedPoint = RoutePoint & { lon: number, lat: number }
 
@@ -117,6 +120,52 @@ const addLayers = (target: MapLibreMap, style: StyleSpecification) => {
     layout: { 'text-font': font, 'text-size': 12, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true } })
   target.addLayer({ id: 'reporting-point-names', type: 'symbol', source: 'reporting-points', minzoom: 10, paint: halo,
     layout: { 'text-font': font, 'text-size': 11, 'text-field': ['get', 'name'], 'text-anchor': 'top', 'text-offset': [0, 0.7] } })
+}
+
+const DWD = '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) / DWD'
+const addWind = (target: MapLibreMap) => {
+  target.addSource('wind', { type: 'geojson', data: EMPTY, attribution: DWD })
+  target.addLayer({ id: 'wind', type: 'symbol', source: 'wind', layout: {
+    'icon-image': ['get', 'icon'], 'icon-rotate': ['get', 'from'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true
+  } })
+}
+let windMap: WindMap | null = null
+const drawWind = () => {
+  if (!map?.getSource('wind')) return
+  const signs = props.wind && windMap ? windMap.points.flatMap(({ lon, lat, winds }) => {
+    const wind = winds[props.wind!.height]
+    return wind ? [{ lon, lat, from: wind.from, speed: wind.speed, icon: barbName(wind.speed) }] : []
+  }) : []
+  for (const { icon, speed } of signs) {
+    const image = map.hasImage(icon) ? null : drawBarb(speed, color('--color-stone-900'), color('--color-white'))
+    if (image) map.addImage(icon, image, { pixelRatio: 2 })
+  }
+  map.getSource<GeoJSONSource>('wind')?.setData({ type: 'FeatureCollection',
+    features: signs.map(({ lon, lat, from, icon }) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { from, icon } })) })
+}
+let windTimer: ReturnType<typeof setTimeout> | undefined
+let windRequest = 0
+/** After a moment: the slider passes many hours on its way. */
+const loadWind = () => {
+  clearTimeout(windTimer)
+  const number = ++windRequest
+  if (!props.wind) {
+    windMap = null
+    return drawWind()
+  }
+  windTimer = setTimeout(async () => {
+    if (!map || !props.wind) return
+    const { at, model } = props.wind
+    const bounds = map.getBounds()
+    const bbox = [Math.max(bounds.getWest(), -180), Math.max(bounds.getSouth(), -90), Math.min(bounds.getEast(), 180), Math.min(bounds.getNorth(), 90)]
+    if (bbox[0]! > bbox[2]!) return
+    const { data, error } = await useAPI<WindMap>('/flight-preparation/forecast/wind', { method: 'GET', query: { bbox: bbox.map(value => value.toFixed(4)).join(','), at, model } })
+    if (gone || number !== windRequest) return
+    // never the wind of another hour beside the new time
+    windMap = data.value ?? null
+    drawWind()
+    emit('wind', windMap, !!error.value || !windMap)
+  }, 250)
 }
 
 /** The route lies above everything else; its places are elements of the page, so they can be dragged. */
@@ -243,7 +292,9 @@ const selectAt = (target: MapLibreMap, { x, y }: { x: number, y: number }) => {
   const of = <T>(layer: LayerName, items: Map<string, T>, reach: number) => ids(layer, reach).map(id => items.get(id)).filter(item => item !== undefined)
   // fingers are less exact than a mouse
   const reach = window.matchMedia('(pointer: coarse)').matches ? 16 : 6
+  const { lng, lat } = target.unproject([x, y]).wrap()
   emit('select', {
+    lon: Number(lng.toFixed(4)), lat: Number(lat.toFixed(4)),
     airspaces: of('airspaces', known.airspaces, 0).sort((a, b) => compareLimits(a.lower, b.lower) || compareLimits(a.upper, b.upper)),
     airfields: of('airfields', known.airfields, reach),
     reportingPoints: of('reporting-points', known['reporting-points'], reach)
@@ -272,15 +323,19 @@ onMounted(async () => {
   target.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
   target.on('load', () => {
     addLayers(target, style)
+    addWind(target)
     addRoute(target)
     createMarker = element => new Point({ element })
     drawRoute()
     refresh()
+    loadWind()
   })
   target.on('moveend', () => {
     const { lng, lat } = target.getCenter()
     storePosition({ center: [lng, lat], zoom: target.getZoom() })
-    if (target.getSource('airspaces')) refresh()
+    if (!target.getSource('airspaces')) return
+    refresh()
+    if (props.wind) loadWind()
   })
   target.on('click', event => { if (target.getLayer('airspaces')) (props.planning ? addAt : selectAt)(target, event.point) })
 })
@@ -289,11 +344,18 @@ watch(() => [props.layers.groups.join(), props.layers.below], () => refresh(['ai
 watch(() => [props.layers.airfields, props.layers.reportingPoints], () => refresh())
 watch(() => props.layers.relief, relief => { if (map?.getLayer('relief')) map.setLayoutProperty('relief', 'visibility', relief ? 'visible' : 'none') })
 watch(() => [props.planning, props.route], drawRoute, { deep: true })
+watch(() => [props.wind?.at, props.wind?.model], () => {
+  windMap = null
+  drawWind()
+  loadWind()
+})
+watch(() => props.wind?.height, drawWind)
 // the names on the map hold no texts of the application, only the labels of the buttons do; they follow with the next visit
 watch(locale, () => container.value?.querySelector('canvas')?.setAttribute('aria-label', t('flightPrep.map.label')))
 
 onBeforeUnmount(() => {
   gone = true
+  clearTimeout(windTimer)
   map?.remove()
 })
 

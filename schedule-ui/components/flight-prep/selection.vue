@@ -5,6 +5,7 @@
       <UButton color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="$t('common.close')" data-close-selection @click="emit('close')" />
     </header>
     <div class="space-y-4 overflow-y-auto p-4 text-sm">
+      <UButton v-if="weather" size="sm" color="neutral" variant="outline" icon="i-lucide-cloud-sun" :label="$t('flightPrep.weather.show')" data-show-weather @click="showWeather" />
       <article v-for="airfield in selection.airfields" :key="airfield.id" class="space-y-1" :data-airfield="airfield.id">
         <h3 class="font-medium text-highlighted">{{ airfield.name }}<template v-if="airfield.icao"> ({{ airfield.icao }})</template></h3>
         <p class="text-muted">{{ $t(`flightPrep.airfieldTypes.${airfield.type}`) }}</p>
@@ -49,11 +50,18 @@
 </template>
 
 <script lang="ts" setup>
-import type { MapSelection, PlacedAirfield } from '~/types/flight-preparation'
+import type { MapSelection, PlacedAirfield, WeatherPlace } from '~/types/flight-preparation'
 
-/** What lies where the map was touched: airfields, reporting points and every shown airspace from the lowest one up. */
-const props = defineProps<{ selection: MapSelection }>()
-const emit = defineEmits<{ close: [], airfield: [airfield: PlacedAirfield] }>()
+/** What lies where the map was touched: airfields, reporting points and every shown airspace from the lowest one up. `weather`: whether there is a forecast. */
+const props = defineProps<{ selection: MapSelection, weather?: boolean }>()
+const emit = defineEmits<{ close: [], airfield: [airfield: PlacedAirfield], weather: [place: WeatherPlace] }>()
+
+/** Of the airfield that was touched, else of the place itself. */
+const showWeather = () => {
+  const [airfield] = props.selection.airfields
+  const { lon, lat } = airfield ?? props.selection
+  emit('weather', { lon, lat, name: airfield?.name ?? null })
+}
 
 const { t } = useI18n()
 const locale = computed(() => t('app.dateLocale'))

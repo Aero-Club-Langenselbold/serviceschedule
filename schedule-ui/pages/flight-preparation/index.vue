@@ -32,17 +32,19 @@
           <UButton v-if="content.points.some(hasPosition)" size="lg" color="neutral" variant="outline" icon="i-lucide-maximize" :label="$t('flightPrep.route.show')" data-show-route @click="map?.showRoute()" />
         </div>
         <p v-if="planning" class="text-sm text-muted" role="status" data-planning-hint>{{ $t('flightPrep.route.planHint') }}</p>
+        <FlightPrepForecastBar v-if="available" :wind="wind" :wind-failed="windFailed" />
         <div class="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
           <FlightPrepLayers v-model="layers" :class="{ 'max-lg:hidden': !layersOpen }" :aviation="info.aviation.enabled" :relief="!!info.terrain" />
           <!-- leaves room beside the map to scroll the page with a finger -->
-          <FlightPrepMap ref="map" :info="info" :layers="layers" :route="content.points" :planning="planning" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value" @add="placeNext" @move="placePoint">
+          <FlightPrepMap ref="map" :info="info" :layers="layers" :route="content.points" :planning="planning" :wind="windView" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value" @add="placeNext" @move="placePoint" @wind="showWind">
             <FlightPrepSelection
-              v-if="selection" :selection="selection" class="absolute inset-x-2 bottom-2 z-10 max-h-[60%] sm:inset-x-auto sm:right-14 sm:top-2 sm:bottom-auto sm:max-h-[calc(100%-3.5rem)] sm:w-80"
-              @close="selection = null" @airfield="addAirfield"
+              v-if="selection" :selection="selection" :weather="available" class="absolute inset-x-2 bottom-2 z-10 max-h-[60%] sm:inset-x-auto sm:right-14 sm:top-2 sm:bottom-auto sm:max-h-[calc(100%-3.5rem)] sm:w-80"
+              @close="selection = null" @airfield="addAirfield" @weather="showWeather"
             />
           </FlightPrepMap>
         </div>
       </template>
+      <FlightPrepWeatherPanel v-if="weatherPlace" ref="weather" :place="weatherPlace" class="scroll-mt-20" @close="weatherPlace = null" />
       <FlightPrepRoutePanel v-if="given || !blank" :aviation="info.aviation.enabled && !!info.aviation.loadedAt" />
       <p v-if="info.aviation.enabled && info.aviation.loadedAt" class="text-sm text-muted" data-aviation-loaded>
         {{ $t('flightPrep.loadedAt', { time: formatTimes(info.aviation.loadedAt, $t('app.dateLocale')) }) }}
@@ -53,7 +55,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { MapInfo, MapSelection, Place, PlacedAirfield } from '~/types/flight-preparation'
+import type { MapInfo, MapSelection, Place, PlacedAirfield, WeatherPlace, WindMap } from '~/types/flight-preparation'
 
 /** The map of the flight preparation. The maps come from their providers directly, so they are only loaded after agreeing. */
 const { t } = useI18n()
@@ -80,6 +82,32 @@ const togglePlanning = () => {
   planning.value = !planning.value
   selection.value = null
 }
+
+const { timeline, step, view, available, load: loadForecast } = useForecast()
+const windView = computed(() => view.value.wind && step.value ? { at: step.value.at, model: view.value.model, height: Math.max(0, timeline.value!.heights.indexOf(view.value.height)) } : null)
+const wind = ref<WindMap | null>(null)
+const windFailed = ref(false)
+const showWind = (map: WindMap | null, failed: boolean) => {
+  wind.value = map
+  windFailed.value = failed
+}
+const weatherPlace = ref<WeatherPlace | null>(null)
+const weather = useTemplateRef<{ $el: HTMLElement }>('weather')
+const showWeather = async (place: WeatherPlace) => {
+  weatherPlace.value = place
+  selection.value = null
+  await nextTick()
+  weather.value?.$el.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+}
+watch(() => view.value.model, loadForecast)
+// new runs come every three hours, and hours go by
+const RELOAD_MS = 10 * 60 * 1000
+let reload: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  loadForecast()
+  reload = setInterval(loadForecast, RELOAD_MS)
+})
+onBeforeUnmount(() => clearInterval(reload))
 
 const dataWarning = computed(() => {
   const aviation = info.value?.aviation

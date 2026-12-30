@@ -18,7 +18,7 @@ Baut das Modul mit einem Java-Backend und einer Vue-Oberfläche, ausschließlich
 
 **Größtes technisches Risiko, in Phase 0 ausgeräumt:** Java liest die DWD-Dateien auf dem Dreiecksgitter mit netCDF-Java (siehe [Ergebnis Phase 0](#ergebnis-phase-0)).
 
-**Stand:** Phase 0 bis 2 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1) und [Ergebnis Phase 2](#ergebnis-phase-2)), Phase 3 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
+**Stand:** Phase 0 bis 3 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1), [Ergebnis Phase 2](#ergebnis-phase-2) und [Ergebnis Phase 3](#ergebnis-phase-3)), Phase 4 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
 
 ## Wetterschnittstellen
 
@@ -363,6 +363,18 @@ Umgesetzt am 29.12.2026: Strecken auf der Karte, Kursberechnung nach dem Formbla
 - **Dateien** (CUP, GPX) verarbeitet nur der Browser.
 - **Flugzeuge** haben eine eigene Liste, weil das Modul auch ohne die Wartung funktioniert. Muster und Kennzeichen lassen sich von dort übernehmen. Strecken speichern eine Kopie der Werte.
 - **Ausdruck** über den Druckdialog des Browsers. Eine Linie von 5 cm zeigt, ob der Maßstab stimmt.
+
+## Ergebnis Phase 3
+
+Umgesetzt am 30.12.2026: Zeitleiste und Windfahnen auf der Karte, Wetter an einer Stelle mit Basishöhe, Temperaturprofil und Tagesverlauf, METAR und TAF, Wind je Schenkel aus der Vorhersage und Hilfe. Jede Anzeige nennt Quelle, Modell, Modelllauf und Gültigkeit. Einzelheiten stehen in der `CLAUDE.md` unter „Flight preparation“.
+
+- **Modelle:** ICON-D2 für die ersten 48 Stunden, danach ICON-EU, am letzten Tag dreistündlich. Das Mitglied kann ein Modell fest wählen.
+- **Wind in fester Höhe** rechnet der Server aus den Druckflächen und ihrer Höhe. Unter dem Gelände gibt es keinen Wert.
+- **Streckenwind:** Mittel entlang des Schenkels in der Flughöhe zu der Zeit, zu der er etwa geflogen wird. Eigene Eingaben gehen vor, die Vorhersage wird nicht mit der Strecke gespeichert.
+- **QNH** kommt aus dem nächsten METAR, aber nur für Flüge innerhalb von zwei Stunden.
+- **Abfragen:** Open-Meteo begrenzt je IP-Adresse, deshalb teilen sich alle Vereine Zwischenspeicher und Kontingent. Ist es verbraucht, sagt die Seite das.
+- **Datenschutz:** Open-Meteo erfährt nur gerundete Koordinaten von unserem Server, METAR und TAF werden immer für das ganze Gebiet geladen.
+- **Sichtweite** liefert der DWD seit dem 30.11.2026 nicht mehr, sie fehlt in der Punktprognose.
 
 ## Entscheidungen
 

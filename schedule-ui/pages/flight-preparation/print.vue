@@ -29,6 +29,10 @@
           </tr>
         </tbody>
       </table>
+      <div v-if="forecasts.some(Boolean)" class="space-y-1" data-print-sources>
+        <div v-for="(forecast, index) in forecasts" v-show="forecast" :key="index" class="flex gap-2 text-xs text-muted"><span>{{ index + 1 }}:</span><FlightPrepLegForecast :leg="content.legs[index]!" :forecast="forecast" /></div>
+        <p class="text-xs text-muted">{{ $t('flightPrep.weather.source') }} Open-Meteo (CC BY 4.0){{ $t('flightPrep.weather.changed') }}</p>
+      </div>
       <p v-if="content.legs.length > 1" class="font-semibold" data-print-total>{{ $t('flightPrep.sheet.total', { distance: formatNumber(total.distance, locale, 1, 'km'), duration: total.duration === null ? '–' : formatDuration(total.duration) }) }}</p>
       <div v-for="text in (['weather', 'remarks'] as const)" v-show="content[text]" :key="text">
         <h2 class="font-semibold">{{ $t(`flightPrep.sheet.${text}`) }}</h2>
@@ -37,7 +41,7 @@
 
       <section v-for="index in drawn" :key="index" class="break-inside-avoid space-y-2" :data-print-drawing="index">
         <h2 class="font-semibold">{{ index + 1 }}: {{ pointLabel(content.points[index], index) }} – {{ pointLabel(content.points[index + 1], index + 1) }}</h2>
-        <FlightPrepWindTriangle exact :result="results[index]!" :tas="content.legs[index]!.tas!" :wind-from="content.legs[index]!.windFrom ?? 0" :wind-speed="content.legs[index]!.windSpeed! * UNIT_FACTORS.kmhPerKt" />
+        <FlightPrepWindTriangle exact :result="results[index]!" :tas="content.legs[index]!.tas!" :wind-from="effective[index]!.windFrom ?? 0" :wind-speed="effective[index]!.windSpeed! * UNIT_FACTORS.kmhPerKt" />
       </section>
       <!-- tells at once whether the browser printed in the true size -->
       <div v-if="drawn.length" class="space-y-1" data-ruler>
@@ -59,7 +63,7 @@ definePageMeta({
   middleware: ['authenticated']
 })
 
-const { plan, content, results, total } = useRoutePlan()
+const { plan, content, results, effective, forecasts, total } = useRoutePlan()
 useHead({ title: () => plan.value.name || t('flightPrep.sheet.title') })
 const printedAt = new Date().toISOString()
 const print = () => window.print()
@@ -84,7 +88,7 @@ const head = computed(() => {
 })
 
 const cell = (row: Row, index: number): string => {
-  const [leg, result] = [content.value.legs[index]!, results.value[index]!]
+  const [leg, result] = [effective.value[index]!, results.value[index]!]
   const speeds = (kmh: number | null) => kmh === null ? '–' : `${formatNumber(kmh, locale.value)} km/h / ${formatNumber(kmh / UNIT_FACTORS.kmhPerKt, locale.value)} kt`
   switch (row) {
     case 'altitude': return formatNumber(leg.altitude, locale.value, 0, 'm')

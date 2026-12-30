@@ -41,7 +41,7 @@ const SAME_IN_BOTH = new Set([
   'users.roleNames.ROLE_ADMIN', 'statistics.person', 'statistics.period.showing', 'statistics.inventory.status',
   'statistics.alarm.zone', 'statistics.alarm.zoneName', 'statistics.schedule.plan',
   // the product name
-  'settings.vf.title', 'settings.whatsapp.title', 'settings.sections.whatsapp', 'flightPrep.route.name', 'flightPrep.sheet.wind', 'flightPrep.sheet.qnh', 'flightPrep.drawing.wind', 'flightPrep.drawing.scale', 'flightPrep.settings.kinds.OPENAIP.name', 'flightPrep.settings.kinds.OPEN_METEO.name', 'flightPrep.settings.kinds.AVIATION_WEATHER.name'
+  'settings.vf.title', 'settings.whatsapp.title', 'settings.sections.whatsapp', 'flightPrep.route.name', 'flightPrep.sheet.wind', 'flightPrep.sheet.qnh', 'flightPrep.drawing.wind', 'flightPrep.drawing.scale', 'flightPrep.weather.wind', 'flightPrep.weather.distance', 'flightPrep.weather.aboveGround', 'flightPrep.settings.kinds.OPENAIP.name', 'flightPrep.settings.kinds.OPEN_METEO.name', 'flightPrep.settings.kinds.AVIATION_WEATHER.name'
 ])
 
 describe('translations', () => {

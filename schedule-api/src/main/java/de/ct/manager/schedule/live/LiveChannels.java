@@ -16,8 +16,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.orm.jpa.EntityManagerFactoryUtils;
-import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -26,7 +24,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import de.ct.manager.schedule.security.AuthTokenFilter;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.tenant.TenantContext;
-import jakarta.persistence.EntityManagerFactory;
+import de.ct.manager.schedule.util.RequestDatabaseConnection;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -53,15 +51,15 @@ public class LiveChannels {
 
     private final Map<Topic, Set<BlockingQueue<Signal>>> channels = new ConcurrentHashMap<>();
     private final JwtUtils jwtUtils;
-    private final EntityManagerFactory entityManagerFactory;
+    private final RequestDatabaseConnection databaseConnection;
     private final Duration heartbeat;
     private final Duration duration;
     private volatile boolean stopped;
 
-    public LiveChannels(JwtUtils jwtUtils, EntityManagerFactory entityManagerFactory,
+    public LiveChannels(JwtUtils jwtUtils, RequestDatabaseConnection databaseConnection,
             @Value("${app.liveHeartbeatMs:15000}") long heartbeatMs, @Value("${app.liveDurationMs:300000}") long durationMs) {
         this.jwtUtils = jwtUtils;
-        this.entityManagerFactory = entityManagerFactory;
+        this.databaseConnection = databaseConnection;
         this.heartbeat = Duration.ofMillis(heartbeatMs);
         this.duration = Duration.ofMillis(durationMs);
     }
@@ -73,7 +71,7 @@ public class LiveChannels {
     public ResponseEntity<SseEmitter> open(String topicName, HttpServletRequest request) {
         Duration left = Duration.between(Instant.now(), jwtUtils.getExpiration(AuthTokenFilter.parseJwt(request)));
         SseEmitter emitter = new SseEmitter(Math.max(1, (left.compareTo(duration) < 0 ? left : duration).toMillis()));
-        releaseDatabaseConnection();
+        databaseConnection.release();
         Topic topic = new Topic(TenantContext.current(), topicName);
         BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
         signals.add(new Signal(CONNECTED, ""));
@@ -131,16 +129,6 @@ public class LiveChannels {
     void stop() {
         stopped = true;
         channels.values().forEach(open -> open.forEach(signals -> signals.add(END)));
-    }
-
-    /**
-     * The Hibernate session of a request keeps its connection until the answer is complete, which is minutes here: a few
-     * channels would take the whole pool. Closed and not only left alone, so a check of the access may read with it.
-     */
-    private void releaseDatabaseConnection() {
-        if (TransactionSynchronizationManager.getResource(entityManagerFactory) instanceof EntityManagerHolder holder) {
-            EntityManagerFactoryUtils.closeEntityManager(holder.getEntityManager());
-        }
     }
 
     private void write(SseEmitter emitter, BlockingQueue<Signal> signals) {

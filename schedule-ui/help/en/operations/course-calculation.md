@@ -2,7 +2,7 @@
 title: Course calculation
 summary: Calculate wind triangle, compass heading and flight time and print the form.
 section: operations
-order: 10
+order: 11
 audience: member
 modules: FLIGHT_PREPARATION
 ---
@@ -18,7 +18,9 @@ The course calculation works out for every leg what to steer on the compass and 
 
 {{t:flightPrep.sheet.applyToAll}} copies altitude, wind, speeds and QNH to the other legs.
 
-> You enter the wind by hand. Take it from the weather briefing for your altitude.
+If you choose a departure under {{t:flightPrep.routeWeather.title}}, the [forecast](help:operations/flight-weather#route) fills in the wind. The model and model run it comes from are shown below the fields. Otherwise you enter it by hand.
+
+> Compare the wind with the weather briefing for your altitude.
 
 ## How it is calculated {#formula}
 

@@ -960,6 +960,14 @@ mockNuxtImport('useAPI', () => {
                 if (id && !route && kind === 'routes') return { data: { value: null }, error: { value: { statusCode: 404 } } }
                 return { data: { value: JSON.parse(JSON.stringify(answer ?? null)) }, error: {} }
             }
+            // weather: { timeline, wind, point, route, airports }, a function gets the request
+            const weather = ({ '/flight-preparation/forecast': 'timeline', '/flight-preparation/forecast/wind': 'wind', '/flight-preparation/forecast/point': 'point', '/flight-preparation/forecast/route': 'route', '/flight-preparation/airport-weather': 'airports' } as Record<string, string>)[url]
+            if (weather) {
+                if (state.weatherStatus) return { data: { value: null }, error: { value: { statusCode: state.weatherStatus } } }
+                const off = { problem: 'OFF', runs: [], steps: [], heights: [0], points: [], hours: [], legs: [], airports: [], loadedAt: null }
+                const answer = state.weather?.[weather] ?? off
+                return { data: { value: structuredClone(typeof answer === 'function' ? answer(options.query ?? options.body) : answer) }, error: {} }
+            }
             const value = url === '/flight-preparation/map'
                 ? state.map ?? { baseMap: 'https://maps.example.org/style', terrain: 'https://relief.example.org/tiles.json', aipLink: 'https://ais.example.org/', aviation: { enabled: true, loadedAt: '2026-12-01T03:20:00Z', outdated: false } }
                 : url === '/flight-preparation/search' ? state.places ?? []

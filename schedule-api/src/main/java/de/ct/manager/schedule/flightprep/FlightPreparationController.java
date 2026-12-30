@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -118,20 +117,8 @@ public class FlightPreparationController {
         return settings.get(InterfaceKind.OPENAIP).isEnabled() ? features.apply(section) : new FeatureCollection<>("FeatureCollection", List.of(), false);
     }
 
-    private static final Pattern NUMBER = Pattern.compile("-?\\d{1,3}(\\.\\d{1,20})?");
-
     private static Box section(String bbox) {
-        if (bbox == null) {
-            return Box.AREA;
-        }
-        String[] parts = bbox.split(",", -1);
-        if (parts.length == 4 && List.of(parts).stream().allMatch(part -> NUMBER.matcher(part).matches())) {
-            Box box = new Box(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
-            if (box.west() <= box.east() && box.south() <= box.north()) {
-                return box;
-            }
-        }
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "bbox: west,south,east,north");
+        return bbox == null ? Box.AREA : Box.of(bbox).orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "bbox: west,south,east,north"));
     }
 
     // --- settings
