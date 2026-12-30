@@ -2,7 +2,7 @@
 title: Kursberechnung
 summary: Winddreieck, Kompasskurs und Flugzeit berechnen und das Formblatt drucken.
 section: operations
-order: 11
+order: 12
 audience: member
 modules: FLIGHT_PREPARATION
 ---

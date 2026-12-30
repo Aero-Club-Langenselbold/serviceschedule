@@ -27,6 +27,7 @@ Tippe auf die Karte und dann auf {{t:flightPrep.weather.show}}. Unter der Karte 
 - **{{t:flightPrep.weather.cloudBase}}:** Temperatur minus Taupunkt, mal 125 m, über Grund. Bei 16 °C und 8 °C sind das 1000 m. Die Regel gilt nur, wenn Quellwolken entstehen.
 - **{{t:flightPrep.weather.profile}}:** Temperatur und Taupunkt mit dem Wind in jeder Höhe. Wo sich die Linien nähern, ist die Luft feucht.
 - **{{t:flightPrep.weather.airports}}:** Meldungen im Umkreis von 120 km im Wortlaut. METAR älter als 90 Minuten sind als veraltet markiert.
+- **{{t:flightPrep.thermals.title}}:** siehe [Thermikkarten](help:operations/flight-thermals#place).
 
 ## Wind für deine Strecke {#route}
 

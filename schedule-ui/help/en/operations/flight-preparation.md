@@ -43,7 +43,7 @@ The {{t:flightPrep.layers.below}} hides airspaces that only begin above the chos
 
 ## Weather {#weather}
 
-Above the map you choose the hour of the forecast and show wind barbs. When you tap a place, {{t:flightPrep.weather.show}} shows temperature, cloud base, METAR and TAF. More under [Weather for the flight](help:operations/flight-weather).
+Above the map you choose the hour of the forecast and show wind barbs. When you tap a place, {{t:flightPrep.weather.show}} shows temperature, cloud base, METAR and TAF. More under [Weather for the flight](help:operations/flight-weather). The [thermal maps](help:operations/flight-thermals) show climb rate, working height and cloud base.
 
 ## Searching {#search}
 

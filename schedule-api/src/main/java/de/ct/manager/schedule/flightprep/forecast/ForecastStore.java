@@ -11,9 +11,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import de.ct.manager.schedule.flightprep.aviation.AviationData.Box;
@@ -128,6 +130,13 @@ public class ForecastStore {
                 }
             }
             return result;
+        }
+
+        /** What is too old to be shown anyway. */
+        void forgetOld(Instant before) {
+            synchronized (stored) {
+                stored.values().removeIf(entry -> !entry.loadedAt().isAfter(before));
+            }
         }
 
         private List<Position> missing(Connection connection, WeatherModel model, List<Position> places, Instant from, Instant run) {
@@ -252,6 +261,12 @@ public class ForecastStore {
         }
         runs.put(key, new KnownRun(run, now));
         return run;
+    }
+
+    @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.HOURS)
+    void forgetOld() {
+        Instant before = Instant.now().minus(USABLE);
+        List.of(map, route, places).forEach(kind -> kind.forgetOld(before));
     }
 
     @PreDestroy

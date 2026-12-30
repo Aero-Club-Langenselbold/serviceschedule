@@ -960,11 +960,11 @@ mockNuxtImport('useAPI', () => {
                 if (id && !route && kind === 'routes') return { data: { value: null }, error: { value: { statusCode: 404 } } }
                 return { data: { value: JSON.parse(JSON.stringify(answer ?? null)) }, error: {} }
             }
-            // weather: { timeline, wind, point, route, airports }, a function gets the request
-            const weather = ({ '/flight-preparation/forecast': 'timeline', '/flight-preparation/forecast/wind': 'wind', '/flight-preparation/forecast/point': 'point', '/flight-preparation/forecast/route': 'route', '/flight-preparation/airport-weather': 'airports' } as Record<string, string>)[url]
+            // weather: { timeline, wind, point, route, airports, thermals, thermalPoint }, a function gets the request
+            const weather = ({ '/flight-preparation/forecast': 'timeline', '/flight-preparation/forecast/wind': 'wind', '/flight-preparation/forecast/point': 'point', '/flight-preparation/forecast/route': 'route', '/flight-preparation/airport-weather': 'airports', '/flight-preparation/thermals': 'thermals', '/flight-preparation/thermals/point': 'thermalPoint' } as Record<string, string>)[url]
             if (weather) {
                 if (state.weatherStatus) return { data: { value: null }, error: { value: { statusCode: state.weatherStatus } } }
-                const off = { problem: 'OFF', runs: [], steps: [], heights: [0], points: [], hours: [], legs: [], airports: [], loadedAt: null }
+                const off = { problem: 'OFF', runs: [], steps: [], heights: [0], points: [], hours: [], legs: [], airports: [], loadedAt: null, layers: [], ownSink: 1, maxZoom: 7 }
                 const answer = state.weather?.[weather] ?? off
                 return { data: { value: structuredClone(typeof answer === 'function' ? answer(options.query ?? options.body) : answer) }, error: {} }
             }

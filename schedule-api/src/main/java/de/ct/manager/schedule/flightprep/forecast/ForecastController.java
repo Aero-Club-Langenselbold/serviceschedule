@@ -72,7 +72,7 @@ public class ForecastController {
         return airportWeather.near(lon, lat);
     }
 
-    private static void requirePlace(double lon, double lat) {
+    static void requirePlace(double lon, double lat) {
         // NaN is refused as well
         if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 85)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "lon, lat: degrees");

@@ -16,17 +16,20 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } fr
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AIRSPACE_GROUPS } from '~/types/flight-preparation'
-import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, ModelChoice, Place, PlacedAirfield, ReportingPoint, RoutePoint, WindMap } from '~/types/flight-preparation'
+import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, ModelChoice, Place, PlacedAirfield, ReportingPoint, RoutePoint, ThermalLayer, WeatherModel, WindMap } from '~/types/flight-preparation'
 
 /**
  * The map with airspaces, airfields and reporting points. Only render it once the member agreed to load the maps
  * (useMapConsent): the browser asks their providers directly. What lies on it comes from the own server.
  */
-const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean, wind: WindView | null }>()
-const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint], wind: [map: WindMap | null, failed: boolean] }>()
+const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean, wind: WindView | null, thermal?: ThermalView | null }>()
+const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint], wind: [map: WindMap | null, failed: boolean], thermal: [shown: boolean] }>()
 
 /** The wind to draw: valid time, model and which of the heights of the timeline. */
 type WindView = { at: string, model: ModelChoice, height: number }
+
+/** The thermal map to draw: the hour with its model and run, as the timeline names them. */
+type ThermalView = { layer: ThermalLayer, at: string, model: WeatherModel, run: string, maxZoom: number }
 
 type PlacedPoint = RoutePoint & { lon: number, lat: number }
 
@@ -167,6 +170,31 @@ const loadWind = () => {
     emit('wind', windMap, !!error.value || !windMap)
   }, 250)
 }
+
+// the thermal maps are pictures of the own server, which wants to know who asks
+const tileAddress = new URL('flight-preparation/thermals/tile', new URL(useRuntimeConfig().public.API_URL as string, window.location.href)).href
+const { session } = storeToRefs(useUserStore())
+/** The area of the maps, nothing is asked for outside of it. */
+const THERMAL_BOUNDS: Box = [-3.95, 43.17, 20.35, 58.1]
+let thermalTimer: ReturnType<typeof setTimeout> | undefined
+let thermalBroken = false
+/** After a moment, as for the wind; meanwhile there is no map, never the one of another hour. */
+const showThermal = () => {
+  clearTimeout(thermalTimer)
+  if (map?.getLayer('thermals')) map.removeLayer('thermals')
+  if (map?.getSource('thermals')) map.removeSource('thermals')
+  if (!props.thermal) return
+  thermalTimer = setTimeout(() => {
+    if (!map?.getSource('airspaces') || !props.thermal) return
+    const { layer, at, model, run, maxZoom } = props.thermal
+    thermalBroken = false
+    map.addSource('thermals', { type: 'raster', tiles: [`${tileAddress}?${new URLSearchParams({ layer, model, run, at })}&z={z}&x={x}&y={y}`], tileSize: 512, maxzoom: maxZoom, bounds: THERMAL_BOUNDS,
+      attribution: '<a href="https://www.dwd.de/" target="_blank" rel="noopener">DWD</a> (CC BY 4.0)' })
+    map.addLayer({ id: 'thermals', type: 'raster', source: 'thermals', paint: { 'raster-opacity': 0.65, 'raster-fade-duration': 0 } }, belowNames ?? 'airspaces')
+  }, 250)
+}
+/** The names of the base map stay above the colours. */
+let belowNames: string | undefined
 
 /** The route lies above everything else; its places are elements of the page, so they can be dragged. */
 const addRoute = (target: MapLibreMap) => {
@@ -309,6 +337,7 @@ onMounted(async () => {
     map = new Library({
       container: container.value, style, ...storedPosition(), minZoom: 4, maxZoom: 16, dragRotate: false, pitchWithRotate: false, touchPitch: false,
       attributionControl: { compact: false },
+      transformRequest: url => url.startsWith(tileAddress) ? { url, headers: { Authorization: `Bearer ${session.value?.token}` } } : undefined,
       locale: { 'NavigationControl.ZoomIn': t('flightPrep.map.zoomInButton'), 'NavigationControl.ZoomOut': t('flightPrep.map.zoomOutButton'), 'Map.Title': t('flightPrep.map.label') }
     })
   } catch {
@@ -322,6 +351,7 @@ onMounted(async () => {
   target.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   target.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
   target.on('load', () => {
+    belowNames = style.layers.find(layer => layer.type === 'symbol')?.id
     addLayers(target, style)
     addWind(target)
     addRoute(target)
@@ -329,6 +359,15 @@ onMounted(async () => {
     drawRoute()
     refresh()
     loadWind()
+    showThermal()
+  })
+  target.on('error', (event) => {
+    if ((event as { sourceId?: string }).sourceId !== 'thermals') return
+    thermalBroken = true
+    emit('thermal', false)
+  })
+  target.on('sourcedata', (event) => {
+    if (event.sourceId === 'thermals' && event.isSourceLoaded && event.tile && !thermalBroken) emit('thermal', true)
   })
   target.on('moveend', () => {
     const { lng, lat } = target.getCenter()
@@ -350,12 +389,14 @@ watch(() => [props.wind?.at, props.wind?.model], () => {
   loadWind()
 })
 watch(() => props.wind?.height, drawWind)
+watch(() => props.thermal && Object.values(props.thermal).join(), showThermal)
 // the names on the map hold no texts of the application, only the labels of the buttons do; they follow with the next visit
 watch(locale, () => container.value?.querySelector('canvas')?.setAttribute('aria-label', t('flightPrep.map.label')))
 
 onBeforeUnmount(() => {
   gone = true
   clearTimeout(windTimer)
+  clearTimeout(thermalTimer)
   map?.remove()
 })
 

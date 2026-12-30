@@ -32,11 +32,11 @@
           <UButton v-if="content.points.some(hasPosition)" size="lg" color="neutral" variant="outline" icon="i-lucide-maximize" :label="$t('flightPrep.route.show')" data-show-route @click="map?.showRoute()" />
         </div>
         <p v-if="planning" class="text-sm text-muted" role="status" data-planning-hint>{{ $t('flightPrep.route.planHint') }}</p>
-        <FlightPrepForecastBar v-if="available" :wind="wind" :wind-failed="windFailed" />
+        <FlightPrepForecastBar v-if="available" :wind="wind" :wind-failed="windFailed" :thermal-map-failed="thermalMapFailed" />
         <div class="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
           <FlightPrepLayers v-model="layers" :class="{ 'max-lg:hidden': !layersOpen }" :aviation="info.aviation.enabled" :relief="!!info.terrain" />
           <!-- leaves room beside the map to scroll the page with a finger -->
-          <FlightPrepMap ref="map" :info="info" :layers="layers" :route="content.points" :planning="planning" :wind="windView" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value" @add="placeNext" @move="placePoint" @wind="showWind">
+          <FlightPrepMap ref="map" :info="info" :layers="layers" :route="content.points" :planning="planning" :wind="windView" :thermal="thermalView" class="h-[70dvh] min-h-96 overflow-hidden rounded-xl border border-default" @select="value => selection = value" @add="placeNext" @move="placePoint" @wind="showWind" @thermal="thermalShown">
             <FlightPrepSelection
               v-if="selection" :selection="selection" :weather="available" class="absolute inset-x-2 bottom-2 z-10 max-h-[60%] sm:inset-x-auto sm:right-14 sm:top-2 sm:bottom-auto sm:max-h-[calc(100%-3.5rem)] sm:w-80"
               @close="selection = null" @airfield="addAirfield" @weather="showWeather"
@@ -83,14 +83,30 @@ const togglePlanning = () => {
   selection.value = null
 }
 
-const { timeline, step, view, available, load: loadForecast } = useForecast()
-const windView = computed(() => view.value.wind && step.value ? { at: step.value.at, model: view.value.model, height: Math.max(0, timeline.value!.heights.indexOf(view.value.height)) } : null)
+const { timeline, thermals, thermalStep, step, view, available, windAvailable, load: loadForecast } = useForecast()
+const windView = computed(() => view.value.wind && windAvailable.value && step.value ? { at: step.value.at, model: view.value.model, height: Math.max(0, timeline.value!.heights.indexOf(view.value.height)) } : null)
 const wind = ref<WindMap | null>(null)
 const windFailed = ref(false)
 const showWind = (map: WindMap | null, failed: boolean) => {
   wind.value = map
   windFailed.value = failed
 }
+
+const thermalView = computed(() => view.value.thermal && thermalStep.value
+  ? { layer: view.value.thermal, at: thermalStep.value.at, model: thermalStep.value.model, run: thermalStep.value.run, maxZoom: thermals.value!.maxZoom } : null)
+const thermalMapFailed = ref(false)
+watch(thermalView, () => { thermalMapFailed.value = false })
+const { achievementsEnabled } = useAchievements()
+const reported = useState('thermalForecastReported', () => false)
+/** The first thermal map a member sees earns a trophy; only the browser knows that it was there, so the page reports it. */
+const thermalShown = async (shown: boolean) => {
+  thermalMapFailed.value = !shown
+  if (!shown || reported.value || !achievementsEnabled.value) return
+  reported.value = true
+  const { error } = await useAPI('/achievements/thermal-forecast', { method: 'POST' })
+  if (error.value) reported.value = false
+}
+
 const weatherPlace = ref<WeatherPlace | null>(null)
 const weather = useTemplateRef<{ $el: HTMLElement }>('weather')
 const showWeather = async (place: WeatherPlace) => {

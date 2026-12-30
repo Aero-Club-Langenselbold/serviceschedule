@@ -18,7 +18,7 @@ Baut das Modul mit einem Java-Backend und einer Vue-Oberfläche, ausschließlich
 
 **Größtes technisches Risiko, in Phase 0 ausgeräumt:** Java liest die DWD-Dateien auf dem Dreiecksgitter mit netCDF-Java (siehe [Ergebnis Phase 0](#ergebnis-phase-0)).
 
-**Stand:** Phase 0 bis 3 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1), [Ergebnis Phase 2](#ergebnis-phase-2) und [Ergebnis Phase 3](#ergebnis-phase-3)), Phase 4 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
+**Stand:** Phase 0 bis 4 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1), [Phase 2](#ergebnis-phase-2), [Phase 3](#ergebnis-phase-3) und [Phase 4](#ergebnis-phase-4)), der Vergleich der Steigwerte mit IGC-Flügen steht noch aus. Phase 5 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
 
 ## Wetterschnittstellen
 
@@ -376,6 +376,30 @@ Umgesetzt am 30.12.2026: Zeitleiste und Windfahnen auf der Karte, Wetter an eine
 - **Datenschutz:** Open-Meteo erfährt nur gerundete Koordinaten von unserem Server, METAR und TAF werden immer für das ganze Gebiet geladen.
 - **Sichtweite** liefert der DWD seit dem 30.11.2026 nicht mehr, sie fehlt in der Punktprognose.
 
+## Ergebnis Phase 4
+
+Umgesetzt am 30.12.2026: fünf Thermikkarten (Steigwert, Arbeitshöhe, Wolkenbasis, Bewölkung, Überentwicklung) in der Zeitleiste der Karte, Thermik an einer Stelle mit Tagesverlauf, Hilfe und Trophäe. Einzelheiten stehen in der `CLAUDE.md` unter „Flight preparation“.
+
+**Abnahme:**
+
+- Stichproben für ICON-D2 (Stunde 12), ICON-EU (Stunde 37) und eine gemittelte Stunde (85) stimmen an drei Orten mit den GRIB-Werten überein (`ThermalIngestLiveTest`, `-Pdwd`).
+- **Offen:** der Vergleich mit IGC-Flügen (Frage 11). Bis dahin sind alle Werte als Schätzung gekennzeichnet, über ihre Verlässlichkeit steht nirgends eine Aussage.
+
+**Rechnung:** Steigwert = w\* aus Wärmestrom (`ASHFL_S`, auf Stunden zurückgerechnet) und Höhe der Thermik (`HTOP_DC` minus Gelände), abzüglich 1,0 m/s Eigensinken. Die Wolkenbasis kommt aus dem Modell, sofern sie zur Thermik passt, sonst aus der Faustformel. Quellwolken ohne nutzbare Thermik werden ebenfalls angezeigt. Liegt diese über der Thermik, ist es Blauthermik.
+
+**Selbst gewählte Annahmen**, mit Flugdaten zu prüfen: Eigensinken 1,0 m/s, Schauer ab CAPE 100 J/kg (Hemmung höchstens 50 J/kg) oder ab 0,1 mm Niederschlag je Stunde, Gewitter ab CAPE 500 J/kg, Abschirmung ab mehr als 62,5 % tiefer Bewölkung.
+
+**Bewölkung:** Die Karte zeigt alle Wolken. Die Farbe ist der Steigwert von grau (kein Steigen) bis dunkelbraun (ab 3 m/s), die Deckkraft die Bedeckung (Vorgabe vom 30.12.2026).
+
+**Aufwand:** etwa 3 GB Download am Tag, bis 2,5 GB Platz. Ein ICON-D2-Lauf braucht rund 80 Sekunden. Karten gibt es von 5 bis 19 Uhr UTC, zwei Läufe je Modell bleiben liegen. Vergangene Stunden löscht der Server alle zehn Minuten, auch wenn der DWD ausfällt.
+
+**Abweichungen vom Plan:**
+
+- `MH` wird nicht geladen: Es kommt 15 bis 45 Minuten später und stimmt bei kräftiger Heizung mit `HTOP_DC` überein. `HTOP_SC` und `HTOP_CON` werden nicht gebraucht.
+- `HBAS_CON` (ICON-EU) enthält auch Konvektion in großer Höhe und zählt nur bis 300 m über der Thermik.
+- Die Zuordnung der Gitterzellen bleibt im Arbeitsspeicher statt in einer Datei. Sie ist nach einem Neustart in Sekunden neu berechnet.
+- Die Thermikkarten folgen immer ICON-D2, dann ICON-EU. Die Modellwahl gilt nur für den Wind.
+
 ## Entscheidungen
 
 Getroffen am 29.12.2026. Die Nummern sind die der ursprünglichen Fragenliste.
@@ -391,6 +415,7 @@ Getroffen am 29.12.2026. Die Nummern sind die der ursprünglichen Fragenliste.
 | 7 | Soll das Modul auch am Kiosk-Tablet laufen? | Vorerst nein (Vorschlag, mit Phase 1 umgesetzt) |
 | 8 | Sehen andere Mitglieder gespeicherte Strecken? | Privat, einzeln für den Verein freigebbar |
 | 9 | Woher kommen Deviationstabelle, Geschwindigkeiten und Gleitzahl? | Vom Flugvorbereitungsadmin je Flugzeug gepflegt, im Rechner überschreibbar |
+| 10 | Darf der Server etwa 4 GB am Tag laden? | Ja, 10 GB Platz einplanen, bei Bedarf weniger Läufe laden (30.12.2026) |
 
 **Vor der ersten Freischaltung für einen zweiten Verein** sind mindestens openAIP (CC BY-NC 4.0) und Open-Meteo (kostenlos nur nichtkommerziell) zu klären, dazu die Bedingungen der Kacheln von Mapterhorn.
 
@@ -400,8 +425,7 @@ Ohne andere Ansage gilt der Vorschlag.
 
 | Nr. | Frage | Vorschlag | Nötig vor |
 | --- | --- | --- | --- |
-| 10 | Darf der Server etwa 4 GB am Tag laden, und wie viel Platz ist frei? | 10 GB Platz einplanen, bei Bedarf weniger Läufe laden | Phase 4 |
-| 11 | Wer liefert IGC-Flüge von mindestens 10 Flugtagen? | Streckenflieger des Vereins, mit Einwilligung | Phase 4 |
+| 11 | Wer liefert IGC-Flüge von mindestens 10 Flugtagen? Am 30.12.2026 liegen noch keine vor. | Streckenflieger des Vereins, mit Einwilligung | jeder Aussage zur Verlässlichkeit der Steigwerte |
 
 **Bereits geklärt:** Bauweise und Betrieb der bestehenden Seite (siehe [Bestand](#bestand)). Strecken speichern geht nur mit Anmeldung, weil die ganze Anwendung sie verlangt.
 

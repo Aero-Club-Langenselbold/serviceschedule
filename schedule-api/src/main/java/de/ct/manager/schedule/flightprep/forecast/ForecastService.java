@@ -152,7 +152,7 @@ public class ForecastService {
     private record Found<V>(WeatherModel model, Stored<V> stored) {
     }
 
-    private static boolean isOutdated(Instant run) {
+    static boolean isOutdated(Instant run) {
         return run != null && run.isBefore(Instant.now().minus(OUTDATED_AFTER));
     }
 

@@ -9,6 +9,8 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -165,7 +167,7 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void testTheCatalogHasEveryRequestedAchievement() {
-        Assertions.assertThat(Achievements.ALL).hasSize(25);
+        Assertions.assertThat(Achievements.ALL).hasSize(26);
         Assertions.assertThat(Achievements.ALL).allSatisfy(definition ->
                 Assertions.assertThat(definition.icon()).startsWith("i-fluent-emoji-flat-"));
     }
@@ -430,16 +432,18 @@ class AchievementTriggerIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.PRIVACY_POLICY_OPENED);
     }
 
-    @Test
-    void testCalculatingAWindTriangleInAClubWithTheFlightPreparation() {
+    /** Both happen in the browser, the page reports them. */
+    @ParameterizedTest
+    @CsvSource({ "wind-triangle, WIND_TRIANGLE_CALCULATED", "thermal-forecast, THERMAL_FORECAST_VIEWED" })
+    void testReportsOfTheFlightPreparationInAClubThatUsesIt(String report, String achievement) {
         HttpHeaders member = createHeadersWithToken(UserRole.ROLE_USER);
-        Assertions.assertThat(call(HttpMethod.POST, "achievements/wind-triangle", member, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        Assertions.assertThat(call(HttpMethod.POST, "achievements/" + report, member, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         Assertions.assertThat(achievementsOf(MEMBER_ID)).isEmpty();
 
         jdbcTemplate.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, 'FLIGHT_PREPARATION')", TestTenant.ID);
         try {
-            Assertions.assertThat(call(HttpMethod.POST, "achievements/wind-triangle", member, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-            Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(Achievements.WIND_TRIANGLE_CALCULATED);
+            Assertions.assertThat(call(HttpMethod.POST, "achievements/" + report, member, null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            Assertions.assertThat(achievementsOf(MEMBER_ID)).containsExactly(achievement);
         } finally {
             jdbcTemplate.update("DELETE FROM tenant_module WHERE module = 'FLIGHT_PREPARATION'");
         }

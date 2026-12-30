@@ -57,6 +57,7 @@ Local defaults are in `schedule-api/src/main/resources/application.properties`, 
 | `app.jwtExpirationMs` | 24 hours | Length of a session. |
 | `app.jwtKioskExpirationMs` | 8 hours | Length of a kiosk session. |
 | `app.jwtImpersonationExpirationMs` | 1 hour | Length of a session in which a super administrator works as a club. |
+| `app.flightPreparationDirectory` | `data/flight-preparation` | Where the thermal maps of the module **Flight preparation** are kept. They take up to 5 GB and need no backup: without them the application makes them anew. |
 | `app.clubDeletionGraceDays` | 30 | Days between planning the deletion of a club and deleting it. |
 | `server.forward-headers-strategy` | not set | Set it to `native` behind a reverse proxy, otherwise all requests share the address of the proxy and with it the limit of 50 failed sign ins per address. |
 
@@ -69,9 +70,10 @@ Scheduled jobs (Spring cron expressions, `-` switches a job off):
 | `schedule.event-deletion.cron` | 03:45 | Deletes events after the retention period and sends the reminders |
 | `schedule.club-deletion.cron` | 04:00 | Deletes clubs whose grace period is over |
 | `schedule.aviation-import.cron` | 04:20 | Loads the airspaces, airfields and reporting points of openAIP for clubs with the module **Flight preparation** and an API key |
+| `schedule.thermal-ingest.cron` | every 10 minutes | Looks for new runs of the weather models of the DWD and makes the thermal maps, for clubs with the module **Flight preparation** (about 3 GB of downloads a day, once for all clubs) |
 | `schedule.event-polls.cron` | every 5 seconds | Closes polls whose time is up |
 
-**Outgoing connections:** the module **Flight preparation** needs outgoing HTTPS from the API to the addresses in **Settings › Flight preparation** (by default `api.core.openaip.net`; internal addresses are refused, a proxy is not supported). The browsers of the members load the maps themselves (by default `tiles.openfreemap.org` and `tiles.mapterhorn.com`); a `Content-Security-Policy` in front of the UI has to allow them.
+**Outgoing connections:** the module **Flight preparation** needs outgoing HTTPS from the API to the addresses in **Settings › Flight preparation** (by default `api.core.openaip.net`, `api.open-meteo.com`, `aviationweather.gov` and `opendata.dwd.de`; internal addresses are refused, a proxy is not supported). The browsers of the members load the maps themselves (by default `tiles.openfreemap.org` and `tiles.mapterhorn.com`); a `Content-Security-Policy` in front of the UI has to allow them.
 
 The UI takes the address of the API from `API_URL` in `schedule-ui/.env` (development) or `schedule-ui/.env.production`, at build time. The links to the legal notice, privacy policy and contact in the footer are in [schedule-ui/legal-links.ts](schedule-ui/legal-links.ts); whoever runs the application for somebody else changes them there and builds the UI anew.
 
@@ -110,7 +112,7 @@ With Docker instead of Podman: build backend and UI as above, then run `docker c
 
 The application uses two database roles: Flyway signs in as the owner `schedule` (`spring.flyway.user`), everything else as `schedule_app` (`spring.datasource.username`), for which PostgreSQL keeps the data of the clubs apart (row level security). The role is created at the start with the password `spring.datasource.password`; by default that is also the password of the owner, a separate one for the owner goes into `spring.flyway.password`. Do not set `spring.datasource.username=schedule`: the owner is a superuser and would see every club, so the application refuses to start.
 
-The database files live in `volumes/postgres`. New Flyway migrations run automatically the next time the API starts.
+The database files live in `volumes/postgres`, the thermal maps in `volumes/flight-preparation`. The API runs as user 1001 in its container and has to be able to write there; `build-and-run.sh` creates the directory that way, with Docker do it once yourself (`mkdir -p volumes/flight-preparation && chmod 777 volumes/flight-preparation`). New Flyway migrations run automatically the next time the API starts.
 
 ## Setting up an empty installation
 

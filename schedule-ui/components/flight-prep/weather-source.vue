@@ -5,7 +5,11 @@
       {{ run.run ? $t('flightPrep.weather.run', { model: MODEL_NAMES[run.model], time: formatTimes(run.run, locale) }) : $t('flightPrep.weather.unknownRun', { model: MODEL_NAMES[run.model] }) }}
       <UBadge v-if="run.outdated" color="error" variant="subtle" size="sm" :label="$t('flightPrep.weather.outdated')" data-run-outdated />
     </p>
-    <p v-if="runs.length">
+    <p v-if="runs.length && direct" data-dwd-source>
+      {{ $t('flightPrep.thermals.basis') }}
+      <ULink to="https://www.dwd.de/" target="_blank" rel="noopener noreferrer" class="underline">Deutscher Wetterdienst</ULink> (CC BY 4.0){{ $t('flightPrep.thermals.changed') }}
+    </p>
+    <p v-else-if="runs.length">
       {{ $t('flightPrep.weather.source') }}
       <ULink to="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="underline">Open-Meteo</ULink> (CC BY 4.0){{ $t('flightPrep.weather.changed') }}
     </p>
@@ -15,8 +19,8 @@
 <script lang="ts" setup>
 import type { RunInfo, WeatherProblem } from '~/types/flight-preparation'
 
-/** Stands below every forecast: where it comes from, which model and which run, and what is wrong with it. */
-defineProps<{ runs: RunInfo[], problem?: WeatherProblem | null }>()
+/** Stands below every forecast: where it comes from, which model and which run, and what is wrong with it. `direct`: made by us from the fields of the DWD. */
+defineProps<{ runs: RunInfo[], problem?: WeatherProblem | null, direct?: boolean }>()
 
 const { t } = useI18n()
 const locale = computed(() => t('app.dateLocale'))

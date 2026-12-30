@@ -280,6 +280,12 @@ cmd_up() {
     ensure_build
     backup_before_migration
 
+    # the user of the container is another one than here
+    if [ ! -d volumes/flight-preparation ]; then
+        mkdir -p volumes/flight-preparation
+        chmod 777 volumes/flight-preparation
+    fi
+
     log "Starting build $build_id"
     compose up -d --no-build
     # the API and the UI of another build, or the same build with a new UI directory: always recreate them

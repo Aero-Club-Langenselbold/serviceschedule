@@ -2802,6 +2802,44 @@ export default defineI18nLocale(async locale => {
           tafUntil: 'TAF gültig bis {time}',
           reportsLoaded: 'Geladen {time}, Quelle:'
         },
+        thermals: {
+          title: 'Thermik',
+          map: 'Thermikkarte',
+          none: 'Keine',
+          layers: { CLIMB: 'Steigwert', CEILING: 'Arbeitshöhe', CLOUD_BASE: 'Wolkenbasis', COVER: 'Bewölkung nach Steigwert', HINTS: 'Überentwicklung und Abschirmung' },
+          about: {
+            CLIMB: 'Geschätztes mittleres Steigen, abzüglich {sink} Eigensinken. Ohne Farbe reicht die Thermik nicht zum Steigen.',
+            CEILING: 'So hoch trägt die Thermik: bis zu ihrer Obergrenze oder bis zur Wolkenbasis, wenn die tiefer liegt.',
+            CLOUD_BASE: 'Basis der Quellwolken, auch wo die Thermik darunter nicht zum Steigen reicht. Bei Blauthermik gibt es Aufwinde ohne Wolken.',
+            COVER: 'Alle Wolken in jeder Höhe. Die Farbe ist der geschätzte Steigwert an dieser Stelle, abzüglich {sink} Eigensinken. Grau heißt: Wolken ohne nutzbare Thermik.',
+            HINTS: 'Wo Quellwolken sich ausbreiten und den Boden abschatten oder zu Schauern und Gewittern heranwachsen können.'
+          },
+          codes: { BLUE: 'Blauthermik', NO_CLIMB: 'kein Steigen', SPREADING: 'Abschirmung', SHOWERS: 'Regen oder Schauer', THUNDERSTORMS: 'Gewittergefahr' },
+          hints: {
+            SPREADING: 'Die Quellwolken können sich ausbreiten und den Boden abschatten. Dann lässt die Thermik nach.',
+            SHOWERS: 'Niederschlag ist vorhergesagt, oder die Luft ist labil genug für Schauer.',
+            THUNDERSTORMS: 'Die Luft ist sehr labil. Quellwolken können zu Gewittern heranwachsen.'
+          },
+          estimate: 'Schätzung',
+          uncertain: 'ab Tag 3 unsicherer',
+          interpolated: 'zwischen zwei Modellstunden berechnet',
+          notYet: 'Noch gibt es keine Thermikkarten. Der Server sieht alle zehn Minuten nach neuen Daten.',
+          noHour: 'Für diese Stunde gibt es keine Thermikkarte. Sie reichen jeden Tag von 5 bis 19 Uhr UTC.',
+          notHere: 'Für diese Stelle gibt es keine Thermikdaten.',
+          density: 'Bedeckung (je kräftiger, desto dichter):',
+          notOfThermals: 'nicht aus nutzbarer Thermik',
+          noClimb: 'kein nutzbares Steigen',
+          time: 'Zeit',
+          climb: 'Steigwert',
+          ceiling: 'Arbeitshöhe',
+          cloudBase: 'Wolkenbasis',
+          condensation: 'Basis nach Faustformel',
+          cover: 'Bedeckung',
+          hint: 'Hinweis',
+          placeHint: 'Mittelwerte des Wettermodells für mehrere Quadratkilometer. Bodenfeuchte, Hanglage und Bewuchs machen örtlich viel aus. Weicht die Wolkenbasis stark von der Faustformel ab, ist die Vorhersage unsicherer.',
+          basis: 'Datenbasis:',
+          changed: ', von uns umgerechnet und zu Schätzwerten verarbeitet.'
+        },
         routeWeather: {
           title: 'Wind aus der Vorhersage',
           hint: 'Wähle den Abflug. Dann füllt die Vorhersage den Wind in deiner Flughöhe aus, und das QNH kommt aus dem nächsten METAR, wenn du bald fliegst. Was du selbst einträgst, geht vor.',
@@ -2933,7 +2971,7 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Lufträume und Wetter',
-            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Das Wetter fragt ebenfalls unser Server ab, nicht dein Browser. An Open-Meteo sendet er dafür Koordinaten: für Windfahnen ein festes Raster, für das Wetter an einer Stelle den auf etwa 2 km gerundeten Ort und für den Wind deiner Strecke einige auf etwa 5 km gerundete Punkte. Dein Name, dein Konto und deine IP-Adresse gehen nicht mit. METAR und TAF holt er vom Aviation Weather Center (USA) immer für das ganze Gebiet, ohne deinen Ort. Die Antworten liegen kurz im Arbeitsspeicher. Welchen Ausschnitt, welchen Ort und welchen Suchbegriff du anfragst, speichern wir nicht bei deinem Konto.'
+            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Das Wetter fragt ebenfalls unser Server ab, nicht dein Browser. An Open-Meteo sendet er dafür Koordinaten: für Windfahnen ein festes Raster, für das Wetter an einer Stelle den auf etwa 2 km gerundeten Ort und für den Wind deiner Strecke einige auf etwa 5 km gerundete Punkte. Dein Name, dein Konto und deine IP-Adresse gehen nicht mit. METAR und TAF holt er vom Aviation Weather Center (USA) immer für das ganze Gebiet, ohne deinen Ort. Die Antworten liegen kurz im Arbeitsspeicher. Für die Thermikkarten lädt er Modelldaten vom Deutschen Wetterdienst, ebenfalls für das ganze Gebiet, und liefert dir die fertigen Karten selbst. Welchen Ausschnitt, welchen Ort und welchen Suchbegriff du anfragst, speichern wir nicht bei deinem Konto.'
           },
           device: {
             title: 'Was auf deinem Gerät bleibt',
@@ -2946,13 +2984,13 @@ export default defineI18nLocale(async locale => {
           intro: {
             aviationData: 'Woher Lufträume, Flugplätze und Meldepunkte kommen. Der Server lädt sie jede Nacht.',
             aircraft: 'Diese Flugzeuge wählen die Mitglieder in der Kursberechnung. Leistungsdaten und Deviation werden dabei übernommen.',
-            weather: 'Woher Vorhersage, METAR und TAF kommen. Der Server fragt sie ab, wenn Mitglieder sie ansehen, und hebt die Antworten kurz auf. Die Thermikkarten vom Deutschen Wetterdienst folgen später.',
+            weather: 'Woher Vorhersage, METAR und TAF kommen. Der Server fragt sie ab, wenn Mitglieder sie ansehen, und hebt die Antworten kurz auf. Die Thermikkarten berechnet er selbst: Alle zehn Minuten sieht er nach neuen Modellläufen des Deutschen Wetterdienstes.',
             maps: 'Diese Karten lädt der Browser der Mitglieder direkt. Jeder Anbieter sieht deren IP-Adressen, der Datenschutz nennt ihn automatisch.'
           },
           kinds: {
             OPENAIP: { name: 'openAIP', hint: 'Lufträume, Flugplätze und Meldepunkte. Den kostenlosen API-Key erzeugst du in deinem Konto auf openaip.net.' },
             AIP_LINK: { name: 'AIP und NOTAM', hint: 'Dorthin führt der Link auf der Karte. Abgerufen wird davon nichts.' },
-            DWD: { name: 'Deutscher Wetterdienst', hint: 'Modelldaten ICON-D2 für Thermikkarten.' },
+            DWD: { name: 'Deutscher Wetterdienst', hint: 'Modelldaten ICON-D2 und ICON-EU für die Thermikkarten. Der Server lädt davon etwa 3 GB am Tag, für alle Vereine zusammen.' },
             OPEN_METEO: { name: 'Open-Meteo', hint: 'Wind und Punktvorhersage. Einen Key brauchen nur zahlende Kunden.' },
             AVIATION_WEATHER: { name: 'Aviation Weather Center', hint: 'METAR und TAF.' },
             BASE_MAP: { name: 'Grundkarte', hint: 'Adresse eines MapLibre-Kartenstils.' },

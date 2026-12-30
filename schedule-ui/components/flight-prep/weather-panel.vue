@@ -46,6 +46,7 @@
       <p v-else-if="!forecast.problem" class="text-sm text-muted" data-no-forecast>{{ $t('flightPrep.weather.noForecast') }}</p>
       <FlightPrepWeatherSource :runs="forecast.runs" :problem="forecast.problem" />
     </template>
+    <FlightPrepThermalPlace v-if="thermalsAvailable" :lon="place.lon" :lat="place.lat" class="border-t border-default pt-4" />
     <FlightPrepAirportReports :lon="place.lon" :lat="place.lat" class="border-t border-default pt-4" />
   </section>
 </template>
@@ -59,7 +60,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const locale = computed(() => t('app.dateLocale'))
-const { at, view } = useForecast()
+const { at, view, thermalsAvailable } = useForecast()
 
 const COLUMNS = ['time', 'temperature', 'dewPoint', 'cloudBase', 'wind', 'gusts', 'cloudLayers', 'precipitation'] as const
 const title = computed(() => props.place.name ? t('flightPrep.weather.at', { name: props.place.name }) : t('flightPrep.weather.here'))
@@ -77,7 +78,14 @@ watch(() => [props.place.lon, props.place.lat, view.value.model] as const, async
   forecast.value = data.value ?? null
 }, { immediate: true })
 
-const hour = computed(() => forecast.value?.hours.find(other => other.at === at.value) ?? null)
+/** Late in the forecast the model only has every third hour, the thermal maps the ones between as well: then the nearest, under its own time. */
+const NEAR = 90 * 60_000
+const hour = computed(() => {
+  if (!at.value) return null
+  const distance = (other: PointHour) => Math.abs(Date.parse(other.at) - Date.parse(at.value!))
+  const nearest = (forecast.value?.hours ?? []).reduce<PointHour | null>((best, other) => best && distance(best) <= distance(other) ? best : other, null)
+  return nearest && distance(nearest) <= NEAR ? nearest : null
+})
 const day = computed(() => hour.value ? forecast.value!.hours.filter(other => forecastDay(other.at) === forecastDay(hour.value!.at)) : [])
 
 const degree = (value: number | null) => formatNumber(value, locale.value, 1, '°C')

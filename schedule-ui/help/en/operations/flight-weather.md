@@ -27,6 +27,7 @@ Tap the map and then {{t:flightPrep.weather.show}}. The forecast for this place 
 - **{{t:flightPrep.weather.cloudBase}}:** temperature minus dew point, times 125 m, above ground. With 16 °C and 8 °C that is 1000 m. The rule only holds when cumulus clouds form.
 - **{{t:flightPrep.weather.profile}}:** temperature and dew point with the wind at every height. Where the lines come close, the air is humid.
 - **{{t:flightPrep.weather.airports}}:** the reports within 120 km, word for word. METAR older than 90 minutes are marked as out of date.
+- **{{t:flightPrep.thermals.title}}:** see [thermal maps](help:operations/flight-thermals#place).
 
 ## Wind for your route {#route}
 

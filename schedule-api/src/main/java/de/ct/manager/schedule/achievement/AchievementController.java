@@ -73,6 +73,14 @@ public class AchievementController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The map is drawn by the browser, so the UI reports the first one that was shown with data. */
+    @PostMapping("/thermal-forecast")
+    @RequiresModule(ClubModule.FLIGHT_PREPARATION)
+    public ResponseEntity<Void> thermalForecastViewed(@AuthenticationPrincipal UserDetailsImpl currentUser) {
+        achievementService.award(currentUser, Achievements.THERMAL_FORECAST_VIEWED);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/leaderboard")
     public ResponseEntity<Leaderboard> getLeaderboard(@AuthenticationPrincipal UserDetailsImpl currentUser) {
         return ResponseEntity.ok(achievementService.getLeaderboard(currentUser));

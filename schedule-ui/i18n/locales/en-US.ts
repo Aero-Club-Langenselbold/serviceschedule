@@ -2802,6 +2802,44 @@ export default defineI18nLocale(async locale => {
           tafUntil: 'TAF valid until {time}',
           reportsLoaded: 'Loaded {time}, source:'
         },
+        thermals: {
+          title: 'Thermals',
+          map: 'Thermal map',
+          none: 'None',
+          layers: { CLIMB: 'Climb rate', CEILING: 'Working height', CLOUD_BASE: 'Cloud base', COVER: 'Clouds by climb rate', HINTS: 'Overdevelopment and spreading' },
+          about: {
+            CLIMB: 'Estimated mean climb, less {sink} for the sink of the glider. Without colour the thermals are too weak to climb.',
+            CEILING: 'How high the thermals carry: up to their top, or to the cloud base if that is lower.',
+            CLOUD_BASE: 'Base of the cumulus clouds, also where the thermals below are too weak to climb. Blue thermals rise without clouds.',
+            COVER: 'All clouds at any height. The colour is the estimated climb rate at that place, less {sink} for the sink of the glider. Grey means: clouds without usable thermals.',
+            HINTS: 'Where cumulus clouds may spread and shade the ground, or grow into showers and thunderstorms.'
+          },
+          codes: { BLUE: 'Blue thermals', NO_CLIMB: 'no climb', SPREADING: 'Spreading clouds', SHOWERS: 'Rain or showers', THUNDERSTORMS: 'Risk of thunderstorms' },
+          hints: {
+            SPREADING: 'The cumulus clouds may spread and shade the ground. The thermals then get weaker.',
+            SHOWERS: 'Precipitation is forecast, or the air is unstable enough for showers.',
+            THUNDERSTORMS: 'The air is very unstable. Cumulus clouds may grow into thunderstorms.'
+          },
+          estimate: 'Estimate',
+          uncertain: 'less certain from day 3',
+          interpolated: 'calculated between two model hours',
+          notYet: 'There are no thermal maps yet. The server looks for new data every ten minutes.',
+          noHour: 'There is no thermal map for this hour. They cover 05:00 to 19:00 UTC every day.',
+          notHere: 'There is no thermal data for this place.',
+          density: 'Cloud cover (the stronger, the denser):',
+          notOfThermals: 'not of usable thermals',
+          noClimb: 'no usable climb',
+          time: 'Time',
+          climb: 'Climb rate',
+          ceiling: 'Working height',
+          cloudBase: 'Cloud base',
+          condensation: 'Base by rule of thumb',
+          cover: 'Cloud cover',
+          hint: 'Note',
+          placeHint: 'Mean values of the weather model over several square kilometres. Soil moisture, slopes and vegetation matter a lot locally. If the cloud base differs a lot from the rule of thumb, the forecast is less certain.',
+          basis: 'Data basis:',
+          changed: ', converted by us and turned into estimates.'
+        },
         routeWeather: {
           title: 'Wind from the forecast',
           hint: 'Choose the departure. The forecast then fills in the wind at your altitude, and the QNH comes from the nearest METAR if you fly soon. What you enter yourself takes precedence.',
@@ -2933,7 +2971,7 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Airspaces and weather',
-            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. Their providers, e.g. openAIP, learn nothing about you. The weather is also requested by our server, not by your browser. For it the server sends coordinates to Open-Meteo: a fixed grid for wind barbs, the place rounded to about 2 km for the weather at a place, and some points rounded to about 5 km for the wind along your route. Your name, your account and your IP address are not passed on. It always fetches METAR and TAF from the Aviation Weather Center (USA) for the whole area, without your place. The answers stay in memory for a short time. We do not store with your account which section, place or search text you requested.'
+            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. Their providers, e.g. openAIP, learn nothing about you. The weather is also requested by our server, not by your browser. For it the server sends coordinates to Open-Meteo: a fixed grid for wind barbs, the place rounded to about 2 km for the weather at a place, and some points rounded to about 5 km for the wind along your route. Your name, your account and your IP address are not passed on. It always fetches METAR and TAF from the Aviation Weather Center (USA) for the whole area, without your place. The answers stay in memory for a short time. For the thermal maps it loads model data from the German Weather Service, also for the whole area, and delivers the finished maps to you itself. We do not store with your account which section, place or search text you requested.'
           },
           device: {
             title: 'What stays on your device',
@@ -2946,13 +2984,13 @@ export default defineI18nLocale(async locale => {
           intro: {
             aviationData: 'Where airspaces, airfields and reporting points come from. The server loads them every night.',
             aircraft: 'The members choose these aircraft in the course calculation, which takes over their performance and deviation.',
-            weather: 'Where forecast, METAR and TAF come from. The server asks for them when members look at them and keeps the answers for a short time. The thermal maps of the German Weather Service follow later.',
+            weather: 'Where forecast, METAR and TAF come from. The server asks for them when members look at them and keeps the answers for a short time. It makes the thermal maps itself: every ten minutes it looks for new model runs of the German Weather Service.',
             maps: 'The browsers of the members load these maps directly. Every provider sees their IP addresses, the privacy page names it automatically.'
           },
           kinds: {
             OPENAIP: { name: 'openAIP', hint: 'Airspaces, airfields and reporting points. Create the free API key in your account on openaip.net.' },
             AIP_LINK: { name: 'AIP and NOTAM', hint: 'Where the link on the map leads. Nothing is fetched from there.' },
-            DWD: { name: 'German weather service (DWD)', hint: 'Model data ICON-D2 for thermal maps.' },
+            DWD: { name: 'German weather service (DWD)', hint: 'Model data ICON-D2 and ICON-EU for the thermal maps. The server loads about 3 GB of it a day, for all clubs together.' },
             OPEN_METEO: { name: 'Open-Meteo', hint: 'Wind and point forecast. Only paying customers need a key.' },
             AVIATION_WEATHER: { name: 'Aviation Weather Center', hint: 'METAR and TAF.' },
             BASE_MAP: { name: 'Base map', hint: 'Address of a MapLibre map style.' },

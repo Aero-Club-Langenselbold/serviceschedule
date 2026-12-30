@@ -2,7 +2,7 @@
 title: Course calculation
 summary: Calculate wind triangle, compass heading and flight time and print the form.
 section: operations
-order: 11
+order: 12
 audience: member
 modules: FLIGHT_PREPARATION
 ---

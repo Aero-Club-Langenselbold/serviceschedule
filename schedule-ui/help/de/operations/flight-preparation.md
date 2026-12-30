@@ -43,7 +43,7 @@ Mit {{t:flightPrep.route.plan}} setzt du Wegpunkte auf der Karte. Wie es weiterg
 
 ## Wetter {#weather}
 
-Über der Karte wählst du die Stunde der Vorhersage und blendest Windfahnen ein. Tippst du auf eine Stelle, zeigt {{t:flightPrep.weather.show}} Temperatur, Basishöhe, METAR und TAF. Mehr unter [Wetter für den Flug](help:operations/flight-weather).
+Über der Karte wählst du die Stunde der Vorhersage und blendest Windfahnen ein. Tippst du auf eine Stelle, zeigt {{t:flightPrep.weather.show}} Temperatur, Basishöhe, METAR und TAF. Mehr unter [Wetter für den Flug](help:operations/flight-weather). Steigwert, Arbeitshöhe und Wolkenbasis zeigen die [Thermikkarten](help:operations/flight-thermals).
 
 ## Suchen {#search}
 

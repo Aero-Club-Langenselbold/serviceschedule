@@ -174,6 +174,38 @@ export type LegForecast = {
   qnh: { value: number, airport: string, observedAt: string } | null
 }
 
+// --- thermals (backend: flightprep.forecast.ThermalDtos); every value is an estimate
+
+export type ThermalLayer = 'CLIMB' | 'CEILING' | 'CLOUD_BASE' | 'COVER' | 'HINTS'
+/** BLUE: thermals without clouds, RULE: the model has no clouds, but the thermals reach the height of the rule of thumb. */
+export type CloudSource = 'NONE' | 'MODEL' | 'RULE' | 'BLUE' | 'OTHER'
+export type ThermalHint = 'NONE' | 'SPREADING' | 'SHOWERS' | 'THUNDERSTORMS'
+/** interpolated: lies between two hours the model calculates, uncertain: from the third day on. */
+export type ThermalStep = { at: string, model: WeatherModel, run: string, interpolated: boolean, uncertain: boolean }
+/** The colour from this value on, or for this code. */
+export type LegendStep = { from: number | null, code: string | null, color: string }
+export type ThermalTimeline = { problem: WeatherProblem | null, runs: RunInfo[], steps: ThermalStep[], layers: { layer: ThermalLayer, legend: LegendStep[], densities: { from: number, opacity: number }[] }[], ownSink: number, maxZoom: number }
+/** Climb in m/s, heights in m MSL, covers in %, heat in W/m², rain in mm/h. */
+export type ThermalHour = {
+  step: ThermalStep
+  climb: number | null
+  top: number | null
+  ceiling: number | null
+  cloudBase: number | null
+  cloudSource: CloudSource
+  /** by the rule of thumb, to compare with the cloud base */
+  condensation: number | null
+  hint: ThermalHint
+  cover: number | null
+  lowCover: number | null
+  heat: number | null
+  cape: number | null
+  rain: number | null
+  temperature: number | null
+  dewPoint: number | null
+}
+export type ThermalPoint = { problem: WeatherProblem | null, lon: number, lat: number, terrain: number | null, runs: RunInfo[], hours: ThermalHour[] }
+
 export type WeatherPlace = { lon: number, lat: number, name: string | null }
 
 // --- settings

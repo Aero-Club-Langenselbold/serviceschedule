@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import { thermalPoint, thermalTile, thermalTimeline } from './mock-thermals'
 
 /**
  * In-memory stand-in for schedule-api. It lets the E2E suite run without a
@@ -442,6 +443,9 @@ export class MockApi {
         })
         return { problem: null, lon: Number(query.get('lon')), lat: Number(query.get('lat')), elevation: 240, runs: used(steps.map(step => step.model)), hours }
       }
+      case 'GET /flight-preparation/thermals': return thermalTimeline(now, on('DWD'))
+      case 'GET /flight-preparation/thermals/point': return thermalPoint(now, on('DWD'), Number(query.get('lon')), Number(query.get('lat')))
+      case 'GET /flight-preparation/thermals/tile': return new RawResponse('image/png', thermalTile(query))
       case 'POST /flight-preparation/forecast/route': {
         const legs = body.legs.map(({ altitude, at }: any) => {
           const step = steps.reduce((best, other) => Math.abs(Date.parse(other.at) - Date.parse(at)) < Math.abs(Date.parse(best.at) - Date.parse(at)) ? other : best)
@@ -1486,7 +1490,7 @@ export class MockApi {
       const unlocked = items.filter((item: any) => item.unlocked)
       return { userCount: 40, total: items.length, unlocked: unlocked.length, points: unlocked.reduce((sum: number, item: any) => sum + item.points, 0), items }
     }
-    if (key === 'POST /achievements/privacy-policy') return null
+    if (key === 'POST /achievements/privacy-policy' || key === 'POST /achievements/thermal-forecast') return null
     if (key === 'GET /achievements/unseen') {
       return s.unseenAchievements.map(k => achievementItem(s.achievements.find(a => a.key === k), s.achievements.findIndex(a => a.key === k)))
     }
@@ -1940,7 +1944,7 @@ export class MockApi {
 }
 
 class RawResponse {
-  constructor(public contentType: string, public body: string) {}
+  constructor(public contentType: string, public body: string | Buffer) {}
 }
 
 /** Small evaluations per area for the statistics page; the period is echoed back. */

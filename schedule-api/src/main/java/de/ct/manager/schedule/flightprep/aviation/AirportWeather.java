@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import de.ct.manager.schedule.flightprep.aviation.AirportReportSource.Metar;
@@ -122,6 +124,13 @@ public class AirportWeather {
             health.record(InterfaceKind.AVIATION_WEATHER, error);
             return error;
         }
+    }
+
+    /** What is too old to be shown anyway. */
+    @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.HOURS)
+    void forgetOld() {
+        Instant before = Instant.now().minus(USABLE);
+        loaded.values().removeIf(reports -> reports.at().isBefore(before));
     }
 
     private static double distance(Station station, double lon, double lat) {

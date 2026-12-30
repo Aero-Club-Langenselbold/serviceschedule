@@ -33,6 +33,8 @@ services:
     shm_size: "1gb"
     volumes:
       - ./volumes/schedule-api:/var/log/schedule-api
+      # thermal maps of the flight preparation, up to 5 GB; the user of the container (1001) has to be able to write there
+      - ./volumes/flight-preparation:/usr/app/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

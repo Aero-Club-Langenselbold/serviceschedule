@@ -25,6 +25,7 @@ replay_pid*
 /schedule-api/src/main/resources/application-docker.properties
 /volumes
 /schedule-api/logs
+/schedule-api/data
 
 /.env
 

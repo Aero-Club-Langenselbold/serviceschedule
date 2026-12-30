@@ -268,7 +268,7 @@
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
 					<!-- spring-boot:run like production, see the Dockerfile -->
-					<jvmArguments>-Duser.timezone=UTC</jvmArguments>
+					<jvmArguments>-Duser.timezone=UTC --enable-native-access=ALL-UNNAMED</jvmArguments>
 					<excludes>
 						<exclude>
 							<groupId>org.projectlombok</groupId>

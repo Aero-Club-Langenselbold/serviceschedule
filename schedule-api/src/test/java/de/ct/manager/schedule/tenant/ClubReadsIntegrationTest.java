@@ -39,20 +39,23 @@ import de.ct.manager.schedule.user.UserRole;
 class ClubReadsIntegrationTest extends AbstractTwoClubsIntegrationTest {
 
     /** Endpoints with variables that are no ids. */
-    private static final Map<String, String> VARIABLES = Map.of(
-            "/participant/fetchByMail/{email:.+}", "/participant/fetchByMail/student@test.com",
-            "/maintenance/winch/days/{date}", "/maintenance/winch/days/today",
-            "/operations/flight/days/{date}", "/operations/flight/days/today",
-            "/operations/flight/days/{date}/protocol", "/operations/flight/days/today/protocol",
+    private static final Map<String, String> VARIABLES = Map.ofEntries(
+            Map.entry("/participant/fetchByMail/{email:.+}", "/participant/fetchByMail/student@test.com"),
+            Map.entry("/maintenance/winch/days/{date}", "/maintenance/winch/days/today"),
+            Map.entry("/operations/flight/days/{date}", "/operations/flight/days/today"),
+            Map.entry("/operations/flight/days/{date}/protocol", "/operations/flight/days/today/protocol"),
             // required parameters
-            "/flight-preparation/forecast/wind", "/flight-preparation/forecast/wind?bbox=8,49,10,51&at=2026-12-30T12:00:00Z",
-            "/flight-preparation/forecast/point", "/flight-preparation/forecast/point?lon=9&lat=50",
-            "/flight-preparation/airport-weather", "/flight-preparation/airport-weather?lon=9&lat=50");
+            Map.entry("/flight-preparation/forecast/wind", "/flight-preparation/forecast/wind?bbox=8,49,10,51&at=2026-12-30T12:00:00Z"),
+            Map.entry("/flight-preparation/forecast/point", "/flight-preparation/forecast/point?lon=9&lat=50"),
+            Map.entry("/flight-preparation/airport-weather", "/flight-preparation/airport-weather?lon=9&lat=50"),
+            Map.entry("/flight-preparation/thermals/point", "/flight-preparation/thermals/point?lon=9&lat=50"));
 
     /** Not about the data of the current club. */
     private static final Set<String> LEFT_OUT = Set.of(
             // the clubs themselves
             "/public/tenants", "/public/tenants/{slug}/branding", "/public/tenants/{slug}/branding/logo", "/public/tenants/{slug}/branding/favicon",
+            // made of the weather only, 404 without any (ThermalIntegrationTest)
+            "/flight-preparation/thermals/tile",
             // the public holidays are the same for all
             "/settings/states/{countryId}",
             // only signals, and the answer takes minutes (EventAttendanceIntegrationTest)

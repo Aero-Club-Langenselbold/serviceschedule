@@ -110,6 +110,40 @@ const SHOTS: Shot[] = [
     await page.locator('[data-show-weather]').click()
     await page.locator('[data-airport]').waitFor()
   }, area: page => page.locator('[data-weather-panel]') },
+  { name: 'flight-thermals-map', path: '/flight-preparation', role: 'user', width: 1280, height: 1000, data: midday, prepare: async (page) => {
+    await page.evaluate(() => {
+      localStorage.setItem('flightPreparation.forecast', JSON.stringify({ wind: false, height: 0, model: 'AUTO', thermal: 'CLIMB' }))
+      localStorage.setItem('flightPreparation.position', JSON.stringify({ center: [9.3, 50.4], zoom: 6.6 }))
+    })
+    await page.reload()
+    const tile = page.waitForResponse(/thermals\/tile/)
+    await page.locator('[data-load-map]').click()
+    await tile
+    await page.addStyleTag({ content: '[data-flight-map] { height: 460px !important }' })
+    await page.waitForTimeout(1500)
+  }, marks: page => [page.locator('[data-thermal-layer]'), page.locator('[data-thermal-legend]')] },
+  { name: 'flight-thermals-clouds', path: '/flight-preparation', role: 'user', width: 1280, height: 1000, data: midday, prepare: async (page) => {
+    await page.evaluate(() => {
+      localStorage.setItem('flightPreparation.forecast', JSON.stringify({ wind: false, height: 0, model: 'AUTO', thermal: 'COVER' }))
+      localStorage.setItem('flightPreparation.position', JSON.stringify({ center: [9.3, 50.4], zoom: 6.6 }))
+    })
+    await page.reload()
+    const tile = page.waitForResponse(/thermals\/tile/)
+    await page.locator('[data-load-map]').click()
+    await tile
+    await page.addStyleTag({ content: '[data-flight-map] { height: 460px !important }' })
+    await page.waitForTimeout(1500)
+  }, marks: page => [page.locator('[data-thermal-layer]'), page.locator('[data-thermal-legend]')] },
+  { name: 'flight-thermals-place', path: '/flight-preparation', role: 'user', width: 1100, height: 1560, data: midday, prepare: async (page) => {
+    await page.setViewportSize({ width: 1100, height: 4000 })
+    await page.addStyleTag({ content: '[data-flight-map] { height: 460px !important }' })
+    await page.locator('[data-load-map]').click()
+    await page.waitForTimeout(1500)
+    const box = (await page.locator('[data-flight-map]').boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.locator('[data-show-weather]').click()
+    await page.locator('[data-thermal-course]').waitFor()
+  }, area: page => page.locator('[data-thermal-place]') },
   { name: 'flight-route', path: '/flight-preparation', role: 'user', height: 1700, width: 1280, prepare: async (page) => {
     await page.setViewportSize({ width: 1280, height: 1800 })
     await planRoute(page)

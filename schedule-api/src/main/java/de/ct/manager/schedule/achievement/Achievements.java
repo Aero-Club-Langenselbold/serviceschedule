@@ -43,6 +43,7 @@ public final class Achievements {
     public static final String PRIVACY_POLICY_OPENED = "PRIVACY_POLICY_OPENED";
     public static final String FLIGHT_OPS_STARTED = "FLIGHT_OPS_STARTED";
     public static final String WIND_TRIANGLE_CALCULATED = "WIND_TRIANGLE_CALCULATED";
+    public static final String THERMAL_FORECAST_VIEWED = "THERMAL_FORECAST_VIEWED";
 
     /** Incidents one driver reports on one day for {@link #WINCH_TEN_INCIDENTS_A_DAY}. */
     public static final int INCIDENTS_A_DAY = 10;
@@ -78,5 +79,6 @@ public final class Achievements {
             of(EVENT_JOINED, AchievementCategory.GENERAL, "ewe", ClubModule.EVENTS),
             of(PRIVACY_POLICY_OPENED, AchievementCategory.GENERAL, "magnifying-glass-tilted-left"),
             of(FLIGHT_OPS_STARTED, AchievementCategory.OPERATIONS, "pilot", ClubModule.CHECKLISTS, ClubModule.WINCH),
-            of(WIND_TRIANGLE_CALCULATED, AchievementCategory.OPERATIONS, "triangular-ruler", ClubModule.FLIGHT_PREPARATION));
+            of(WIND_TRIANGLE_CALCULATED, AchievementCategory.OPERATIONS, "triangular-ruler", ClubModule.FLIGHT_PREPARATION),
+            of(THERMAL_FORECAST_VIEWED, AchievementCategory.OPERATIONS, "sun-behind-small-cloud", ClubModule.FLIGHT_PREPARATION));
 }

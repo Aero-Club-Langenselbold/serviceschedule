@@ -183,7 +183,8 @@ test.describe('Flugvorbereitung', () => {
     const wind = page.waitForResponse(/forecast\/wind/)
     await bar.getByRole('switch', { name: 'Windfahnen' }).click()
     const first = new URL((await wind).url()).searchParams.get('at')
-    const next = page.waitForResponse(/forecast\/wind/)
+    // the map may ask for the first hour once more when it settles
+    const next = page.waitForResponse(response => /forecast\/wind/.test(response.url()) && new URL(response.url()).searchParams.get('at') !== first)
     await bar.locator('[data-later]').click()
     expect(Date.parse(new URL((await next).url()).searchParams.get('at')!) - Date.parse(first!)).toBe(3_600_000)
 
@@ -199,6 +200,57 @@ test.describe('Flugvorbereitung', () => {
     // the last day is the one of the coarser model
     await bar.locator('[data-forecast-day]').last().click()
     await expect(panel.locator('[data-weather-hour]')).toContainText('ICON-EU')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  test('zeigt Thermikkarten mit Legende, Stand und Werten an einer Stelle', async ({ page, api, loginAs }) => {
+    api.state.flightPrep.now = new Date().setUTCHours(11, 0, 0, 0)
+    await mockMaps(page)
+    await loginAs('user')
+    await page.goto('/flight-preparation')
+    await page.locator('[data-load-map]').click()
+    await expect(page.locator('[data-flight-map] canvas')).toBeVisible()
+    const tiles = () => api.requests.filter(request => request.path === '/flight-preparation/thermals/tile')
+    expect(tiles()).toHaveLength(0)
+
+    const trophy = page.waitForRequest(request => request.url().endsWith('/achievements/thermal-forecast'))
+    const tile = page.waitForRequest(/thermals\/tile/)
+    await page.locator('[data-thermal-layer]').click()
+    await page.getByRole('option', { name: 'Steigwert', exact: true }).click()
+    // the pictures come from the own server, which has to know who asks
+    expect((await tile).headers().authorization).toMatch(/^Bearer /)
+    await trophy
+    const legend = page.locator('[data-thermal-legend]')
+    await expect(legend.locator('[data-legend-step]')).toHaveText(['< 0,5 m/s', '0,5–1 m/s', '1–1,5 m/s', '1,5–2 m/s', '2–3 m/s', '≥ 3 m/s'])
+    await expect(legend).toContainText('Schätzung')
+    await expect(legend.locator('[data-run="ICON_D2"]')).toContainText('Modelllauf vom')
+    await expect(legend.locator('[data-dwd-source]')).toContainText('Datenbasis: Deutscher Wetterdienst (CC BY 4.0)')
+    await expect(page.locator('.maplibregl-ctrl-attrib a', { hasText: 'DWD' }).first()).toBeAttached()
+
+    // every cloud, in the colour of the climb
+    await page.locator('[data-thermal-layer]').click()
+    await page.getByRole('option', { name: 'Bewölkung nach Steigwert' }).click()
+    await expect(legend.locator('[data-legend-step]').first()).toHaveText('kein Steigen')
+    await expect(legend.locator('[data-density]')).toHaveCount(4)
+    await expect.poll(() => tiles().at(-1)!.query.get('layer')).toBe('COVER')
+
+    // another hour, another day: other maps, and the later ones are marked
+    const first = tiles()[0]!.query.get('at')
+    await page.locator('[data-later]').click()
+    await expect.poll(() => tiles().at(-1)!.query.get('at')).not.toBe(first)
+    await page.locator('[data-forecast-day]').last().click()
+    await expect(legend.locator('[data-uncertain]')).toBeVisible()
+    await expect(legend.locator('[data-run="ICON_EU"]')).toBeVisible()
+    await expect.poll(() => tiles().at(-1)!.query.get('model')).toBe('ICON_EU')
+
+    await expect(async () => {
+      await page.locator('[data-flight-map] canvas').click(await middle(page))
+      await page.locator('[data-show-weather]').click({ timeout: 1000 })
+    }).toPass()
+    const place = page.locator('[data-thermal-place]')
+    await expect(place.locator('[data-thermal-fact="climb"]')).toContainText('m/s')
+    await expect(place.locator('[data-thermal-fact="condensation"]')).toContainText('m AGL')
+    await expect(place.locator('[data-thermal-course] tbody tr')).not.toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 

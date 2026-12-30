@@ -21,7 +21,7 @@
       <dl v-if="status.fetchedBy === 'SERVER'" class="space-y-1 text-sm" data-interface-state>
         <div v-if="status.keyUse !== 'NONE'" class="flex flex-wrap gap-x-2"><dt class="text-muted">{{ $t('flightPrep.settings.key') }}</dt><dd>{{ $t(status.keySet ? 'flightPrep.settings.keySet' : 'flightPrep.settings.keyMissing') }}</dd></div>
         <div class="flex flex-wrap gap-x-2"><dt class="text-muted">{{ $t('flightPrep.settings.lastSuccess') }}</dt><dd>{{ status.lastSuccessAt ? times(status.lastSuccessAt) : $t('flightPrep.settings.never') }}</dd></div>
-        <div v-if="status.kind === 'OPENAIP'" class="flex flex-wrap gap-x-2"><dt class="text-muted">{{ $t('flightPrep.settings.dataLoaded') }}</dt><dd data-data-loaded>{{ status.dataLoadedAt ? times(status.dataLoadedAt) : $t('flightPrep.settings.never') }}</dd></div>
+        <div v-if="status.kind === 'OPENAIP' || status.kind === 'DWD'" class="flex flex-wrap gap-x-2"><dt class="text-muted">{{ $t('flightPrep.settings.dataLoaded') }}</dt><dd data-data-loaded>{{ status.dataLoadedAt ? times(status.dataLoadedAt) : $t('flightPrep.settings.never') }}</dd></div>
         <div v-if="status.lastError && status.lastErrorAt" class="flex flex-wrap gap-x-2 text-error" data-last-error>
           <dt>{{ $t('flightPrep.settings.lastError', { time: times(status.lastErrorAt) }) }}</dt><dd>{{ $t(`flightPrep.settings.errors.${status.lastError}`) }}</dd>
         </div>
