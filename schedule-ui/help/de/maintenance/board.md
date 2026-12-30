@@ -49,7 +49,7 @@ Wartungs-Admins prüfen erledigte Aufgaben und bestätigen sie mit {{t:maintenan
 
 Wartungs-Admins legen Aufgaben auf dem gewählten Board an. In der Checkliste steht ein Schritt pro Zeile. Unter {{t:maintenance.documents.title}} verlinkst du Anleitungen, zusätzlich zu denen der Vorlage. {{t:maintenance.task.defect}} verknüpft die Aufgabe mit einem Mangel desselben Flugzeugs oder Geräts. Unter {{t:maintenance.taskCategories.field}} ordnest du sie einem Aufgabenbereich zu, wenn du möchtest.
 
-Muss vorher etwas anderes fertig sein, wähle diese Aufgaben unter {{t:maintenance.task.prerequisites}}. Zur Wahl stehen die Aufgaben desselben Boards, lege die frühere Arbeit also zuerst an. Aufgaben, die selbst auf diese warten, fehlen in der Liste. Aufgaben aus Vorlagen bringen ihre [Reihenfolge](help:maintenance/templates#order) schon mit, du kannst sie hier noch ändern.
+Muss vorher etwas anderes fertig sein, wähle diese Aufgaben unter {{t:maintenance.task.prerequisites}}. Zur Wahl stehen die Aufgaben desselben Boards, lege die frühere Arbeit also zuerst an. Vor dem Titel steht der Aufgabenbereich. Aufgaben, die selbst auf diese warten, fehlen in der Liste. Aufgaben aus Vorlagen bringen ihre [Reihenfolge](help:maintenance/templates#order) schon mit, du kannst sie hier noch ändern.
 
 {{t:maintenance.task.duplicate}} legt eine Kopie ohne Haken, Notizen und Material an, mit demselben Aufgabenbereich und derselben Reihenfolge.
 

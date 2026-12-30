@@ -118,7 +118,7 @@ const prerequisiteItems = computed(() => {
   const waiting = props.template ? tasksWaitingFor(props.template.id, props.templates) : new Set<string>()
   return props.templates
     .filter(other => form.value.prerequisiteIds.includes(other.id) || ((props.eventTypes || other.category === form.value.category) && !waiting.has(other.id)))
-    .map(other => ({ label: other.title, value: other.id }))
+    .map(other => ({ label: titleWithTaskCategory(other), value: other.id }))
     .sort((one, other) => one.label.localeCompare(other.label))
 })
 

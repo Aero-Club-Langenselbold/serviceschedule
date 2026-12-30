@@ -16,6 +16,10 @@ export const taskCategoryStyle = (category: { color?: TaskCategoryColor | null }
     : {}
 }
 
+/** "Rumpf · Reinigen": tasks of different categories often have the same title, so selects name the category first (a long title is cut at its end). */
+export const titleWithTaskCategory = (task: { title: string, taskCategory?: { name: string } | null }) =>
+  task.taskCategory ? `${task.taskCategory.name} · ${task.title}` : task.title
+
 /** Group of things (templates, tasks) of one category; category null = without category. */
 export type TaskCategoryGroup<T> = { category: TaskCategoryRef | null, items: T[] }
 

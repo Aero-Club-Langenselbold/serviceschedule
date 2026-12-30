@@ -24,7 +24,7 @@ Auf dem Board eines Aufenthalts legst du mit {{t:maintenance.board.importTemplat
 
 ## Reihenfolge {#order}
 
-Bauen Arbeiten aufeinander auf, wähle in der späteren Vorlage unter {{t:maintenance.task.prerequisites}} die Vorlagen, die vorher dran sind. Zur Wahl stehen die Vorlagen derselben Geräteart, ohne die, die selbst auf diese warten. Legst du daraus Aufgaben an, [warten sie aufeinander](help:maintenance/board#order).
+Bauen Arbeiten aufeinander auf, wähle in der späteren Vorlage unter {{t:maintenance.task.prerequisites}} die Vorlagen, die vorher dran sind. Zur Wahl stehen die Vorlagen derselben Geräteart, ohne die, die selbst auf diese warten. Vor dem Titel steht der Aufgabenbereich. Legst du daraus Aufgaben an, [warten sie aufeinander](help:maintenance/board#order).
 
 - Fehlt eine Arbeit dazwischen auf dem Board, gilt die Reihenfolge der übrigen trotzdem.
 - Kommt eine frühere Arbeit erst später auf das Board, warten nur Aufgaben auf sie, die noch offen sind.

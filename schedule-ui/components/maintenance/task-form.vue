@@ -175,7 +175,7 @@ watch([open, () => form.value.workshopId], async ([isOpen, workshopId]) => {
 const prerequisiteItems = computed(() => {
   const waiting = props.task ? tasksWaitingFor(props.task.id, boardTasks.value) : new Set<string>()
   const titles = new Map((props.task?.prerequisites ?? []).map(other => [other.id, other.title]))
-  boardTasks.value.filter(task => !waiting.has(task.id)).forEach(task => titles.set(task.id, task.title))
+  boardTasks.value.filter(task => !waiting.has(task.id)).forEach(task => titles.set(task.id, titleWithTaskCategory(task)))
   return [...titles].map(([value, label]) => ({ label, value })).sort((one, other) => one.label.localeCompare(other.label))
 })
 

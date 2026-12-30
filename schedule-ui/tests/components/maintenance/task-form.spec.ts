@@ -21,10 +21,12 @@ it ('Finds every task that waits for a task, also over several ones', () => {
 it ('Offers the tasks that may come first and saves the chosen ones', async () => {
   await useUserStore().login({ username: 'testmaintenanceadmin', password: 'howwouldiknow' })
   // k4 waits for the edited task, so it cannot come before it
-  ;(globalThis as any).__boardTasks = [{ id: 'k3', title: 'Rad ausbauen', status: 'OPEN' }, { id: 'k4', title: 'Rad einbauen', status: 'OPEN', prerequisites: [{ id: 'k3', title: 'Rad ausbauen', status: 'OPEN' }] }]
+  // the same title in two task categories
+  const twin = (id: string, name: string) => ({ id, title: 'Reinigen', status: 'OPEN', taskCategory: { id: name, name, color: 'BLUE' } })
+  ;(globalThis as any).__boardTasks = [twin('k5', 'Tragflächen'), twin('k6', 'Rumpf'), { id: 'k3', title: 'Rad ausbauen', status: 'OPEN' }, { id: 'k4', title: 'Rad einbauen', status: 'OPEN', prerequisites: [{ id: 'k3', title: 'Rad ausbauen', status: 'OPEN' }] }]
   const wrapper = await mountSuspended(TaskForm, { props: { open: true, task: task as any, aircraftId: 'a1', defects: [], workshops: [slot], workshopId: 's1' } })
   const select = () => wrapper.findAllComponents({ name: 'USelectMenu' }).find(menu => menu.attributes('data-testid') === 'task-prerequisites' || menu.props('icon') === 'i-lucide-list-ordered')!
-  await vi.waitFor(() => expect((select().props('items') as { label: string }[]).map(item => item.label)).toEqual(['Haube polieren', 'Reifen prüfen', 'Reifen wechseln']))
+  await vi.waitFor(() => expect((select().props('items') as { label: string }[]).map(item => item.label)).toEqual(['Haube polieren', 'Reifen wechseln', 'Rumpf · Reifen prüfen', 'Rumpf · Reinigen', 'Tragflächen · Reinigen']))
   // the one of another board stays chosen
   expect(select().props('modelValue')).toEqual(['k1', 'k0'])
 

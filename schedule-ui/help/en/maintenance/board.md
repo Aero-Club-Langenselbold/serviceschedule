@@ -49,7 +49,7 @@ Maintenance administrators check finished tasks and confirm them with {{t:mainte
 
 Maintenance administrators create tasks on the chosen board. The checklist has one step per line. Under {{t:maintenance.documents.title}} you link instructions, in addition to the ones of the template. {{t:maintenance.task.defect}} links the task to a defect of the same aircraft or equipment. Under {{t:maintenance.taskCategories.field}} you assign it to a task area if you like.
 
-If something else has to be finished before, choose these tasks under {{t:maintenance.task.prerequisites}}. You can choose from the tasks of the same board, so create the earlier work first. Tasks that wait for this one themselves are missing in the list. Tasks from templates already bring their [order](help:maintenance/templates#order) along, you can still change it here.
+If something else has to be finished before, choose these tasks under {{t:maintenance.task.prerequisites}}. You can choose from the tasks of the same board, so create the earlier work first. The task area is shown in front of the title. Tasks that wait for this one themselves are missing in the list. Tasks from templates already bring their [order](help:maintenance/templates#order) along, you can still change it here.
 
 {{t:maintenance.task.duplicate}} creates a copy without ticks, notes and material, with the same task area and the same order.
 

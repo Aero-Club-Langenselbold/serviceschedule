@@ -24,7 +24,7 @@ If you change or delete a template, tasks already created stay as they are. Only
 
 ## Order {#order}
 
-If work builds on other work, choose in the later template under {{t:maintenance.task.prerequisites}} the templates that come first. You can choose from the templates of the same kind of equipment, without the ones that wait for this one themselves. When you create tasks from them, they [wait for each other](help:maintenance/board#order).
+If work builds on other work, choose in the later template under {{t:maintenance.task.prerequisites}} the templates that come first. You can choose from the templates of the same kind of equipment, without the ones that wait for this one themselves. The task area is shown in front of the title. When you create tasks from them, they [wait for each other](help:maintenance/board#order).
 
 - If work in between is missing on the board, the order of the rest still applies.
 - If earlier work is added to the board later, only tasks that are still open wait for it.
