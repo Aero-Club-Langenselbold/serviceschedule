@@ -40,13 +40,24 @@
         </div>
       </form>
     </section>
+    <!-- without gateway of the club only for who switched it off: the choice counts for every club -->
+    <section
+      v-if="settings && !isImpersonating && !isAsClub && (settings.whatsAppAvailable || !settings.whatsAppNotifications)"
+      class="mt-6 rounded-xl border border-default bg-default p-4" data-whatsapp-section
+    >
+      <h2 class="font-semibold text-highlighted">{{ $t('profile.whatsApp.title') }}</h2>
+      <USwitch
+        :model-value="settings.whatsAppNotifications" class="mt-4" :label="$t('profile.whatsApp.label')" :description="$t('profile.whatsApp.description')"
+        :loading="savingWhatsApp" data-whatsapp-switch @update:model-value="saveWhatsApp"
+      />
+    </section>
     <AdminAccessOwnAccess v-if="(isAdmin || isSuperAdmin) && !isImpersonating && !isAsClub" class="mt-6" />
   </AppPage>
 </template>
 
 <script lang="ts" setup>
 // platformRoleWithheld: the account is super administrator, this session is not (Vereinsflieger with several clubs)
-type UserSettings = { username: string, kioskPinSet: boolean, platformRoleWithheld?: boolean }
+type UserSettings = { username: string, kioskPinSet: boolean, platformRoleWithheld?: boolean, whatsAppNotifications: boolean, whatsAppAvailable: boolean }
 
 /**
  * Personal settings, opened from the username in the header. The kiosk PIN is stored hashed like a password: it is
@@ -64,6 +75,7 @@ const errorMessage = ref<string | null>(null)
 const pin = ref<(number | undefined)[]>([])
 const confirmation = ref<(number | undefined)[]>([])
 const saving = ref(false)
+const savingWhatsApp = ref(false)
 
 const value = (digits: (number | undefined)[]) => digits.map(digit => digit ?? '').join('')
 const complete = computed(() => /^\d{6}$/.test(value(pin.value)) && /^\d{6}$/.test(value(confirmation.value)))
@@ -107,6 +119,19 @@ const remove = async () => {
   }
   settings.value = data.value as UserSettings
   toast.add({ title: t('profile.kiosk.removed'), icon: 'i-lucide-circle-check', color: 'primary' })
+}
+
+/** Saved at once; the switch shows what is stored, so a failure leaves it as it was. */
+const saveWhatsApp = async (enabled: boolean) => {
+  savingWhatsApp.value = true
+  const { data, error } = await useAPI<UserSettings>('/user/me/whatsapp-notifications', { method: 'PUT', body: { enabled } })
+  savingWhatsApp.value = false
+  if (error.value) {
+    toast.add({ title: t('profile.whatsApp.saveError'), icon: 'i-lucide-bomb', color: 'error' })
+    return
+  }
+  settings.value = data.value as UserSettings
+  toast.add({ title: t(enabled ? 'profile.whatsApp.on' : 'profile.whatsApp.off'), icon: 'i-lucide-circle-check', color: 'primary' })
 }
 
 onMounted(load)

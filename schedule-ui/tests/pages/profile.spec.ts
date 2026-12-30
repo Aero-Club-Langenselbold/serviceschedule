@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import Profile from '~/pages/profile.vue'
 
 const calls = () => (globalThis as any).__apiCalls as { url: string, options: any }[]
@@ -54,4 +54,32 @@ it ('Does not save PINs that do not match', async () => {
   await typePin(page, '[data-pin-confirm]', '123457')
   await vi.waitFor(() => expect(page.text()).toContain('The PINs do not match'))
   expect(page.find('[data-save-pin]').attributes('disabled')).toBeDefined()
+})
+
+it ('Lets members switch off WhatsApp and says that the bell stays', async () => {
+  const page = await mountProfile()
+  const toggle = () => page.find('[data-whatsapp-section] button[role="switch"]')
+  expect(toggle().attributes('aria-checked')).toBe('true')
+  expect(page.find('[data-whatsapp-section]').text()).toContain('The bell still shows them')
+  await toggle().trigger('click')
+  await flushPromises()
+  expect(calls().filter(entry => entry.url === '/user/me/whatsapp-notifications').at(-1)!.options).toEqual({ method: 'PUT', body: { enabled: false } })
+  expect(toggle().attributes('aria-checked')).toBe('false')
+})
+
+it ('Keeps the switch as it was when saving fails', async () => {
+  (globalThis as any).__whatsAppFails = true
+  onTestFinished(() => { (globalThis as any).__whatsAppFails = undefined })
+  const page = await mountProfile()
+  await page.find('[data-whatsapp-section] button[role="switch"]').trigger('click')
+  await flushPromises()
+  expect(page.find('[data-whatsapp-section] button[role="switch"]').attributes('aria-checked')).toBe('true')
+})
+
+it ('Hides WhatsApp in clubs without it, except for who switched it off', async () => {
+  onTestFinished(() => { (globalThis as any).__ownSettings = undefined });
+  (globalThis as any).__ownSettings = { whatsAppAvailable: false }
+  expect((await mountProfile()).find('[data-whatsapp-section]').exists()).toBe(false);
+  (globalThis as any).__ownSettings = { whatsAppAvailable: false, whatsAppNotifications: false }
+  expect((await mountProfile()).find('[data-whatsapp-section]').exists()).toBe(true)
 })

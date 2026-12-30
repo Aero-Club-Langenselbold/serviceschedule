@@ -25,6 +25,6 @@ Die Zahl an der Glocke zeigt, wie viele Meldungen ungelesen sind. Ein Tippen auf
 
 ## Per WhatsApp {#whatsapp}
 
-Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du neue Meldungen auch dort, außer denen zu Versammlungen und den Erinnerungen an Veranstaltungs-Admins, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Stimmt die Nummer nicht oder möchtest du keine Nachrichten, wende dich an deinen Verein.
+Hat dein Verein [WhatsApp eingerichtet](help:settings/administration#whatsapp) und steht deine Mobilnummer in der Mitgliederliste, bekommst du neue Meldungen auch dort, außer denen zu Versammlungen und den Erinnerungen an Veranstaltungs-Admins, auf Deutsch und mit einem Link zum Eintrag. In der Glocke steht sie trotzdem. Möchtest du keine Nachrichten per WhatsApp, schalte sie in [deinen Einstellungen](help:start/profile#whatsapp) ab. Stimmt die Nummer nicht, wende dich an deinen Verein.
 
 E-Mails verschickt die Anwendung nicht. Am Kiosk-Tablet gibt es keine Glocke.

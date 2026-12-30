@@ -25,6 +25,6 @@ The number on the bell shows how many notifications are unread. Tapping one open
 
 ## By WhatsApp {#whatsapp}
 
-If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get new notifications there, except the ones about meetings and the reminders to event administrators, in German and with a link to the entry. It is still in the bell. If the number is wrong or you do not want any messages, contact your club.
+If your club has [set up WhatsApp](help:settings/administration#whatsapp) and your mobile number is in the member list, you also get new notifications there, except the ones about meetings and the reminders to event administrators, in German and with a link to the entry. It is still in the bell. If you do not want messages by WhatsApp, switch them off in [your settings](help:start/profile#whatsapp). If the number is wrong, contact your club.
 
 The application does not send e-mails. There is no bell on the kiosk tablet.

@@ -323,6 +323,13 @@ class MigrationDataPostgresTest {
     }
 
     @Test
+    void testV4_72_everybodyKeepsGettingWhatsApp() throws Exception {
+        migrateWithData("4.71");
+        flyway("4.72").migrate();
+        Assertions.assertThat(query("SELECT DISTINCT whatsapp_notifications FROM auth_user")).containsExactly("t");
+    }
+
+    @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {
         migrateWithData(null);
         try (Connection connection = connect()) {

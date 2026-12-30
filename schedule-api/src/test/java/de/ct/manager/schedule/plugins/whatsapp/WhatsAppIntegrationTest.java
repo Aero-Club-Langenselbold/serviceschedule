@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -77,7 +78,7 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM common_settings");
-        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE");
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = FALSE, whatsapp_notifications = TRUE");
         tenants.setModules(TestTenant.ID, modulesBefore);
     }
 
@@ -184,6 +185,41 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
         reportDefect();
         expectNoMessage();
         Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification WHERE type = 'DEFECT_REPORTED'", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void testNothingIsSentToMembersWhoSwitchedItOff() throws Exception {
+        JsonNode settings = objectMapper.readTree(call(HttpMethod.GET, "user/me/settings", UserRole.ROLE_ADMIN, null).getBody());
+        Assertions.assertThat(settings.get("whatsAppNotifications").asBoolean()).isTrue();
+        Assertions.assertThat(settings.get("whatsAppAvailable").asBoolean()).isFalse();
+        saveGateway();
+        jdbcTemplate.update("UPDATE auth_user SET super_admin = TRUE WHERE username = 'admin@test.de'");
+        member("w-1", "admin@test.de", "0173 1234567");
+
+        settings = objectMapper.readTree(call(HttpMethod.PUT, "user/me/whatsapp-notifications", UserRole.ROLE_ADMIN, Map.of("enabled", false)).getBody());
+        Assertions.assertThat(settings.get("whatsAppNotifications").asBoolean()).isFalse();
+        Assertions.assertThat(settings.get("whatsAppAvailable").asBoolean()).isTrue();
+        // neither the ones of the club nor the ones of the bug list, but the bell still has both
+        reportDefect();
+        call(HttpMethod.POST, "request/save", UserRole.ROLE_USER, Map.of("headline", "Knopf fehlt", "description", "Text", "type", "BUG"));
+        expectNoMessage();
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM user_notification", Integer.class)).isEqualTo(2);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth_user WHERE NOT whatsapp_notifications", Integer.class)).isEqualTo(1);
+
+        call(HttpMethod.PUT, "user/me/whatsapp-notifications", UserRole.ROLE_ADMIN, Map.of("enabled", true));
+        reportDefect();
+        Assertions.assertThat(received.poll(10, TimeUnit.SECONDS)).isNotNull();
+    }
+
+    @Test
+    void testOnlyTheMemberDecides() {
+        Assertions.assertThat(call(HttpMethod.PUT, "user/me/whatsapp-notifications", UserRole.ROLE_USER, Map.of()).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        String token = objectMapper.readTree(call(HttpMethod.POST, "user/1234/impersonate", UserRole.ROLE_ADMIN, null).getBody()).get("token").asString();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        Assertions.assertThat(restTemplate.exchange(createURLWithPort("user/me/whatsapp-notifications"), HttpMethod.PUT, new HttpEntity<>(Map.of("enabled", false), headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth_user WHERE NOT whatsapp_notifications", Integer.class)).isZero();
     }
 
     @Test

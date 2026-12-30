@@ -42,7 +42,7 @@ const SHOTS: Shot[] = [
   { name: 'login', path: '/login', data: api => { api.state.vfLogin = true }, area: page => page.locator('main form').locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]') },
   { name: 'login-kiosk', path: '/login', prepare: page => page.locator('[data-login-mode] [role="tab"]').nth(1).click(),
     area: page => page.locator('main form').locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]'), marks: page => [page.locator('[data-login-mode] [role="tab"]').nth(1)] },
-  { name: 'profile', path: '/profile', role: 'user', height: 480 },
+  { name: 'profile', path: '/profile', role: 'user', height: 720 },
   { name: 'plans-member', path: '/plan/list', role: 'user', height: 520, marks: page => [page.locator('article').first().getByRole('button').first()] },
   { name: 'availabilities', path: `/plan/availabilities/me/${PLAN}`, role: 'user', height: 620 },
   { name: 'my-services', path: '/plan/mine', role: 'user', height: 480 },

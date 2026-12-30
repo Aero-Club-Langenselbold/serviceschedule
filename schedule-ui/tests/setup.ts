@@ -1237,7 +1237,7 @@ mockNuxtImport('useAPI', () => {
                 ? { data: {}, error: { value: Object.assign(new Error('wrong code'), { statusCode: 400 }) } }
                 : { data: { value: { id: '3', username: 'new@example.org', roles: ['ROLE_ADMIN'], permissions: [], token: 'setuptoken', type: 'Bearer' } }, error: {} }
         } else if (url === '/user/me/settings') {
-            return { data: { value: { username: 'testuser', kioskPinSet: false, platformRoleWithheld: !!(globalThis as any).__platformRoleWithheld } }, error: {} }
+            return { data: { value: { username: 'testuser', kioskPinSet: false, platformRoleWithheld: !!(globalThis as any).__platformRoleWithheld, whatsAppNotifications: true, whatsAppAvailable: true, ...(globalThis as any).__ownSettings } }, error: {} }
         } else if (url.startsWith('/platform/')) {
             // tests that need other answers set globalThis.__platform (key "<method> <url>": value or status code of a refusal)
             const answer = (globalThis as any).__platform?.[`${options?.method} ${url}`]
@@ -1245,8 +1245,12 @@ mockNuxtImport('useAPI', () => {
                 return { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: answer ?? 404 }) } }
             }
             return { data: { value: answer }, error: {} }
+        } else if (url === '/user/me/whatsapp-notifications') {
+            return (globalThis as any).__whatsAppFails
+                ? { data: {}, error: { value: Object.assign(new Error('failed'), { statusCode: 500 }) } }
+                : { data: { value: { username: 'testuser', kioskPinSet: false, whatsAppNotifications: options.body.enabled, whatsAppAvailable: true } }, error: {} }
         } else if (url === '/user/me/kiosk-pin') {
-            return { data: { value: { username: 'testuser', kioskPinSet: options.method === 'PUT' } }, error: {} }
+            return { data: { value: { username: 'testuser', kioskPinSet: options.method === 'PUT', whatsAppNotifications: true, whatsAppAvailable: true } }, error: {} }
         } else if (url === '/operations/overview') {
             return { data: { value: operationsOverview() }, error: {} }
         } else if (/^\/operations\/aircraft\/[^/]+\/templates\/(START|END)\/duplicate$/.test(url)) {

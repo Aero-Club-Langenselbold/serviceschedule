@@ -120,6 +120,14 @@ public class UserService {
         return hash != null && pin != null && passwordEncoder.matches(pin, hash);
     }
 
+    /** Off: no notification reaches the account by WhatsApp any more, whatever club it comes from. */
+    @Transactional
+    public UserSettings setWhatsAppNotifications(String username, boolean enabled) {
+        User user = findByUsername(username);
+        user.setWhatsAppNotifications(enabled);
+        return toSettings(userRepository.save(user), memberships.find(user).orElse(null));
+    }
+
     private User findByUsername(String username) {
         return userRepository.findByUsername(username).orElseThrow(UserService::notFound);
     }
@@ -135,7 +143,7 @@ public class UserService {
     }
 
     private static UserSettings toSettings(User user, TenantMembership membership) {
-        return new UserSettings(user.getUsername(), membership != null && membership.getKioskPin() != null, false);
+        return new UserSettings(user.getUsername(), membership != null && membership.getKioskPin() != null, false, user.isWhatsAppNotifications(), false);
     }
 
     public Page<UserOverview> getUsers(Pageable pageable, String search) {

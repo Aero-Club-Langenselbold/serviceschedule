@@ -3676,6 +3676,14 @@ export default defineI18nLocale(async locale => {
           remove: 'PIN entfernen',
           removeConfirm: 'Kiosk-Code wirklich entfernen?',
           removed: 'Kiosk-Code entfernt.'
+        },
+        whatsApp: {
+          title: 'WhatsApp',
+          label: 'Benachrichtigungen per WhatsApp erhalten',
+          description: 'Ausgeschaltet bekommst du keine Nachrichten mehr per WhatsApp, von keinem Verein. In der Glocke stehen sie weiterhin.',
+          on: 'Du bekommst Benachrichtigungen per WhatsApp.',
+          off: 'Du bekommst keine Nachrichten mehr per WhatsApp.',
+          saveError: 'Die Einstellung konnte nicht gespeichert werden.'
         }
       },
       notifications: {

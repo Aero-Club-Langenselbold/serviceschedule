@@ -17,12 +17,13 @@ import de.ct.manager.schedule.participant.ParticipantRepository;
 import de.ct.manager.schedule.plugins.whatsapp.WhatsAppSettings.Gateway;
 import de.ct.manager.schedule.tenant.TenantContext;
 import de.ct.manager.schedule.tenant.Tenants;
+import de.ct.manager.schedule.user.User;
 import de.ct.manager.schedule.user.UserRepository;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Sends notifications by WhatsApp to the members with a mobile number, if the club has a gateway. In the background
+ * Sends notifications by WhatsApp to the members with a mobile number who did not switch it off, if the club has a gateway. In the background
  * after the commit: nobody waits for the gateway, and its failures never break what caused the notification. Neither
  * numbers nor texts are logged.
  */
@@ -142,7 +143,7 @@ public class WhatsAppNotifier {
     }
 
     private Optional<String> numberOf(Message message) {
-        if (userRepository.findMember(message.userId()).isEmpty()) {
+        if (userRepository.findMember(message.userId()).filter(User::isWhatsAppNotifications).isEmpty()) {
             return Optional.empty();
         }
         return participantRepository.findFirstByEmailIgnoreCase(message.email()).map(Participant::getMobileNumber).flatMap(WhatsAppNumber::international);

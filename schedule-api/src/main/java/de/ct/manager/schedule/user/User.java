@@ -56,6 +56,12 @@ public class User extends AbstractPersistentEntity {
     @NotAudited
     private boolean superAdmin;
 
+    /** Whether notifications also reach them by WhatsApp, decided in the personal settings for every club at once. */
+    @Column(name = "whatsapp_notifications", nullable = false)
+    @ColumnDefault("true")
+    @NotAudited
+    private boolean whatsAppNotifications = true;
+
     /** Set when the user was deleted (anonymised); the row stays so records referencing it keep their author. */
     @Column(name = "deleted_at")
     @NotAudited

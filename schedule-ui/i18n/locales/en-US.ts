@@ -3676,6 +3676,14 @@ export default defineI18nLocale(async locale => {
           remove: 'Remove PIN',
           removeConfirm: 'Really remove the kiosk code?',
           removed: 'Kiosk code removed.'
+        },
+        whatsApp: {
+          title: 'WhatsApp',
+          label: 'Receive notifications by WhatsApp',
+          description: 'Switched off, you no longer get any messages by WhatsApp, from no club. The bell still shows them.',
+          on: 'You get notifications by WhatsApp.',
+          off: 'You no longer get messages by WhatsApp.',
+          saveError: 'The setting could not be saved.'
         }
       },
       notifications: {

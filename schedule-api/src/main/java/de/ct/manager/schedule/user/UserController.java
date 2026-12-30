@@ -22,10 +22,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.ct.manager.schedule.authentication.JwtResponse;
+import de.ct.manager.schedule.plugins.whatsapp.WhatsAppSettings;
 import de.ct.manager.schedule.security.AuthTokenFilter;
 import de.ct.manager.schedule.security.JwtUtils;
 import de.ct.manager.schedule.security.JwtUtils.LoginMethod;
+import de.ct.manager.schedule.security.OwnSession;
 import de.ct.manager.schedule.user.UserSettings.KioskPinRequest;
+import de.ct.manager.schedule.user.UserSettings.WhatsAppRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
@@ -38,9 +41,15 @@ public class UserController {
 
     private final JwtUtils jwtUtils;
 
-    public UserController(UserService userService, JwtUtils jwtUtils) {
+    private final OwnSession ownSession;
+
+    private final WhatsAppSettings whatsApp;
+
+    public UserController(UserService userService, JwtUtils jwtUtils, OwnSession ownSession, WhatsAppSettings whatsApp) {
         this.userService = userService;
         this.jwtUtils = jwtUtils;
+        this.ownSession = ownSession;
+        this.whatsApp = whatsApp;
     }
 
     @GetMapping("/page")
@@ -102,19 +111,27 @@ public class UserController {
     @GetMapping("/me/settings")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserSettings> getSettings(@AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        return ResponseEntity.ok(withPlatformRole(userService.getSettings(currentUser.getUsername()), currentUser, http));
+        return ResponseEntity.ok(complete(userService.getSettings(currentUser.getUsername()), currentUser, http));
     }
 
     @PutMapping("/me/kiosk-pin")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserSettings> setKioskPin(@Valid @RequestBody KioskPinRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        return ResponseEntity.ok(withPlatformRole(userService.setKioskPin(currentUser.getUsername(), request.pin()), currentUser, http));
+        return ResponseEntity.ok(complete(userService.setKioskPin(currentUser.getUsername(), request.pin()), currentUser, http));
     }
 
     @DeleteMapping("/me/kiosk-pin")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserSettings> deleteKioskPin(@AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        return ResponseEntity.ok(withPlatformRole(userService.deleteKioskPin(currentUser.getUsername()), currentUser, http));
+        return ResponseEntity.ok(complete(userService.deleteKioskPin(currentUser.getUsername()), currentUser, http));
+    }
+
+    /** Only the member decides this, nobody working as them. */
+    @PutMapping("/me/whatsapp-notifications")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserSettings> setWhatsAppNotifications(@Valid @RequestBody WhatsAppRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
+        ownSession.require(http);
+        return ResponseEntity.ok(complete(userService.setWhatsAppNotifications(currentUser.getUsername(), request.enabled()), currentUser, http));
     }
 
     // Open to any authenticated user: during an impersonation the caller holds the rights of the impersonated user.
@@ -124,13 +141,13 @@ public class UserController {
         return ResponseEntity.ok(userService.stopImpersonation(AuthTokenFilter.parseJwt(request)));
     }
 
-    private UserSettings withPlatformRole(UserSettings settings, UserDetailsImpl currentUser, HttpServletRequest http) {
+    private UserSettings complete(UserSettings settings, UserDetailsImpl currentUser, HttpServletRequest http) {
         String token = AuthTokenFilter.parseJwt(http);
         boolean holdsIt = currentUser.getAuthorities().stream().anyMatch(authority -> UserRole.ROLE_SUPER_ADMIN.name().equals(authority.getAuthority()));
         // a session with the password of one club says nothing about whose account it is, and somebody working as the user is not told
         boolean withheld = !holdsIt && jwtUtils.getLoginMethod(token) == LoginMethod.VF && jwtUtils.getImpersonatorFromJwtToken(token) == null
                 && jwtUtils.getClubWork(token) == null
                 && userService.isSuperAdmin(currentUser.getUsername());
-        return new UserSettings(settings.username(), settings.kioskPinSet(), withheld);
+        return new UserSettings(settings.username(), settings.kioskPinSet(), withheld, settings.whatsAppNotifications(), whatsApp.gateway().isPresent());
     }
 }

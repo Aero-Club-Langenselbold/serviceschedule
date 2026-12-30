@@ -335,6 +335,8 @@ function createState() {
       } as Record<string, any>,
     },
     kioskPinSet: false,
+    whatsAppNotifications: true,
+    whatsAppAvailable: true,
     comments: {
       r1: [{ id: 'c1', content: 'Tritt bei mir auch auf.', createdAt: time('2026-11-03', '09:30'), author: 'Becker, Ben' }],
     } as Record<string, any[]>,
@@ -1467,15 +1469,20 @@ export class MockApi {
     if (path === '/winch-training' || path.startsWith('/winch-training/')) return this.winchTraining(method, path, body)
 
     // personal settings
-    if (key === 'GET /user/me/settings') return { username: this.caller, kioskPinSet: s.kioskPinSet }
+    const ownSettings = () => ({ username: this.caller, kioskPinSet: s.kioskPinSet, whatsAppNotifications: s.whatsAppNotifications, whatsAppAvailable: s.whatsAppAvailable })
+    if (key === 'GET /user/me/settings') return ownSettings()
+    if (key === 'PUT /user/me/whatsapp-notifications') {
+      s.whatsAppNotifications = body.enabled
+      return ownSettings()
+    }
     if (key === 'PUT /user/me/kiosk-pin') {
       if (!/^\d{6}$/.test(body?.pin ?? '')) return new HttpError(400)
       s.kioskPinSet = true
-      return { username: this.caller, kioskPinSet: true }
+      return ownSettings()
     }
     if (key === 'DELETE /user/me/kiosk-pin') {
       s.kioskPinSet = false
-      return { username: this.caller, kioskPinSet: false }
+      return ownSettings()
     }
 
     // notifications of the signed in user

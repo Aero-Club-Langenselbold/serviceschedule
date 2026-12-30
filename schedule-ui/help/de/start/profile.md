@@ -1,6 +1,6 @@
 ---
 title: Meine Einstellungen
-summary: Deine PIN für das gemeinsame Tablet und, für Administratoren, der Admin-Zugang.
+summary: Deine PIN für das gemeinsame Tablet, Nachrichten per WhatsApp und, für Administratoren, der Admin-Zugang.
 section: start
 order: 2
 audience: member
@@ -17,6 +17,12 @@ Die Seite öffnest du über dein Benutzerkonto oben rechts: {{t:nav.profile}}.
 Damit meldest du dich am Tablet des Vereins [im Kiosk-Modus](help:login/kiosk) an. Die PIN lässt sich nicht wieder anzeigen. Hast du sie vergessen, lege einfach eine neue fest. Mit {{t:profile.kiosk.remove}} schaltest du die Kiosk-Anmeldung für dich ab.
 
 > Nimm keine PIN, die andere leicht erraten, etwa dein Geburtsdatum.
+
+## Nachrichten per WhatsApp {#whatsapp}
+
+Unter {{t:profile.whatsApp.title}} entscheidest du, ob du [Benachrichtigungen](help:start/notifications#whatsapp) auch per WhatsApp bekommst. Am Anfang ist das eingeschaltet. Schaltest du es aus, bekommst du keine Nachrichten mehr per WhatsApp, auch nicht aus anderen Vereinen, in denen du Mitglied bist. In der Glocke stehen sie weiterhin. Die Änderung gilt sofort.
+
+Der Bereich fehlt, wenn dein Verein kein WhatsApp eingerichtet hat.
 
 ## Verein wechseln {#club}
 

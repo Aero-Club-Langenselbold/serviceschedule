@@ -1,6 +1,6 @@
 ---
 title: My settings
-summary: Your PIN for the shared tablet and, for administrators, the admin access.
+summary: Your PIN for the shared tablet, messages by WhatsApp and, for administrators, the admin access.
 section: start
 order: 2
 audience: member
@@ -17,6 +17,12 @@ You open the page through your user account at the top right: {{t:nav.profile}}.
 With it you log in on the club's tablet [in kiosk mode](help:login/kiosk). The PIN cannot be shown again. If you have forgotten it, simply set a new one. {{t:profile.kiosk.remove}} switches the kiosk login off for you.
 
 > Do not choose a PIN others can easily guess, such as your birthday.
+
+## Messages by WhatsApp {#whatsapp}
+
+Under {{t:profile.whatsApp.title}} you decide whether you also get [notifications](help:start/notifications#whatsapp) by WhatsApp. This is switched on at first. If you switch it off, you no longer get any messages by WhatsApp, not from other clubs you are a member of either. The bell still shows them. The change applies at once.
+
+The section is missing if your club has not set up WhatsApp.
 
 ## Changing the club {#club}
 
