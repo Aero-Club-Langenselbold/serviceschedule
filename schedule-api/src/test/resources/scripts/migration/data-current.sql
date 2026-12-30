@@ -221,5 +221,6 @@ INSERT INTO flight_prep_reporting_point (id, name, country, lon, lat, compulsory
 
 -- V4.67: an aircraft and a route of the flight preparation
 INSERT INTO flight_prep_aircraft (id, version, aircraft_type, registration, glide_ratio, deviations) VALUES ('fpac-1', 0, 'ASK 21', 'D-0021', 34.0, '[{"heading":0,"deviation":-2}]');
+INSERT INTO flight_prep_aircraft (id, version, aircraft_id, glide_ratio, deviations, ballast) VALUES ('fpac-2', 0, 'ac-doc', 34.0, '[]', '{"litres":100,"cruiseSpeed":120}');
 INSERT INTO flight_prep_route (id, version, user_id, name, updated_at, content) VALUES
     ('fpr-1', 0, 'u-admin', 'Dreieck', now(), '{"points":[{"name":"A"},{"name":"B"}],"legs":[{}],"aircraft":{"deviations":[]}}');

@@ -2744,6 +2744,7 @@ export default defineI18nLocale(async locale => {
           noAltitude: 'no altitude',
           all: 'Show {count} more',
           section: 'km {from} to {to}',
+          omitted: '{count} more are not listed: you pass below or above them, or they are class E airspaces and information regions.',
           beside: '{distance} km beside it',
           relations: { INSIDE: 'inside', NEAR: 'close', UNKNOWN: 'check height', BELOW: 'below it', ABOVE: 'above it' }
         },
@@ -2762,6 +2763,8 @@ export default defineI18nLocale(async locale => {
           run: '{model}, model run of {time}',
           unknownRun: '{model}, model run unknown',
           outdated: 'out of date',
+          loadedAt: 'loaded {time}',
+          loaded: 'Loaded {time}.',
           source: 'German Weather Service (DWD) through',
           changed: ', converted between the heights by us.',
           off: 'This weather data is switched off in the settings.',
@@ -2770,7 +2773,8 @@ export default defineI18nLocale(async locale => {
             REFUSED: 'The weather source refuses access. Tell your flight preparation admin.',
             RATE_LIMITED: 'There are too many requests right now. Try again later.',
             UNREACHABLE: 'The weather source cannot be reached.',
-            INVALID: 'The weather source does not answer as expected.'
+            INVALID: 'The weather source does not answer as expected.',
+            STORAGE: 'The server lacks the space for new maps. Tell your flight preparation admin.'
           },
           loadError: 'The weather data could not be loaded.',
           loading: 'Loading weather data …',
@@ -2857,6 +2861,42 @@ export default defineI18nLocale(async locale => {
             NO_DATA: 'There is no wind from the forecast for this leg. Enter it yourself.'
           }
         },
+        schedule: {
+          title: 'Schedule',
+          hint: 'With circling in thermals: the height you lose while gliding is climbed again with the climb you entered, and the wind carries you along. Launch and final glide are not included, the departure is the time over the first waypoint.',
+          noDeparture: 'Choose a departure above to see when you arrive at each waypoint.',
+          straight: 'straight ahead, without climbing',
+          circling: 'climb {climb} m/s',
+          expected: 'Forecast {time}: {climb}',
+          ceiling: 'working height {height}',
+          unknown: 'There is no thermal map for this time.',
+          late: 'Usable thermals are estimated to end here at about {time}, before you arrive.',
+          early: 'No usable thermals are estimated here yet when you set off.',
+          none: 'No usable thermals are estimated here on this day.',
+          total: 'Total with climbing: {duration}',
+          adopt: 'Copy the estimated climb into empty fields',
+          thermalsFailed: 'The thermals for the schedule could not be loaded.',
+          problems: {
+            NO_TAS: 'There is no arrival without an airspeed.',
+            NO_WIND: 'There is no arrival without wind.',
+            NO_DISTANCE: 'There is no arrival without course and distance.',
+            NO_GLIDE: 'With a climb, the aircraft above needs its glide ratio and the speed of best glide.',
+            NO_CLIMB: 'With a climb of 0 you get nowhere.',
+            DRIFT: 'With this climb the wind carries you back further than you get ahead.'
+          }
+        },
+        sources: {
+          title: 'Sources and licences',
+          description: 'Where the maps, data and calculations of the flight preparation come from.',
+          loaded: 'Last loaded: {time}',
+          aviation: { title: 'Airspaces, airfields and reporting points', text: 'The server loads them every night. The licence only allows non-commercial use.' },
+          thermals: { title: 'Thermal maps', text: 'Data basis: Deutscher Wetterdienst (German weather service), models ICON-D2 and ICON-EU. We calculate climb, working height, cloud base and hints from it ourselves. They are estimates.' },
+          forecast: { title: 'Wind and forecast for a place', text: 'Open-Meteo delivers the models ICON-D2 and ICON-EU of the German weather service. We interpolate the wind at your altitude between the heights of the model.' },
+          reports: { title: 'METAR and TAF', text: 'Unchanged, as the airports report them.' },
+          baseMap: { title: 'Base map', text: 'Your browser loads it directly from the provider.' },
+          terrain: { title: 'Hill shading', text: 'Your browser loads the elevation data directly from the provider, who names the surveying authorities behind it.' },
+          magnetic: { title: 'Variation', text: 'Your browser calculates it with the World Magnetic Model WMM2025. It is valid until the end of 2029.' }
+        },
         sheet: {
           title: 'Course calculation',
           description: 'Wind triangle, compass heading and flight time for every leg. Works without the map, too.',
@@ -2889,14 +2929,12 @@ export default defineI18nLocale(async locale => {
           impossibleHint: 'The wind is stronger than the airspeed can make up for.',
           missing: 'Still missing: {fields}.',
           noDeviation: 'There is no compass heading without a deviation. Enter it, 0 is a value, too.',
-          longLeg: 'This leg takes clearly longer than 30 minutes. Set a waypoint in between.',
           outdatedModel: 'The model of the magnetic variation has expired. Enter the variation from the aeronautical chart.',
           addLeg: 'Append leg',
           removeLeg: 'Remove last leg',
           total: 'Total: {distance}, {duration}',
           weather: 'Weather',
-          remarks: 'Remarks',
-          print: 'Print'
+          remarks: 'Remarks'
         },
         drawing: {
           label: 'Wind triangle: heading {heading}, course over ground {course}',
@@ -2907,7 +2945,14 @@ export default defineI18nLocale(async locale => {
         },
         print: {
           leg: 'Leg',
-          hint: 'Print at 100 % size, otherwise the scale of the wind triangles is wrong.',
+          hint: 'For a PDF, choose “Save as PDF” in the print dialog. Print at 100% size, otherwise the scale of the wind triangles is wrong.',
+          title: 'Flight briefing',
+          print: 'Print or save as PDF',
+          parts: 'What goes into it:',
+          part: { map: 'Map', schedule: 'Schedule', sheet: 'Course calculation', airspaces: 'Airspaces', reports: 'METAR and TAF', drawings: 'Wind triangles' },
+          noConsent: 'No map is loaded without your consent. Agree to it here:',
+          departure: 'Departure: {time}',
+          reportsAt: 'METAR and TAF at',
           printedAt: 'As of: {time}',
           ruler: 'This line is 5 cm long if the scale is right.'
         },
@@ -2924,7 +2969,7 @@ export default defineI18nLocale(async locale => {
         },
         aircraft: {
           title: 'Aircraft',
-          choose: 'Aircraft of the club',
+          choose: 'Choose an aircraft',
           chooseHint: 'Takes over performance and deviation table. You can change them for this route afterwards.',
           other: 'Another aircraft',
           type: 'Type',
@@ -2940,9 +2985,8 @@ export default defineI18nLocale(async locale => {
           withDeviations: 'with deviation table',
           withoutDeviations: 'without deviation table',
           none: 'No aircraft are entered yet. The members then enter the values themselves.',
-          add: 'Add aircraft',
+          add: 'Add another aircraft',
           edit: 'Edit aircraft',
-          takeOver: 'Take over from the club',
           formHint: 'Values from the flight manual. Leave empty what is missing.',
           deviations: 'Deviation table',
           deviationsHint: 'Deviation = magnetic heading minus compass heading. If the card says to steer 088° for 090°, enter +2. Between the entries the value is averaged.',
@@ -2953,7 +2997,19 @@ export default defineI18nLocale(async locale => {
           deleteConfirm: 'Delete aircraft {name}? Stored routes keep its values.',
           conflict: 'This registration exists already, or the aircraft was changed in the meantime.',
           invalid: 'A value is out of range.',
-          saveError: 'The aircraft could not be saved.'
+          saveError: 'The aircraft could not be saved.',
+          ofClub: 'Club aircraft',
+          noValues: 'no values entered yet',
+          noValuesYet: 'No values are entered for this aircraft yet. Enter them yourself below.',
+          ballast: 'Other values with water ballast',
+          ballastHint: 'Empty fields count the same as without water ballast.',
+          waterBallast: 'Water ballast',
+          withBallast: 'With {litres} l of water ballast',
+          values: 'Values for the course calculation',
+          valuesHint: 'Members take over these values when they choose the aircraft in the course calculation.',
+          saveValues: 'Save values',
+          valuesSaved: 'Values saved.',
+          deleteValuesConfirm: 'Delete the values of {name}? The aircraft itself stays, stored routes keep its values.'
         },
         privacy: {
           link: 'Privacy of the flight preparation',
@@ -2971,11 +3027,11 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Airspaces and weather',
-            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. Their providers, e.g. openAIP, learn nothing about you. The weather is also requested by our server, not by your browser. For it the server sends coordinates to Open-Meteo: a fixed grid for wind barbs, the place rounded to about 2 km for the weather at a place, and some points rounded to about 5 km for the wind along your route. Your name, your account and your IP address are not passed on. It always fetches METAR and TAF from the Aviation Weather Center (USA) for the whole area, without your place. The answers stay in memory for a short time. For the thermal maps it loads model data from the German Weather Service, also for the whole area, and delivers the finished maps to you itself. We do not store with your account which section, place or search text you requested.'
+            text: 'Our server fetches airspaces, airfields and reporting points and delivers them from its own database. Their providers, e.g. openAIP, learn nothing about you. The weather is also requested by our server, not by your browser. For it the server sends coordinates to Open-Meteo: a fixed grid for wind barbs, the place rounded to about 2 km for the weather at a place, and some points rounded to about 5 km for the wind along your route. Your name, your account and your IP address are not passed on. It always fetches METAR and TAF from the Aviation Weather Center (USA) for the whole area, without your place. The answers stay in memory for up to 24 hours, without any connection to you. For the thermal maps it loads model data from the German Weather Service, also for the whole area, and delivers the finished maps to you itself. We do not store with your account which section, place or search text you requested. What the web server writes into its technical logs is described in the general privacy policy. If your club uses the trophies, we store when you calculated your first wind triangle and looked at your first thermal map.'
           },
           device: {
             title: 'What stays on your device',
-            text: 'Your browser remembers that you agreed, the layers you chose, the last section of the map, the settings of the weather forecast and the route you are working on, with time of departure and wind. CUP and GPX files you import or export are only processed by your browser. We store none of this as long as you do not save the route. To find airspaces and wind for the route, our server receives its waypoints, altitudes and the time of departure and forgets them after answering. It is gone once you delete the website data of the browser.'
+            text: 'Your browser remembers that you agreed, the layers you chose, the last section of the map, the settings of the weather forecast and the route you are working on, with time of departure and wind. CUP and GPX files you import or export are only processed by your browser. We store none of this as long as you do not save the route. To find airspaces and wind for the route, our server receives its waypoints, altitudes and the time of departure and forgets them after answering. Your browser calculates courses, schedule and briefing itself. For the thermals along the way it asks our server about the middle of each leg, rounded to about 1 km. The browser may keep images of the thermal maps for up to a day. Everything is gone once you delete the website data of the browser. A briefing you saved as PDF stays wherever you stored it.'
           },
           routes: { title: 'Planned routes', text: 'When you save a route, we store it with its name, waypoints, aircraft, wind, notes and time of change with your account. This is necessary to provide the function to you (Art. 6 (1) (b) GDPR). Only you see private routes, administrators of the club do not see them in the application either. If you share one, all members of the club see it with your name. You can delete every route yourself. When your membership ends, private routes are deleted, shared ones stay until the club deletes them. For the airspace check your browser sends positions and altitudes to our server, which does not store them.' },
           rights: { title: 'Your rights', text: 'You can withdraw your consent at any time with effect for the future. You also have the rights of access, rectification, erasure, restriction, objection and data portability, and you may complain to a data protection authority. The general privacy policy has the contact.' }
@@ -2996,6 +3052,9 @@ export default defineI18nLocale(async locale => {
             BASE_MAP: { name: 'Base map', hint: 'Address of a MapLibre map style.' },
             TERRAIN: { name: 'Hill shading', hint: 'Address of a TileJSON file with elevation data in the Terrarium format.' }
           },
+          failing: 'These sources deliver nothing at the moment:',
+          failingSince: 'Since {time}.',
+          runs: 'Thermal maps in use',
           enabled: 'Switched on',
           address: 'Address',
           defaultAddress: 'Default: {address}',
@@ -3031,7 +3090,8 @@ export default defineI18nLocale(async locale => {
             REFUSED: 'The provider refuses access. Check the key.',
             RATE_LIMITED: 'Too many requests, the provider asks for a break.',
             UNREACHABLE: 'The provider cannot be reached.',
-            INVALID: 'The answer is not what is expected here. Check the address.'
+            INVALID: 'The answer is not what is expected here. Check the address.',
+            STORAGE: 'The server lacks space. At least 2 GB have to be free.'
           }
         }
       },
@@ -3638,7 +3698,8 @@ export default defineI18nLocale(async locale => {
         EVENT_INVITED: '{actor} has invited you to an activity',
         EVENT_ORGANIZER_ADDED: '{actor} has made you an organizer of an activity',
         EVENT_CANCELLED: '{actor} has cancelled an activity',
-        EVENT_TASK_ASSIGNED: '{actor} has assigned a task to you'
+        EVENT_TASK_ASSIGNED: '{actor} has assigned a task to you',
+        FLIGHT_DATA_MISSING: 'A data source of the flight preparation has not answered for about a day'
       },
       users: {
         title: 'Users',

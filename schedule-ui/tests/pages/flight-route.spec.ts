@@ -14,12 +14,12 @@ import type { AirspaceCrossing, Leg } from '~/types/flight-preparation'
 const calls = () => ((globalThis as any).__apiCalls ??= []) as { url: string, options: any }[]
 const sent = (url: string, method: string) => calls().filter(call => call.url === url && call.options.method === method)
 const stubs = { ConfirmationDialog: true, UModal: { props: ['open'], template: '<div v-if="open"><slot name="body" /><slot name="footer" /></div>' }, HelpButton: true }
-const LS4 = { id: 'ls4', version: 3, type: 'LS 4', registration: 'D-4711', glideRatio: 40, glideSpeed: 100, minSink: 0.6, minSinkSpeed: 80, climb: null, climbSpeed: null, cruiseSpeed: 110, deviations: [{ heading: 0, deviation: 2 }, { heading: 180, deviation: -2 }] }
+const LS4 = { id: 'ls4', aircraftId: 'a4', ballast: { litres: 140, glideRatio: null, glideSpeed: 118, minSink: 0.75, minSinkSpeed: 95, climb: null, climbSpeed: null, cruiseSpeed: 130 }, version: 3, type: 'LS 4', registration: 'D-4711', glideRatio: 40, glideSpeed: 100, minSink: 0.6, minSinkSpeed: 80, climb: null, climbSpeed: null, cruiseSpeed: 110, deviations: [{ heading: 0, deviation: 2 }, { heading: 180, deviation: -2 }] }
 const prep = () => (globalThis as any).__flightPrep
 const place = (name: string, lon: number | null = null, lat: number | null = null) => ({ name, lon, lat, elevation: null })
 const leg = (values: Partial<Leg> = {}): Leg => ({ ...emptyLeg(), ...values })
 const draft = (points: ReturnType<typeof place>[], legs: Leg[], more = {}) => localStorage.setItem('flightPreparation.route', JSON.stringify({ username: 'testuser', saved: '',
-  plan: { id: null, version: null, name: '', shared: false, content: { points, legs, weather: null, remarks: null, aircraft: { ...LS4, id: undefined, version: undefined, type: null, registration: null, deviations: [] } }, ...more } }))
+  plan: { id: null, version: null, name: '', shared: false, content: { points, legs, weather: null, remarks: null, aircraft: { ...LS4, id: undefined, aircraftId: undefined, ballast: undefined, version: undefined, type: null, registration: null, deviations: [] } }, ...more } }))
 
 beforeEach(async () => {
   localStorage.clear()
@@ -91,14 +91,38 @@ it('takes speeds and deviations from the aircraft of the club and applies one le
   expect(results.value[1]!.course).toBeCloseTo(180, 5)
   expect(results.value[0]!.compassHeading).not.toBeNull()
   expect(page.find('[data-sheet-total]').text()).toMatch(/^Total: 222\.\d km, 2 h \d\d min$/)
-  // a leg over an hour asks for a waypoint in between
-  expect(page.findAll('[data-long-leg]')).toHaveLength(2)
+})
+
+it('takes the values with water ballast where they differ', async () => {
+  const bare = { ...LS4, id: null, aircraftId: 'a5', version: null, registration: 'D-0005', glideRatio: null, cruiseSpeed: null, deviations: [], ballast: null }
+  prep().aircraft = [LS4, bare]
+  draft([place('A', 9, 50), place('B', 9, 51)], [leg({ tas: 110 })])
+  const page = await calculation()
+  const head = page.findComponent({ name: 'FlightPrepAircraftHead' })
+  const { content } = useRoutePlan()
+  expect(head.find('[data-with-ballast]').exists()).toBe(false)
+  head.vm.$emit('choose', LS4, false)
+  await nextTick()
+  expect(head.find('[data-with-ballast]').exists()).toBe(true)
+  expect(head.text()).toContain('With 140 l of water ballast')
+  head.vm.$emit('choose', LS4, true)
+  expect(content.value.aircraft).toMatchObject({ registration: 'D-4711', waterBallast: 140, glideRatio: 40, glideSpeed: 118, minSink: 0.75, cruiseSpeed: 130 })
+  expect(content.value.legs[0]!.tas).toBe(130)
+  head.vm.$emit('choose', LS4, false)
+  expect(content.value.aircraft).toMatchObject({ waterBallast: null, glideSpeed: 100 })
+  expect(content.value.legs[0]!.tas).toBe(110)
+  // one nothing is known about can be chosen as well, the legs keep their speed
+  head.vm.$emit('choose', bare, false)
+  await nextTick()
+  expect(head.find('[data-no-values]').exists()).toBe(true)
+  expect(content.value.aircraft).toMatchObject({ registration: 'D-0005', glideRatio: null })
+  expect(content.value.legs[0]!.tas).toBe(110)
 })
 
 it('prints the form with every leg and the triangles in their true size', async () => {
   draft([place('Aichach'), place('Stillberghof'), place('')], [leg({ course: 322, distance: 36, tas: 70, windFrom: 300, windSpeed: 20 / 1.852, variation: 3 }), leg({ course: 10 })], { name: 'Training' })
   const page = await mountSuspended(Print, { route: '/flight-preparation/print' })
-  expect(page.find('h1').text()).toBe('Course calculation: Training')
+  expect(page.find('h1').text()).toBe('Flight briefing: Training')
   const cell = (row: string, index = 0) => page.find(`[data-cell="${row}-${index}"]`).text()
   expect(['course', 'correction', 'heading', 'variation', 'magneticHeading', 'deviation', 'compassHeading', 'distance', 'groundSpeed', 'duration'].map(row => cell(row)))
     .toEqual(['322°', '−6.1°', '316°', '+3.0°', '313°', '–', '–', '36.0 km', '51 km/h / 28 kt', '42 min'])
@@ -250,8 +274,26 @@ it('keeps the aircraft of the club with their deviation tables', async () => {
   // the rows left empty are not sent
   await settings.find('[data-flight-aircraft-form]').trigger('submit')
   await flushPromises()
-  expect(sent('/flight-preparation/aircraft', 'POST')[0]!.options.body).toMatchObject({ type: 'ASK 21', registration: 'D-1234', deviations: [{ heading: 90, deviation: -2 }] })
+  expect(sent('/flight-preparation/aircraft', 'POST')[0]!.options.body).toMatchObject({ ballast: null, version: null, type: 'ASK 21', registration: 'D-1234', deviations: [{ heading: 90, deviation: -2 }] })
   await settings.find('[data-edit-flight-aircraft]').trigger('click')
   await settings.findAll('[data-deviation="1"] input')[0]!.setValue(360)
   expect(settings.text()).toContain('twice')
+})
+
+it('only takes values for an aircraft of the club', async () => {
+  await useUserStore().login({ username: 'testflightprepadmin', password: 'x' })
+  const settings = await mountSuspended(Aircraft, { global: { stubs } })
+  await vi.waitFor(() => expect(settings.find('[data-of-club]').exists()).toBe(true))
+  expect(settings.find('[data-aircraft="ls4"]').text()).toContain('With 140 l of water ballast')
+  await settings.find('[data-edit-flight-aircraft]').trigger('click')
+  expect(settings.find('[data-club-name]').text()).toBe('D-4711 · LS 4')
+  expect(settings.find('[data-form-type]').exists()).toBe(false)
+  // empty means the same as without
+  expect(settings.find('[data-ballast-field="glideRatio"] input').attributes('placeholder')).toBe('40')
+  await settings.find('[data-ballast-field="litres"] input').setValue('')
+  expect(settings.find('[data-save-flight-aircraft]').attributes('disabled')).toBeDefined()
+  await settings.find('[data-ballast-field="litres"] input').setValue(150)
+  await settings.find('[data-flight-aircraft-form]').trigger('submit')
+  await flushPromises()
+  expect(calls().find(call => call.url === '/flight-preparation/club-aircraft/a4' && call.options.method === 'PUT')!.options.body).toMatchObject({ version: 3, glideRatio: 40, ballast: { litres: 150, glideRatio: null, cruiseSpeed: 130 } })
 })

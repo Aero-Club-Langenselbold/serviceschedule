@@ -20,10 +20,10 @@ public final class InterfaceDtos {
 
     /**
      * Never the key itself. {@code unreadable}: the stored key cannot be decrypted. {@code loading}: its data is being loaded
-     * right now, {@code dataLoadedAt}: when the stored data was loaded.
+     * right now, {@code dataLoadedAt}: when the stored data was loaded. {@code failingSince}: every attempt since then failed.
      */
     public record InterfaceStatus(InterfaceKind kind, String address, String defaultAddress, boolean enabled, FetchedBy fetchedBy, KeyUse keyUse, boolean keySet,
-            boolean unreadable, Instant lastSuccessAt, InterfaceError lastError, Instant lastErrorAt, Instant dataLoadedAt, boolean loading) {
+            boolean unreadable, Instant lastSuccessAt, InterfaceError lastError, Instant lastErrorAt, Instant dataLoadedAt, Instant failingSince, boolean loading) {
     }
 
     /** {@code address} blank: the default. {@code apiKey} blank: the stored one stays, which only works with the address it was entered for. */

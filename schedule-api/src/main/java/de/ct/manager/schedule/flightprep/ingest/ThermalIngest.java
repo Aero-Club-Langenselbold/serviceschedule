@@ -117,15 +117,20 @@ public class ThermalIngest {
                 }
             });
             for (Map.Entry<String, List<String>> address : clubs.entrySet()) {
-                Outcome outcome = update(address.getKey());
+                Outcome outcome;
+                try {
+                    outcome = update(address.getKey());
+                } catch (IOException e) {
+                    log.error("The thermal maps could not be stored", e);
+                    outcome = new Outcome(false, InterfaceError.STORAGE);
+                }
                 for (String club : address.getValue()) {
                     try (var scope = TenantContext.enter(club)) {
                         if (outcome.loaded) {
-                            settings.succeeded(InterfaceKind.DWD, true);
+                            settings.dataLoaded(InterfaceKind.DWD);
                         }
-                        if (outcome.error != null || !outcome.loaded) {
-                            health.record(InterfaceKind.DWD, outcome.error);
-                        }
+                        // a new run of one model does not hide that the other one fails
+                        health.record(InterfaceKind.DWD, outcome.error);
                     }
                 }
             }
@@ -133,7 +138,7 @@ public class ThermalIngest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException e) {
-            // e.g. no space left; the pages show the age of the maps
+            // the pages show the age of the maps
             log.error("The thermal maps could not be made", e);
         } finally {
             running.set(false);

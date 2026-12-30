@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -62,6 +63,7 @@ class FlightPreparationIntegrationTest extends AbstractIntegrationTest {
         waitForTheImport();
         jdbc.update("DELETE FROM tenant_module WHERE module = 'FLIGHT_PREPARATION'");
         jdbc.update("DELETE FROM tenant_membership_permission");
+        jdbc.update("DELETE FROM user_notification");
         for (String table : new String[] { "interface", "airspace", "airfield", "reporting_point" }) {
             jdbc.update("DELETE FROM flight_prep_" + table);
         }
@@ -185,6 +187,43 @@ class FlightPreparationIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(setting("OPENAIP").path("lastError").asString()).isEqualTo("REFUSED");
         assertThat(ids(get("flight-preparation/airspaces"))).hasSize(3);
+    }
+
+    private List<String> notified() {
+        return jdbc.queryForList("SELECT u.username FROM user_notification n JOIN auth_user u ON u.id = n.user_id WHERE n.type = 'FLIGHT_DATA_MISSING' ORDER BY 1", String.class);
+    }
+
+    @Test
+    void testALastingFailureIsReportedOnce() {
+        jdbc.update(RIGHT);
+        interfaces.failed(InterfaceKind.DWD, InterfaceError.UNREACHABLE);
+        interfaces.failed(InterfaceKind.DWD, InterfaceError.STORAGE);
+        assertThat(notified()).as("may be over in a moment").isEmpty();
+        assertThat(setting("DWD").path("failingSince").isNull()).isFalse();
+
+        jdbc.update("UPDATE flight_prep_interface SET failing_since = ?", Timestamp.from(Instant.now().minus(Duration.ofHours(21))));
+        interfaces.failed(InterfaceKind.DWD, InterfaceError.UNREACHABLE);
+        interfaces.failed(InterfaceKind.DWD, InterfaceError.UNREACHABLE);
+        assertThat(notified()).containsExactly("admin@test.de", "test@test.com");
+        JsonNode notification = get("notifications").path("items").path(0);
+        assertThat(notification.path("type").asString()).isEqualTo("FLIGHT_DATA_MISSING");
+
+        // another one that works says nothing about this one
+        interfaces.succeeded(InterfaceKind.OPEN_METEO, false);
+        assertThat(notified()).hasSize(2);
+        interfaces.succeeded(InterfaceKind.DWD, false);
+        assertThat(notified()).as("no news any more").isEmpty();
+        assertThat(setting("DWD").path("failingSince").isNull()).isTrue();
+    }
+
+    @Test
+    void testAFailureOfASourceSwitchedOffIsNoNewsAnyMore() {
+        interfaces.failed(InterfaceKind.AVIATION_WEATHER, InterfaceError.REFUSED);
+        jdbc.update("UPDATE flight_prep_interface SET failing_since = ?", Timestamp.from(Instant.now().minus(Duration.ofHours(21))));
+        interfaces.failed(InterfaceKind.AVIATION_WEATHER, InterfaceError.REFUSED);
+        assertThat(notified()).containsExactly("admin@test.de");
+        assertThat(status(HttpMethod.PUT, SETTINGS + "/AVIATION_WEATHER", UserRole.ROLE_ADMIN, Map.of("enabled", false))).isEqualTo(200);
+        assertThat(notified()).isEmpty();
     }
 
     @Test

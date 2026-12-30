@@ -2,7 +2,7 @@
 title: Flugvorbereitung einrichten
 summary: API-Key für Lufträume hinterlegen, Adressen der Schnittstellen ändern und prüfen.
 section: operations
-order: 13
+order: 14
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -26,7 +26,12 @@ Unter {{t:flightPrep.settings.kinds.AIP_LINK.name}} steht die Adresse, zu der de
 
 ## Flugzeuge {#aircraft}
 
-Unter {{t:settings.sections.aircraft}} pflegst du die Flugzeuge, die Mitglieder in der [Kursberechnung](help:operations/course-calculation) auswählen. Trage Leistungsdaten aus dem Flughandbuch und die Deviationstabelle ein. Mit {{t:flightPrep.aircraft.takeOver}} übernimmst du Muster und Kennzeichen vorhandener Flugzeuge.
+Unter {{t:settings.sections.aircraft}} pflegst du die Werte der Flugzeuge, die Mitglieder in der [Kursberechnung](help:operations/course-calculation) auswählen: Leistungsdaten aus dem Flughandbuch und die Deviationstabelle.
+
+- **{{t:flightPrep.aircraft.ofClub}}:** Alle Flugzeuge aus der [Übersicht](help:maintenance/overview) stehen schon in der Liste. Du trägst nur die Werte ein, Muster und Kennzeichen kommen von dort. Wartungs- und Betriebsadmins können das auch direkt beim Bearbeiten des Flugzeugs.
+- **{{t:flightPrep.aircraft.add}}:** für Flugzeuge, die nicht in der Übersicht stehen, z. B. private.
+
+Fliegt das Flugzeug mit Wasserballast anders, schalte {{t:flightPrep.aircraft.ballast}} ein. Trage die Menge und die abweichenden Werte ein, meist die Geschwindigkeiten und das geringste Sinken. Für leere Felder gelten die Werte ohne Ballast.
 
 ![Formular mit Leistungsdaten und Deviationstabelle](settings-flight-aircraft.png)
 
@@ -43,6 +48,14 @@ Das [Wetter](help:operations/flight-weather) läuft ohne Key und ohne weitere Ei
 - **{{t:flightPrep.settings.kinds.DWD.name}}:** die Modelle für die [Thermikkarten](help:operations/flight-thermals). Der Server sieht alle zehn Minuten nach neuen Daten. Die ersten Karten erscheinen einige Minuten, nachdem das Modul eingeschaltet ist. Ausgeschaltet verschwinden sie.
 
 > Open-Meteo ist nur ohne Gewinnabsicht kostenlos und auf 10.000 Abfragen am Tag begrenzt. Der Server hält sich daran. Mit einem bezahlten Zugang trägst du dessen Adresse und Key ein.
+
+## Wenn eine Quelle ausfällt {#monitoring}
+
+Liefert eine Quelle nichts mehr, steht das oben im Reiter mit Grund und Beginn. Dauert es länger als 20 Stunden, bekommen Flugvorbereitungs-Admins und Administratoren einmal eine [Meldung](help:start/notifications). Sie verschwindet, sobald wieder Daten kommen.
+
+- Die Mitglieder sehen solange die letzten Daten mit ihrem Alter oder den Hinweis, dass etwas fehlt.
+- Unter {{t:flightPrep.settings.runs}} siehst du, welche Modellläufe die Karten gerade zeigen.
+- Fehlt Speicherplatz, wende dich an den Betreiber des Servers.
 
 ## Karten {#maps}
 

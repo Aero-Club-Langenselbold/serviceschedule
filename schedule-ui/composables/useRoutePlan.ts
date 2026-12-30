@@ -6,7 +6,7 @@ export type RoutePlan = { id: string | null, version: number | null, name: strin
 const DRAFT_KEY = 'flightPreparation.route'
 
 const noAircraft = (): RouteAircraft => ({
-  type: null, registration: null, glideRatio: null, glideSpeed: null, minSink: null, minSinkSpeed: null, climb: null, climbSpeed: null, cruiseSpeed: null, deviations: []
+  type: null, registration: null, glideRatio: null, glideSpeed: null, minSink: null, minSinkSpeed: null, climb: null, climbSpeed: null, cruiseSpeed: null, waterBallast: null, deviations: []
 })
 const emptyPlan = (): RoutePlan => ({ id: null, version: null, name: '', shared: false, content: { points: [], legs: [], aircraft: noAircraft(), weather: null, remarks: null } })
 
@@ -67,13 +67,15 @@ export function useRoutePlan() {
   }))
 
   const forecast = computed(() => draft.value.forecast)
-  /** About when the middle of each leg is flown: without the wind, which is only asked for with it. null without a departure. */
+  /** About when the middle of each leg is flown, with the time for circling: without the wind, which is only asked for with it. null without a departure. */
   const legTimes = computed<(string | null)[]>(() => {
     if (!forecast.value.departure) return content.value.legs.map(() => null)
     let time = Date.parse(forecast.value.departure)
     return content.value.legs.map((leg, index) => {
       const distance = leg.distance ?? measured.value[index]?.distance ?? 0
-      const duration = leg.tas ? distance / leg.tas * 3_600_000 : 0
+      const average = averageAirspeed(leg, content.value.aircraft)
+      const airspeed = 'airspeed' in average ? average.airspeed : leg.tas
+      const duration = airspeed ? distance / airspeed * 3_600_000 : 0
       const middle = new Date(time + duration / 2).toISOString()
       time += duration
       return middle
@@ -165,10 +167,16 @@ export function useRoutePlan() {
     content.value.legs.forEach(leg => Object.assign(leg, { altitude, windFrom, windSpeed, tas, climb, qnh }))
   }
   /** Copies the values of an aircraft of the club; null = another one, entered by hand. */
-  const chooseAircraft = (aircraft: PrepAircraft | null) => {
-    const { id: _, version: __, ...values } = toRaw(aircraft) ?? { ...noAircraft(), id: '', version: 0 }
+  /** Copies the values, with water ballast the ones that differ then. */
+  const chooseAircraft = (aircraft: PrepAircraft | null, withBallast = false) => {
+    const values = noAircraft()
+    if (aircraft) {
+      const ballast = withBallast ? aircraft.ballast : null
+      Object.assign(values, { type: aircraft.type, registration: aircraft.registration, deviations: aircraft.deviations.map(row => ({ ...row })), waterBallast: ballast?.litres ?? null })
+      for (const { key } of AIRCRAFT_FIELDS) values[key] = ballast?.[key] ?? aircraft[key]
+    }
     const former = content.value.aircraft.cruiseSpeed
-    content.value.aircraft = structuredClone(values)
+    content.value.aircraft = values
     content.value.legs.forEach(leg => {
       if (values.cruiseSpeed !== null && (leg.tas === null || leg.tas === former)) leg.tas = values.cruiseSpeed
     })

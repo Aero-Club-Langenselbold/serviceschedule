@@ -302,6 +302,27 @@ class MigrationDataPostgresTest {
     }
 
     @Test
+    void testV4_70_failingSourcesFailSinceTheirLastError() throws Exception {
+        migrateWithData("4.69");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO flight_prep_interface (id, kind, last_error, last_error_at) VALUES ('i-1', 'DWD', 'INVALID', '2026-12-01 10:00:00+00'), ('i-2', 'OPENAIP', NULL, NULL)");
+        flyway("4.70").migrate();
+        Assertions.assertThat(query("SELECT id || ' ' || (failing_since = last_error_at)::text || ' ' || failure_reported FROM flight_prep_interface WHERE failing_since IS NOT NULL"))
+            .containsExactly("i-1 true false");
+    }
+
+    @Test
+    void testV4_71_aircraftTakenOverBelongToTheOnesOfTheClub() throws Exception {
+        migrateWithData("4.70");
+        String club = "SET app.tenant_id = '" + TestTenant.ID + "'; ";
+        execute(club + "INSERT INTO maintenance_aircraft (id, version, category, aircraft_type, registration) VALUES ('ac-1', 0, 'AIRCRAFT', 'LS 4', 'D-4711'), ('ac-2', 0, 'VEHICLE', 'Lepo', 'D-0002')");
+        execute(club + "INSERT INTO flight_prep_aircraft (id, aircraft_type, registration, glide_ratio, deviations) VALUES ('fp-1', 'LS4', 'd-4711', 40, '[]'), ('fp-2', 'ASK 21', 'D-0002', 34, '[]')");
+        flyway("4.71").migrate();
+        Assertions.assertThat(query("SELECT id || ' ' || coalesce(aircraft_id, '-') || ' ' || coalesce(registration, '-') || ' ' || coalesce(aircraft_type, '-') || ' ' || glide_ratio FROM flight_prep_aircraft ORDER BY id"))
+            .containsExactly("fp-1 ac-1 - - 40.0", "fp-2 - D-0002 ASK 21 34.0");
+    }
+
+    @Test
     void testDeletingAClubTakesEveryRowOfIt() throws Exception {
         migrateWithData(null);
         try (Connection connection = connect()) {

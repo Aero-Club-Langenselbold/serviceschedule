@@ -50,6 +50,7 @@
         {{ $t('flightPrep.loadedAt', { time: formatTimes(info.aviation.loadedAt, $t('app.dateLocale')) }) }}
         <ULink to="https://www.openaip.net" target="_blank" rel="noopener noreferrer" class="underline">openAIP</ULink> (CC BY-NC 4.0)
       </p>
+      <p class="text-sm"><ULink to="/flight-preparation/sources" class="underline" data-sources-link>{{ $t('flightPrep.sources.title') }}</ULink></p>
     </div>
   </AppPage>
 </template>

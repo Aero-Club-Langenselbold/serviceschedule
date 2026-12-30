@@ -20,15 +20,18 @@ import de.ct.manager.schedule.flightprep.aviation.RouteAirspaces.AirspaceCheck;
 import de.ct.manager.schedule.flightprep.aviation.RouteAirspaces.CheckRequest;
 import de.ct.manager.schedule.flightprep.planning.RouteDtos.AircraftRequest;
 import de.ct.manager.schedule.flightprep.planning.RouteDtos.AircraftResponse;
+import de.ct.manager.schedule.flightprep.planning.RouteDtos.ClubAircraftRequest;
 import de.ct.manager.schedule.flightprep.planning.RouteDtos.RouteDetail;
 import de.ct.manager.schedule.flightprep.planning.RouteDtos.RouteRequest;
 import de.ct.manager.schedule.flightprep.planning.RouteDtos.RouteSummary;
+import de.ct.manager.schedule.flightprep.settings.FlightPrepInterface;
 import de.ct.manager.schedule.flightprep.settings.InterfaceKind;
 import de.ct.manager.schedule.flightprep.settings.InterfaceSettings;
 import de.ct.manager.schedule.security.OwnSession;
 import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
+import de.ct.manager.schedule.util.RequestDatabaseConnection;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
@@ -44,10 +47,13 @@ public class RoutePlanningController {
     private final FlightRouteService routes;
     private final FlightPrepAircraftService aircraft;
     private final RouteAirspaces airspaces;
+    private final RequestDatabaseConnection databaseConnection;
     private final InterfaceSettings settings;
     private final OwnSession ownSession;
 
-    public RoutePlanningController(FlightRouteService routes, FlightPrepAircraftService aircraft, RouteAirspaces airspaces, InterfaceSettings settings, OwnSession ownSession) {
+    public RoutePlanningController(FlightRouteService routes, FlightPrepAircraftService aircraft, RouteAirspaces airspaces, InterfaceSettings settings, OwnSession ownSession,
+            RequestDatabaseConnection databaseConnection) {
+        this.databaseConnection = databaseConnection;
         this.routes = routes;
         this.aircraft = aircraft;
         this.airspaces = airspaces;
@@ -88,7 +94,10 @@ public class RoutePlanningController {
     /** The airspaces along a route, which is neither stored nor logged. */
     @PostMapping("/airspace-check")
     public AirspaceCheck checkAirspaces(@Valid @RequestBody CheckRequest request) {
-        return airspaces.check(request, settings.get(InterfaceKind.OPENAIP));
+        FlightPrepInterface openAip = settings.get(InterfaceKind.OPENAIP);
+        // the airspaces are read with plain JDBC, which takes a connection of its own
+        databaseConnection.release();
+        return airspaces.check(request, openAip);
     }
 
     // --- aircraft
@@ -114,5 +123,12 @@ public class RoutePlanningController {
     @PreAuthorize(MANAGE)
     public List<AircraftResponse> deleteAircraft(@PathVariable String id) {
         return aircraft.delete(id);
+    }
+
+    /** Performance and deviation table of an aircraft of the club, also for who keeps the aircraft themselves. Deleted by the id of the values. */
+    @PutMapping("/club-aircraft/{aircraftId}")
+    @PreAuthorize("hasAnyAuthority('PERMISSION_FLIGHT_PREPARATION_MANAGE', 'PERMISSION_MAINTENANCE_MANAGE', 'PERMISSION_OPERATIONS_MANAGE')")
+    public List<AircraftResponse> saveClubAircraft(@PathVariable String aircraftId, @Valid @RequestBody ClubAircraftRequest request) {
+        return aircraft.saveOfClub(aircraftId, request);
     }
 }

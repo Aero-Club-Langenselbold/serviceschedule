@@ -318,6 +318,27 @@ public class NotificationService {
         notificationRepository.deleteUnreadByTaskAndUser(task, assignee);
     }
 
+    // --- flight preparation
+
+    /** Tells its administrators (and the ones of the club) that a source does not answer; replaces what is still unread about another one. */
+    @Transactional
+    public void flightDataMissing() {
+        flightDataBack();
+        send(withAdministrators(userRepository.findMembersWithPermission(UserPermission.PERMISSION_FLIGHT_PREPARATION_MANAGE)).stream().map(user -> {
+            UserNotification notification = new UserNotification();
+            notification.setUser(user);
+            notification.setType(NotificationType.FLIGHT_DATA_MISSING);
+            notification.setTenantId(currentTenant.id());
+            return notification;
+        }).toList());
+    }
+
+    /** Every source answers again. */
+    @Transactional
+    public void flightDataBack() {
+        notificationRepository.deleteUnreadByTypes(Set.of(NotificationType.FLIGHT_DATA_MISSING), currentTenant.id());
+    }
+
     private void notifyAboutEvent(List<User> recipients, NotificationType type, ClubEvent event, ClubEventPoll poll, User actor) {
         send(recipients.stream().filter(user -> actor == null || !Objects.equals(actor.getId(), user.getId())).map(user -> {
             UserNotification notification = new UserNotification();

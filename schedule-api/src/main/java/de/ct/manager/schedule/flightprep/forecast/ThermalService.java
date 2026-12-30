@@ -5,10 +5,16 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import de.ct.manager.schedule.flightprep.forecast.ForecastDtos.RunInfo;
@@ -24,9 +30,10 @@ import de.ct.manager.schedule.flightprep.forecast.ThermalValue.ThermalHint;
 import de.ct.manager.schedule.flightprep.ingest.ThermalEstimate;
 import de.ct.manager.schedule.flightprep.settings.FlightPrepInterface;
 import de.ct.manager.schedule.flightprep.settings.InterfaceKind;
-import de.ct.manager.schedule.flightprep.settings.InterfaceSettings;
 import de.ct.manager.schedule.flightprep.settings.InterfaceSettings.Connection;
+import de.ct.manager.schedule.flightprep.settings.InterfaceSettings;
 import de.ct.manager.schedule.util.ClubClock;
+import de.ct.manager.schedule.util.RequestDatabaseConnection;
 
 /** Reads the stored thermal maps: every hour from the finer model as long as it reaches, then from the other one. */
 @Service
@@ -36,11 +43,29 @@ public class ThermalService {
     /** From the third day on (0 = today) the maps are marked as less certain. */
     private static final int UNCERTAIN_FROM = 2;
 
+    /** Drawn tiles in memory, some ten kilobytes each: on a fine day everybody looks at the same hours. */
+    private static final int KEPT_TILES = 1_500;
+
+    private record TileKey(ThermalLayer layer, Raster raster, int zoom, int x, int y) {
+    }
+
     private final RasterStore store;
     private final InterfaceSettings settings;
     private final ClubClock clock;
+    private final RequestDatabaseConnection databaseConnection;
+    private final Map<TileKey, byte[]> tiles = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
 
-    public ThermalService(RasterStore store, InterfaceSettings settings, ClubClock clock) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<TileKey, byte[]> eldest) {
+            return size() > KEPT_TILES;
+        }
+    });
+    /** More at once are not drawn faster, but every one of them holds whole grids in memory. */
+    private final Semaphore drawing = new Semaphore(Runtime.getRuntime().availableProcessors());
+
+    public ThermalService(RasterStore store, InterfaceSettings settings, ClubClock clock, RequestDatabaseConnection databaseConnection) {
+        this.databaseConnection = databaseConnection;
         this.store = store;
         this.settings = settings;
         this.clock = clock;
@@ -73,15 +98,19 @@ public class ThermalService {
         return List.copyOf(steps.values());
     }
 
-    private static List<RunInfo> runs(List<ThermalStep> steps) {
-        return steps.stream().map(step -> new RunInfo(step.model(), step.run(), ForecastService.isOutdated(step.run()))).distinct().toList();
+    private record ModelRun(WeatherModel model, Instant run) {
+    }
+
+    private List<RunInfo> runs(String address, List<ThermalStep> steps) {
+        return steps.stream().map(step -> new ModelRun(step.model(), step.run())).distinct()
+                .map(used -> new RunInfo(used.model, used.run, ForecastService.isOutdated(used.run), store.loadedAt(address, used.model, used.run).orElse(null))).toList();
     }
 
     public ThermalTimeline timeline() {
         Optional<String> address = address();
         List<ThermalStep> steps = address.map(this::steps).orElse(List.of());
         List<LayerInfo> layers = Arrays.stream(ThermalLayer.values()).map(ThermalService::info).toList();
-        return new ThermalTimeline(address.isEmpty() ? ForecastDtos.OFF : problem(), runs(steps), steps, layers, ThermalEstimate.OWN_SINK, ThermalTiles.MAX_ZOOM);
+        return new ThermalTimeline(address.isEmpty() ? ForecastDtos.OFF : problem(), address.map(from -> runs(from, steps)).orElse(List.of()), steps, layers, ThermalEstimate.OWN_SINK, ThermalTiles.MAX_ZOOM);
     }
 
     private static LayerInfo info(ThermalLayer layer) {
@@ -94,10 +123,40 @@ public class ThermalService {
 
     /** Empty for an hour or run that is not there (any more) and while the source is switched off. */
     public Optional<byte[]> tile(ThermalLayer layer, WeatherModel model, Instant run, Instant at, int zoom, int x, int y) {
-        return address().map(address -> new Raster(address, model, run, at)).flatMap(raster -> store.grid(raster, layer.value()).flatMap(values -> {
-            Optional<short[]> second = layer.second() == null ? Optional.of(values) : store.grid(raster, layer.second());
-            return second.map(other -> ThermalTiles.draw(layer, RegularGrid.of(model), values, other, zoom, x, y));
-        }));
+        Optional<TileKey> wanted = address().map(address -> new TileKey(layer, new Raster(address, model, run, at), zoom, x, y));
+        databaseConnection.release();
+        if (wanted.isEmpty()) {
+            return Optional.empty();
+        }
+        byte[] known = tiles.get(wanted.get());
+        if (known != null) {
+            return Optional.of(known);
+        }
+        drawing.acquireUninterruptibly();
+        try {
+            // somebody else may have drawn it meanwhile
+            return Optional.ofNullable(tiles.get(wanted.get())).or(() -> draw(wanted.get()));
+        } finally {
+            drawing.release();
+        }
+    }
+
+    private Optional<byte[]> draw(TileKey key) {
+        ThermalLayer layer = key.layer;
+        Optional<byte[]> tile = store.grid(key.raster, layer.value()).flatMap(values -> {
+            Optional<short[]> second = layer.second() == null ? Optional.of(values) : store.grid(key.raster, layer.second());
+            return second.map(other -> ThermalTiles.draw(layer, RegularGrid.of(key.raster.model()), values, other, key.zoom, key.x, key.y));
+        });
+        tile.ifPresent(drawn -> tiles.put(key, drawn));
+        return tile;
+    }
+
+    @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.HOURS)
+    void forgetPast() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.HOURS);
+        synchronized (tiles) {
+            tiles.keySet().removeIf(tile -> tile.raster.hour().isBefore(now));
+        }
     }
 
     public ThermalPoint point(double lon, double lat) {
@@ -105,6 +164,8 @@ public class ThermalService {
         if (address.isEmpty()) {
             return new ThermalPoint(ForecastDtos.OFF, lon, lat, null, List.of(), List.of());
         }
+        String problem = problem();
+        databaseConnection.release();
         List<ThermalHour> hours = new ArrayList<>();
         Integer terrain = null;
         for (ThermalStep step : steps(address.get())) {
@@ -120,7 +181,7 @@ public class ThermalService {
                 terrain = terrain == null ? at.whole(ThermalValue.TERRAIN) : terrain;
             }
         }
-        return new ThermalPoint(problem(), lon, lat, terrain, runs(hours.stream().map(ThermalHour::step).toList()), hours);
+        return new ThermalPoint(problem, lon, lat, terrain, runs(address.get(), hours.stream().map(ThermalHour::step).toList()), hours);
     }
 
     private record Values(short[] stored) {

@@ -52,6 +52,15 @@ public class FlightPrepInterface extends AbstractTenantEntity {
     @Column(name = "last_error_at")
     private Instant lastErrorAt;
 
+    /** The first failure since the last success. */
+    @Column(name = "failing_since")
+    private Instant failingSince;
+
+    /** The administrators were told about it. */
+    @ColumnDefault("false")
+    @Column(name = "failure_reported", nullable = false)
+    private boolean failureReported;
+
     /** When the stored data was loaded. */
     @Column(name = "data_loaded_at")
     private Instant dataLoadedAt;

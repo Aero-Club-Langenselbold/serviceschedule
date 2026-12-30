@@ -1,7 +1,7 @@
 <template>
   <figure class="space-y-1" data-wind-triangle>
     <svg
-      :viewBox="`${box.left} ${box.top} ${box.width} ${box.height}`" :style="exact ? { width: `${box.width}cm`, height: `${box.height}cm` } : { maxHeight: '22rem' }" class="block w-full" role="img"
+      :viewBox="`${box.left} ${box.top} ${box.width} ${box.height}`" :style="exact ? { width: `${box.width}cm`, height: `${box.height}cm` } : { maxHeight: '22rem' }" class="block w-full max-w-none" role="img"
       :aria-label="$t('flightPrep.drawing.label', { heading: formatCourse(result.heading!), course: formatCourse(result.course!) })"
     >
       <!-- the compass rose, true north on top -->

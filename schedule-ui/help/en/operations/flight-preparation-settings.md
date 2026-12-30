@@ -2,7 +2,7 @@
 title: Setting up the flight preparation
 summary: Store the API key for airspaces, change and check the addresses of the interfaces.
 section: operations
-order: 13
+order: 14
 audience: flightPreparation
 modules: FLIGHT_PREPARATION
 ---
@@ -26,7 +26,12 @@ Without an API key the map stays empty. Set it up like this:
 
 ## Aircraft {#aircraft}
 
-Under {{t:settings.sections.aircraft}} you keep the aircraft members choose in the [course calculation](help:operations/course-calculation). Enter the performance from the flight manual and the deviation table. {{t:flightPrep.aircraft.takeOver}} takes over type and registration of existing aircraft.
+Under {{t:settings.sections.aircraft}} you keep the values of the aircraft members choose in the [course calculation](help:operations/course-calculation): the performance from the flight manual and the deviation table.
+
+- **{{t:flightPrep.aircraft.ofClub}}:** all aircraft of the [overview](help:maintenance/overview) are in the list already. You only enter the values, type and registration come from there. Maintenance and operations administrators can also do this when they edit the aircraft.
+- **{{t:flightPrep.aircraft.add}}:** for aircraft that are not in the overview, e.g. private ones.
+
+If the aircraft flies differently with water ballast, switch on {{t:flightPrep.aircraft.ballast}}. Enter the amount and the values that differ, usually the speeds and the minimum sink. For empty fields the values without ballast apply.
 
 ![Form with performance and deviation table](settings-flight-aircraft.png)
 
@@ -43,6 +48,14 @@ The [weather](help:operations/flight-weather) works without a key and without fu
 - **{{t:flightPrep.settings.kinds.DWD.name}}:** the models for the [thermal maps](help:operations/flight-thermals). The server looks for new data every ten minutes. The first maps appear a few minutes after the module is switched on. When it is switched off, they disappear.
 
 > Open-Meteo is only free for non-commercial use and limited to 10,000 requests a day. The server keeps to that. With a paid plan, enter its address and key.
+
+## When a source fails {#monitoring}
+
+When a source delivers nothing any more, the top of the tab says so with the reason and since when. If it lasts longer than 20 hours, flight preparation admins and administrators get one [notification](help:start/notifications). It disappears as soon as data arrives again.
+
+- Meanwhile members see the latest data with its age or a note that something is missing.
+- {{t:flightPrep.settings.runs}} shows which model runs the maps use right now.
+- If the server lacks space, contact its operator.
 
 ## Maps {#maps}
 

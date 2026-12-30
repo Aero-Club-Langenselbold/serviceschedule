@@ -44,6 +44,7 @@ class FlightRouteIntegrationTest extends AbstractIntegrationTest {
         for (String table : List.of("route", "aircraft", "interface", "airspace")) {
             jdbc.update("DELETE FROM flight_prep_" + table);
         }
+        jdbc.update("DELETE FROM maintenance_aircraft WHERE id IN ('fp-1', 'fp-2')");
         jdbc.update("DELETE FROM tenant_membership_role WHERE membership_id = 'leaver'");
         jdbc.update("DELETE FROM tenant_membership WHERE id = 'leaver'");
         jdbc.update("DELETE FROM auth_user WHERE id = 'leaver'");
@@ -221,5 +222,52 @@ class FlightRouteIntegrationTest extends AbstractIntegrationTest {
         // 0 and 360 are the same heading
         assertThat(status(HttpMethod.POST, AIRCRAFT, UserRole.ROLE_ADMIN, aircraft("D-0024", "[{\"heading\":0,\"deviation\":1},{\"heading\":360,\"deviation\":1}]", null))).isEqualTo(400);
         assertThat(ok(HttpMethod.DELETE, path, UserRole.ROLE_ADMIN, null)).isEmpty();
+    }
+
+    @Test
+    void testTheAircraftOfTheClubKeepTheirNameAndGetValues() {
+        jdbc.update("INSERT INTO maintenance_aircraft (id, version, tenant_id, category, aircraft_type, registration, created_at) VALUES ('fp-1', 0, ?, 'AIRCRAFT', 'LS 4', 'D-4711', CURRENT_TIMESTAMP),"
+                + " ('fp-2', 0, ?, 'VEHICLE', 'Traktor', 'Lepo', CURRENT_TIMESTAMP)", TestTenant.ID, TestTenant.ID);
+        String club = "flight-preparation/club-aircraft/";
+        String body = """
+                {"glideRatio":40.5,"glideSpeed":100,"cruiseSpeed":110,"deviations":[{"heading":360,"deviation":2}],"ballast":{"litres":130,"glideSpeed":118,"cruiseSpeed":130},"version":%s}""";
+        // without values everybody can choose it already, other equipment is no aircraft
+        JsonNode item = ok(HttpMethod.GET, AIRCRAFT, UserRole.ROLE_USER, null);
+        assertThat(item).hasSize(1);
+        assertThat(item.path(0).path("aircraftId").asString()).isEqualTo("fp-1");
+        assertThat(item.path(0).path("id").isNull() && item.path(0).path("version").isNull() && item.path(0).path("ballast").isNull()).isTrue();
+
+        assertThat(status(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_USER, body.formatted("null"))).isEqualTo(403);
+        assertThat(status(HttpMethod.PUT, club + "fp-2", UserRole.ROLE_ADMIN, body.formatted("null"))).isEqualTo(404);
+        assertThat(status(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_ADMIN, body.formatted("null").replace("130,\"glide", "0,\"glide"))).isEqualTo(400);
+        // who keeps the aircraft may also enter their values
+        jdbc.update("INSERT INTO tenant_membership_permission (membership_id, permission) VALUES ('1234', 'PERMISSION_MAINTENANCE_MANAGE')");
+        item = ok(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_USER, body.formatted("null")).path(0);
+        assertThat(item.path("registration").asString()).isEqualTo("D-4711");
+        assertThat(item.path("deviations").path(0).path("heading").asInt()).isZero();
+        assertThat(item.path("ballast").path("litres").asInt()).isEqualTo(130);
+        assertThat(item.path("ballast").path("glideRatio").isNull()).isTrue();
+        String values = AIRCRAFT + "/" + item.path("id").asString();
+        assertThat(status(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_ADMIN, body.formatted("null"))).isEqualTo(409);
+        assertThat(ok(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_ADMIN, body.formatted(0).replace("40.5", "41"))).hasSize(1);
+        // its name is the one of the equipment, also for further aircraft
+        assertThat(status(HttpMethod.PUT, values, UserRole.ROLE_ADMIN, aircraft("D-0001", "[]", 1))).isEqualTo(400);
+        assertThat(status(HttpMethod.POST, AIRCRAFT, UserRole.ROLE_ADMIN, aircraft("d-4711", "[]", null))).isEqualTo(409);
+        assertThat(ok(HttpMethod.POST, AIRCRAFT, UserRole.ROLE_ADMIN, aircraft("D-0009", "[]", null))).hasSize(2);
+        jdbc.update("UPDATE maintenance_aircraft SET registration = 'D-4712' WHERE id = 'fp-1'");
+        assertThat(ok(HttpMethod.GET, AIRCRAFT, UserRole.ROLE_USER, null).toString()).contains("D-4712").doesNotContain("D-4711");
+
+        // without a list of the equipment the ones with values stay
+        jdbc.update("DELETE FROM tenant_module WHERE module IN ('MAINTENANCE', 'DEFECTS', 'CHECKLISTS', 'WINCH')");
+        try {
+            assertThat(ok(HttpMethod.GET, AIRCRAFT, UserRole.ROLE_USER, null)).hasSize(2);
+            assertThat(ok(HttpMethod.DELETE, values, UserRole.ROLE_ADMIN, null)).hasSize(1);
+        } finally {
+            jdbc.update("INSERT INTO tenant_module (tenant_id, module) VALUES (?, 'MAINTENANCE'), (?, 'DEFECTS'), (?, 'CHECKLISTS'), (?, 'WINCH')", TestTenant.ID, TestTenant.ID, TestTenant.ID, TestTenant.ID);
+        }
+        // deleting the aircraft takes its values along
+        ok(HttpMethod.PUT, club + "fp-1", UserRole.ROLE_ADMIN, body.formatted("null"));
+        assertThat(status(HttpMethod.DELETE, "maintenance/aircraft/fp-1", UserRole.ROLE_ADMIN, null)).isEqualTo(204);
+        assertThat(ok(HttpMethod.GET, AIRCRAFT, UserRole.ROLE_USER, null)).hasSize(1);
     }
 }

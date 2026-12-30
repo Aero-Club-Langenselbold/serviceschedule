@@ -24,16 +24,16 @@ type Shot = {
 
 const PLAN = 'plan-open'
 
-/** A route over three places, planned by the member before the page opens. */
-const planRoute = (page: Page) => page.evaluate(async () => {
+/** A route over three places, planned by the member before the page opens, with a departure tomorrow afternoon if wanted. */
+const planRoute = (page: Page, departs = false) => page.evaluate(async (departs) => {
   const leg = (altitude: number) => ({ altitude, windFrom: 230, windSpeed: 11, course: null, distance: null, variation: null, deviation: null, tas: 110, climb: 1.5, qnh: 1018, notes: null })
   const names = localStorage.getItem('locale') === 'en' ? ['Hinterwald', 'Castle', 'Lake'] : ['Hinterwald', 'Burg', 'See']
   const points = [[9, 51.1], [10.2, 50.6], [9.1, 50.45], [9, 51.1]].map(([lon, lat], index) => ({ name: names[index % 3], lon, lat, elevation: null }))
   const content = { points, legs: [leg(800), leg(1500), leg(1200)], weather: null, remarks: null, aircraft: { type: 'LS 4', registration: 'D-4711', glideRatio: 40, glideSpeed: 100, minSink: 0.6, minSinkSpeed: 80,
     climb: null, climbSpeed: null, cruiseSpeed: 110, deviations: [{ heading: 0, deviation: 2 }, { heading: 90, deviation: -2 }, { heading: 180, deviation: 0 }, { heading: 270, deviation: 1 }] } }
-  localStorage.setItem('flightPreparation.route', JSON.stringify({ username: 'user@example.org', saved: '', plan: { id: null, version: null, name: '', shared: false, content } }))
+  localStorage.setItem('flightPreparation.route', JSON.stringify({ username: 'user@example.org', saved: '', plan: { id: null, version: null, name: '', shared: false, content }, ...departs && { forecast: { departure: new Date(new Date().setHours(39, 30, 0, 0)).toISOString(), model: 'AUTO', legs: [] } } }))
   localStorage.setItem('flightPreparation.position', JSON.stringify({ center: [9.6, 50.75], zoom: 7.6 }))
-}).then(() => page.reload())
+}, departs).then(() => page.reload())
 
 /** The forecast starts at noon, whenever the pictures are taken. */
 const midday = (api: MockApi) => { api.state.flightPrep.now = new Date().setHours(12, 0, 0, 0) }
@@ -159,7 +159,15 @@ const SHOTS: Shot[] = [
     await page.addStyleTag({ content: 'header:not([data-leg] header) { display: none }' })
     await page.locator('[data-leg="0"]').evaluate(card => card.scrollIntoView({ block: 'start', behavior: 'instant' }))
   }, area: page => page.locator('[data-leg="0"]') },
-  { name: 'settings-flight-aircraft', path: '/settings?tab=flightPreparation&section=aircraft', role: 'admin', prepare: page => page.locator('[data-edit-flight-aircraft]').click(), area: page => page.getByRole('dialog') },
+  { name: 'flight-schedule', path: '/flight-preparation/calculation', role: 'user', width: 900, data: midday, prepare: async (page) => {
+    await planRoute(page, true)
+    await page.locator('[data-schedule-warning]').first().waitFor()
+    await page.addStyleTag({ content: 'header:not([data-leg] header) { display: none }' })
+    await page.locator('[data-schedule]').evaluate(part => part.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  }, area: page => page.locator('[data-schedule]') },
+  { name: 'settings-flight-aircraft', path: '/settings?tab=flightPreparation&section=aircraft', role: 'admin', data: (api) => {
+    Object.assign(api.state.flightPrep.aircraft[0]!, { ballast: { litres: 140, glideRatio: null, glideSpeed: 118, minSink: 0.75, minSinkSpeed: 95, climb: null, climbSpeed: null, cruiseSpeed: 130 } })
+  }, prepare: page => page.locator('[data-aircraft="ls4"] [data-edit-flight-aircraft]').click(), area: page => page.getByRole('dialog') },
   { name: 'settings-flight-preparation', path: '/settings?tab=flightPreparation', role: 'admin', height: 760 },
   { name: 'settings-events', path: '/settings?tab=events', role: 'admin', height: 760 },
   { name: 'settings-club', path: '/settings?tab=club', role: 'admin', height: 680 },

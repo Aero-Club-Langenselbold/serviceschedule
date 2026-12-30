@@ -4,7 +4,7 @@
     <p class="text-sm text-muted">{{ $t('flightPrep.routeWeather.hint') }}</p>
     <div class="flex flex-wrap items-end gap-3">
       <UFormField :label="$t('flightPrep.routeWeather.day')"><USelect :model-value="day" :items="days" class="w-44" data-departure-day @update:model-value="chooseDay" /></UFormField>
-      <UFormField :label="$t('flightPrep.routeWeather.time')"><USelect :model-value="forecast.departure ?? undefined" :items="hours" :disabled="!forecast.departure" class="w-28" data-departure-time @update:model-value="value => forecast.departure = String(value)" /></UFormField>
+      <UFormField :label="$t('flightPrep.routeWeather.time')"><UInput :model-value="time" type="time" :disabled="!forecast.departure" class="w-32" data-departure-time @change="chooseTime" /></UFormField>
       <UFormField :label="$t('flightPrep.weather.model')"><USelect v-model="forecast.model" :items="models" class="w-64" data-route-model /></UFormField>
     </div>
     <template v-if="forecast.departure">
@@ -13,12 +13,11 @@
       <p v-if="noPlaces" class="text-sm text-muted" data-route-without-places>{{ $t('flightPrep.routeWeather.noPlaces') }}</p>
       <FlightPrepWeatherSource :runs="runs" :problem="problem" />
     </template>
-    <p v-else-if="timeline?.problem === 'OFF'" class="text-sm text-muted" data-route-weather-off>{{ $t('flightPrep.weather.off') }}</p>
   </section>
 </template>
 
 <script lang="ts" setup>
-import type { LegForecast, ModelChoice, NearbyReports, RouteWind, RunInfo, Timeline, WeatherProblem } from '~/types/flight-preparation'
+import type { LegForecast, ModelChoice, NearbyReports, RouteWind, RunInfo, WeatherProblem } from '~/types/flight-preparation'
 
 /**
  * Fills wind and QNH of the legs from forecast and METAR once the member chose a departure. The values stay beside what is
@@ -32,28 +31,41 @@ const { content, forecast, legTimes, forecastKeys, forecasts } = useRoutePlan()
 const METAR_HOURS = 2
 const NONE = 'none'
 
-const timeline = ref<Timeline | null>(null)
-const loadTimeline = async () => {
-  const { data } = await useAPI<Timeline>('/flight-preparation/forecast', { method: 'GET', query: { model: forecast.value.model } })
-  timeline.value = data.value ?? null
-}
-watch(() => forecast.value.model, loadTimeline, { immediate: true })
+/** As far as the forecast reaches; the schedule needs a departure also without weather. */
+const DAYS = 4
 
-const steps = computed(() => timeline.value?.steps.map(step => step.at) ?? [])
 const models = computed(() => MODEL_CHOICES.map((value: ModelChoice) => ({ value, label: value === 'AUTO' ? t('flightPrep.weather.auto') : MODEL_NAMES[value] })))
+const startOfDay = (days: number) => {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + days)
+  return date.toISOString()
+}
 const days = computed(() => {
-  // the chosen one stays in the list even when the timeline could not be loaded
-  const all = [...steps.value, ...(forecast.value.departure ? [forecast.value.departure] : [])].sort()
+  // the chosen one stays in the list also after midnight
+  const all = [...Array.from({ length: DAYS }, (_, index) => startOfDay(index)), ...(forecast.value.departure ? [forecast.value.departure] : [])]
   return [{ value: NONE, label: t('flightPrep.routeWeather.none') }, ...new Map(all.map(at => [forecastDay(at), { value: forecastDay(at), label: formatForecastDay(at, locale.value) }])).values()]
 })
 const day = computed(() => forecast.value.departure ? forecastDay(forecast.value.departure) : NONE)
-const hours = computed(() => [...new Set([...steps.value, ...(forecast.value.departure ? [forecast.value.departure] : [])])].sort()
-  .filter(at => forecastDay(at) === day.value).map(at => ({ value: at, label: formatHour(at, locale.value) })))
-/** The same time as before, at first noon: about when gliders take off. */
+const time = computed(() => forecast.value.departure ? formatHour(forecast.value.departure, 'en-GB') : '')
+/** The same time as before, at first noon: about when gliders take off. A time that is over becomes the next quarter of an hour. */
 const chooseDay = (value: unknown) => {
-  const former = forecast.value.departure ? new Date(forecast.value.departure).getHours() : 12
-  const found = steps.value.filter(at => forecastDay(at) === value)
-  forecast.value.departure = found.length ? found.reduce((best, at) => Math.abs(new Date(at).getHours() - former) < Math.abs(new Date(best).getHours() - former) ? at : best) : null
+  const former = forecast.value.departure ? new Date(forecast.value.departure) : null
+  const chosen = Array.from({ length: DAYS }, (_, index) => new Date(startOfDay(index))).find(date => date.toDateString() === value)
+  if (!chosen) {
+    if (value === NONE) forecast.value.departure = null
+    return
+  }
+  chosen.setHours(former?.getHours() ?? 12, former?.getMinutes() ?? 0)
+  const quarter = 15 * 60_000
+  forecast.value.departure = new Date(chosen.getTime() < Date.now() ? Math.ceil(Date.now() / quarter) * quarter : chosen.getTime()).toISOString()
+}
+const chooseTime = (event: Event) => {
+  const [hour, minute] = (event.target as HTMLInputElement).value.split(':').map(Number)
+  if (!forecast.value.departure || hour === undefined || minute === undefined || Number.isNaN(hour + minute)) return
+  const date = new Date(forecast.value.departure)
+  date.setHours(hour, minute, 0, 0)
+  forecast.value.departure = date.toISOString()
 }
 
 const loading = ref(false)

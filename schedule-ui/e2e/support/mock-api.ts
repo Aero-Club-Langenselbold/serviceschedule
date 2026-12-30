@@ -85,7 +85,7 @@ const setting = {
 const flightPrepState = () => {
   const item = (kind: string, defaultAddress: string, fetchedBy: string, keyUse = 'NONE') => ({
     kind, address: defaultAddress, defaultAddress, enabled: true, fetchedBy, keyUse, keySet: kind === 'OPENAIP', unreadable: false,
-    lastSuccessAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, lastError: null, lastErrorAt: null, dataLoadedAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, loading: false,
+    lastSuccessAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, lastError: null, lastErrorAt: null, failingSince: null, dataLoadedAt: kind === 'OPENAIP' ? '2026-12-01T03:20:00Z' : null, loading: false,
   })
   const airspace = (id: string, name: string, type: string, airspaceClass: string, group: string, lower: any, upper: any, corners: number[][]) => ({
     type: 'Feature', id, geometry: { type: 'Polygon', coordinates: [[...corners, corners[0]!]] },
@@ -412,7 +412,7 @@ export class MockApi {
     const now = Math.floor((this.state.flightPrep.now ?? Date.now()) / HOUR) * HOUR
     const iso = (time: number) => new Date(time).toISOString().replace('.000Z', 'Z')
     const heights = [0, 1000, 1500, 2000, 3000]
-    const infos = { ICON_D2: { model: 'ICON_D2', run: iso(now - 3 * HOUR), outdated: false }, ICON_EU: { model: 'ICON_EU', run: iso(now - 6 * HOUR), outdated: false } }
+    const infos = { ICON_D2: { model: 'ICON_D2', run: iso(now - 3 * HOUR), outdated: false, loadedAt: iso(now - HOUR) }, ICON_EU: { model: 'ICON_EU', run: iso(now - 6 * HOUR), outdated: false, loadedAt: iso(now - HOUR) } }
     const choice = query.get('model') ?? body?.model ?? 'AUTO'
     const steps = Array.from({ length: 73 }, (_, index) => index).filter(index => choice === 'ICON_D2' ? index <= 45 : index <= 45 || choice === 'ICON_EU' || (index + 6) <= 78)
       .map(index => ({ at: iso(now + index * HOUR), model: choice === 'ICON_EU' || index > 45 ? 'ICON_EU' as const : 'ICON_D2' as const }))
@@ -491,6 +491,19 @@ export class MockApi {
     }
     const weather = this.flightWeather(key, query, body)
     if (weather) return weather
+    // an aircraft of the club is in the list as soon as it is one of the equipment
+    const equipment: any[] = this.state.aircraft.filter((item: any) => item.category === 'AIRCRAFT')
+    const nameOf = (aircraftId: string | null) => equipment.filter(item => item.id === aircraftId).map(({ type, registration }) => ({ type, registration }))[0]
+    const aircraftList = () => [...prep.aircraft.map((item: any) => ({ aircraftId: null, ballast: null, ...item, ...nameOf(item.aircraftId) })),
+      ...equipment.filter(({ id }) => !prep.aircraft.some((known: any) => known.aircraftId === id)).map(({ id }) => ({ id: null, aircraftId: id, version: null, ...nameOf(id),
+        glideRatio: null, glideSpeed: null, minSink: null, minSinkSpeed: null, climb: null, climbSpeed: null, cruiseSpeed: null, deviations: [], ballast: null }))]
+    const ofClub = key.match(/^PUT \/flight-preparation\/club-aircraft\/([^/]+)$/)?.[1]
+    if (ofClub) {
+      const known = prep.aircraft.find((item: any) => item.aircraftId === ofClub)
+      if (known) Object.assign(known, body, { version: body.version + 1 })
+      else (prep.aircraft as any[]).push({ ...body, id: `f${prep.aircraft.length + 1}`, aircraftId: ofClub, version: 0 })
+      return aircraftList()
+    }
     const record = key.match(/^(GET|PUT|DELETE|POST) \/flight-preparation\/(aircraft|routes)(?:\/([^/]+))?$/)
     if (record?.[2] === 'aircraft') {
       const [, method, , id] = record
@@ -498,7 +511,7 @@ export class MockApi {
       if (method === 'POST') prep.aircraft.push({ ...body, id: `f${prep.aircraft.length + 1}`, version: 0 })
       if (method === 'PUT') Object.assign(prep.aircraft.find(item => item.id === id), body, { version: body.version + 1 })
       if (method === 'DELETE') prep.aircraft = prep.aircraft.filter(item => item.id !== id)
-      return prep.aircraft
+      return aircraftList()
     }
     if (record) {
       const [, method, , id] = record

@@ -9,5 +9,7 @@ public enum InterfaceError {
     RATE_LIMITED,
     UNREACHABLE,
     /** It answers, but not like the interface. */
-    INVALID
+    INVALID,
+    /** The own server lacks the space for the data. */
+    STORAGE
 }

@@ -30,6 +30,8 @@ All members can work on tasks, report defects, write the logbook and book goods 
 
 Maintenance and operations administrators tap {{t:maintenance.aircraft.add}}. The {{t:maintenance.aircraft.category}} decides which [templates](help:maintenance/templates) and spare parts fit. Always spell the type the same way for identical equipment, otherwise it is treated separately.
 
+If the club uses the flight preparation, you also enter the [values for the course calculation](help:operations/flight-preparation-settings#aircraft) when you edit an aircraft.
+
 ## Photo and manual {#media}
 
 Once the equipment is saved, editing it shows {{t:maintenance.media.photo}} and the manual below. Both are stored at once, not only with {{t:common.save}}.

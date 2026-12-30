@@ -132,7 +132,7 @@ public class ForecastService {
 
         void used(Found<?> found) {
             Instant run = found.stored().run();
-            runs.merge(found.model(), new RunInfo(found.model(), run, isOutdated(run)), (one, other) -> one.run() == null || (other.run() != null && one.run().isBefore(other.run())) ? one : other);
+            runs.merge(found.model(), new RunInfo(found.model(), run, isOutdated(run), found.stored().loadedAt()), (one, other) -> one.run() == null || (other.run() != null && one.run().isBefore(other.run())) ? one : other);
         }
 
         List<RunInfo> runs() {
@@ -183,7 +183,7 @@ public class ForecastService {
         List<Step> steps = reading.steps(choice);
         List<RunInfo> runs = choice.models().stream().map(model -> {
             Instant run = store.run(reading.connection, model, reading.attempt);
-            return new RunInfo(model, run, isOutdated(run));
+            return new RunInfo(model, run, isOutdated(run), null);
         }).toList();
         return new Timeline(reading.finish(), runs, steps, WindSeries.HEIGHTS);
     }

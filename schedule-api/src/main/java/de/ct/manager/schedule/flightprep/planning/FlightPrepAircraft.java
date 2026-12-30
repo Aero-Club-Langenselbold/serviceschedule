@@ -2,27 +2,44 @@ package de.ct.manager.schedule.flightprep.planning;
 
 import java.math.BigDecimal;
 
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
+import de.ct.manager.schedule.maintenance.MaintenanceAircraft;
 import de.ct.manager.schedule.tenant.AbstractTenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
-/** What the course calculation needs of an aircraft of the club. Speeds in km/h, sink and climb in m/s, all optional. */
+/**
+ * What the course calculation needs of an aircraft. Speeds in km/h, sink and climb in m/s, all optional. It belongs to an aircraft
+ * of the club, which then has type and registration, or is a further one with its own.
+ */
 @Entity
 @Table(name = "flight_prep_aircraft", uniqueConstraints = @UniqueConstraint(name = "flight_prep_aircraft_registration_unique", columnNames = { "tenant_id", "registration" }))
 @Data
-@EqualsAndHashCode(callSuper = true)
+@EqualsAndHashCode(callSuper = true, exclude = "aircraft")
+@ToString(exclude = "aircraft")
 public class FlightPrepAircraft extends AbstractTenantEntity {
 
     private static final long serialVersionUID = 1L;
 
-    @Column(name = "aircraft_type", length = 100, nullable = false)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "aircraft_id", unique = true)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private MaintenanceAircraft aircraft;
+
+    @Column(name = "aircraft_type", length = 100)
     private String type;
 
-    @Column(name = "registration", length = 20, nullable = false)
+    @Column(name = "registration", length = 20)
     private String registration;
 
     @Column(name = "glide_ratio", precision = 4, scale = 1)
@@ -50,4 +67,8 @@ public class FlightPrepAircraft extends AbstractTenantEntity {
     /** JSON list of {@link RouteDtos.Deviation}. */
     @Column(name = "deviations", columnDefinition = "TEXT", nullable = false)
     private String deviations = "[]";
+
+    /** JSON of {@link RouteDtos.Ballast}, {@code null} without water ballast. */
+    @Column(name = "ballast", columnDefinition = "TEXT")
+    private String ballast;
 }

@@ -52,7 +52,7 @@ public class NotificationTexts {
                 default -> event;
             };
         }
-        return null;
+        return notification.type() == NotificationType.FLIGHT_DATA_MISSING ? "/settings?tab=flightPreparation" : null;
     }
 
     private static String encoded(String id) {

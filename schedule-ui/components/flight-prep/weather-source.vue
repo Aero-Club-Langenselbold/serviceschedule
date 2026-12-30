@@ -2,7 +2,7 @@
   <div class="space-y-1 text-xs text-muted" data-weather-source>
     <p v-if="problem" class="text-sm" :class="problem === 'OFF' ? 'text-muted' : 'text-error'" role="status" data-weather-problem>{{ $t(problem === 'OFF' ? 'flightPrep.weather.off' : `flightPrep.weather.problems.${problem}`) }}</p>
     <p v-for="run in runs" :key="run.model" :data-run="run.model">
-      {{ run.run ? $t('flightPrep.weather.run', { model: MODEL_NAMES[run.model], time: formatTimes(run.run, locale) }) : $t('flightPrep.weather.unknownRun', { model: MODEL_NAMES[run.model] }) }}
+      {{ run.run ? $t('flightPrep.weather.run', { model: MODEL_NAMES[run.model], time: formatTimes(run.run, locale) }) : $t('flightPrep.weather.unknownRun', { model: MODEL_NAMES[run.model] }) }}<template v-if="run.loadedAt">, {{ $t('flightPrep.weather.loadedAt', { time: formatTimes(run.loadedAt, locale) }) }}</template>
       <UBadge v-if="run.outdated" color="error" variant="subtle" size="sm" :label="$t('flightPrep.weather.outdated')" data-run-outdated />
     </p>
     <p v-if="runs.length && direct" data-dwd-source>

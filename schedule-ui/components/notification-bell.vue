@@ -95,6 +95,8 @@ const select = async (item: UserNotification) => {
     await navigateTo(`/operations/checklists/${item.checklist.id}`)
   } else if (item.request) {
     await navigateTo({ path: '/request/list', query: { request: item.request.id } })
+  } else if (item.type === 'FLIGHT_DATA_MISSING') {
+    await navigateTo('/settings?tab=flightPreparation')
   } else if (item.event?.task) {
     await navigateTo({ path: `/events/${item.event.id}/board`, query: { task: item.event.task.id } })
   } else if (item.event) {

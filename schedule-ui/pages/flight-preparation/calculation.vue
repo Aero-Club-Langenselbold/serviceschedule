@@ -1,7 +1,7 @@
 <template>
   <AppPage :title="$t('flightPrep.sheet.title')" :description="$t('flightPrep.sheet.description')" width="full" back="/flight-preparation" :back-label="$t('flightPrep.title')">
     <template #actions>
-      <UButton to="/flight-preparation/print" color="neutral" variant="outline" icon="i-lucide-printer" :label="$t('flightPrep.sheet.print')" data-print-sheet />
+      <UButton to="/flight-preparation/print" color="neutral" variant="outline" icon="i-lucide-printer" :label="$t('flightPrep.print.title')" data-print-sheet />
     </template>
     <div class="space-y-4" data-calculation>
       <UAlert color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="$t('flightPrep.disclaimer')" />
@@ -20,6 +20,7 @@
         <UButton v-if="content.legs.length > 1" color="neutral" variant="ghost" icon="i-lucide-minus" :label="$t('flightPrep.sheet.removeLeg')" data-remove-leg @click="removePoint(content.points.length - 1)" />
         <p v-if="content.legs.length > 1" class="font-medium text-highlighted tabular-nums" data-sheet-total>{{ $t('flightPrep.sheet.total', { distance: formatNumber(total.distance, locale, 1, 'km'), duration: total.duration === null ? '–' : formatDuration(total.duration) }) }}</p>
       </div>
+      <FlightPrepSchedule class="rounded-xl border border-default bg-default p-4" />
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <section class="space-y-3 rounded-xl border border-default bg-default p-4">
           <UFormField :label="$t('flightPrep.sheet.weather')"><UTextarea :model-value="content.weather ?? ''" :rows="3" autoresize maxlength="2000" class="w-full" @update:model-value="value => content.weather = String(value) || null" /></UFormField>

@@ -2744,6 +2744,7 @@ export default defineI18nLocale(async locale => {
           noAltitude: 'ohne Flughöhe',
           all: '{count} weitere zeigen',
           section: 'km {from} bis {to}',
+          omitted: '{count} weitere sind nicht aufgeführt: Du fliegst darunter oder darüber hinweg, oder es sind Lufträume der Klasse E und Informationsgebiete.',
           beside: '{distance} km daneben',
           relations: { INSIDE: 'Durchflug', NEAR: 'knapp', UNKNOWN: 'Höhe prüfen', BELOW: 'darunter', ABOVE: 'darüber' }
         },
@@ -2762,6 +2763,8 @@ export default defineI18nLocale(async locale => {
           run: '{model}, Modelllauf vom {time}',
           unknownRun: '{model}, Modelllauf unbekannt',
           outdated: 'veraltet',
+          loadedAt: 'geladen am {time}',
+          loaded: 'Geladen am {time}.',
           source: 'Deutscher Wetterdienst über',
           changed: ', von uns zwischen den Höhen umgerechnet.',
           off: 'Diese Wetterdaten sind in den Einstellungen ausgeschaltet.',
@@ -2770,7 +2773,8 @@ export default defineI18nLocale(async locale => {
             REFUSED: 'Die Wetterquelle lehnt den Zugriff ab. Sag deinem Flugvorbereitungs-Admin Bescheid.',
             RATE_LIMITED: 'Zurzeit sind zu viele Abfragen unterwegs. Versuch es später noch einmal.',
             UNREACHABLE: 'Die Wetterquelle ist nicht erreichbar.',
-            INVALID: 'Die Wetterquelle antwortet nicht wie erwartet.'
+            INVALID: 'Die Wetterquelle antwortet nicht wie erwartet.',
+            STORAGE: 'Der Server hat zu wenig Speicherplatz für neue Karten. Sag deinem Flugvorbereitungs-Admin Bescheid.'
           },
           loadError: 'Die Wetterdaten konnten nicht geladen werden.',
           loading: 'Wetterdaten werden geladen …',
@@ -2857,6 +2861,42 @@ export default defineI18nLocale(async locale => {
             NO_DATA: 'Für diesen Schenkel gibt es keinen Wind aus der Vorhersage. Trage ihn selbst ein.'
           }
         },
+        schedule: {
+          title: 'Zeitplan',
+          hint: 'Mit Kreisen in der Thermik: Was du beim Gleiten an Höhe verlierst, steigst du mit dem eingetragenen Steigen wieder. Der Wind versetzt dich dabei. Start und Endanflug sind nicht eingerechnet, der Abflug ist die Zeit über dem ersten Wegpunkt.',
+          noDeparture: 'Wähle oben einen Abflug, dann siehst du die Ankunft an jedem Wegpunkt.',
+          straight: 'geradeaus, ohne Steigen',
+          circling: 'Steigen {climb} m/s',
+          expected: 'Vorhersage {time}: {climb}',
+          ceiling: 'Arbeitshöhe {height}',
+          unknown: 'Für diese Zeit gibt es keine Thermikkarte.',
+          late: 'Die nutzbare Thermik endet hier nach der Schätzung gegen {time}, vor der Ankunft.',
+          early: 'Nach der Schätzung gibt es hier beim Abflug noch keine nutzbare Thermik.',
+          none: 'Nach der Schätzung gibt es hier an diesem Tag keine nutzbare Thermik.',
+          total: 'Gesamt mit Steigen: {duration}',
+          adopt: 'Geschätztes Steigen in leere Felder übernehmen',
+          thermalsFailed: 'Die Thermik für den Zeitplan konnte nicht geladen werden.',
+          problems: {
+            NO_TAS: 'Ohne Eigengeschwindigkeit gibt es keine Ankunft.',
+            NO_WIND: 'Ohne Wind gibt es keine Ankunft.',
+            NO_DISTANCE: 'Ohne Kurs und Entfernung gibt es keine Ankunft.',
+            NO_GLIDE: 'Mit Steigen brauchst du oben beim Flugzeug die Gleitzahl und die Geschwindigkeit des besten Gleitens.',
+            NO_CLIMB: 'Mit einem Steigen von 0 kommst du nicht weiter.',
+            DRIFT: 'Bei diesem Steigen versetzt dich der Wind weiter zurück, als du vorankommst.'
+          }
+        },
+        sources: {
+          title: 'Quellen und Lizenzen',
+          description: 'Woher die Karten, Daten und Berechnungen der Flugvorbereitung kommen.',
+          loaded: 'Zuletzt geladen: {time}',
+          aviation: { title: 'Lufträume, Flugplätze und Meldepunkte', text: 'Der Server lädt sie jede Nacht. Die Lizenz erlaubt nur die nichtkommerzielle Nutzung.' },
+          thermals: { title: 'Thermikkarten', text: 'Datenbasis: Deutscher Wetterdienst, Modelle ICON-D2 und ICON-EU. Steigen, Arbeitshöhe, Wolkenbasis und Hinweise berechnen wir daraus selbst. Es sind Schätzungen.' },
+          forecast: { title: 'Wind und Punktvorhersage', text: 'Open-Meteo liefert die Modelle ICON-D2 und ICON-EU des Deutschen Wetterdienstes. Den Wind in deiner Höhe rechnen wir zwischen den Modellhöhen um.' },
+          reports: { title: 'METAR und TAF', text: 'Unverändert, wie die Flughäfen sie melden.' },
+          baseMap: { title: 'Grundkarte', text: 'Dein Browser lädt sie direkt beim Anbieter.' },
+          terrain: { title: 'Geländeschummerung', text: 'Dein Browser lädt die Höhendaten direkt beim Anbieter. Welche Vermessungsämter sie liefern, steht dort.' },
+          magnetic: { title: 'Missweisung', text: 'Dein Browser berechnet sie mit dem Weltmagnetfeldmodell WMM2025. Es gilt bis Ende 2029.' }
+        },
         sheet: {
           title: 'Kursberechnung',
           description: 'Winddreieck, Kompasskurs und Flugzeit für jeden Schenkel. Geht auch ohne Karte.',
@@ -2889,14 +2929,12 @@ export default defineI18nLocale(async locale => {
           impossibleHint: 'Der Wind ist stärker, als die Eigengeschwindigkeit ausgleichen kann.',
           missing: 'Es fehlt noch: {fields}.',
           noDeviation: 'Ohne Deviation gibt es keinen Kompasskurs. Trage sie ein, 0 ist auch ein Wert.',
-          longLeg: 'Dieser Schenkel dauert deutlich länger als 30 Minuten. Setze einen Wegpunkt dazwischen.',
           outdatedModel: 'Das Modell der Missweisung ist abgelaufen. Trage die Missweisung aus der Luftfahrtkarte ein.',
           addLeg: 'Schenkel anhängen',
           removeLeg: 'Letzten Schenkel entfernen',
           total: 'Gesamt: {distance}, {duration}',
           weather: 'Wetter',
-          remarks: 'Bemerkungen',
-          print: 'Drucken'
+          remarks: 'Bemerkungen'
         },
         drawing: {
           label: 'Winddreieck: Steuerkurs {heading}, Kurs über Grund {course}',
@@ -2907,7 +2945,14 @@ export default defineI18nLocale(async locale => {
         },
         print: {
           leg: 'Schenkel',
-          hint: 'Drucke mit 100 % Größe, sonst stimmt der Maßstab der Winddreiecke nicht.',
+          hint: 'Als PDF: Wähle im Druckdialog „Als PDF speichern“. Drucke mit 100 % Größe, sonst stimmt der Maßstab der Winddreiecke nicht.',
+          title: 'Flugbriefing',
+          print: 'Drucken oder als PDF speichern',
+          parts: 'Das kommt hinein:',
+          part: { map: 'Karte', schedule: 'Zeitplan', sheet: 'Kursberechnung', airspaces: 'Lufträume', reports: 'METAR und TAF', drawings: 'Winddreiecke' },
+          noConsent: 'Ohne deine Zustimmung wird keine Karte geladen. Stimme zu unter:',
+          departure: 'Abflug: {time}',
+          reportsAt: 'METAR und TAF bei',
           printedAt: 'Stand: {time}',
           ruler: 'Diese Linie ist 5 cm lang, wenn der Maßstab stimmt.'
         },
@@ -2924,7 +2969,7 @@ export default defineI18nLocale(async locale => {
         },
         aircraft: {
           title: 'Flugzeug',
-          choose: 'Flugzeug des Vereins',
+          choose: 'Flugzeug wählen',
           chooseHint: 'Übernimmt Leistungsdaten und Deviationstabelle. Du kannst sie danach für diese Strecke ändern.',
           other: 'Anderes Flugzeug',
           type: 'Muster',
@@ -2940,9 +2985,8 @@ export default defineI18nLocale(async locale => {
           withDeviations: 'mit Deviationstabelle',
           withoutDeviations: 'ohne Deviationstabelle',
           none: 'Es sind noch keine Flugzeuge eingetragen. Die Mitglieder geben die Werte dann selbst ein.',
-          add: 'Flugzeug hinzufügen',
+          add: 'Weiteres Flugzeug hinzufügen',
           edit: 'Flugzeug bearbeiten',
-          takeOver: 'Aus dem Verein übernehmen',
           formHint: 'Werte aus dem Flughandbuch. Was fehlt, bleibt leer.',
           deviations: 'Deviationstabelle',
           deviationsHint: 'Deviation = missweisender Steuerkurs minus Kompasskurs. Sollst du für 090° am Kompass 088° steuern, trage +2 ein. Zwischen den Einträgen wird gemittelt.',
@@ -2953,7 +2997,19 @@ export default defineI18nLocale(async locale => {
           deleteConfirm: 'Flugzeug {name} löschen? Gespeicherte Strecken behalten seine Werte.',
           conflict: 'Dieses Kennzeichen gibt es schon, oder das Flugzeug wurde inzwischen geändert.',
           invalid: 'Ein Wert liegt außerhalb des erlaubten Bereichs.',
-          saveError: 'Das Flugzeug konnte nicht gespeichert werden.'
+          saveError: 'Das Flugzeug konnte nicht gespeichert werden.',
+          ofClub: 'Vereinsflugzeug',
+          noValues: 'noch keine Werte erfasst',
+          noValuesYet: 'Für dieses Flugzeug sind noch keine Werte erfasst. Trage sie unten selbst ein.',
+          ballast: 'Andere Werte mit Wasserballast',
+          ballastHint: 'Leere Felder gelten wie ohne Wasserballast.',
+          waterBallast: 'Wasserballast',
+          withBallast: 'Mit {litres} l Wasserballast',
+          values: 'Werte für die Kursberechnung',
+          valuesHint: 'Mitglieder übernehmen diese Werte, wenn sie das Flugzeug in der Kursberechnung wählen.',
+          saveValues: 'Werte speichern',
+          valuesSaved: 'Werte gespeichert.',
+          deleteValuesConfirm: 'Werte von {name} löschen? Das Flugzeug selbst bleibt, gespeicherte Strecken behalten seine Werte.'
         },
         privacy: {
           link: 'Datenschutz der Flugvorbereitung',
@@ -2971,11 +3027,11 @@ export default defineI18nLocale(async locale => {
           },
           server: {
             title: 'Lufträume und Wetter',
-            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Das Wetter fragt ebenfalls unser Server ab, nicht dein Browser. An Open-Meteo sendet er dafür Koordinaten: für Windfahnen ein festes Raster, für das Wetter an einer Stelle den auf etwa 2 km gerundeten Ort und für den Wind deiner Strecke einige auf etwa 5 km gerundete Punkte. Dein Name, dein Konto und deine IP-Adresse gehen nicht mit. METAR und TAF holt er vom Aviation Weather Center (USA) immer für das ganze Gebiet, ohne deinen Ort. Die Antworten liegen kurz im Arbeitsspeicher. Für die Thermikkarten lädt er Modelldaten vom Deutschen Wetterdienst, ebenfalls für das ganze Gebiet, und liefert dir die fertigen Karten selbst. Welchen Ausschnitt, welchen Ort und welchen Suchbegriff du anfragst, speichern wir nicht bei deinem Konto.'
+            text: 'Lufträume, Flugplätze und Meldepunkte holt unser Server und liefert sie aus der eigenen Datenbank. Deren Anbieter, z. B. openAIP, erfahren nichts über dich. Das Wetter fragt ebenfalls unser Server ab, nicht dein Browser. An Open-Meteo sendet er dafür Koordinaten: für Windfahnen ein festes Raster, für das Wetter an einer Stelle den auf etwa 2 km gerundeten Ort und für den Wind deiner Strecke einige auf etwa 5 km gerundete Punkte. Dein Name, dein Konto und deine IP-Adresse gehen nicht mit. METAR und TAF holt er vom Aviation Weather Center (USA) immer für das ganze Gebiet, ohne deinen Ort. Die Antworten liegen bis zu 24 Stunden im Arbeitsspeicher, ohne Bezug zu dir. Für die Thermikkarten lädt er Modelldaten vom Deutschen Wetterdienst, ebenfalls für das ganze Gebiet, und liefert dir die fertigen Karten selbst. Welchen Ausschnitt, welchen Ort und welchen Suchbegriff du anfragst, speichern wir nicht bei deinem Konto. Was der Webserver in seine technischen Protokolle schreibt, steht in der allgemeinen Datenschutzerklärung. Nutzt dein Verein die Trophäen, speichern wir, wann du dein erstes Winddreieck berechnet und deine erste Thermikkarte angesehen hast.'
           },
           device: {
             title: 'Was auf deinem Gerät bleibt',
-            text: 'Dein Browser merkt sich deine Zustimmung, die gewählten Ebenen, den letzten Kartenausschnitt, die Einstellung der Wettervorhersage und die Strecke, an der du gerade arbeitest, samt Abflugzeit und Wind. Importierte und exportierte CUP- und GPX-Dateien verarbeitet nur dein Browser. Wir speichern davon nichts, solange du die Strecke nicht speicherst. Um Lufträume und Wind für die Strecke zu ermitteln, bekommt unser Server ihre Wegpunkte, Höhen und die Abflugzeit und vergisst sie nach der Antwort. Löschst du die Websitedaten des Browsers, ist es weg.'
+            text: 'Dein Browser merkt sich deine Zustimmung, die gewählten Ebenen, den letzten Kartenausschnitt, die Einstellung der Wettervorhersage und die Strecke, an der du gerade arbeitest, samt Abflugzeit und Wind. Importierte und exportierte CUP- und GPX-Dateien verarbeitet nur dein Browser. Wir speichern davon nichts, solange du die Strecke nicht speicherst. Um Lufträume und Wind für die Strecke zu ermitteln, bekommt unser Server ihre Wegpunkte, Höhen und die Abflugzeit und vergisst sie nach der Antwort. Kurse, Zeitplan und Briefing berechnet dein Browser selbst. Für die Thermik unterwegs fragt er unseren Server nach der Mitte jedes Schenkels, auf etwa 1 km gerundet. Bilder der Thermikkarten kann der Browser bis zu einem Tag behalten. Löschst du die Websitedaten des Browsers, ist alles weg. Ein Briefing, das du als PDF speicherst, bleibt dort, wo du es ablegst.'
           },
           routes: { title: 'Geplante Strecken', text: 'Speicherst du eine Strecke, legen wir sie mit Namen, Wegpunkten, Flugzeug, Wind, Notizen und Änderungszeit bei deinem Konto ab. Das ist nötig, um dir die Funktion bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO). Private Strecken siehst nur du, auch Vereinsadministratoren sehen sie in der Anwendung nicht. Teilst du eine, sehen alle Mitglieder des Vereins sie mit deinem Namen. Du kannst jede Strecke selbst löschen. Endet deine Mitgliedschaft, werden private Strecken gelöscht, geteilte bleiben, bis der Verein sie löscht. Für die Luftraumprüfung sendet dein Browser Positionen und Flughöhen an unseren Server, der sie danach nicht speichert.' },
           rights: { title: 'Deine Rechte', text: 'Deine Zustimmung kannst du jederzeit mit Wirkung für die Zukunft zurücknehmen. Außerdem hast du die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit und kannst dich bei einer Datenschutzaufsicht beschweren. Den Kontakt findest du in der allgemeinen Datenschutzerklärung.' }
@@ -2996,6 +3052,9 @@ export default defineI18nLocale(async locale => {
             BASE_MAP: { name: 'Grundkarte', hint: 'Adresse eines MapLibre-Kartenstils.' },
             TERRAIN: { name: 'Geländeschummerung', hint: 'Adresse einer TileJSON-Datei mit Höhendaten im Format Terrarium.' }
           },
+          failing: 'Diese Quellen liefern gerade nichts:',
+          failingSince: 'Seit {time}.',
+          runs: 'Aktueller Stand der Thermikkarten',
           enabled: 'Eingeschaltet',
           address: 'Adresse',
           defaultAddress: 'Vorgabe: {address}',
@@ -3031,7 +3090,8 @@ export default defineI18nLocale(async locale => {
             REFUSED: 'Der Anbieter lehnt den Zugriff ab. Prüfe den Key.',
             RATE_LIMITED: 'Zu viele Anfragen, der Anbieter bittet um eine Pause.',
             UNREACHABLE: 'Der Anbieter ist nicht erreichbar.',
-            INVALID: 'Die Antwort ist nicht das, was hier erwartet wird. Prüfe die Adresse.'
+            INVALID: 'Die Antwort ist nicht das, was hier erwartet wird. Prüfe die Adresse.',
+            STORAGE: 'Auf dem Server ist zu wenig Speicherplatz. Mindestens 2 GB müssen frei sein.'
           }
         }
       },
@@ -3638,7 +3698,8 @@ export default defineI18nLocale(async locale => {
         EVENT_INVITED: '{actor} hat dich zu einer Aktivität eingeladen',
         EVENT_ORGANIZER_ADDED: '{actor} hat dich als Organisator einer Aktivität eingetragen',
         EVENT_CANCELLED: '{actor} hat eine Aktivität abgesagt',
-        EVENT_TASK_ASSIGNED: '{actor} hat dir eine Aufgabe zugewiesen'
+        EVENT_TASK_ASSIGNED: '{actor} hat dir eine Aufgabe zugewiesen',
+        FLIGHT_DATA_MISSING: 'Eine Datenquelle der Flugvorbereitung antwortet seit etwa einem Tag nicht'
       },
       users: {
         title: 'Benutzer',

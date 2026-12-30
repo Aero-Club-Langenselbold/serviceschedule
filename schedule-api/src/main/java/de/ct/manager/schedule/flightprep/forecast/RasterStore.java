@@ -64,6 +64,19 @@ public class RasterStore {
         return hours(models(address, model).resolve(name(run)));
     }
 
+    /** When the run was made; empty when it is not there (any more). */
+    public Optional<Instant> loadedAt(String address, WeatherModel model, Instant run) {
+        Path directory = models(address, model).resolve(name(run));
+        // of the last hour, which is the last one to be deleted; the directory changes with every deletion
+        return hours(directory).stream().reduce((one, other) -> other).flatMap(hour -> {
+            try {
+                return Optional.of(Files.getLastModifiedTime(directory.resolve(name(hour))).toInstant());
+            } catch (IOException e) {
+                return Optional.empty();
+            }
+        });
+    }
+
     private static List<Instant> hours(Path run) {
         return names(run).filter(name -> TIME_NAME.matcher(name).matches()).flatMap(name -> time(name).stream()).sorted().toList();
     }

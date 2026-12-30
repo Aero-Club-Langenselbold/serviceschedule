@@ -54,10 +54,10 @@ public final class RouteDtos {
     public record Deviation(@NotNull @Min(0) @Max(360) Integer heading, @NotNull @DecimalMin("-90") @DecimalMax("90") Double deviation) {
     }
 
-    /** The head of the form. A copy: changing the aircraft of the club does not change routes planned before. */
+    /** The head of the form. A copy: changing the aircraft of the club does not change routes planned before. {@code waterBallast}: litres the values hold for, {@code null} without. */
     public record RouteAircraft(@Size(max = 100) String type, @Size(max = 20) String registration, @DecimalMin("0") @DecimalMax("99.9") Double glideRatio, @Min(0) @Max(600) Integer glideSpeed,
             @DecimalMin("0") @DecimalMax("20") Double minSink, @Min(0) @Max(600) Integer minSinkSpeed, @DecimalMin("0") @DecimalMax("30") Double climb, @Min(0) @Max(600) Integer climbSpeed,
-            @Min(0) @Max(600) Integer cruiseSpeed, @NotNull @Size(max = MAX_DEVIATIONS) List<@NotNull @Valid Deviation> deviations) {
+            @Min(0) @Max(600) Integer cruiseSpeed, @Min(1) @Max(1000) Integer waterBallast, @NotNull @Size(max = MAX_DEVIATIONS) List<@NotNull @Valid Deviation> deviations) {
     }
 
     /** {@code legs}: one less than waypoints. */
@@ -82,13 +82,51 @@ public final class RouteDtos {
     public record RouteDetail(RouteSummary route, Integer version, RouteContent content) {
     }
 
+    /** What can be known about every aircraft. */
+    public interface AircraftValues {
+        BigDecimal glideRatio();
+
+        Integer glideSpeed();
+
+        BigDecimal minSink();
+
+        Integer minSinkSpeed();
+
+        BigDecimal climb();
+
+        Integer climbSpeed();
+
+        Integer cruiseSpeed();
+
+        List<Deviation> deviations();
+
+        Ballast ballast();
+
+        Integer version();
+    }
+
+    /** The values with so many litres of water; what is {@code null} is the same as without. */
+    public record Ballast(@NotNull @Min(1) @Max(1000) Integer litres, @DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal glideRatio,
+            @Min(0) @Max(600) Integer glideSpeed, @DecimalMin("0") @DecimalMax("20") @Digits(integer = 2, fraction = 2) BigDecimal minSink, @Min(0) @Max(600) Integer minSinkSpeed,
+            @DecimalMin("0") @DecimalMax("30") @Digits(integer = 2, fraction = 1) BigDecimal climb, @Min(0) @Max(600) Integer climbSpeed, @Min(0) @Max(600) Integer cruiseSpeed) {
+    }
+
+    /** The values of an aircraft of the club. {@code version}: the loaded one, {@code null} while there are none. */
+    public record ClubAircraftRequest(@DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal glideRatio,
+            @Min(0) @Max(600) Integer glideSpeed, @DecimalMin("0") @DecimalMax("20") @Digits(integer = 2, fraction = 2) BigDecimal minSink, @Min(0) @Max(600) Integer minSinkSpeed,
+            @DecimalMin("0") @DecimalMax("30") @Digits(integer = 2, fraction = 1) BigDecimal climb, @Min(0) @Max(600) Integer climbSpeed, @Min(0) @Max(600) Integer cruiseSpeed,
+            @NotNull @Size(max = MAX_DEVIATIONS) List<@NotNull @Valid Deviation> deviations, @Valid Ballast ballast, Integer version) implements AircraftValues {
+    }
+
+    /** A further aircraft, with a name of its own. */
     public record AircraftRequest(@NotBlank @Size(max = 100) String type, @NotBlank @Size(max = 20) String registration, @DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal glideRatio,
             @Min(0) @Max(600) Integer glideSpeed, @DecimalMin("0") @DecimalMax("20") @Digits(integer = 2, fraction = 2) BigDecimal minSink, @Min(0) @Max(600) Integer minSinkSpeed,
             @DecimalMin("0") @DecimalMax("30") @Digits(integer = 2, fraction = 1) BigDecimal climb, @Min(0) @Max(600) Integer climbSpeed, @Min(0) @Max(600) Integer cruiseSpeed,
-            @NotNull @Size(max = MAX_DEVIATIONS) List<@NotNull @Valid Deviation> deviations, Integer version) {
+            @NotNull @Size(max = MAX_DEVIATIONS) List<@NotNull @Valid Deviation> deviations, @Valid Ballast ballast, Integer version) implements AircraftValues {
     }
 
-    public record AircraftResponse(String id, Integer version, String type, String registration, BigDecimal glideRatio, Integer glideSpeed, BigDecimal minSink, Integer minSinkSpeed,
-            BigDecimal climb, Integer climbSpeed, Integer cruiseSpeed, List<Deviation> deviations) {
+    /** {@code aircraftId}: the aircraft of the club it is; {@code id} and {@code version} are {@code null} while nothing is known about that one. */
+    public record AircraftResponse(String id, String aircraftId, Integer version, String type, String registration, BigDecimal glideRatio, Integer glideSpeed, BigDecimal minSink, Integer minSinkSpeed,
+            BigDecimal climb, Integer climbSpeed, Integer cruiseSpeed, List<Deviation> deviations, Ballast ballast) {
     }
 }

@@ -1,8 +1,8 @@
 <template>
   <section class="space-y-3" data-route-airspaces>
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="flex items-center gap-1 font-semibold text-highlighted">{{ $t('flightPrep.check.title') }} <HelpButton topic="operations/flight-planning#airspaces" /></h2>
-      <USwitch v-if="hidden" v-model="all" :label="$t('flightPrep.check.all', { count: hidden })" data-show-all />
+      <h2 class="flex items-center gap-1 font-semibold text-highlighted">{{ $t('flightPrep.check.title') }} <HelpButton v-if="!print" topic="operations/flight-planning#airspaces" /></h2>
+      <USwitch v-if="hidden && !print" v-model="all" :label="$t('flightPrep.check.all', { count: hidden })" data-show-all />
     </div>
     <p v-if="failed" class="text-sm text-error" role="alert" data-check-failed>{{ $t('flightPrep.check.error') }}</p>
     <p v-else-if="!check" class="text-sm text-muted" role="status">{{ $t('flightPrep.check.loading') }}</p>
@@ -26,6 +26,8 @@
           </li>
         </ul>
       </div>
+      <p v-if="print && hidden" class="text-sm text-muted" data-omitted>{{ $t('flightPrep.check.omitted', { count: hidden }) }}</p>
+      <p v-if="check.loadedAt" class="text-xs text-muted" data-check-source>{{ $t('flightPrep.loadedAt', { time: formatTimes(check.loadedAt, locale) }) }} <ULink to="https://www.openaip.net" target="_blank" rel="noopener noreferrer" class="underline">openAIP</ULink> (CC BY-NC 4.0)</p>
     </template>
   </section>
 </template>
@@ -33,8 +35,8 @@
 <script lang="ts" setup>
 import type { AirspaceCheck, AirspaceCrossing, AirspaceRelation, RoutePoint } from '~/types/flight-preparation'
 
-/** The airspaces along the route, asked from the own server whenever places or altitudes change. */
-const props = defineProps<{ points: RoutePoint[], altitudes: (number | null)[], distances: (number | null)[] }>()
+/** The airspaces along the route, asked from the own server whenever places or altitudes change. `print`: in the briefing. */
+const props = defineProps<{ points: RoutePoint[], altitudes: (number | null)[], distances: (number | null)[], print?: boolean }>()
 
 const { t } = useI18n()
 const locale = computed(() => t('app.dateLocale'))

@@ -31,13 +31,13 @@ Tap the map and then {{t:flightPrep.weather.show}}. The forecast for this place 
 
 ## Wind for your route {#route}
 
-With your [route](help:operations/flight-planning) and in the [course calculation](help:operations/course-calculation) you choose the departure under {{t:flightPrep.routeWeather.title}}. Every leg with an altitude then gets the mean wind at that altitude for about the time you fly it. For flights within the next two hours the QNH comes from the nearest METAR.
+With your [route](help:operations/flight-planning) and in the [course calculation](help:operations/course-calculation) you choose day and time of the departure under {{t:flightPrep.routeWeather.title}}. Every leg with an altitude then gets the mean wind at that altitude for about the time you fly it. For flights within the next two hours the QNH comes from the nearest METAR.
 
-The values are shown in grey in the fields. **What you enter yourself takes precedence.** Direction and speed belong together: if you enter one, you need the other as well. If you clear both fields, the forecast applies again. Only your own entries are saved with the route.
+The values are shown in grey in the fields. **What you enter yourself takes precedence.** Direction and speed belong together: if you enter one, you need the other as well. If you clear both fields, the forecast applies again. Only your own entries are saved with the route. The [schedule](help:operations/flight-briefing#schedule) shows when you arrive.
 
 ## Source and age {#source}
 
-Every display names the model and the model run it comes from. The German Weather Service calculates both anew every three hours.
+Every display names the model and the model run it comes from and when it was loaded. The German Weather Service calculates both anew every three hours.
 
 - **ICON-D2:** a fine grid for Germany and its neighbours, reaches two days.
 - **ICON-EU:** coarser, reaches to the last day, at the end only every three hours.

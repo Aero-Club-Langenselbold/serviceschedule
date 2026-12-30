@@ -39,7 +39,7 @@ The {{t:flightPrep.layers.below}} hides airspaces that only begin above the chos
 
 ## Planning a route {#route}
 
-{{t:flightPrep.route.plan}} lets you set waypoints on the map. [Planning routes](help:operations/flight-planning) explains the rest. Wind triangle and compass heading are in the [course calculation](help:operations/course-calculation), which works without the map, too.
+{{t:flightPrep.route.plan}} lets you set waypoints on the map. [Planning routes](help:operations/flight-planning) explains the rest. Wind triangle and compass heading are in the [course calculation](help:operations/course-calculation), which works without the map, too. [Schedule and flight briefing](help:operations/flight-briefing) are there as well.
 
 ## Weather {#weather}
 
@@ -51,7 +51,7 @@ Enter at least two characters of an airfield, an ICAO code or a reporting point.
 
 ## Age of the data {#age}
 
-Below the map you see when the aviation data was loaded, in local time and UTC. It comes from openAIP, which is maintained by volunteers, and may contain errors. The page warns you when it is missing or older than a week.
+Below the map you see when the aviation data was loaded, in local time and UTC. It comes from openAIP, which is maintained by volunteers, and may contain errors. The page warns you when it is missing or older than a week. [{{t:flightPrep.sources.title}}](/flight-preparation/sources) names the origin of all maps, data and calculations.
 
 ## Privacy {#privacy}
 

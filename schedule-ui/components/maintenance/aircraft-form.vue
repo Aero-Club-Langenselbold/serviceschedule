@@ -26,6 +26,10 @@
           <template v-if="aircraft">
             <USeparator class="my-5" />
             <MaintenanceAircraftMedia :aircraft="aircraft" :category="form.category" @changed="emit('changed', $event)" />
+            <template v-if="hasFlightValues">
+              <USeparator class="my-5" />
+              <FlightPrepClubAircraftValues :aircraft-id="aircraft.id" />
+            </template>
             <template v-if="hasSchema">
               <USeparator class="my-5" />
               <MaintenanceAircraftSchemaForm :aircraft="aircraft" :preview="preview" @changed="emit('changed', $event)" />
@@ -76,6 +80,8 @@ watch(open, (isOpen) => {
 const isAircraft = computed(() => form.value.category === 'AIRCRAFT')
 // defects are marked on it, so only with the defect book; only saved aircraft are drawn
 const hasSchema = computed(() => uses('DEFECTS') && props.aircraft?.category === 'AIRCRAFT' && isAircraft.value)
+// the course calculation of the flight preparation; stored for saved aircraft only
+const hasFlightValues = computed(() => uses('FLIGHT_PREPARATION') && props.aircraft?.category === 'AIRCRAFT' && isAircraft.value)
 const typePlaceholder = computed(() => isAircraft.value
   ? t('maintenance.aircraft.typePlaceholder')
   : t(`maintenance.aircraft.equipmentTypePlaceholder.${form.value.category}`))

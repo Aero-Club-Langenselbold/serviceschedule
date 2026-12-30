@@ -950,9 +950,9 @@ mockNuxtImport('useAPI', () => {
             if (state.layerStatus && /airspaces|airfields|points/.test(url)) return { data: { value: null }, error: { value: { statusCode: state.layerStatus } } }
             // routes: details, aircraft: list, check: answer of the airspace check
             const [, , kind, id] = url.split('/')
-            if (kind === 'aircraft' || kind === 'routes' || kind === 'airspace-check') {
+            if (kind === 'aircraft' || kind === 'club-aircraft' || kind === 'routes' || kind === 'airspace-check') {
                 const route = state.routes?.find((item: any) => item.route.id === id)
-                const answer = kind === 'aircraft' ? state.aircraft ?? []
+                const answer = kind === 'aircraft' || kind === 'club-aircraft' ? state.aircraft ?? []
                     : kind === 'airspace-check' ? state.check ?? { available: true, loadedAt: '2026-12-01T03:20:00Z', legs: options.body.legs.map(() => ({ crossings: [], truncated: false })) }
                     : options.method === 'GET' ? (id ? route : (state.routes ?? []).map((item: any) => item.route))
                     : options.method === 'DELETE' ? null

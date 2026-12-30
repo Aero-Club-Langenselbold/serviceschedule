@@ -16,6 +16,7 @@ audience: member
 - A [vote](help:events/overview#vote) is open in an event you take part in, and you may vote. Once it is closed, the unread notification disappears.
 - For flight instructors, operations administrators and administrators: a [checklist](help:operations/checklist-admin#approve) is waiting for approval. If it is [assigned to a flight instructor](help:operations/checklists#instructor), only they get the notification.
 - For event administrators and administrators: an event [will be deleted soon](help:events/manage#delete), its minutes are not saved yet or it was never ended.
+- For flight preparation administrators and administrators: a source of the flight preparation [has delivered nothing for a while](help:operations/flight-preparation-settings#monitoring).
 - For super administrators: there is a new entry in the bug list.
 
 ## Reading them {#read}

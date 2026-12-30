@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -91,6 +93,8 @@ public class ForecastStore {
         private final Function<PlaceForecast, V> compact;
         private final Map<Key, Stored<V>> stored;
         private final Map<RunKey, ReentrantLock> locks = new ConcurrentHashMap<>();
+        /** Places somebody waits for. */
+        private final Map<RunKey, Set<Position>> wanted = new ConcurrentHashMap<>();
 
         Places(Detail detail, int size, double share, Function<PlaceForecast, V> compact) {
             this.detail = detail;
@@ -109,13 +113,24 @@ public class ForecastStore {
         /** What there is for the places, those that could not be loaded are missing. */
         Map<Position, Stored<V>> get(Connection connection, WeatherModel model, List<Position> places, Instant from, int hours, Attempt attempt) {
             Instant run = run(connection, model, attempt);
-            if (!missing(connection, model, places, from, run).isEmpty()) {
-                // whoever comes next with the same places finds them loaded
-                ReentrantLock lock = locks.computeIfAbsent(new RunKey(connection, model), key -> new ReentrantLock());
+            List<Position> missing = missing(connection, model, places, from, run);
+            if (!missing.isEmpty()) {
+                RunKey key = new RunKey(connection, model);
+                Set<Position> waiting = wanted.computeIfAbsent(key, other -> ConcurrentHashMap.newKeySet());
+                waiting.addAll(missing);
+                // one at a time, together with the places of everybody who waits: they find them loaded
+                ReentrantLock lock = locks.computeIfAbsent(key, other -> new ReentrantLock());
                 lock.lock();
                 try {
-                    load(connection, model, missing(connection, model, places, from, run), from, hours, run, attempt);
+                    if (!missing(connection, model, places, from, run).isEmpty()) {
+                        Set<Position> together = new LinkedHashSet<>(missing);
+                        together.addAll(waiting);
+                        waiting.removeAll(together);
+                        load(connection, model, missing(connection, model, List.copyOf(together), from, run), from, hours, run, attempt);
+                    }
                 } finally {
+                    // loaded by somebody else meanwhile: nobody has to load them once more
+                    waiting.removeAll(missing);
                     lock.unlock();
                 }
             }

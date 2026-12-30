@@ -5,7 +5,7 @@ import Settings from '~/components/settings/flight-preparation.vue'
 const calls = () => ((globalThis as any).__apiCalls ??= []) as { url: string, options: any }[]
 const item = (kind: string, fetchedBy: string, changes: Record<string, unknown> = {}) => ({
   kind, address: `https://${kind.toLowerCase()}.example.org/`, defaultAddress: `https://${kind.toLowerCase()}.example.org/`, enabled: true, fetchedBy, keyUse: 'NONE', keySet: false, unreadable: false,
-  lastSuccessAt: null, lastError: null, lastErrorAt: null, dataLoadedAt: null, loading: false, ...changes
+  lastSuccessAt: null, lastError: null, lastErrorAt: null, dataLoadedAt: null, failingSince: null, loading: false, ...changes
 })
 const prep = () => (globalThis as any).__flightPrep
 const openAip = () => prep().settings.interfaces[0]
@@ -37,6 +37,18 @@ it('shows one section at a time with the state of its interfaces', async () => {
   expect(card(component, 'OPENAIP').find('[data-data-loaded]').text()).toContain('03:20 UTC')
   // only opened, never fetched
   expect(card(component, 'AIP_LINK').find('[data-interface-check]').exists()).toBe(false)
+})
+
+it('names the sources that deliver nothing and the runs of the maps', async () => {
+  Object.assign(prep().settings.interfaces[1], { lastError: 'STORAGE', lastErrorAt: '2026-12-02T03:20:00Z', failingSince: '2026-12-01T05:20:00Z' })
+  // nobody waits for what is switched off
+  Object.assign(prep().settings.interfaces[2], { enabled: false, lastError: 'UNREACHABLE', failingSince: '2026-12-01T05:20:00Z' })
+  prep().weather = { thermals: { problem: null, runs: [{ model: 'ICON_D2', run: '2026-12-01T00:00:00Z', outdated: true, loadedAt: '2026-12-01T01:40:00Z' }], steps: [], layers: [], ownSink: 1, maxZoom: 7 } }
+  const component = await mount('weather')
+  await vi.waitFor(() => expect(component.find('[data-thermal-runs]').exists()).toBe(true))
+  expect(component.findAll('[data-failing]').map(line => line.attributes('data-failing'))).toEqual(['DWD'])
+  expect(component.find('[data-failing="DWD"]').text()).toMatch(/At least 2 GB have to be free\..*05:20 UTC/)
+  expect(component.find('[data-thermal-runs]').text()).toMatch(/01:40 UTC.*out of date|out of date.*01:40 UTC/)
 })
 
 it('saves a new key and forgets it', async () => {

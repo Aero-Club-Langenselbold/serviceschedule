@@ -1,5 +1,5 @@
 <template>
-  <div class="relative isolate" data-flight-map>
+  <div class="relative isolate print:[&_.maplibregl-ctrl-attrib-button]:hidden" data-flight-map>
     <div ref="container" class="size-full" role="region" :aria-label="$t('flightPrep.map.label')" />
     <div class="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-col items-start gap-2 pr-12">
       <UAlert v-if="broken" color="error" variant="subtle" icon="i-lucide-map-pin-off" :description="$t('flightPrep.map.unsupported')" data-map-unsupported />
@@ -20,9 +20,10 @@ import type { Airspace, FeatureCollection, MapInfo, MapLayers, MapSelection, Mod
 
 /**
  * The map with airspaces, airfields and reporting points. Only render it once the member agreed to load the maps
- * (useMapConsent): the browser asks their providers directly. What lies on it comes from the own server.
+ * (useMapConsent): the browser asks their providers directly. What lies on it comes from the own server. `still`: the whole
+ * route as a picture for the briefing.
  */
-const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean, wind: WindView | null, thermal?: ThermalView | null }>()
+const props = defineProps<{ info: MapInfo, layers: MapLayers, route: RoutePoint[], planning: boolean, wind: WindView | null, thermal?: ThermalView | null, still?: boolean }>()
 const emit = defineEmits<{ select: [selection: MapSelection], add: [point: PlacedPoint], move: [index: number, point: PlacedPoint], wind: [map: WindMap | null, failed: boolean], thermal: [shown: boolean] }>()
 
 /** The wind to draw: valid time, model and which of the heights of the timeline. */
@@ -216,7 +217,7 @@ const drawRoute = () => {
   markers = props.route.flatMap((point, index) => {
     if (!hasPosition(point)) return []
     const element = document.createElement('div')
-    element.className = `flex h-7 min-w-7 px-1 items-center justify-center rounded-full border-2 border-white bg-primary text-xs font-semibold text-inverted shadow ${props.planning ? 'cursor-grab' : 'pointer-events-none'}`
+    element.className = `flex h-7 min-w-7 px-1 items-center justify-center rounded-full border-2 border-white bg-primary print:[print-color-adjust:exact] text-xs font-semibold text-inverted shadow ${props.planning ? 'cursor-grab' : 'pointer-events-none'}`
     // back at the start: the later marker lies on the earlier one and names both
     element.textContent = props.route.slice(0, index + 1).flatMap((other, number) => other.lon === point.lon && other.lat === point.lat ? [number + 1] : []).join('·')
     element.dataset.routePoint = String(index)
@@ -329,13 +330,35 @@ const selectAt = (target: MapLibreMap, { x, y }: { x: number, y: number }) => {
   })
 }
 
+/** Shows the whole route. */
+const showRoute = (animate: boolean) => {
+  const places = props.route.filter(hasPosition)
+  if (!map || !places.length) return
+  const [lons, lats] = [places.map(point => point.lon), places.map(point => point.lat)]
+  map.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 60, maxZoom: 11, animate })
+}
+
+/** Not every browser prints what WebGL has drawn, but all of them print a picture. It lies below the numbers of the route. */
+let picture: HTMLImageElement | undefined
+const toPicture = (target: MapLibreMap) => {
+  if (!picture) {
+    picture = document.createElement('img')
+    picture.alt = t('flightPrep.map.label')
+    picture.className = 'absolute inset-0 size-full max-w-none'
+    picture.dataset.mapPicture = ''
+    target.getCanvas().after(picture)
+  }
+  picture.src = target.getCanvas().toDataURL('image/png')
+}
+
 onMounted(async () => {
   const [{ Map: Library, Marker: Point, NavigationControl, ScaleControl, setWorkerUrl }, style] = await Promise.all([import('maplibre-gl'), baseStyle()])
   if (gone || !container.value) return
   setWorkerUrl(workerUrl)
   try {
     map = new Library({
-      container: container.value, style, ...storedPosition(), minZoom: 4, maxZoom: 16, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      container: container.value, style, ...storedPosition(), minZoom: 4, maxZoom: 16, dragRotate: false, interactive: !props.still,
+      ...(props.still ? { pixelRatio: 2, canvasContextAttributes: { preserveDrawingBuffer: true } } : {}), pitchWithRotate: false, touchPitch: false,
       attributionControl: { compact: false },
       transformRequest: url => url.startsWith(tileAddress) ? { url, headers: { Authorization: `Bearer ${session.value?.token}` } } : undefined,
       locale: { 'NavigationControl.ZoomIn': t('flightPrep.map.zoomInButton'), 'NavigationControl.ZoomOut': t('flightPrep.map.zoomOutButton'), 'Map.Title': t('flightPrep.map.label') }
@@ -348,7 +371,7 @@ onMounted(async () => {
   const target = map
   target.touchZoomRotate.disableRotation()
   target.keyboard.disableRotation()
-  target.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+  if (!props.still) target.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   target.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
   target.on('load', () => {
     belowNames = style.layers.find(layer => layer.type === 'symbol')?.id
@@ -360,6 +383,10 @@ onMounted(async () => {
     refresh()
     loadWind()
     showThermal()
+    if (props.still) {
+      showRoute(false)
+      target.on('idle', () => toPicture(target))
+    }
   })
   target.on('error', (event) => {
     if ((event as { sourceId?: string }).sourceId !== 'thermals') return
@@ -371,7 +398,7 @@ onMounted(async () => {
   })
   target.on('moveend', () => {
     const { lng, lat } = target.getCenter()
-    storePosition({ center: [lng, lat], zoom: target.getZoom() })
+    if (!props.still) storePosition({ center: [lng, lat], zoom: target.getZoom() })
     if (!target.getSource('airspaces')) return
     refresh()
     if (props.wind) loadWind()
@@ -403,12 +430,6 @@ onBeforeUnmount(() => {
 defineExpose({
   /** Moves to a place found by the search. */
   goTo: ({ lon, lat }: Place) => map?.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11) }),
-  /** Shows the whole route. */
-  showRoute: () => {
-    const places = props.route.filter(hasPosition)
-    if (!map || !places.length) return
-    const [lons, lats] = [places.map(point => point.lon), places.map(point => point.lat)]
-    map.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 60, maxZoom: 11 })
-  }
+  showRoute: () => showRoute(true)
 })
 </script>

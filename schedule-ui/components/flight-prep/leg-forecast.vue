@@ -1,7 +1,7 @@
 <template>
   <div v-if="forecast" class="space-y-0.5 text-xs text-muted" data-leg-forecast>
     <p v-if="wind && forecast.run" data-leg-wind-source>
-      {{ $t('flightPrep.routeWeather.windFrom', { wind: formatWind(forecast.wind), model: MODEL_NAMES[forecast.run.model], run: forecast.run.run ? formatTimes(forecast.run.run, locale) : '?', time: formatTimes(forecast.at!, locale) }) }}
+      {{ $t('flightPrep.routeWeather.windFrom', { wind: formatWind(forecast.wind), model: MODEL_NAMES[forecast.run.model], run: forecast.run.run ? formatTimes(forecast.run.run, locale) : '?', time: formatTimes(forecast.at!, locale) }) }}<template v-if="forecast.run.loadedAt">{{ ' ' }}{{ $t('flightPrep.weather.loaded', { time: formatTimes(forecast.run.loadedAt, locale) }) }}</template>
       <UBadge v-if="forecast.run.outdated" color="error" variant="subtle" size="sm" :label="$t('flightPrep.weather.outdated')" />
     </p>
     <p v-else-if="forecast.wind" data-leg-wind-replaced>{{ $t('flightPrep.routeWeather.replaced', { wind: formatWind(forecast.wind) }) }}</p>

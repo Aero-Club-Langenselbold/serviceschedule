@@ -92,6 +92,7 @@ class ForeignIdsIntegrationTest extends AbstractTwoClubsIntegrationTest {
         path("DELETE /flight-preparation/routes/{id}", null, "route");
         path("PUT /flight-preparation/aircraft/{id}", "{\"type\":\"ASK 21\",\"registration\":\"D-0021\",\"deviations\":[],\"version\":0}", "flightPrepAircraft");
         path("DELETE /flight-preparation/aircraft/{id}", null, "flightPrepAircraft");
+        path("PUT /flight-preparation/club-aircraft/{aircraftId}", "{\"deviations\":[]}", "aircraft");
 
         path("GET /participant/fetch/{id}", null, "student");
         path("DELETE /participant/delete/{id}", null, "student");

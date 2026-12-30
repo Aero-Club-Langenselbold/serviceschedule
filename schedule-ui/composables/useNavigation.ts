@@ -100,9 +100,6 @@ export function totalOf(values: (number | null)[]): number | null {
   return values.length && values.every(value => value !== null) ? values.reduce<number>((sum, value) => sum + value!, 0) : null
 }
 
-/** Waypoints should be about 30 minutes apart; from here on the form says so. */
-export const LONG_LEG_MINUTES = 45
-
 export function emptyLeg(): Leg {
   return { altitude: null, windFrom: null, windSpeed: null, course: null, distance: null, variation: null, deviation: null, tas: null, climb: null, qnh: null, notes: null }
 }

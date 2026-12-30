@@ -3,7 +3,6 @@ package de.ct.manager.schedule.flightprep.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -210,14 +209,14 @@ class ThermalIngestUnitTest {
 
         assertThat(store.runs(ADDRESS, WeatherModel.ICON_D2)).containsExactly(runD2);
         assertThat(store.runs(ADDRESS, WeatherModel.ICON_EU)).containsExactly(runEu);
-        verify(settings).succeeded(InterfaceKind.DWD, true);
-        verify(health, never()).record(any(), any());
+        verify(settings).dataLoaded(InterfaceKind.DWD);
+        verify(health).record(InterfaceKind.DWD, null);
 
         model.loaded.clear();
-        clearInvocations(settings);
+        clearInvocations(settings, health);
         ingest.update();
         assertThat(model.loaded).isEmpty();
-        verify(settings, never()).succeeded(any(), anyBoolean());
+        verify(settings, never()).dataLoaded(any());
         verify(health).record(InterfaceKind.DWD, null);
     }
 
@@ -277,6 +276,15 @@ class ThermalIngestUnitTest {
         verify(health).record(InterfaceKind.DWD, InterfaceError.REFUSED);
         // what is there stays
         assertThat(store.runs(ADDRESS, WeatherModel.ICON_EU)).containsExactly(runEu);
+    }
+
+    @Test
+    void testADiskThatTakesNothingIsAFailure() throws IOException {
+        // a file where the directory should be
+        ingest = new ThermalIngest(model, new RasterStore(Files.writeString(directory.resolve("file"), "")), settings, health, tenants, modules, currentTenant);
+        ingest.update();
+        verify(health).record(InterfaceKind.DWD, InterfaceError.STORAGE);
+        verify(settings, never()).dataLoaded(any());
     }
 
     @Test

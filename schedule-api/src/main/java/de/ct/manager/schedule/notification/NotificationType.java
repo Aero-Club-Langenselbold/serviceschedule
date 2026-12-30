@@ -33,7 +33,9 @@ public enum NotificationType {
     /** An activity was cancelled; sent to everybody invited who did not decline. */
     EVENT_CANCELLED(ClubModule.EVENTS),
     /** A task of the board of an activity was assigned to the user. */
-    EVENT_TASK_ASSIGNED(ClubModule.EVENTS);
+    EVENT_TASK_ASSIGNED(ClubModule.EVENTS),
+    /** A source of the flight preparation has not answered for about a day; sent to its administrators. */
+    FLIGHT_DATA_MISSING(ClubModule.FLIGHT_PREPARATION);
 
     /** The ones about events that only show in the header. */
     private static final Set<NotificationType> HEADER_ONLY = EnumSet.of(EVENT_PUBLISHED, EVENT_POLL_OPENED, EVENT_DELETION_DUE, EVENT_PROTOCOL_MISSING, EVENT_NOT_ENDED);

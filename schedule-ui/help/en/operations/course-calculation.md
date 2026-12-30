@@ -1,6 +1,6 @@
 ---
 title: Course calculation
-summary: Calculate wind triangle, compass heading and flight time and print the form.
+summary: Calculate wind triangle, compass heading and flight time for every leg.
 section: operations
 order: 12
 audience: member
@@ -12,7 +12,7 @@ The course calculation works out for every leg what to steer on the compass and 
 
 ## Filling in a leg {#leg}
 
-1. Choose an aircraft of the club or enter the values yourself.
+1. Choose an aircraft from the list, or {{t:flightPrep.aircraft.other}} and enter the values yourself. If there are values with water ballast, you switch them on below.
 2. Enter {{t:flightPrep.sheet.windFrom}}, {{t:flightPrep.sheet.windSpeed}} in knots and {{t:flightPrep.sheet.tas}} in km/h.
 3. Course, distance and variation come from the map if you have [set waypoints](help:operations/flight-planning) there. Otherwise you enter them. A value you enter always goes first, an emptied field takes the calculated one again.
 
@@ -38,9 +38,9 @@ All values are calculated exactly and only rounded when shown.
 
 True north is on top. The heading has one arrow, the course over ground two, the wind three. The scale is below.
 
-## Printing {#print}
+## Schedule and printing {#print}
 
-{{t:flightPrep.sheet.print}} opens the form with all legs and the wind triangles. Choose 100 % in the print dialog. The line at the end is then exactly 5 cm long and you can measure the triangles.
+With a departure the [schedule](help:operations/flight-briefing#schedule) below shows the arrival at every waypoint. {{t:flightPrep.print.title}} prints the form with map, weather and wind triangles or [saves it as PDF](help:operations/flight-briefing#print).
 
 ## Converting units {#units}
 

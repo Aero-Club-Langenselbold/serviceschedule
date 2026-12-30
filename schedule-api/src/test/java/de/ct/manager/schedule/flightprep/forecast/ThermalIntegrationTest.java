@@ -105,6 +105,7 @@ class ThermalIntegrationTest extends AbstractIntegrationTest {
         assertThat(texts(timeline.path("steps"), "model")).startsWith("ICON_D2", "ICON_D2", "ICON_EU");
         assertThat(texts(timeline.path("runs"), "run")).containsExactly(runD2.toString(), runEu.toString());
         assertThat(timeline.path("runs").path(0).path("outdated").asBoolean()).isFalse();
+        assertThat(Instant.parse(timeline.path("runs").path(0).path("loadedAt").asString())).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(1));
         for (JsonNode step : timeline.path("steps")) {
             LocalDate day = Instant.parse(step.path("at").asString()).atZone(clock.zone()).toLocalDate();
             assertThat(step.path("uncertain").asBoolean()).isEqualTo(!day.isBefore(clock.today().plusDays(2)));

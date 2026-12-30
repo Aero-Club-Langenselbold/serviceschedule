@@ -97,6 +97,8 @@ export type RouteAircraft = {
   climb: number | null
   climbSpeed: number | null
   cruiseSpeed: number | null
+  /** litres the values hold for, null without */
+  waterBallast: number | null
   deviations: Deviation[]
 }
 
@@ -106,7 +108,10 @@ export type RouteContent = { points: RoutePoint[], legs: Leg[], aircraft: RouteA
 export type RouteSummary = { id: string, name: string, shared: boolean, mine: boolean, deletable: boolean, owner: string | null, updatedAt: string, points: string[] }
 export type RouteDetail = { route: RouteSummary, version: number, content: RouteContent }
 
-export type PrepAircraft = RouteAircraft & { id: string, version: number, type: string, registration: string }
+/** Values with so many litres of water; null = the same as without. */
+export type Ballast = Omit<RouteAircraft, 'type' | 'registration' | 'waterBallast' | 'deviations'> & { litres: number }
+/** aircraftId: one of the club, whose name is kept there; id and version are null while nothing is known about it. */
+export type PrepAircraft = Omit<RouteAircraft, 'waterBallast'> & { id: string | null, aircraftId: string | null, version: number | null, type: string, registration: string, ballast: Ballast | null }
 
 export type AirspaceRelation = 'INSIDE' | 'NEAR' | 'UNKNOWN' | 'BELOW' | 'ABOVE'
 /** sections: parts of the leg from 0 to 1, empty when it only passes beside the airspace. */
@@ -119,8 +124,8 @@ export type WeatherModel = 'ICON_D2' | 'ICON_EU'
 export type ModelChoice = 'AUTO' | WeatherModel
 /** Why there is nothing (new): switched off, or how reading the source failed. */
 export type WeatherProblem = 'OFF' | InterfaceError
-/** run null: unknown. */
-export type RunInfo = { model: WeatherModel, run: string | null, outdated: boolean }
+/** run null: unknown. loadedAt: when the values were read. */
+export type RunInfo = { model: WeatherModel, run: string | null, outdated: boolean, loadedAt?: string | null }
 export type ForecastStep = { at: string, model: WeatherModel }
 /** heights: of the wind on the map, 0 = 10 m above the ground. */
 export type Timeline = { problem: WeatherProblem | null, runs: RunInfo[], steps: ForecastStep[], heights: number[] }
@@ -211,7 +216,7 @@ export type WeatherPlace = { lon: number, lat: number, name: string | null }
 // --- settings
 
 export type InterfaceKind = 'DWD' | 'OPEN_METEO' | 'AVIATION_WEATHER' | 'OPENAIP' | 'BASE_MAP' | 'TERRAIN' | 'AIP_LINK'
-export type InterfaceError = 'NOT_ALLOWED' | 'REFUSED' | 'RATE_LIMITED' | 'UNREACHABLE' | 'INVALID'
+export type InterfaceError = 'NOT_ALLOWED' | 'REFUSED' | 'RATE_LIMITED' | 'UNREACHABLE' | 'INVALID' | 'STORAGE'
 
 export type InterfaceStatus = {
   kind: InterfaceKind
@@ -226,6 +231,8 @@ export type InterfaceStatus = {
   lastError: InterfaceError | null
   lastErrorAt: string | null
   dataLoadedAt: string | null
+  /** every attempt since then failed */
+  failingSince: string | null
   loading: boolean
 }
 export type Interfaces = { interfaces: InterfaceStatus[], encryptionAvailable: boolean }

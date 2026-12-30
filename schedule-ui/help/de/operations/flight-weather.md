@@ -31,13 +31,13 @@ Tippe auf die Karte und dann auf {{t:flightPrep.weather.show}}. Unter der Karte 
 
 ## Wind für deine Strecke {#route}
 
-Bei deiner [Strecke](help:operations/flight-planning) und in der [Kursberechnung](help:operations/course-calculation) wählst du unter {{t:flightPrep.routeWeather.title}} den Abflug. Jeder Schenkel mit Flughöhe bekommt dann den mittleren Wind in dieser Höhe zu der Zeit, zu der du ihn etwa fliegst. Für Flüge in den nächsten zwei Stunden kommt das QNH aus dem nächsten METAR.
+Bei deiner [Strecke](help:operations/flight-planning) und in der [Kursberechnung](help:operations/course-calculation) wählst du unter {{t:flightPrep.routeWeather.title}} Tag und Uhrzeit des Abflugs. Jeder Schenkel mit Flughöhe bekommt dann den mittleren Wind in dieser Höhe zu der Zeit, zu der du ihn etwa fliegst. Für Flüge in den nächsten zwei Stunden kommt das QNH aus dem nächsten METAR.
 
-Die Werte stehen grau in den Feldern. **Was du selbst einträgst, geht vor.** Richtung und Stärke gehören zusammen: Trägst du eines ein, brauchst du auch das andere. Leerst du beide Felder, gilt wieder die Vorhersage. Mit der Strecke werden nur deine eigenen Eingaben gespeichert.
+Die Werte stehen grau in den Feldern. **Was du selbst einträgst, geht vor.** Richtung und Stärke gehören zusammen: Trägst du eines ein, brauchst du auch das andere. Leerst du beide Felder, gilt wieder die Vorhersage. Mit der Strecke werden nur deine eigenen Eingaben gespeichert. Wann du ankommst, zeigt der [Zeitplan](help:operations/flight-briefing#schedule).
 
 ## Quelle und Stand {#source}
 
-Unter jeder Anzeige steht, aus welchem Modell und welchem Modelllauf sie kommt. Der Deutsche Wetterdienst rechnet beide alle drei Stunden neu.
+Unter jeder Anzeige steht, aus welchem Modell und welchem Modelllauf sie kommt und wann sie geladen wurde. Der Deutsche Wetterdienst rechnet beide alle drei Stunden neu.
 
 - **ICON-D2:** feines Raster für Deutschland und die Nachbarn, reicht zwei Tage.
 - **ICON-EU:** gröber, reicht bis zum letzten Tag, am Ende nur alle drei Stunden.

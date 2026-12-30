@@ -22,8 +22,8 @@ public final class ForecastDtos {
     private ForecastDtos() {
     }
 
-    /** {@code run} {@code null}: unknown. {@code outdated}: newer runs should have come long ago. */
-    public record RunInfo(WeatherModel model, Instant run, boolean outdated) {
+    /** {@code run} {@code null}: unknown. {@code outdated}: newer runs should have come long ago. {@code loadedAt}: when the values were read, {@code null} without any. */
+    public record RunInfo(WeatherModel model, Instant run, boolean outdated, Instant loadedAt) {
     }
 
     /** {@code model}: which one calculates that hour. */

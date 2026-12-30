@@ -18,7 +18,7 @@ Baut das Modul mit einem Java-Backend und einer Vue-Oberfläche, ausschließlich
 
 **Größtes technisches Risiko, in Phase 0 ausgeräumt:** Java liest die DWD-Dateien auf dem Dreiecksgitter mit netCDF-Java (siehe [Ergebnis Phase 0](#ergebnis-phase-0)).
 
-**Stand:** Phase 0 bis 4 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1), [Phase 2](#ergebnis-phase-2), [Phase 3](#ergebnis-phase-3) und [Phase 4](#ergebnis-phase-4)), der Vergleich der Steigwerte mit IGC-Flügen steht noch aus. Phase 5 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
+**Stand:** Phase 0 bis 5 sind umgesetzt (siehe [Ergebnis Phase 1](#ergebnis-phase-1), [Phase 2](#ergebnis-phase-2), [Phase 3](#ergebnis-phase-3), [Phase 4](#ergebnis-phase-4) und [Phase 5](#ergebnis-phase-5)), der Test mit Segelfliegern und der Vergleich der Steigwerte mit IGC-Flügen stehen noch aus. Phase 5 ist noch nicht freigegeben. Entschieden ist ein Teil der Fragen, siehe [Entscheidungen](#entscheidungen) und [Offene Entscheidungen](#offene-entscheidungen). Branch: `flight-preparation`.
 
 ## Wetterschnittstellen
 
@@ -147,7 +147,7 @@ Maßgeblich für Begriffe und Rechenwege sind [Meteorologie](https://segelfliege
 
 | Thema | Folge für das Modul | Phase |
 | --- | --- | --- |
-| Wendepunkte etwa 30 Minuten auseinander, eindeutig erkennbar | Hinweis bei deutlich längeren Schenkeln | 2 |
+| Wendepunkte etwa 30 Minuten auseinander, eindeutig erkennbar | Entfällt: Der Hinweis bei längeren Schenkeln ist seit dem 30.12.2026 wieder entfernt | 2 |
 | Auffang- und Leitlinien | Freitext je Schenkel, erscheint im Briefing | 2 |
 | Endanflug: (Höhe − Platzhöhe − Ankunftshöhe) × Gleitzahl | einfache Rechnung ohne Wind; Prüffall 1100 m, 436 m, 200 m, Gleitzahl 40 = 18,6 km | Kann |
 | Basishöhe = (Temperatur − Taupunkt) × 125 m über Grund | Gegenprobe der Wolkenbasis; Prüffall 16 °C und 8 °C = 1000 m | 3 und 4 |
@@ -399,6 +399,35 @@ Umgesetzt am 30.12.2026: fünf Thermikkarten (Steigwert, Arbeitshöhe, Wolkenbas
 - `HBAS_CON` (ICON-EU) enthält auch Konvektion in großer Höhe und zählt nur bis 300 m über der Thermik.
 - Die Zuordnung der Gitterzellen bleibt im Arbeitsspeicher statt in einer Datei. Sie ist nach einem Neustart in Sekunden neu berechnet.
 - Die Thermikkarten folgen immer ICON-D2, dann ICON-EU. Die Modellwahl gilt nur für den Wind.
+
+## Ergebnis Phase 5
+
+Umgesetzt am 30.12.2026: Zeitplan je Schenkel, Flugbriefing (Druck und PDF), Überwachung der Datenquellen, Quellenseite, Lasttest und die ergänzte Datenschutzseite. Einzelheiten stehen in der `CLAUDE.md` unter „Flight preparation“.
+
+**Abnahme offen:** der Test mit mindestens drei Segelfliegern auf dem Smartphone, siehe [Ablauf](#ablauf-des-tests-auf-dem-smartphone).
+
+**Zeitplan:** Mit einem Steigen rechnet er die Zeit fürs Kreisen ein, der Wind versetzt dabei. Das Eigensinken folgt aus Gleitzahl und Geschwindigkeit des besten Gleitens (Widerstand aus einem Teil mit v² und einem mit 1/v²). Start, Endanflug und Umwege fehlen. Die Flugdauer im Formblatt bleibt ohne Kreisen und passt damit zur Handrechnung. Der Zeitplan warnt, wenn die nutzbare Thermik vor der Ankunft endet, beim Abflug noch fehlt oder ausbleibt.
+
+**Briefing:** Es entsteht als Druckansicht im Browser und wird dort als PDF gespeichert, nicht auf dem Server. Der Server darf die Grundkarte nicht laden, und so verlässt die Strecke für das PDF das Gerät nicht.
+
+**Überwachung:** Fällt eine Quelle aus, steht das mit Grund und Beginn in den Einstellungen. Nach 20 Stunden gibt es einmal eine Meldung an Flugvorbereitungs-Admins und Administratoren (Glocke und WhatsApp), die verschwindet, sobald wieder Daten kommen. Zu wenig Speicherplatz (unter 2 GB) meldet der Server genauso.
+
+**Lasttest** (`FlightPreparationLoadPostgresTest`, `-Ppostgres`, Wetterquellen simuliert): 100 Mitglieder gleichzeitig mit zusammen 2.800 Abfragen und den 10 Datenbankverbindungen des Betriebs. Der erste Lauf blieb stecken, weil Abfragen zwei Verbindungen zugleich hielten. Das ist behoben, er dauert jetzt etwa 13 Sekunden ohne Fehler. Am langsamsten ist die Windkarte: 95 % der Antworten kommen in höchstens 3,5 Sekunden.
+
+**Nachtrag Flugzeuge** (Vorgabe vom 30.12.2026): Die Kursberechnung bietet alle Vereinsflugzeuge an. Leistungsdaten, Deviationstabelle und abweichende Werte mit Wasserballast erfassen Flugvorbereitungs-, Wartungs- und Betriebsadmins am Flugzeug. Weitere Flugzeuge und die freie Eingabe bleiben. Der Hinweis auf lange Schenkel ist entfernt.
+
+### Ablauf des Tests auf dem Smartphone
+
+Jede Person nimmt ihr eigenes Gerät, möglichst Android und iPhone gemischt, etwa 20 Minuten.
+
+1. Anmelden, Flugvorbereitung öffnen, Karte laden, den Heimatplatz suchen und die Lufträume darüber ansehen.
+2. Eine bekannte Strecke mit drei Wegpunkten setzen, einen Punkt verschieben und Flughöhen eintragen.
+3. Windfahnen und Thermikkarte für morgen Nachmittag ansehen, dazu das Wetter an einer Stelle.
+4. In der Kursberechnung ein Flugzeug wählen, Abflug und Steigen setzen und den Zeitplan lesen.
+5. Kurs, Kompasskurs und Flugzeit eines Schenkels von Hand nachrechnen und vergleichen.
+6. Das Briefing als PDF speichern und die Karte darin prüfen.
+
+Zu notieren: Gerät und Browser, wo jemand nicht weiterkam, was falsch oder missverständlich wirkte, was fehlte.
 
 ## Entscheidungen
 

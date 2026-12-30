@@ -39,7 +39,7 @@ Der {{t:flightPrep.layers.below}} blendet Lufträume aus, die erst über der gew
 
 ## Strecke planen {#route}
 
-Mit {{t:flightPrep.route.plan}} setzt du Wegpunkte auf der Karte. Wie es weitergeht, steht unter [Strecken planen](help:operations/flight-planning). Winddreieck und Kompasskurs berechnest du in der [Kursberechnung](help:operations/course-calculation), auch ohne Karte.
+Mit {{t:flightPrep.route.plan}} setzt du Wegpunkte auf der Karte. Wie es weitergeht, steht unter [Strecken planen](help:operations/flight-planning). Winddreieck und Kompasskurs berechnest du in der [Kursberechnung](help:operations/course-calculation), auch ohne Karte. Dort findest du auch [Zeitplan und Flugbriefing](help:operations/flight-briefing).
 
 ## Wetter {#weather}
 
@@ -51,7 +51,7 @@ Gib mindestens zwei Zeichen eines Flugplatzes, ICAO-Codes oder Meldepunkts ein. 
 
 ## Stand der Daten {#age}
 
-Unter der Karte steht, wann die Luftfahrtdaten geladen wurden, in Ortszeit und UTC. Sie kommen von openAIP, das Freiwillige pflegen, und können Fehler enthalten. Fehlen sie oder sind sie älter als eine Woche, warnt die Seite.
+Unter der Karte steht, wann die Luftfahrtdaten geladen wurden, in Ortszeit und UTC. Sie kommen von openAIP, das Freiwillige pflegen, und können Fehler enthalten. Fehlen sie oder sind sie älter als eine Woche, warnt die Seite. [{{t:flightPrep.sources.title}}](/flight-preparation/sources) nennt die Herkunft aller Karten, Daten und Berechnungen.
 
 ## Datenschutz {#privacy}
 

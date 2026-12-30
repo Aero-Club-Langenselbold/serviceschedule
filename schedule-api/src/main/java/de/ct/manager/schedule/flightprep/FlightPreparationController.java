@@ -42,6 +42,7 @@ import de.ct.manager.schedule.tenant.ClubModule;
 import de.ct.manager.schedule.tenant.RequiresModule;
 import de.ct.manager.schedule.user.UserDetailsImpl;
 import jakarta.validation.Valid;
+import de.ct.manager.schedule.util.RequestDatabaseConnection;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -63,8 +64,10 @@ public class FlightPreparationController {
     private final InterfaceCheck check;
     private final AviationStore store;
     private final AviationImport aviationImport;
+    private final RequestDatabaseConnection databaseConnection;
 
-    public FlightPreparationController(InterfaceSettings settings, InterfaceCheck check, AviationStore store, AviationImport aviationImport) {
+    public FlightPreparationController(InterfaceSettings settings, InterfaceCheck check, AviationStore store, AviationImport aviationImport, RequestDatabaseConnection databaseConnection) {
+        this.databaseConnection = databaseConnection;
         this.settings = settings;
         this.check = check;
         this.store = store;
@@ -108,13 +111,20 @@ public class FlightPreparationController {
     @GetMapping("/search")
     @PreAuthorize("hasAnyAuthority('ROLE_USER', 'PERMISSION_FLIGHT_PREPARATION_MANAGE')")
     public List<Place> search(@RequestParam(required = false, defaultValue = "") String query) {
-        return query.strip().length() < MIN_SEARCH || !settings.get(InterfaceKind.OPENAIP).isEnabled() ? List.of() : store.search(query);
+        if (query.strip().length() < MIN_SEARCH || !settings.get(InterfaceKind.OPENAIP).isEnabled()) {
+            return List.of();
+        }
+        databaseConnection.release();
+        return store.search(query);
     }
 
     /** Nothing while openAIP is switched off, the stored data stays for later. */
     private <T> FeatureCollection<T> layer(String bbox, Function<Box, FeatureCollection<T>> features) {
         Box section = section(bbox);
-        return settings.get(InterfaceKind.OPENAIP).isEnabled() ? features.apply(section) : new FeatureCollection<>("FeatureCollection", List.of(), false);
+        boolean enabled = settings.get(InterfaceKind.OPENAIP).isEnabled();
+        // the data is read with plain JDBC, which takes a connection of its own: holding two of them, a few requests block each other
+        databaseConnection.release();
+        return enabled ? features.apply(section) : new FeatureCollection<>("FeatureCollection", List.of(), false);
     }
 
     private static Box section(String bbox) {

@@ -30,6 +30,8 @@ Alle Mitglieder können Aufgaben bearbeiten, Mängel melden, Logbuch schreiben u
 
 Wartungs- und Betriebsadmins tippen auf {{t:maintenance.aircraft.add}}. Die {{t:maintenance.aircraft.category}} bestimmt, welche [Vorlagen](help:maintenance/templates) und Ersatzteile dazu passen. Muster oder Typ schreibst du bei gleichen Geräten immer gleich, sonst werden sie getrennt behandelt.
 
+Nutzt der Verein die Flugvorbereitung, trägst du beim Bearbeiten eines Flugzeugs auch seine [Werte für die Kursberechnung](help:operations/flight-preparation-settings#aircraft) ein.
+
 ## Bild und Handbuch {#media}
 
 Ist das Gerät gespeichert, findest du beim Bearbeiten darunter {{t:maintenance.media.photo}} und das Handbuch. Beides wird sofort gespeichert, nicht erst mit {{t:common.save}}.

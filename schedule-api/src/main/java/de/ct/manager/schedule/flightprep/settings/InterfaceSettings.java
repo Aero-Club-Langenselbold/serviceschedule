@@ -2,6 +2,7 @@ package de.ct.manager.schedule.flightprep.settings;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +23,7 @@ import de.ct.manager.schedule.flightprep.settings.InterfaceDtos.InterfaceStatus;
 import de.ct.manager.schedule.flightprep.settings.InterfaceDtos.Interfaces;
 import de.ct.manager.schedule.flightprep.settings.InterfaceKind.FetchedBy;
 import de.ct.manager.schedule.flightprep.settings.InterfaceKind.KeyUse;
+import de.ct.manager.schedule.notification.NotificationService;
 import de.ct.manager.schedule.tenant.CurrentTenant;
 import de.ct.manager.schedule.util.SecretCipher;
 import lombok.extern.slf4j.Slf4j;
@@ -43,11 +45,16 @@ public class InterfaceSettings {
         }
     }
 
+    /** Failures over such a time are reported: the second night of the aviation data, most of a day for the others. */
+    private static final Duration REPORTED_AFTER = Duration.ofHours(20);
+
     private final FlightPrepInterfaceRepository repository;
     private final SecretCipher cipher;
     private final CurrentTenant currentTenant;
+    private final NotificationService notifications;
 
-    public InterfaceSettings(FlightPrepInterfaceRepository repository, SecretCipher cipher, CurrentTenant currentTenant) {
+    public InterfaceSettings(FlightPrepInterfaceRepository repository, SecretCipher cipher, CurrentTenant currentTenant, NotificationService notifications) {
+        this.notifications = notifications;
         this.repository = repository;
         this.cipher = cipher;
         this.currentTenant = currentTenant;
@@ -70,7 +77,7 @@ public class InterfaceSettings {
     private InterfaceStatus status(FlightPrepInterface setting, boolean loading) {
         InterfaceKind kind = setting.getKind();
         return new InterfaceStatus(kind, setting.effectiveAddress(), kind.defaultAddress(), setting.isEnabled(), kind.fetchedBy(), kind.keyUse(), setting.getApiKey() != null,
-                setting.getApiKey() != null && key(setting).isEmpty(), setting.getLastSuccessAt(), setting.getLastError(), setting.getLastErrorAt(), setting.getDataLoadedAt(), loading);
+                setting.getApiKey() != null && key(setting).isEmpty(), setting.getLastSuccessAt(), setting.getLastError(), setting.getLastErrorAt(), setting.getDataLoadedAt(), setting.getFailingSince(), loading);
     }
 
     /** What to read, empty while it is switched off or lacks its key. */
@@ -111,6 +118,8 @@ public class InterfaceSettings {
         if (StringUtils.hasText(request.apiKey()) || !before.equals(setting.effectiveAddress())) {
             // said something about the former address or key
             forgetAttempts(setting);
+        } else if (!request.enabled()) {
+            worksAgain(setting);
         }
         repository.saveAndFlush(setting);
     }
@@ -136,10 +145,22 @@ public class InterfaceSettings {
         });
     }
 
-    private static void forgetAttempts(FlightPrepInterface setting) {
+    /** Also for one that is no longer read: what was reported about it is no news any more. */
+    private void worksAgain(FlightPrepInterface setting) {
+        setting.setFailingSince(null);
+        if (setting.isFailureReported()) {
+            setting.setFailureReported(false);
+            if (repository.findAll().stream().noneMatch(FlightPrepInterface::isFailureReported)) {
+                notifications.flightDataBack();
+            }
+        }
+    }
+
+    private void forgetAttempts(FlightPrepInterface setting) {
         setting.setLastSuccessAt(null);
         setting.setLastError(null);
         setting.setLastErrorAt(null);
+        worksAgain(setting);
     }
 
     /** The interface was read; {@code dataLoaded}: and its data replaced the stored one. */
@@ -150,17 +171,33 @@ public class InterfaceSettings {
         setting.setLastSuccessAt(now);
         setting.setLastError(null);
         setting.setLastErrorAt(null);
+        worksAgain(setting);
         if (dataLoaded) {
             setting.setDataLoadedAt(now);
         }
         repository.save(setting);
     }
 
+    /** New data is stored, whatever else went wrong. */
+    @Transactional
+    public void dataLoaded(InterfaceKind kind) {
+        FlightPrepInterface setting = get(kind);
+        setting.setDataLoadedAt(Instant.now());
+        repository.save(setting);
+    }
+
     @Transactional
     public void failed(InterfaceKind kind, InterfaceError error) {
         FlightPrepInterface setting = get(kind);
+        Instant now = Instant.now();
         setting.setLastError(error);
-        setting.setLastErrorAt(Instant.now());
+        setting.setLastErrorAt(now);
+        if (setting.getFailingSince() == null) {
+            setting.setFailingSince(now);
+        } else if (!setting.isFailureReported() && !setting.getFailingSince().isAfter(now.minus(REPORTED_AFTER))) {
+            setting.setFailureReported(true);
+            notifications.flightDataMissing();
+        }
         repository.save(setting);
     }
 

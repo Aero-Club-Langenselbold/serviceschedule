@@ -24,7 +24,6 @@
         </template>
       </dl>
       <p v-if="missing" class="text-sm text-muted" data-missing>{{ missing }}</p>
-      <UAlert v-if="result.duration !== null && result.duration > LONG_LEG_MINUTES" color="warning" variant="subtle" icon="i-lucide-clock-alert" :description="$t('flightPrep.sheet.longLeg')" data-long-leg />
       <FlightPrepWindTriangle v-if="result.heading !== null" :result="result" :tas="leg.tas!" :wind-from="effective.windFrom ?? 0" :wind-speed="effective.windSpeed! * UNIT_FACTORS.kmhPerKt" />
     </template>
 

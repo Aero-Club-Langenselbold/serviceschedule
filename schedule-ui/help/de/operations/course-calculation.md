@@ -1,6 +1,6 @@
 ---
 title: Kursberechnung
-summary: Winddreieck, Kompasskurs und Flugzeit berechnen und das Formblatt drucken.
+summary: Winddreieck, Kompasskurs und Flugzeit für jeden Schenkel berechnen.
 section: operations
 order: 12
 audience: member
@@ -12,7 +12,7 @@ Die Kursberechnung rechnet für jeden Schenkel aus, welchen Kurs du am Kompass s
 
 ## Schenkel ausfüllen {#leg}
 
-1. Wähle ein Flugzeug des Vereins oder trage die Werte selbst ein.
+1. Wähle ein Flugzeug aus der Liste oder {{t:flightPrep.aircraft.other}} und trage die Werte selbst ein. Sind Werte mit Wasserballast hinterlegt, schaltest du sie darunter ein.
 2. Trage {{t:flightPrep.sheet.windFrom}}, {{t:flightPrep.sheet.windSpeed}} in Knoten und {{t:flightPrep.sheet.tas}} in km/h ein.
 3. Kurs, Entfernung und Missweisung kommen von der Karte, wenn du dort [Wegpunkte gesetzt](help:operations/flight-planning) hast. Sonst gibst du sie ein. Ein eingegebener Wert geht immer vor, ein geleertes Feld nimmt wieder den berechneten.
 
@@ -38,9 +38,9 @@ Alle Werte werden genau gerechnet und erst in der Anzeige gerundet.
 
 Oben ist geografisch Nord. Der Steuerkurs trägt einen Pfeil, der Kurs über Grund zwei, der Wind drei. Der Maßstab steht darunter.
 
-## Drucken {#print}
+## Zeitplan und Drucken {#print}
 
-{{t:flightPrep.sheet.print}} öffnet das Formblatt mit allen Schenkeln und den Winddreiecken. Stelle im Druckdialog 100 % ein. Die Linie am Ende ist dann genau 5 cm lang, und du kannst die Dreiecke nachmessen.
+Mit einem Abflug zeigt der [Zeitplan](help:operations/flight-briefing#schedule) darunter die Ankunft an jedem Wegpunkt. {{t:flightPrep.print.title}} druckt das Formblatt mit Karte, Wetter und Winddreiecken oder [speichert es als PDF](help:operations/flight-briefing#print).
 
 ## Einheiten umrechnen {#units}
 

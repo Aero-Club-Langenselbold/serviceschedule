@@ -16,6 +16,7 @@ audience: member
 - In einer Veranstaltung, an der du teilnimmst, ist eine [Abstimmung](help:events/overview#vote) offen und du darfst mitstimmen. Nach dem Schließen verschwindet die ungelesene Meldung.
 - Für Fluglehrer, Betriebsadmins und Administratoren: Eine [Checkliste](help:operations/checklist-admin#approve) wartet auf Freigabe. Ist sie [einem Fluglehrer zugewiesen](help:operations/checklists#instructor), bekommt nur er die Meldung.
 - Für Veranstaltungs-Admins und Administratoren: Eine Veranstaltung wird [bald gelöscht](help:events/manage#delete), ihr Protokoll ist noch nicht gesichert oder sie wurde nie beendet.
+- Für Flugvorbereitungs-Admins und Administratoren: Eine Quelle der Flugvorbereitung [liefert seit längerem nichts](help:operations/flight-preparation-settings#monitoring).
 - Für Super-Admins: Es gibt einen neuen Eintrag in der Bugliste.
 
 ## Lesen {#read}

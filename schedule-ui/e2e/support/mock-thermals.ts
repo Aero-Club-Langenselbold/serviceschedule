@@ -37,7 +37,7 @@ const stepsFrom = (now: number) => Array.from({ length: 84 }, (_, index) => inde
   const day = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 24 / HOUR)
   return hour < 5 || hour > 19 || day > 3 ? [] : [{ at: at.toISOString().replace('.000Z', 'Z'), model: fine ? 'ICON_D2' : 'ICON_EU', run: new Date(now - (fine ? 3 : 6) * HOUR).toISOString().replace('.000Z', 'Z'), interpolated: !fine && index + 6 > 78 && index % 3 > 0, uncertain: day > 1 }]
 })
-const runsOf = (list: { model: string, run: string }[]) => [...new Map(list.map(({ model, run }) => [model, { model, run, outdated: false }])).values()]
+const runsOf = (list: { model: string, run: string }[]) => [...new Map(list.map(({ model, run }) => [model, { model, run, outdated: false, loadedAt: new Date(Date.parse(run) + 100 * 60_000).toISOString().replace('.000Z', 'Z') }])).values()]
 
 export const thermalTimeline = (now: number, on: boolean) => {
   const list = on ? stepsFrom(now) : []

@@ -96,6 +96,17 @@ it ('Lists events and opens the page they are about', async () => {
   }
 })
 
+it ('Leads from a failing source of the flight preparation to its settings', async () => {
+  ;(globalThis as any).__notifications = [{ id: 'f1', type: 'FLIGHT_DATA_MISSING', createdAt: '2026-11-10T11:00:00Z', read: true, actor: null, defect: null }]
+  const wrapper = await mountBell()
+  await openList(wrapper)
+  const button = document.body.querySelector<HTMLButtonElement>('[data-notification="f1"]')!
+  expect(button.textContent).toContain('has not answered for about a day')
+  button.click()
+  await vi.waitFor(() => expect(mockNavigateTo).toHaveBeenLastCalledWith('/settings?tab=flightPreparation'))
+  wrapper.unmount()
+})
+
 it ('Leads from an activity to its page, its administration or the task', async () => {
   const item = (id: string, type: string, task: object | null = null) => ({ id, type, createdAt: '2026-11-10T11:00:00Z', read: true, actor: { id: 'u', name: 'Eva Muster' }, defect: null,
     event: { id: 'ev1', name: 'Sommerlager', startsAt: '2027-07-05T10:00:00', question: null, task } })

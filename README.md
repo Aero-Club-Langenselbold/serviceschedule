@@ -57,7 +57,7 @@ Local defaults are in `schedule-api/src/main/resources/application.properties`, 
 | `app.jwtExpirationMs` | 24 hours | Length of a session. |
 | `app.jwtKioskExpirationMs` | 8 hours | Length of a kiosk session. |
 | `app.jwtImpersonationExpirationMs` | 1 hour | Length of a session in which a super administrator works as a club. |
-| `app.flightPreparationDirectory` | `data/flight-preparation` | Where the thermal maps of the module **Flight preparation** are kept. They take up to 5 GB and need no backup: without them the application makes them anew. |
+| `app.flightPreparationDirectory` | `data/flight-preparation` | Where the thermal maps of the module **Flight preparation** are kept. They take up to 5 GB, are only made while at least 2 GB of the disk are free, and need no backup: without them the application makes them anew. |
 | `app.clubDeletionGraceDays` | 30 | Days between planning the deletion of a club and deleting it. |
 | `server.forward-headers-strategy` | not set | Set it to `native` behind a reverse proxy, otherwise all requests share the address of the proxy and with it the limit of 50 failed sign ins per address. |
 
