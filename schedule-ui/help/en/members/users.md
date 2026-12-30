@@ -38,7 +38,7 @@ You cannot take the administrator role away from yourself.
 
 ## Seeing it as somebody else {#impersonate}
 
-{{t:users.impersonate}} shows you the application the way this user sees it, for example to help with a question. Whatever you enter counts as theirs. {{t:nav.stopImpersonation}} in the header takes you back.
+{{t:users.impersonate}} shows you the application the way this user sees it, for example to help with a question. Whatever you enter counts as theirs. Under {{t:nav.profile}} you can also switch their [messages by WhatsApp](help:start/profile#whatsapp) on or off; this applies to all their clubs. {{t:nav.stopImpersonation}} in the header takes you back.
 
 ## Admin access {#access}
 

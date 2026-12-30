@@ -14,7 +14,7 @@ Das machen Windenausbilder im [Windenbuch](help:operations/winch) von heute: Sch
 
 ## Übersicht {#overview}
 
-Die Seite {{t:winchTraining.title}} ist für Betriebs- und Mitglieder-Admins. Sie zeigt je Schüler Schlepps, Tage und alle Einträge, je Ausbilder die betreuten Schlepps.
+Die Seite {{t:winchTraining.title}} im Menü {{t:nav.operations.menu}} ist für Betriebs- und Mitglieder-Admins. Sie zeigt je Schüler Schlepps, Tage und alle Einträge, je Ausbilder die betreuten Schlepps.
 
 ## Rollen vergeben {#roles}
 

@@ -46,7 +46,7 @@ test('Eine Aufgabe wartet auf ihre Vorbedingung, Wartungs-Admins legen sie fest'
   await expect(detail.getByRole('button', { name: 'Arbeit starten' })).toBeDisabled()
   await detail.getByRole('link', { name: /Sitzwanne ausbauen/ }).click()
   await expect(page.getByRole('dialog', { name: 'Sitzwanne ausbauen' }).getByRole('button', { name: 'Arbeit starten' })).toBeEnabled()
-  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').locator('[data-slot="close"]').click()
 
   const card = page.locator('li[data-task="k2"]')
   await expect(card.locator('[data-card-blocked]')).toHaveText('Wartet auf: Sitzwanne ausbauen')

@@ -229,6 +229,21 @@ it ('Shows the member list in a menu of its own to schedule and member administr
   }
 })
 
+it ('Lists the winch training under operations, not under members', async () => {
+  const holds = async (label: string) => {
+    const menu = (await mountSuspended(NavMenu)).findAllComponents({ name: 'UNavigationMenu' })[0]!
+    const entry = (menu.props('items') as any[]).find(item => item.label === label)
+    return !!entry?.children.some((child: any) => child.to === '/winch-training')
+  }
+  for (const username of ['testmemberadmin', 'testadmin']) {
+    await login({ username, password: 'howwouldiknow' })
+    expect(await holds('Operations'), username).toBe(true)
+    expect(await holds('Members'), username).toBe(false)
+  }
+  await login({ username: 'testuser', password: 'howwouldiknow' })
+  expect(await holds('Operations')).toBe(false)
+})
+
 it ('Offers the winch book in the operations menu to winch drivers only', async () => {
   await login({ username: 'testuser', password: 'howwouldiknow' })
   const items = (navMenu: Awaited<ReturnType<typeof mountSuspended>>) => JSON.stringify(navMenu.findAllComponents({ name: 'UNavigationMenu' }).map(menu => menu.props('items')))

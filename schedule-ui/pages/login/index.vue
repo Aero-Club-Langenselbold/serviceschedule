@@ -25,6 +25,7 @@
           <UInput v-model="kioskCredentials.username" type="email" autocomplete="username" trailing-icon="i-lucide-at-sign" size="xl" class="w-full" data-kiosk-username />
         </UFormField>
         <UFormField :label="$t('login.kiosk.pin')">
+          <template #label="{ label }"><span translate="no">{{ label }}</span></template>
           <UPinInput
             v-model="pin"
             :length="6"

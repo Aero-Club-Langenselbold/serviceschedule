@@ -7,8 +7,8 @@
     </UButton>
 
     <template #content>
-      <div class="w-80 max-w-[calc(100vw-2rem)]" data-notification-list>
-        <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
+      <div class="w-96 max-w-[calc(100vw-2rem)]" data-notification-list>
+        <div class="flex flex-wrap items-center justify-between gap-x-2 border-b border-default px-3 py-2">
           <p class="text-sm font-semibold text-highlighted">{{ $t('notifications.title') }}</p>
           <UButton
             v-if="unreadCount" color="neutral" variant="link" size="xs" icon="i-lucide-check-check"

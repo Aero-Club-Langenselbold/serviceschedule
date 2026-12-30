@@ -20,7 +20,7 @@ Damit meldest du dich am Tablet des Vereins [im Kiosk-Modus](help:login/kiosk) a
 
 ## Nachrichten per WhatsApp {#whatsapp}
 
-Unter {{t:profile.whatsApp.title}} entscheidest du, ob du [Benachrichtigungen](help:start/notifications#whatsapp) auch per WhatsApp bekommst. Am Anfang ist das eingeschaltet. Schaltest du es aus, bekommst du keine Nachrichten mehr per WhatsApp, auch nicht aus anderen Vereinen, in denen du Mitglied bist. In der Glocke stehen sie weiterhin. Die Änderung gilt sofort.
+Unter {{t:profile.whatsApp.title}} entscheidest du, ob du [Benachrichtigungen](help:start/notifications#whatsapp) auch per WhatsApp bekommst. Am Anfang ist das eingeschaltet. Schaltest du es aus, bekommst du keine Nachrichten mehr per WhatsApp, auch nicht aus anderen Vereinen, in denen du Mitglied bist. In der Glocke stehen sie weiterhin. Die Änderung gilt sofort. Ein Administrator kann das auch für dich umstellen, wenn er die Anwendung [als du ansieht](help:members/users#impersonate).
 
 Der Bereich fehlt, wenn dein Verein kein WhatsApp eingerichtet hat.
 

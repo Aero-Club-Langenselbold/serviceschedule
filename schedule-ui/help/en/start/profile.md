@@ -20,7 +20,7 @@ With it you log in on the club's tablet [in kiosk mode](help:login/kiosk). The P
 
 ## Messages by WhatsApp {#whatsapp}
 
-Under {{t:profile.whatsApp.title}} you decide whether you also get [notifications](help:start/notifications#whatsapp) by WhatsApp. This is switched on at first. If you switch it off, you no longer get any messages by WhatsApp, not from other clubs you are a member of either. The bell still shows them. The change applies at once.
+Under {{t:profile.whatsApp.title}} you decide whether you also get [notifications](help:start/notifications#whatsapp) by WhatsApp. This is switched on at first. If you switch it off, you no longer get any messages by WhatsApp, not from other clubs you are a member of either. The bell still shows them. The change applies at once. An administrator can also change it for you while [seeing the application as you](help:members/users#impersonate).
 
 The section is missing if your club has not set up WhatsApp.
 

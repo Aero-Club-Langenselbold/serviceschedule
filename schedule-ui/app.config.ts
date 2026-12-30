@@ -32,6 +32,8 @@ export default defineAppConfig({
       slots: { list: 'flex-wrap justify-center' }
     },
     modal: {
+      // a click beside a dialog or Escape would lose what was typed in: only its buttons close it (every UModal)
+      defaultVariants: { dismissible: false },
       slots: { content: 'max-sm:max-h-[90dvh]' }
     }
   }

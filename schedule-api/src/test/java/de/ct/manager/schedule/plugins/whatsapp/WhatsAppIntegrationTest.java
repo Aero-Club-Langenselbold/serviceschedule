@@ -212,14 +212,15 @@ class WhatsAppIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testOnlyTheMemberDecides() {
+    void testAdministratorsDecideWhileWorkingAsTheMember() {
         Assertions.assertThat(call(HttpMethod.PUT, "user/me/whatsapp-notifications", UserRole.ROLE_USER, Map.of()).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         String token = objectMapper.readTree(call(HttpMethod.POST, "user/1234/impersonate", UserRole.ROLE_ADMIN, null).getBody()).get("token").asString();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         Assertions.assertThat(restTemplate.exchange(createURLWithPort("user/me/whatsapp-notifications"), HttpMethod.PUT, new HttpEntity<>(Map.of("enabled", false), headers), String.class)
-                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        Assertions.assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth_user WHERE NOT whatsapp_notifications", Integer.class)).isZero();
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        // of the member, not of the administrator
+        Assertions.assertThat(jdbcTemplate.queryForList("SELECT username FROM auth_user WHERE NOT whatsapp_notifications", String.class)).containsExactly("test@test.com");
     }
 
     @Test

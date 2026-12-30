@@ -14,7 +14,7 @@ Winch instructors do this in the [winch book](help:operations/winch) of today: c
 
 ## Overview {#overview}
 
-The page {{t:winchTraining.title}} is for operations and member administrators. It shows launches, days and all entries for each student, and the supervised launches for each instructor.
+The page {{t:winchTraining.title}} in the menu {{t:nav.operations.menu}} is for operations and member administrators. It shows launches, days and all entries for each student, and the supervised launches for each instructor.
 
 ## Granting roles {#roles}
 

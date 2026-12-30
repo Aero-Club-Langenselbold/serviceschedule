@@ -83,3 +83,28 @@ it ('Hides WhatsApp in clubs without it, except for who switched it off', async 
   (globalThis as any).__ownSettings = { whatsAppAvailable: false, whatsAppNotifications: false }
   expect((await mountProfile()).find('[data-whatsapp-section]').exists()).toBe(true)
 })
+
+it ('Lets administrators set WhatsApp for the member they work as, not while working as the club', async () => {
+  const store = useUserStore()
+  await store.login({ username: 'testadmin', password: 'howwouldiknow' })
+  await store.impersonate('u1')
+  onTestFinished(async () => { await store.logout() })
+  const page = await mountSuspended(Profile, { route: '/profile', global: { stubs } })
+  await vi.waitFor(() => expect(page.find('[data-whatsapp-section]').exists()).toBe(true))
+  await page.find('[data-whatsapp-section] button[role="switch"]').trigger('click')
+  await flushPromises()
+  expect(page.find('[data-whatsapp-section] button[role="switch"]').attributes('aria-checked')).toBe('false')
+
+  store.user = { ...store.user!, asClub: true }
+  await flushPromises()
+  expect(page.find('[data-whatsapp-section]').exists()).toBe(true)
+  store.user = { ...store.user!, impersonator: null }
+  await flushPromises()
+  expect(page.find('[data-whatsapp-section]').exists()).toBe(false)
+})
+
+it ('Keeps browsers from translating the label "PIN"', async () => {
+  const label = (await mountProfile()).find('[data-pin-label]')
+  expect(label.text()).toBe('PIN')
+  expect(label.attributes('translate')).toBe('no')
+})

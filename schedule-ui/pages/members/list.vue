@@ -3,7 +3,7 @@
     <template #actions>
       <UButton
         v-if="canManageWinchTraining" to="/winch-training" icon="i-lucide-graduation-cap" color="neutral" variant="outline"
-        :label="$t('nav.members.training')" data-winch-training-link
+        :label="$t('nav.operations.training')" data-winch-training-link
       />
       <UButton
         v-if="uses('SCHEDULE')" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" :label="$t('participants.range.bulk.open')"

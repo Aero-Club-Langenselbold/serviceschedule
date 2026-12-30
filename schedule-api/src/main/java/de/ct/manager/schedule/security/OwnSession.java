@@ -24,6 +24,14 @@ public class OwnSession {
         }
     }
 
+    /** Somebody working as the club is no member of it: what belongs to an account would change their own one. */
+    public void requireMember(HttpServletRequest http) {
+        String token = AuthTokenFilter.parseJwt(http);
+        if (jwtUtils.getImpersonatorFromJwtToken(token) == null && jwtUtils.getClubWork(token) != null) {
+            throw new AccessDeniedException("Not while working as the club");
+        }
+    }
+
     public boolean is(HttpServletRequest http) {
         String token = AuthTokenFilter.parseJwt(http);
         return jwtUtils.getImpersonatorFromJwtToken(token) == null && jwtUtils.getClubWork(token) == null;

@@ -1,11 +1,15 @@
 import { today } from './support/mock-api'
-import { expect, expectPath, test, toast } from './support/test'
+import { expect, expectPath, isMobile, openNavigation, test, toast } from './support/test'
 
 test.describe('Windenausbildung', () => {
   test('Mitglieder-Admins vergeben die Rollen und sehen die Schlepps der Schüler', async ({ page, api, loginAs }) => {
     await loginAs('members')
     await page.goto('/members/list')
-    await page.getByRole('link', { name: 'Windenausbildung' }).first().click()
+    await openNavigation(page)
+    if (!isMobile(page)) {
+      await page.getByRole('navigation').getByRole('button', { name: 'Betrieb' }).click()
+    }
+    await page.getByRole('navigation').getByRole('link', { name: 'Windenausbildung' }).locator('visible=true').first().click()
     await expectPath(page, '/winch-training')
 
     // Ben learns with Uta: 5 launches on one day

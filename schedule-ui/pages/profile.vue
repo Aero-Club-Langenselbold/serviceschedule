@@ -23,6 +23,8 @@
 
       <form class="mt-5 space-y-4" @submit.prevent="save">
         <UFormField :label="settings?.kioskPinSet ? $t('profile.kiosk.newPin') : $t('profile.kiosk.pin')">
+          <!-- browsers translate the single word "PIN" to "STIFT" -->
+          <template #label="{ label }"><span translate="no" data-pin-label>{{ label }}</span></template>
           <UPinInput v-model="pin" :length="6" type="number" mask otp :aria-label="$t('profile.kiosk.pin')" data-pin />
         </UFormField>
         <UFormField :label="$t('profile.kiosk.confirmPin')" :error="mismatch ? $t('profile.kiosk.mismatch') : undefined">
@@ -40,9 +42,10 @@
         </div>
       </form>
     </section>
-    <!-- without gateway of the club only for who switched it off: the choice counts for every club -->
+    <!-- without gateway of the club only for who switched it off: the choice counts for every club; administrators
+         working as a member set it for them, working as the club there is no member -->
     <section
-      v-if="settings && !isImpersonating && !isAsClub && (settings.whatsAppAvailable || !settings.whatsAppNotifications)"
+      v-if="settings && (isImpersonating || !isAsClub) && (settings.whatsAppAvailable || !settings.whatsAppNotifications)"
       class="mt-6 rounded-xl border border-default bg-default p-4" data-whatsapp-section
     >
       <h2 class="font-semibold text-highlighted">{{ $t('profile.whatsApp.title') }}</h2>

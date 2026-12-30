@@ -347,8 +347,7 @@ export default defineI18nLocale(async locale => {
         members: {
           menu: 'Members',
           list: 'Member list',
-          add: 'Add member',
-          training: 'Winch training'
+          add: 'Add member'
         },
         service: {
           list: 'Show Services',

@@ -1,7 +1,7 @@
 <template>
   <AppPage :title="$t('request.title')">
     <template #actions>
-      <UModal :title="$t('request.add.title')" :dismissible="false" v-model:open="modalOpen">
+      <UModal :title="$t('request.add.title')" v-model:open="modalOpen">
         <template #actions>
           <HelpButton topic="start/requests#create" dialog />
         </template>

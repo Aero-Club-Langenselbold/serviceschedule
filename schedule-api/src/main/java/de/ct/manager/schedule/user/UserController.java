@@ -126,11 +126,11 @@ public class UserController {
         return ResponseEntity.ok(complete(userService.deleteKioskPin(currentUser.getUsername()), currentUser, http));
     }
 
-    /** Only the member decides this, nobody working as them. */
+    /** The member, or an administrator working as them. */
     @PutMapping("/me/whatsapp-notifications")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserSettings> setWhatsAppNotifications(@Valid @RequestBody WhatsAppRequest request, @AuthenticationPrincipal UserDetailsImpl currentUser, HttpServletRequest http) {
-        ownSession.require(http);
+        ownSession.requireMember(http);
         return ResponseEntity.ok(complete(userService.setWhatsAppNotifications(currentUser.getUsername(), request.enabled()), currentUser, http));
     }
 

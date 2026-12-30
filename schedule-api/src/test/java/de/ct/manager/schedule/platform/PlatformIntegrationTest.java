@@ -455,6 +455,10 @@ class PlatformIntegrationTest extends AbstractIntegrationTest {
         Assertions.assertThat(member.get("username").asString()).isEqualTo(USER);
         json(call(HttpMethod.GET, "plan/mine", tokenOf(member), null));
         expect(HttpStatus.FORBIDDEN, call(HttpMethod.GET, "user/page", tokenOf(member), null));
+        // WhatsApp is set for the member, never for the super administrator while working as the club
+        Map<String, Boolean> whatsApp = Map.of("enabled", true);
+        json(call(HttpMethod.PUT, "user/me/whatsapp-notifications", tokenOf(member), whatsApp));
+        expect(HttpStatus.FORBIDDEN, call(HttpMethod.PUT, "user/me/whatsapp-notifications", token, whatsApp));
 
         JsonNode club = json(call(HttpMethod.POST, "user/impersonation/stop", tokenOf(member), null));
         Assertions.assertThat(club.get("asClub").asBoolean()).isTrue();

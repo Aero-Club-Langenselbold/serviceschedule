@@ -95,9 +95,7 @@ const menu = computed(() => {
     addMenu(t('nav.members.menu'), 'i-lucide-users', [
       { label: t('nav.members.list'), icon: 'i-lucide-contact', to: '/members/list' },
       // without service plans the services only tell who drives the winch
-      ...(uses('SCHEDULE') ? [] : services),
-      // member administrators also grant the roles of the winch training (schedule administrators do not)
-      ...(canManageWinchTraining.value ? [{ label: t('nav.members.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : [])
+      ...(uses('SCHEDULE') ? [] : services)
     ])
   }
   // Every signed in user works on maintenance tasks and defects and counts the inventory; the templates are for
@@ -117,13 +115,11 @@ const menu = computed(() => {
     ...(uses('CHECKLISTS') ? [{ label: t('nav.operations.checklists'), icon: 'i-lucide-clipboard-list', to: '/operations' }] : []),
     ...(canApproveChecklists.value ? [{ label: t('nav.operations.archive'), icon: 'i-lucide-archive', to: '/operations/archive' }] : []),
     ...(canUseWinch.value ? [{ label: t('nav.operations.winch'), icon: 'i-lucide-truck', to: '/maintenance/winch' }] : []),
+    // operations and member administrators
+    ...(canManageWinchTraining.value ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }] : []),
     // flight directors and operations administrators run the flight operations; the minutes are linked from the logbook
     ...(canRunFlightOperations.value ? [{ label: t('nav.operations.flight'), icon: 'i-lucide-plane', to: '/operations/flight' }] : []),
-    ...(uses('FLIGHT_PREPARATION') ? [{ label: t('nav.operations.flightPreparation'), icon: 'i-lucide-map', to: '/flight-preparation' }] : []),
-    // operations administrators do not necessarily see the members menu, so the training is listed here too
-    ...(canManageWinchTraining.value && !canManageMembers.value
-      ? [{ label: t('nav.operations.training'), icon: 'i-lucide-graduation-cap', to: '/winch-training' }]
-      : [])
+    ...(uses('FLIGHT_PREPARATION') ? [{ label: t('nav.operations.flightPreparation'), icon: 'i-lucide-map', to: '/flight-preparation' }] : [])
   ])
   // every member sees the events of the club
   if (uses('EVENTS')) {
